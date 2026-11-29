@@ -29,9 +29,8 @@
         # `--throttle-factor`の待ちに入っていて、
         # 小さいエクステントの走査がほとんど進まなかった。
         # 読み込みは`read_policy`が`pid`なのでスレッドが多いほどミラーに分散しやすい。
-        # SMTでは1物理コアが2スレッドなので論理スレッド数の半分にする。
         "--thread-count"
-        (toString (config.local.cpuThreads / 2))
+        (toString config.local.cpuCores)
       ];
     };
   };

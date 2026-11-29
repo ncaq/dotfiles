@@ -14,7 +14,17 @@ let
   # unstableのOllamaを使う。
   # stableの0.40.3が同梱するllama.cppはPLaMo 3のトークナイザ`plamo3`を読めず、
   # unstableの0.40.15は読める。
-  package = if enableCuda then pkgs-unstable.ollama-cuda else pkgs-unstable.ollama-cpu;
+  #
+  # unstableの0.40.18のCUDA版は、同梱するllama.cppが`nvml.h`を読むのに依存に無く、ビルドが失敗する。
+  # nixpkgsのmasterでは[ollama: fix cuda build](https://github.com/NixOS/nixpkgs/commit/5f51998ffc)で直っているので、
+  # それがnixos-unstableに届くまで同じ依存を足す。
+  package =
+    if enableCuda then
+      pkgs-unstable.ollama-cuda.overrideAttrs (old: {
+        buildInputs = old.buildInputs ++ [ pkgs-unstable.cudaPackages.cuda_nvml_dev ];
+      })
+    else
+      pkgs-unstable.ollama-cpu;
   # 推論に必要な最小限だけを渡す。
   # NVIDIAのcharデバイスはioctl経由の攻撃面が広く、
   # このコンテナは認証のないHTTP APIをtailnetへ公開しているため、

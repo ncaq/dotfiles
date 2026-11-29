@@ -51,6 +51,9 @@ async function main(): Promise<void> {
   console.log(`Job started hook: event=${eventName} actor=${actor}`);
 
   // リポジトリへの書き込み権限が必要なイベントは許可
+  // `merge_group`にはフォークからのPRの変更が含まれることがありますが、
+  // マージキューへ入れられるのは書き込み権限を持つ人だけなので信頼します。
+  // 詳しい理由は`.github/workflows/check.yml`の`is-trusted`に書いています。
   const trustedEvents = new Set(["push", "merge_group", "workflow_dispatch", "schedule"]);
 
   if (trustedEvents.has(eventName)) {

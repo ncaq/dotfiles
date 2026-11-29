@@ -271,10 +271,24 @@ in
     in
     "${partition.content.name} ${partition.device} - ${lib.concatStringsSep "," options}\n"
   ) lateUnlockLuksPartitions;
-  # writebackモードを有効化
+  # writebackモードを有効化する。
   # `-`を付けて、
   # ディスクが欠けてbcacheのデバイスが無くてもsystemd-tmpfilesを失敗させない。
-  systemd.tmpfiles.rules = map (
-    index: "w- /sys/block/bcache${toString index}/bcache/cache_mode - - - - writeback"
-  ) noaMemberIndices;
+  systemd.tmpfiles.rules = lib.concatMap (index: [
+    "w- /sys/block/bcache${toString index}/bcache/cache_mode - - - - writeback"
+    # キャッシュに残すdirty dataの目標の割合。
+    # 割合の基準は、キャッシュの容量をメンバの容量の比で分けた量。
+    # dirty dataが目標を下回ると、書き戻しは最低速度の4KiB/sまで落ちる。
+    # なので既定の10では、メンバごとに20GBから30GBほどが残り続ける。
+    #
+    # 暇な時に全速で書き戻す`idle_max_writeback_rate`もある。
+    # しかし4台のメンバへのI/Oが約2分途切れないと発動しない。
+    # seminarは数秒おきに細かいI/Oがあるので発動しない。
+    #
+    # SSDが壊れた時に失うdirty dataを減らすため1にする。
+    # 0は目標を持たない別の動作で、
+    # 速度を調整せずにidleのI/O優先度で常に書き戻し続ける。
+    # HDDのスケジューラでidleの優先度がどこまで効くか確かめていないので使わない。
+    "w- /sys/block/bcache${toString index}/bcache/writeback_percent - - - - 1"
+  ]) noaMemberIndices;
 }

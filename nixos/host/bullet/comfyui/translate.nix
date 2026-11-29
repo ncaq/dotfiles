@@ -13,6 +13,7 @@
 # 宛先がループバックになってコンテナの出口を足さずに済む。
 {
   lib,
+  config,
   pkgs,
   pkgs-unstable,
   hardening,
@@ -50,7 +51,7 @@ let
     "31"
     # 物理コアの数。24でも変わらず、論理コアの数の32では0.4トークン/秒まで落ちた。
     "--threads"
-    "16"
+    (toString config.local.cpuCores)
     "--parallel"
     "1"
     # GGUFに埋め込まれたテンプレートを使う。

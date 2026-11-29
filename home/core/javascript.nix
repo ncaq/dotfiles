@@ -5,7 +5,7 @@
 # リリース後3日経過したバージョンだけをインストールするように設定します。
 # 悪意あるパッケージがpublishされてから検出・取り下げされるまでの猶予を確保する目的です。
 # 設定のキー名と単位はパッケージマネージャごとに異なります。
-{ pkgs, ... }:
+{ pkgs, pkgs-unstable, ... }:
 let
   releaseAgeDays = 3;
   releaseAgeMinutes = releaseAgeDays * 24 * 60;
@@ -15,7 +15,12 @@ in
   home = {
     # グローバルにインストールするJavaScript関連ツール。
     packages = with pkgs; [
-      deno
+      # nixos-26.05にバックポートされたdeno 2.9.8は、
+      # stableの古いgnでrusty-v8の`gn gen`が失敗してビルドできません。
+      # release-26.05ではバックポートがrevertされているので、
+      # チャンネルにrevertが届いたらstableに戻します。
+      # [Revert "[Backport release-26.05] deno: 2.8.3 -> 2.9.8"](https://github.com/NixOS/nixpkgs/commit/a2f6dfcf860463b6dd97373a5a2fad4d344e0513)
+      pkgs-unstable.deno
       nodejs
       npm-check-updates
       prettier

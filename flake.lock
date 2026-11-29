@@ -16,11 +16,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795883705,
-        "narHash": "sha256-2OyQfAHo7seDcMcCJhemAEr9PmWSucnYA0W4uIEkQOY=",
+        "lastModified": 1795935188,
+        "narHash": "sha256-zF9MsYdyab9AeR/oZkkiLKcKJFrYUfT0ibjZIyhDS44=",
         "owner": "ncaq",
         "repo": "blue-prompt",
-        "rev": "b16f4ff51aafb4f19c0f1d561d625727da7c29a1",
+        "rev": "73ee663c8cc160c4aa43a1678a0831ba9b2cf97d",
         "type": "github"
       },
       "original": {
@@ -216,11 +216,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795879657,
-        "narHash": "sha256-iMxq9Ueh/0eSpeOi3VreJ23x2ADc05aCtdLzT3lprZQ=",
+        "lastModified": 1795934658,
+        "narHash": "sha256-jVNB0FD0WBKdf21ugIj+VufCsTlPK8PsNZ/Z0YCw64A=",
         "owner": "ncaq",
         "repo": "git-hooks",
-        "rev": "a89562f38e8335e5830ac3fe3f8e9e0ce0040e33",
+        "rev": "a62c7c4c8eedc954e9d3147652f0b0e705650d7a",
         "type": "github"
       },
       "original": {
@@ -299,11 +299,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795879685,
-        "narHash": "sha256-zo0OC3MGEKQz5FS7pIb4RooRsH1bhdRzbBJnuL/zJCg=",
+        "lastModified": 1795935585,
+        "narHash": "sha256-MJiWG2F78gCNxMiGddUTOB4TB9VlIiav1V86g8gHbyk=",
         "owner": "ncaq",
         "repo": "konoka",
-        "rev": "a74d9d08d1d0dc6d780d0ac7753d27c6e2182e27",
+        "rev": "cf39b5e406091040095862d2adee8f1e6da7b18b",
         "type": "github"
       },
       "original": {

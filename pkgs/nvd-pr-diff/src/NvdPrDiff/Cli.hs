@@ -5,6 +5,11 @@
 -- 評価するのはseminarだけにしている。
 -- 他のホストはノイズが多いので当面は含めない。
 -- home-managerはseminarのNixOSのトップレベルに含まれるので、別には出さない。
+--
+-- 比べるのはCPU最適化したパッケージを最適化なしに戻したトップレベルにしている。
+-- GitHubホステッドのランナはCPUが違うので、
+-- 最適化したものをそこでビルドするとSIGILLで落ちることがあるため。
+-- 理由とカーネルを残す訳は`nixos/core/cpu-target.nix`に書いてある。
 module NvdPrDiff.Cli
   ( host
   , run
@@ -41,7 +46,10 @@ run =
         parsed <- either throwM pure (parseReport output)
         upsertComment target marker (render host target.baseRef parsed)
  where
-  attr = ".#nixosConfigurations.\"" <> host <> "\".config.system.build.toplevel"
+  attr =
+    ".#nixosConfigurations.\""
+      <> host
+      <> "\".config.system.build.toplevelWithoutCpuOptimizedPackages"
   report :: forall e m a. (Exception e, MonadLogger m, MonadThrow m) => e -> m a
   report failure = do
     logErrorN (convert (displayException failure))

@@ -208,8 +208,12 @@ in
             # 別途マウントユニットを生成するとブート時のマウント失敗でemergencyに落ちるため。
             "backup-snapshots" = { };
           };
+          # データもメタデータと同じく3つのディスクにコピーを持たせて、
+          # 2台が同時に壊れても失わないようにする。
+          # 稼働中のファイルシステムのプロファイルを変える時は以下のように変換する。
+          # sudo btrfs balance start -dconvert=raid1c3,soft /mnt/noa
           extraArgs = [
-            "-d raid1"
+            "-d raid1c3"
           ]
           ++ noaMappers
           ++ [ "-m raid1c3" ]

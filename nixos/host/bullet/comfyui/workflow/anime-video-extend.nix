@@ -38,10 +38,8 @@
 # 動きの指示は日本語で書けば自作カスタムノードで英語へ翻訳される。
 # 「続きから」の指示なので直前の動きから繋がる動作を書くと自然になる。
 # 出力は自作保存ノードによるSVT-AV1 losslessの映像とOpusの音声のWebM。
-# 新区間のみと、繋ぎ目を確認するための連結済み動画を別々に保存する。
-# 新区間を個別に保存するのは、
-# 延長を繰り返すと連結済み動画がComfyUIのアップロード上限を超えるためと、
-# 連結済み動画を入力に使い続けると音声の再エンコードによる劣化が重なるため。
+# 保存するのは元動画と連結済みの動画だけで、新区間のみの動画は保存しない。
+# 新区間だけが欲しくなった時は、連結済み動画から切り出せば得られる。
 # 8-bit RGBから10-bit YUV 4:2:0への色変換後の映像を可逆圧縮する。
 # 色変換とクロマサブサンプリングを挟むため、元のRGB画像に対する厳密な可逆圧縮ではない。
 { lib, ... }:
@@ -57,7 +55,6 @@ let
     mkAppInputWith
     mkWorkflow
     mkFilenamePrefix
-    mkFilenamePrefixWith
     seedWidgets
     ;
   # 実写や3Dへ寄るのを避けるために常にプロンプトへ前置するスタイル指定。
@@ -78,10 +75,7 @@ in
         })
         (mkAppInput 13 "noise_seed")
       ];
-      outputs = [
-        17
-        28
-      ];
+      outputs = [ 17 ];
     };
     nodes = [
       (mkNode {
@@ -572,12 +566,7 @@ in
           (mkInput "samples" "LATENT" 29)
           (mkInput "vae" "VAE" 8)
         ];
-        outputs = [
-          (mkOutput "IMAGE" "IMAGE" [
-            33
-            34
-          ])
-        ];
+        outputs = [ (mkOutput "IMAGE" "IMAGE" [ 34 ]) ];
       })
       (mkNode {
         id = 35;
@@ -595,37 +584,7 @@ in
           (mkInput "samples" "LATENT" 30)
           (mkInput "vae" "VAE" 9)
         ];
-        outputs = [
-          (mkOutput "AUDIO" "AUDIO" [
-            35
-            36
-          ])
-        ];
-      })
-      # 新区間だけを保存する。
-      # 連結済み動画の保存とはグラフ上のデータ依存を持たない独立した出力。
-      (mkNode {
-        id = 28;
-        type = "SaveSvtAv1";
-        title = "新区間のみを保存";
-        pos = [
-          2540
-          40
-        ];
-        size = [
-          420
-          470
-        ];
-        order = 24;
-        inputs = [
-          (mkInput "images" "IMAGE" 33)
-          (mkInput "audio" "AUDIO" 35 // { shape = 7; })
-        ];
-        widgets = [
-          (mkFilenamePrefixWith name "-segment") # filename_prefix
-          24 # fps
-          4 # preset
-        ];
+        outputs = [ (mkOutput "AUDIO" "AUDIO" [ 36 ]) ];
       })
       # 元動画のフレーム列の後ろへ新区間を連結する。
       (mkNode {
@@ -640,7 +599,7 @@ in
           240
           78
         ];
-        order = 25;
+        order = 24;
         inputs = [
           (mkInput "images.image0" "IMAGE" 13)
           (mkInput "images.image1" "IMAGE" 34)
@@ -660,7 +619,7 @@ in
           315
           82
         ];
-        order = 26;
+        order = 25;
         inputs = [
           (mkInput "audio1" "AUDIO" 14)
           (mkInput "audio2" "AUDIO" 36)
@@ -675,13 +634,13 @@ in
         title = "連結済み動画を保存";
         pos = [
           2540
-          560
+          40
         ];
         size = [
           420
           470
         ];
-        order = 27;
+        order = 26;
         inputs = [
           (mkInput "images" "IMAGE" 37)
           (mkInput "audio" "AUDIO" 38 // { shape = 7; })
@@ -935,28 +894,12 @@ in
         "LATENT"
       ]
       [
-        33
-        15
-        0
-        28
-        0
-        "IMAGE"
-      ]
-      [
         34
         15
         0
         26
         1
         "IMAGE"
-      ]
-      [
-        35
-        35
-        0
-        28
-        1
-        "AUDIO"
       ]
       [
         36

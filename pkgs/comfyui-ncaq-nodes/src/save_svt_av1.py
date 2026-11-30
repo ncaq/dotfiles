@@ -11,7 +11,6 @@ import logging
 import math
 import os
 from fractions import Fraction
-from pathlib import Path
 from typing import TypedDict
 
 import av
@@ -19,8 +18,6 @@ import torch
 
 import folder_paths
 from server import PromptServer
-
-from .share_encode import start_share_encode
 
 logger = logging.getLogger(__name__)
 
@@ -228,8 +225,6 @@ class SaveSvtAv1:
                     warn_video_only(error)
 
         os.replace(partial_path, output_path)
-        # ロスレスのままでは公開用には大きすぎるので、配布用の圧縮版も裏で作る。
-        start_share_encode(Path(output_path), video_suffix)
 
         return {
             "ui": {

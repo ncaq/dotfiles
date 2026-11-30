@@ -59,7 +59,6 @@ ignore = [
 [lint.per-file-ignores]
 "pkgs/comfyui-ncaq-nodes/src/optimize_png.py" = ["S603"]
 "pkgs/comfyui-ncaq-nodes/src/seedvr2_streaming.py" = ["S603"]
-"pkgs/comfyui-ncaq-nodes/src/share_encode.py" = ["S603"]
 
 # 以下は検討した上で採らなかったもの。
 #

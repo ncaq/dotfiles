@@ -70,13 +70,8 @@ let
       # ファイル名を連番だけでなく生成日時にするfilename_prefixを組み立てる。
       # %year%などの置換はサーバ側のfolder_paths.get_save_image_pathが行うため、
       # フロントエンドの%date:...%と違い自作ノードを含む全ての保存ノードで機能する。
-      # 第1引数はワークフロー名で、サブディレクトリ名とファイル名の両方に使われる。
-      # 第2引数はファイル名だけに足すサフィックスで、
-      # 同じワークフローが複数の保存ノードを持つ時に役割を区別する。
-      # サブディレクトリはワークフロー単位のままなので階層は増えない。
-      mkFilenamePrefixWith =
-        name: suffix: "${name}/${name}${suffix}-%year%-%month%-%day%-%hour%-%minute%-%second%";
-      mkFilenamePrefix = name: mkFilenamePrefixWith name "";
+      # 引数はワークフロー名で、サブディレクトリ名とファイル名の両方に使われる。
+      mkFilenamePrefix = name: "${name}/${name}-%year%-%month%-%day%-%hour%-%minute%-%second%";
 
       mkNode =
         {
@@ -515,7 +510,6 @@ let
         mkAppInputWith
         mkWorkflow
         mkFilenamePrefix
-        mkFilenamePrefixWith
         promptNodes
         promptBaseLinks
         promptLinks
@@ -649,10 +643,6 @@ let
       assert lib.assertMsg (
         builder.mkFilenamePrefix "test" == "test/test-%year%-%month%-%day%-%hour%-%minute%-%second%"
       ) "filename_prefixの形式が想定と違います";
-      assert lib.assertMsg (
-        builder.mkFilenamePrefixWith "test" "-x"
-        == "test/test-x-%year%-%month%-%day%-%hour%-%minute%-%second%"
-      ) "サフィックス付きfilename_prefixの形式が想定と違います";
       true;
     # `builder.mkLoraLoader`が作るノードの形状を検証する。
     #

@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: $/.github/actions/setup-nix
+      - uses: ncaq/nix-composite-action@b98d52550c121c2fedbd234ca86fb170ff2c221f # v3.0.8
       - run: ./check.sh
         env:
           CHECK_OUTPUT: ciJobs
@@ -117,7 +117,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: $/.github/actions/setup-nix
+      - uses: ncaq/nix-composite-action@b98d52550c121c2fedbd234ca86fb170ff2c221f # v3.0.8
       # Nix-on-Droidのビルドはimpureモードで行う必要があります
       - run: nix build -L .#nixOnDroidConfigurations.default.activationPackage --impure
       # `install.sh`が呼ぶ本体です。

@@ -114,7 +114,7 @@ let
 in
 {
   # snapperが取得済みのrootスナップショットを、
-  # snbk(snapper-backup)でnoa(HDD RAID1)へbtrfs send/receive増分転送する。
+  # snbk(snapper-backup)でnoa(HDD RAID1C3)へbtrfs send/receive増分転送する。
   # システムドライブ故障時の復旧と、
   # 容量逼迫時の退避先を兼ねる。
   environment.etc."snapper/backup-configs/seminar-root.json".text = builtins.toJSON {

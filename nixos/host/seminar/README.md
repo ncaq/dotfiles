@@ -8,7 +8,7 @@
 [NixOS Containers](https://wiki.nixos.org/wiki/NixOS_Containers)か、
 [microvm.nix](https://github.com/microvm-nix/microvm.nix)で隔離しています。
 
-大容量のデータは`/mnt/noa`のbtrfs RAID 1に置いています。
+大容量のデータは`/mnt/noa`のbtrfs RAID1C3に置いています。
 
 PostgreSQLはコンテナで動かしています。
 クライアントはbind mountしたUnixソケット(`/run/postgresql`)へ、

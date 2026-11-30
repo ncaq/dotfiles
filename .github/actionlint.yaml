@@ -4,9 +4,3 @@ self-hosted-runner:
   labels:
     - ubuntu-26.04
     - ubuntu-26.04-arm
-# actionlintがセルフリポジトリ構文`$/`に未対応なので無視する。
-# https://github.com/rhysd/actionlint/issues/711
-paths:
-  .github/workflows/**/*.yml:
-    ignore:
-      - 'specifying action "\$/.+" in invalid format'

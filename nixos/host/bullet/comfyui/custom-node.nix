@@ -25,10 +25,7 @@ let
 in
 {
   containers.comfyui.config.services.comfyui = {
-    extraPythonPackages =
-      pythonPkgs:
-      pkgs.comfyui-seedvr2-video-upscaler.pythonDependencies pythonPkgs
-      ++ pkgs.comfyui-lora-manager.pythonDependencies pythonPkgs;
+    extraPythonPackages = pkgs.comfyui-lora-manager.pythonDependencies;
     # FaceDetailerなどディテール修復ノード群のImpact Pack(ADetailer相当)は、
     # comfyui-nixが同梱して配置するものを使うので、ここでは宣言しない。
     # ランチャはExecStartで同梱ノードを`ln -sfn`するため、
@@ -39,10 +36,6 @@ in
       # ComfyUI本体は非safetensorsも`torch.load(weights_only=True)`固定で読むことと、
       # そもそも外部取得物の実行を想定したコンテナ隔離があることから受容する。
       "ComfyUI-Lora-Manager" = pkgs.comfyui-lora-manager;
-      # RTX 5090では7B FP16モデルをBlockSwapとVAE tiling付きで使う。
-      # 自作ノードの`seedvr2_streaming.py`が、
-      # このディレクトリ名を辿って同梱のCLIを起動する。
-      "ComfyUI-SeedVR2_VideoUpscaler" = pkgs.comfyui-seedvr2-video-upscaler;
       "ComfyUI-Impact-Subpack" = pkgs.comfyui-impact-subpack;
       "ComfyUI-Autocomplete-Plus" = autocompletePlus;
     };

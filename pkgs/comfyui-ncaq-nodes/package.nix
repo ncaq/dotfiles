@@ -31,6 +31,7 @@ let
   # 配ったバイトコードが使われず、起動のたびにコンパイルし直されるだけである。
   inherit (comfy-ui.pythonRuntime) python;
   # ComfyUI本体やtorchに触れないモジュールのpytest。
+  # 動画の読み書きのテストのためにPyAVとnumpyを足す。
   #
   # 配るderivationの`checkPhase`では走らせない。
   # テストを入力に含めると、テストを書き換えただけで配るノードのstoreパスが変わり、
@@ -39,7 +40,11 @@ let
     runCommand "comfyui-ncaq-nodes-pytest"
       {
         nativeBuildInputs = [
-          (python.withPackages (pythonPkgs: [ pythonPkgs.pytest ]))
+          (python.withPackages (pythonPkgs: [
+            pythonPkgs.av
+            pythonPkgs.numpy
+            pythonPkgs.pytest
+          ]))
         ];
         src = lib.fileset.toSource {
           root = ./.;
@@ -63,8 +68,8 @@ let
   qwenImage21 = fetchFromGitHub {
     owner = "QwenLM";
     repo = "Qwen-Image-2.1";
-    rev = "fb7ae1d1f9611cd91524d03c53c5246b36ac8577";
-    hash = "sha256-iXaBv6x0cDooNBRBemGQbrChZ96xLgYjgxThTYBmtKU=";
+    rev = "ab96caa944157ca28a4f36b695c3047549f48f98";
+    hash = "sha256-Dp5iKHHn27pgv59klJUe2SKyZZ4enPlae4OaAX4X3PY=";
   };
 in
 stdenvNoCC.mkDerivation {

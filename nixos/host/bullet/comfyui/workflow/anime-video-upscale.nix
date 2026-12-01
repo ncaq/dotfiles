@@ -1,26 +1,25 @@
-# アニメ動画をSeedVR2 7B FP16で4Kへアップスケールするワークフロー。
+# アニメ動画をComfyUI本体のSeedVR2 7Bで4Kへアップスケールするワークフロー。
 #
 # 指定した出力長辺と元動画の比率から幅と高さを自動計算し、
-# SeedVR2と保存直前のLanczosスケールへ同じ目標寸法を渡す。
+# アップスケールの目標寸法として渡す。
 # 幅と高さは偶数へ丸める。
-# 既定のgbrp10le(RGB 4:4:4)はサブサンプリングしないので偶数の必要はないが、
-# losslessを無効にした時のyuv420p10le(4:2:0)フォールバックと互換にするため。
+# 出力の4:2:0は色差を縦横半分にするので偶数でなければならない。
 #
-# RTX 5090の32GB VRAMで7B FP16を安定して動かすため、
-# DiTは全36ブロックとI/O部品をCPUへ退避し、VAEはタイル処理する。
-# swap削減よりbatch_size増加の方が実測で圧倒的に効くため、
-# 空いたVRAMは全てbatch_size(4n+1)へ回す。
-# 4K出力の実測(33フレーム)ではbatch_size 13が最速かつピーク約24GiBで、
-# 17はパディングとデコード増で逆に遅くなり、
-# swapを16ブロックへ減らしても速度はほぼ変わらなかった。
-# blocks_to_swapは出力へビット単位で影響しない純粋な速度ノブ。
+# モデルは本体の`UNETLoader`と`VAELoader`で読み、
+# VRAMへの載せ方は本体のメモリ管理に任せる。
+# 拡散モデルは公式テンプレートと同じConvRot INT8版を使う。
 #
-# SeedVR2 CLIは動画をチャンク単位(chunk_sizeウィジェット、既定128フレーム)で処理し、
-# チャンク境界へ時間的文脈を渡す。
-# 出力はRGB48から10-bit RGB 4:4:4のx265 losslessへ逐次変換するため、全尺をRAMへ展開しない。
-# gbrp10leはクロマサブサンプリングもRGB→YUV変換も行わないため、
-# 10-bit量子化以降は数学的に無損失になる。
-# 出力は映像のみで、元動画の音声や字幕は引き継がない。
+# 長尺動画でもRAMを使い切らないよう、
+# 自作の`SeedVR2StreamingVideoUpscaler`が動画をチャンク単位で読み、
+# 本体のSeedVR2のノードへ順に通してから逐次書き出す。
+# 中身は`pkgs/comfyui-ncaq-nodes/src/seedvr2_streaming.py`にある。
+#
+# 出力はSVT-AV1の10-bitロスレスの映像と、元動画の音声を持つWebM。
+# SVT-AV1は4:2:0しか扱えないので、
+# RGBからYUVへの変換と色差の間引きの後がロスレスになる。
+# 音声はOpusかVorbisならそのままコピーし、
+# それ以外は十分に高いビットレートのOpusへエンコードし直す。
+# 字幕は引き継がない。
 { lib, ... }:
 let
   name = "anime-video-upscale";
@@ -103,55 +102,38 @@ in
       })
       (mkNode {
         id = 3;
-        type = "SeedVR2LoadDiTModel";
-        title = "SeedVR2 7B FP16";
+        type = "UNETLoader";
+        title = "SeedVR2 7B INT8";
         pos = [
           360
           40
         ];
         size = [
           390
-          250
+          110
         ];
-        order = 10;
-        outputs = [ (mkOutput "SEEDVR2_DIT" "SEEDVR2_DIT" [ 3 ]) ];
+        order = 8;
+        outputs = [ (mkOutput "MODEL" "MODEL" [ 3 ]) ];
         widgets = [
-          "seedvr2_ema_7b_fp16.safetensors"
-          "cuda:0"
-          36 # blocks_to_swap: 全ブロック退避で空くVRAMをbatch_sizeへ回す
-          true # swap_io_components
-          "cpu" # offload_device
-          true # cache_model
-          "sdpa" # attention_mode: sageattn_2でも実測で速度差がなく品質と互換性を優先
+          "seedvr2_7b_int8_convrot.safetensors"
+          "default" # weight_dtype
         ];
       })
       (mkNode {
         id = 4;
-        type = "SeedVR2LoadVAEModel";
-        title = "SeedVR2 VAE FP16 tiled";
+        type = "VAELoader";
+        title = "SeedVR2 VAE";
         pos = [
           360
-          330
+          190
         ];
         size = [
           390
-          330
+          80
         ];
-        order = 11;
-        outputs = [ (mkOutput "SEEDVR2_VAE" "SEEDVR2_VAE" [ 4 ]) ];
-        widgets = [
-          "ema_vae_fp16.safetensors"
-          "cuda:0"
-          true # encode_tiled
-          1024 # encode_tile_size
-          128 # encode_tile_overlap
-          true # decode_tiled
-          768 # decode_tile_size
-          128 # decode_tile_overlap
-          "false" # tile_debug
-          "cpu" # offload_device
-          true # cache_model
-        ];
+        order = 9;
+        outputs = [ (mkOutput "VAE" "VAE" [ 4 ]) ];
+        widgets = [ "seedvr2_ema_vae_fp16.safetensors" ];
       })
       (mkNode {
         id = 5;
@@ -165,27 +147,11 @@ in
           420
           520
         ];
-        order = 12;
+        order = 10;
         inputs = [
           (mkInput "video" "VIDEO" 26)
-          (mkInput "dit" "SEEDVR2_DIT" 3)
-          (mkInput "vae" "SEEDVR2_VAE" 4)
-          (
-            mkInput "resolution" "INT" 20
-            // {
-              widget = {
-                name = "resolution";
-              };
-            }
-          )
-          (
-            mkInput "max_resolution" "INT" 21
-            // {
-              widget = {
-                name = "max_resolution";
-              };
-            }
-          )
+          (mkInput "model" "MODEL" 3)
+          (mkInput "vae" "VAE" 4)
           (
             mkInput "output_width" "INT" 16
             // {
@@ -206,23 +172,15 @@ in
         widgets = [
           42
           "fixed"
-          2160 # resolution(計算した短辺から上書きされる)
-          3840 # max_resolution(計算した長辺から上書きされる)
           3840 # output_width(元動画の比率から上書きされる)
           2160 # output_height(元動画の比率から上書きされる)
-          13 # batch_size: 4n+1、時間窓拡大で一貫性と速度を両立
-          true # uniform_batch_size
           "lab" # color_correction
-          3 # temporal_overlap
-          0 # prepend_frames
-          0 # input_noise_scale
-          0 # latent_noise_scale
-          "cpu" # offload_device
-          128 # chunk_size
+          49 # chunk_frames: 4n+1、一度にRAMへ読むフレーム数
+          4 # chunk_overlap: チャンクの境界で重ねて混ぜるフレーム数
+          0 # sampling_frames: 0なら空きVRAMから本体が決める
+          1 # sampling_overlap: サンプリングの単位の間で重ねるlatentのフレーム数
           (mkFilenamePrefix name) # filename_prefix
-          1 # crf(losslessが偽の時のみ使用)
-          true # lossless: x265 lossless RGB 4:4:4
-          false # enable_debug
+          4 # preset: SVT-AV1のプリセット
         ];
       })
       (mkNode {
@@ -278,8 +236,6 @@ in
           (mkOutput "INT" "INT" [
             16
             18
-            22
-            24
           ])
           (mkOutput "BOOL" "BOOLEAN" [ ])
         ];
@@ -314,63 +270,13 @@ in
           (mkOutput "INT" "INT" [
             17
             19
-            23
-            25
           ])
           (mkOutput "BOOL" "BOOLEAN" [ ])
         ];
         widgets = [ "round(b * c / max(a, b) / 2) * 2" ];
       })
-      (mkNode {
-        id = 13;
-        type = "ComfyMathExpression";
-        title = "SeedVR2の短辺を計算";
-        pos = [
-          690
-          840
-        ];
-        size = [
-          315
-          130
-        ];
-        order = 8;
-        inputs = [
-          (mkInput "values.a" "FLOAT,INT,BOOLEAN" 22)
-          (mkInput "values.b" "FLOAT,INT,BOOLEAN" 23)
-        ];
-        outputs = [
-          (mkOutput "FLOAT" "FLOAT" [ ])
-          (mkOutput "INT" "INT" [ 20 ])
-          (mkOutput "BOOL" "BOOLEAN" [ ])
-        ];
-        widgets = [ "min(a, b)" ];
-      })
-      (mkNode {
-        id = 14;
-        type = "ComfyMathExpression";
-        title = "SeedVR2の長辺上限を計算";
-        pos = [
-          690
-          1060
-        ];
-        size = [
-          315
-          130
-        ];
-        order = 9;
-        inputs = [
-          (mkInput "values.a" "FLOAT,INT,BOOLEAN" 24)
-          (mkInput "values.b" "FLOAT,INT,BOOLEAN" 25)
-        ];
-        outputs = [
-          (mkOutput "FLOAT" "FLOAT" [ ])
-          (mkOutput "INT" "INT" [ 21 ])
-          (mkOutput "BOOL" "BOOLEAN" [ ])
-        ];
-        widgets = [ "max(a, b)" ];
-      })
       # PreviewAnyは依存元の寸法計算が終わり次第UIへ結果を返す。
-      # SeedVR2も同じ計算結果へ依存するため、重い推論の開始前に確認できる。
+      # アップスケールも同じ計算結果へ依存するため、重い推論の開始前に確認できる。
       (mkNode {
         id = 15;
         type = "PreviewAny";
@@ -414,9 +320,9 @@ in
           555
           180
         ];
-        order = 13;
+        order = 11;
         widgets = [
-          "出力は映像のみのx265 10-bit RGB 4:4:4 lossless MP4。ハードウェアデコード非対応なのでmpvなどのソフトウェアデコードで再生する。元動画の映像以外を再muxする例:\n\nffmpeg -i upscaled.mp4 -i original.mkv -map 0:v:0 -map 1:a? -map 1:s? -map_metadata 1 -map_chapters 1 -c copy remuxed.mkv"
+          "出力はSVT-AV1 10-bit 4:2:0 losslessのWebM。元動画の音声はOpusかVorbisならそのまま、それ以外は高ビットレートのOpusにして入れる。字幕やチャプターも引き継ぐ時は再muxする例:\n\nffmpeg -i upscaled.webm -i original.mkv -map 0 -map 1:s? -map_metadata 1 -map_chapters 1 -c copy remuxed.mkv"
         ];
       })
     ];
@@ -443,7 +349,7 @@ in
         0
         5
         1
-        "SEEDVR2_DIT"
+        "MODEL"
       ]
       [
         4
@@ -451,7 +357,7 @@ in
         0
         5
         2
-        "SEEDVR2_VAE"
+        "VAE"
       ]
       [
         7
@@ -506,7 +412,7 @@ in
         11
         1
         5
-        5
+        3
         "INT"
       ]
       [
@@ -514,7 +420,7 @@ in
         12
         1
         5
-        6
+        4
         "INT"
       ]
       [
@@ -531,54 +437,6 @@ in
         1
         16
         0
-        "INT"
-      ]
-      [
-        20
-        13
-        1
-        5
-        3
-        "INT"
-      ]
-      [
-        21
-        14
-        1
-        5
-        4
-        "INT"
-      ]
-      [
-        22
-        11
-        1
-        13
-        0
-        "INT"
-      ]
-      [
-        23
-        12
-        1
-        13
-        1
-        "INT"
-      ]
-      [
-        24
-        11
-        1
-        14
-        0
-        "INT"
-      ]
-      [
-        25
-        12
-        1
-        14
-        1
         "INT"
       ]
     ];

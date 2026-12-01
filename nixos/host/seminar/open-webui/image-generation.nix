@@ -76,7 +76,10 @@ let
     };
     # Anima公式はLLM adapterを学習しないよう推奨しているため、
     # LoRAはMODELだけへ適用してCLIPを素通しする。
-    # `text`はLoRAの指定で、空なら何も適用しない。
+    # `text`と`loras`はLoRAの指定で、空なら何も適用しない。
+    # `loras`は必須の入力なので空でも渡す。
+    # リストをそのまま書くとリンクと見なされるので、
+    # フロントエンドと同じく`__value__`で包む。
     "10" = {
       class_type = "Lora Loader (LoraManager)";
       inputs = {
@@ -85,6 +88,7 @@ let
           0
         ];
         text = "";
+        loras.__value__ = [ ];
       };
     };
     "4" = {

@@ -3,9 +3,11 @@
 -- 公式の`comfy run --print-prompt`が組み立てたAPI形式を、
 -- そのまま`POST /prompt`へ投げられる形に直す。
 -- 直すのはカスタムノードのJavaScript拡張が描くウィジェットで、
--- `/object_info`には現れないのに`widgets_values`の位置を占めるものである。
+-- 公式の変換が正しく埋められないものである。
+-- 拡張は`/object_info`には現れないウィジェットを`widgets_values`へ挟むことがある。
 -- 公式の変換はノード定義から導けないものを落とすか、
--- `widgets_values`の位置を取り違えて別の値を入れるので、
+-- 挟まった分だけ`widgets_values`の位置を取り違えて、
+-- `/object_info`にある入力にも別の値を入れる。
 -- そのままではサーバに弾かれるか、ノードが壊れた値を受け取る。
 -- ここへ書き写すしかない。
 --
@@ -45,12 +47,12 @@ frontendWidgets :: [(Text, [(Int, Text)])]
 frontendWidgets =
   [ -- LoRA Managerの`Lora Loader (LoraManager)`。
     -- `text`は`AUTOCOMPLETE_TEXT_LORAS`という拡張だけが知る型で、
-    -- 先頭がテキスト補完のメタデータ、末尾が適用中のLoRAの一覧。
-    -- ノード定義が持つのは真ん中の`text`だけである。
+    -- 先頭がテキスト補完のメタデータ、末尾が適用中のLoRAの一覧の`loras`。
+    -- ノード定義が持つのは`text`と`loras`で、先頭のメタデータは持たない。
     -- comfy-cli 1.25.0は空文字列の値から`➕ Add Lora`という入力を作っていた。
     -- 1.29.0は先頭のメタデータを`text`に入れ、
     -- 真ん中の値を繋がっていない`clip`や`lora_stack`へずらして入れる。
-    ("Lora Loader (LoraManager)", [(1, "text")])
+    ("Lora Loader (LoraManager)", [(1, "text"), (2, "loras")])
   ]
 
 -- | API形式のプロンプト。ノードIDからノードの辞書への辞書。
@@ -84,8 +86,13 @@ fixupPrompt nodes = imap fixupNode
   isLink (Array _) = True
   isLink _ = False
   fill node inputs (position, name)
-    | Just value <- node.widgetsValues ^? ix position = inputs & at name ?~ value
+    | Just value <- node.widgetsValues ^? ix position = inputs & at name ?~ wrapArray value
     | otherwise = inputs
+  -- API形式では配列の値はリンクと見なされる。
+  -- フロントエンドと同じく`__value__`で包むと、
+  -- ComfyUIが剥がしてからノードへ渡す。
+  wrapArray value@(Array _) = toJSON ((mempty :: Map Text Value) & at "__value__" ?~ value)
+  wrapArray value = value
 
 -- | API形式のプロンプトへseedを配る。
 --

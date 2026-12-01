@@ -142,6 +142,30 @@ let
         file = "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors";
         hash = "sha256-6IkgLEHa+2exDWe5fw2FQVCANqYJCvI0JaXCYV0DxHo=";
       };
+      # SeedVR2はApache 2.0。
+      # https://huggingface.co/ByteDance-Seed/SeedVR2-7B
+      #
+      # 動画を時間方向の一貫性を保って超解像する7Bのモデル。
+      # ComfyUI本体のSeedVR2が読む、Comfy-Org公式の再パッケージ版を使う。
+      # 公式テンプレートと同じConvRot INT8版にする。
+      #
+      # 通常版はsharp版より線の過剰強調が少ないため、アニメ動画の標準にする。
+      "seedvr2_7b_int8_convrot.safetensors" = fetchHuggingFace {
+        owner = "Comfy-Org";
+        repo = "SeedVR2";
+        rev = "a31b4bb015e3c4c5e0f518cfbe071c808e3929ce";
+        file = "diffusion_models/seedvr2_7b_int8_convrot.safetensors";
+        hash = "sha256-WqDSX8nTXkSbZZ0Mml3LIuKk+gQDIQG5WjnaQrMsG+Y=";
+      };
+      # 強い復元や輪郭の明瞭化が必要な素材向けの公式sharp版。
+      # 過剰なディテールを生成する場合があるため通常版も残す。
+      "seedvr2_7b_sharp_int8_convrot.safetensors" = fetchHuggingFace {
+        owner = "Comfy-Org";
+        repo = "SeedVR2";
+        rev = "a31b4bb015e3c4c5e0f518cfbe071c808e3929ce";
+        file = "diffusion_models/seedvr2_7b_sharp_int8_convrot.safetensors";
+        hash = "sha256-20i+LxzH42sBoqpSmBD12capce3Sm+IlzxsOsY1Rw2Y=";
+      };
     };
     loras = {
       # MiniMax H3を8ステップで生成できるようにするlightx2vの蒸留LoRA。
@@ -263,6 +287,15 @@ let
         file = "vae/minimax_h3_audio_vae_fp32.safetensors";
         hash = "sha256-jlBdld0VYdR6vUPUI4/UDZuxrp4UftCky6d412rk20g=";
       };
+      # SeedVR2のVAE。
+      # ライセンスは拡散モデル本体の所に書いたApache 2.0。
+      "seedvr2_ema_vae_fp16.safetensors" = fetchHuggingFace {
+        owner = "Comfy-Org";
+        repo = "SeedVR2";
+        rev = "a31b4bb015e3c4c5e0f518cfbe071c808e3929ce";
+        file = "vae/seedvr2_ema_vae_fp16.safetensors";
+        hash = "sha256-IGeFSPQg2Y0m8RRC01KPi4yU5X7gRu+T27djPahhLKE=";
+      };
     };
     controlnet = {
       # SDXL系全般で使えるControlNet統合モデル(ProMax版)。
@@ -311,33 +344,6 @@ let
         hash = "sha256-tkHJ6xC0PyZTgXeqjw/vi5/CoVOv0UMdCgYqhMSc5tA=";
       };
     };
-    # ComfyUI-SeedVR2_VideoUpscalerが登録する専用モデルディレクトリ。
-    SEEDVR2 = {
-      # 通常版はsharp版より線の過剰強調が少ないため、アニメ動画の標準にする。
-      "seedvr2_ema_7b_fp16.safetensors" = fetchHuggingFace {
-        owner = "numz";
-        repo = "SeedVR2_comfyUI";
-        rev = "09ced71023636e9bc8cdf9cdecfb2625d1e691e8";
-        file = "seedvr2_ema_7b_fp16.safetensors";
-        hash = "sha256-e4JBqpV2Bqts+2btq8ltQyNPmBnFOStE0kktnwsLvko=";
-      };
-      # 強い復元や輪郭の明瞭化が必要な素材向けの公式sharp版。
-      # 過剰なディテールを生成する場合があるため通常版も残す。
-      "seedvr2_ema_7b_sharp_fp16.safetensors" = fetchHuggingFace {
-        owner = "numz";
-        repo = "SeedVR2_comfyUI";
-        rev = "09ced71023636e9bc8cdf9cdecfb2625d1e691e8";
-        file = "seedvr2_ema_7b_sharp_fp16.safetensors";
-        hash = "sha256-IKk+Af8kvq7rxd5OTlvpJDWWBsNWycUVCfuiRb0td90=";
-      };
-      "ema_vae_fp16.safetensors" = fetchHuggingFace {
-        owner = "numz";
-        repo = "SeedVR2_comfyUI";
-        rev = "09ced71023636e9bc8cdf9cdecfb2625d1e691e8";
-        file = "ema_vae_fp16.safetensors";
-        hash = "sha256-IGeFSPQg2Y0m8RRC01KPi4yU5X7gRu+T27djPahhLKE=";
-      };
-    };
   };
   modelDir = pkgs.linkFarm "comfyui-models" (
     lib.flatten (
@@ -359,7 +365,6 @@ let
       controlnet = "controlnet";
       diffusion_models = "diffusion_models";
       loras = "loras";
-      seedvr2 = "SEEDVR2";
       text_encoders = "text_encoders";
       ultralytics = "ultralytics";
       ultralytics_bbox = "ultralytics/bbox";

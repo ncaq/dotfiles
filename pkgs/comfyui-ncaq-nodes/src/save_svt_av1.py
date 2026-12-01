@@ -16,6 +16,7 @@ from typing import TypedDict
 import av
 import folder_paths
 import torch
+from av.error import FFmpegError
 from server import PromptServer
 
 logger = logging.getLogger(__name__)
@@ -173,9 +174,14 @@ class SaveSvtAv1:
                                 source_frame
                             ) + resampler.resample(None)
 
+                        # monoで試し直すのは、PyAVがそのレイアウトを扱えなかった時だけにする。
+                        # PyAVは引数の検査では`ValueError`を、
+                        # FFmpegの失敗では`FFmpegError`の系統を投げる。
+                        # それ以外はmonoにしても直らないので、
+                        # 外側のtryに任せて映像だけを保存する。
                         try:
                             audio_frames = convert_audio(waveform, layout)
-                        except Exception as error:
+                        except (ValueError, FFmpegError) as error:
                             logger.warning(
                                 "Failed to preserve audio channels; retrying as mono: %s",
                                 error,

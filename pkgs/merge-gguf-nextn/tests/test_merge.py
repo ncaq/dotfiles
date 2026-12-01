@@ -5,7 +5,6 @@ from pathlib import Path
 import gguf
 import numpy as np
 import pytest
-
 from merge_gguf_nextn.merge import MergeError, merge, same_bytes
 
 ARCH = "test"

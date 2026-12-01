@@ -14,9 +14,8 @@ from fractions import Fraction
 from typing import TypedDict
 
 import av
-import torch
-
 import folder_paths
+import torch
 from server import PromptServer
 
 logger = logging.getLogger(__name__)

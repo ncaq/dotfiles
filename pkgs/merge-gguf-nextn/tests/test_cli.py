@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from merge_gguf_nextn import cli
 from merge_gguf_nextn.merge import MergeError
 

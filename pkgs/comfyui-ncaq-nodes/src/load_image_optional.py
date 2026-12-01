@@ -16,9 +16,8 @@
 
 from typing import Any, Literal
 
-import torch
-
 import nodes
+import torch
 
 NONE_CHOICE = "(none)"
 

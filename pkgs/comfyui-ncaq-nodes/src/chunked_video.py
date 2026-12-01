@@ -115,7 +115,7 @@ def to_rgb(frame: av.VideoFrame) -> NDArray[np.float32]:
         src_colorspace=src_colorspace,
         src_color_range=frame.color_range,
     ).to_ndarray()
-    return np.clip(rgb, 0, 1).astype(np.float32)
+    return np.clip(rgb, 0, 1).astype(np.float32, copy=False)
 
 
 def read_chunks(path: str, chunk_frames: int, overlap_frames: int) -> Iterator[Chunk]:
@@ -203,12 +203,17 @@ class ChunkStitcher:
             blended = self._tail.frames * weight + frames[:overlap] * (
                 np.float32(1) - weight
             )
-            frames = np.concatenate([blended, frames[overlap:]]).astype(np.float32)
+            frames = np.concatenate([blended, frames[overlap:]]).astype(
+                np.float32, copy=False
+            )
         keep = max(0, len(pts) - self._overlap_frames)
         # 重なりとして混ぜた先頭は既に確定しているので、
         # 次のチャンクと混ぜる末尾には含めない。
         keep = max(keep, len(self._tail.pts) if self._tail is not None else 0)
-        self._tail = Chunk(frames[keep:], pts[keep:])
+        # スライスのままだとチャンク全体を参照し続けるので、
+        # 末尾の数フレームだけを複製して、
+        # 次のチャンクの推論中にチャンク全体がRAMに残らないようにする。
+        self._tail = Chunk(frames[keep:].copy(), pts[keep:])
         return Chunk(frames[:keep], pts[:keep])
 
     def finish(self) -> Chunk | None:

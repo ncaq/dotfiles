@@ -300,6 +300,9 @@ class SeedVR2StreamingVideoUpscaler:
                     writer.write(ready)
                     written += len(ready.pts)
                     logger.info("SeedVR2 streaming upscale wrote %d frames", written)
+                    # ループ変数は次の周回で上書きされるまで残るので、
+                    # 書き終えたアップスケールの結果を次のチャンクの推論中に持ち越さない。
+                    del chunk, upscaled, ready
                 tail = stitcher.finish()
                 if tail is not None:
                     writer.write(tail)

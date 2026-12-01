@@ -19,8 +19,8 @@
 # 「この子の服装を変えて」のような曖昧な指示でも、
 # 画像を見て実際に着ている服を指した指示文に書き下せる。
 #
-# 書き換えに失敗すれば、stderrへ理由を残して翻訳モデルで英語にする。
-# 翻訳にも失敗した時は原文で続けずに、ノードのエラーにする。
+# PE-I2Iの回答を読めなければ、stderrへ理由を残して翻訳モデルで英語にする。
+# 生成そのものの失敗と、翻訳にも失敗した時は、原文で続けずにノードのエラーにする。
 #
 # ComfyUI本体は型注釈をほとんど持たないので、
 # CLIPのメソッドの型が決まらず、torchのスタブにも不明な部分がある。
@@ -32,14 +32,13 @@
 
 import math
 import sys
-import traceback
 from pathlib import Path
 from typing import Any
 
 import comfy.utils
 import torch
 
-from .rewrite import Rewrite, build_prompt, canvas_size, parse_rewrite
+from .rewrite import build_prompt, canvas_size, parse_rewrite
 from .translate import translate_to_english
 
 # 公式のシステムプロンプト。
@@ -79,10 +78,10 @@ def prepare_image(image: torch.Tensor) -> torch.Tensor:
     return resized.movedim(1, -1)
 
 
-def request_rewrite(
+def generate_rewrite(
     clip: Any, text: str, images: list[torch.Tensor], seed: int
-) -> Rewrite:
-    """PE-I2Iで書き換えた回答を返す。"""
+) -> str:
+    """PE-I2Iに書き換えさせた生成結果を、解析する前の文字列のまま返す。"""
     system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()
     prompt = build_prompt(system_prompt, text, len(images))
     tokens = clip.tokenize(prompt, images=images, min_length=1)
@@ -101,7 +100,7 @@ def request_rewrite(
         presence_penalty=0.0,
         seed=seed,
     )
-    return parse_rewrite(clip.decode(generated_ids))
+    return clip.decode(generated_ids)
 
 
 class RewriteEditPrompt:
@@ -160,26 +159,31 @@ class RewriteEditPrompt:
         image_sizes = [(int(image.shape[2]), int(image.shape[1])) for image in images]
         if not text.strip():
             return ("", *canvas_size(None, image_sizes, resolution))
+        generated = generate_rewrite(
+            clip, text, [prepare_image(image) for image in images], seed
+        )
+        # 翻訳へ退避するのは、PE-I2Iの回答を読めなかった時だけにする。
+        # 思考が上限で切れるなど、確率的な生成では起こりうるためである。
+        # 生成の側の失敗は上流のAPIの変更やVRAMの不足なので、
+        # 翻訳で取り繕わずにノードのエラーにして気付けるようにする。
         try:
-            rewrite = request_rewrite(
-                clip, text, [prepare_image(image) for image in images], seed
-            )
-            width, height = canvas_size(rewrite, image_sizes, resolution)
-            # キャンバスの決め方は指示によって変わるので、何に従ったのかを残す。
-            # 出力の寸法が編集する画像と違う時に、理由をジャーナルから追えるようにする。
+            rewrite = parse_rewrite(generated)
+        except ValueError as error:
             print(
-                f"[RewriteEditPrompt] ratio_follow={rewrite.ratio_follow!r}"
-                f" wh_ratio={rewrite.wh_ratio!r} -> {width}x{height}",
+                f"[RewriteEditPrompt] PE-I2Iの回答を読めなかったので翻訳へ退避します: {error}",
                 file=sys.stderr,
             )
-            return (rewrite.prompt, width, height)
-        except Exception:
-            print(
-                f"[RewriteEditPrompt] PE-I2Iでのリライトに失敗したので翻訳へ退避します:\n{traceback.format_exc()}",
-                file=sys.stderr,
-            )
-        size = canvas_size(None, image_sizes, resolution)
-        return (translate_to_english(text, "image-edit"), *size)
+            size = canvas_size(None, image_sizes, resolution)
+            return (translate_to_english(text, "image-edit"), *size)
+        width, height = canvas_size(rewrite, image_sizes, resolution)
+        # キャンバスの決め方は指示によって変わるので、何に従ったのかを残す。
+        # 出力の寸法が編集する画像と違う時に、理由をジャーナルから追えるようにする。
+        print(
+            f"[RewriteEditPrompt] ratio_follow={rewrite.ratio_follow!r}"
+            f" wh_ratio={rewrite.wh_ratio!r} -> {width}x{height}",
+            file=sys.stderr,
+        )
+        return (rewrite.prompt, width, height)
 
 
 NODE_CLASS_MAPPINGS: dict[str, type[RewriteEditPrompt]] = {

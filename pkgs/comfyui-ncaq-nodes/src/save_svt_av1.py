@@ -14,9 +14,9 @@ from fractions import Fraction
 from typing import TypedDict
 
 import av
-import torch
-
 import folder_paths
+import torch
+from av.error import FFmpegError
 from server import PromptServer
 
 logger = logging.getLogger(__name__)
@@ -40,23 +40,26 @@ class AudioInput(TypedDict):
 video_suffix = ".lossless.av1.webm"
 
 
-def warn_video_only(error: object) -> None:
-    detail = f"音声を保存できなかったため、映像のみ保存します: {error}"
-    logger.warning(detail)
+def notify_video_only(reason: object) -> None:
+    """音声を諦めて映像だけを保存することを、ComfyUIの画面へ知らせる。
+
+    ログは呼び出し側で残す。
+    例外で音声を諦めた時はtracebackも残したいので、
+    `exc_info`付きのログをその`except`の中に置く。
+    """
     try:
         PromptServer.instance.send_sync(
             "save-svt-av1.warning",
             {
                 "summary": "音声を保存できませんでした",
-                "detail": detail,
+                "detail": f"音声を保存できなかったため、映像のみ保存します: {reason}",
                 "life": 24 * 60 * 60 * 1000,
             },
             PromptServer.instance.client_id,
         )
-    except Exception as notification_error:
-        logger.warning(
-            "Failed to show audio warning in ComfyUI: %s", notification_error
-        )
+    # 通知は画面に出す補助でしかないので、何で失敗しても保存は続ける。
+    except Exception:
+        logger.warning("Failed to show audio warning in ComfyUI", exc_info=True)
 
 
 class SaveSvtAv1:
@@ -174,9 +177,14 @@ class SaveSvtAv1:
                                 source_frame
                             ) + resampler.resample(None)
 
+                        # monoで試し直すのは、PyAVがそのレイアウトを扱えなかった時だけにする。
+                        # PyAVは引数の検査では`ValueError`を、
+                        # FFmpegの失敗では`FFmpegError`の系統を投げる。
+                        # それ以外はmonoにしても直らないので、
+                        # 外側のtryに任せて映像だけを保存する。
                         try:
                             audio_frames = convert_audio(waveform, layout)
-                        except Exception as error:
+                        except (ValueError, FFmpegError) as error:
                             logger.warning(
                                 "Failed to preserve audio channels; retrying as mono: %s",
                                 error,
@@ -191,9 +199,15 @@ class SaveSvtAv1:
                                 "libopus", rate=48000, layout=layout
                             )
                     else:
-                        warn_video_only("音声のチャンネル数が0です")
+                        logger.warning("Audio has no channels; saving video only")
+                        notify_video_only("音声のチャンネル数が0です")
+                # 音声は他のノードから何の形で来るか分からないので、
+                # 何で失敗しても音声だけを諦めて映像は保存する。
                 except Exception as error:
-                    warn_video_only(error)
+                    logger.warning(
+                        "Failed to prepare audio; saving video only", exc_info=True
+                    )
+                    notify_video_only(error)
 
             for image in images:
                 rgb48 = (
@@ -221,8 +235,12 @@ class SaveSvtAv1:
                         audio_pts += frame.samples
                         container.mux(audio_stream.encode(frame))
                     container.mux(audio_stream.encode(None))
+                # 映像は書き終えているので、音声の失敗で映像まで失わない。
                 except Exception as error:
-                    warn_video_only(error)
+                    logger.warning(
+                        "Failed to write audio; saving video only", exc_info=True
+                    )
+                    notify_video_only(error)
 
         os.replace(partial_path, output_path)
 

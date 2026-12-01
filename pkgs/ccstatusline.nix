@@ -10,11 +10,11 @@
 }:
 stdenv.mkDerivation rec {
   pname = "ccstatusline";
-  version = "2.2.22";
+  version = "2.2.34";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/${pname}/-/${pname}-${version}.tgz";
-    hash = "sha256-FKDBeocIjiP4xXxNycTAJFlr7s+I8zm+gNv9IchcsQA=";
+    hash = "sha256-QFLRn4cDd34K01TxejG6dGa4j8ub8smSllqn401f34E=";
   };
 
   nativeBuildInputs = [ makeWrapper ];

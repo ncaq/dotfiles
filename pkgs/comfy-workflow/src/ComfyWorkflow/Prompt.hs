@@ -4,8 +4,9 @@
 -- そのまま`POST /prompt`へ投げられる形に直す。
 -- 直すのはカスタムノードのJavaScript拡張が描くウィジェットで、
 -- `/object_info`には現れないのに`widgets_values`の位置を占めるものである。
--- 公式の変換はノード定義から導けないものを落とすので、
--- 必須の入力が欠けてサーバに弾かれる。
+-- 公式の変換はノード定義から導けないものを落とすか、
+-- `widgets_values`の位置を取り違えて別の値を入れるので、
+-- そのままではサーバに弾かれるか、ノードが壊れた値を受け取る。
 -- ここへ書き写すしかない。
 --
 -- 結果の読み取りは`/history/<prompt_id>`の応答から、
@@ -37,17 +38,19 @@ jsonText = convert . encode
 -- | フロントエンドの拡張が描くウィジェット。
 --
 -- ノード型ごとに、
--- `widgets_values`の何番目をどの入力名で送るかと、
--- 公式の変換が代わりに作ってしまう余計な入力名を持つ。
-frontendWidgets :: [(Text, ([(Int, Text)], [Text]))]
+-- `widgets_values`の何番目をどの入力名で送るかを持つ。
+-- 対象のノードはここに書いたもの以外の入力を全てリンクで受けるので、
+-- 公式の変換がそれ以外の名前に入れたリンクでない値は全て余計なものである。
+frontendWidgets :: [(Text, [(Int, Text)])]
 frontendWidgets =
   [ -- LoRA Managerの`Lora Loader (LoraManager)`。
     -- `text`は`AUTOCOMPLETE_TEXT_LORAS`という拡張だけが知る型で、
     -- 先頭がテキスト補完のメタデータ、末尾が適用中のLoRAの一覧。
     -- ノード定義が持つのは真ん中の`text`だけである。
-    -- 公式の変換は空文字列の値から`➕ Add Lora`という入力を作るが、
-    -- これは別のLoRAノードのボタンを見込んだ規則で、ここでは要らない。
-    ("Lora Loader (LoraManager)", ([(1, "text")], ["➕ Add Lora"]))
+    -- comfy-cli 1.25.0は空文字列の値から`➕ Add Lora`という入力を作っていた。
+    -- 1.29.0は先頭のメタデータを`text`に入れ、
+    -- 真ん中の値を繋がっていない`clip`や`lora_stack`へずらして入れる。
+    ("Lora Loader (LoraManager)", [(1, "text")])
   ]
 
 -- | API形式のプロンプト。ノードIDからノードの辞書への辞書。
@@ -59,22 +62,28 @@ type Prompt = Map Text Value
 
 -- | API形式のプロンプトを手直しする。
 --
--- 既に入力があるものは触らない。
--- 公式の変換が対応した時にここが何もしなくなるようにするためである。
+-- 既に入力があっても`widgets_values`の値で上書きする。
+-- 公式の変換が位置を取り違えた値を入れてくることがあるためである。
+--
+-- 書き込む入力以外は、リンクの値だけを残す。
+-- 繋がっていない`clip`へ空文字列が入ると、
+-- ノードはCLIPが渡されたものとして扱ってしまう。
 fixupPrompt :: [Node] -> Prompt -> Prompt
 fixupPrompt nodes = imap fixupNode
  where
   fixupNode key apiNodeValue
     | Just node <- find (\node -> node.nodeId == key) nodes
-    , Just (fills, spurious) <- lookup node.nodeType frontendWidgets
+    , Just fills <- lookup node.nodeType frontendWidgets
     , Just apiNode <- asObject apiNodeValue
     , Just inputs <- apiNode ^. at "inputs" >>= asObject =
-        let cleaned = foldl' (\object name -> object & at name .~ Nothing) inputs spurious
+        let unlinked = [name | (name, value) <- itoList inputs, not (isLink value)]
+            cleaned = foldl' (\object name -> object & at name .~ Nothing) inputs unlinked
             filled = foldl' (fill node) cleaned fills
          in toJSON (apiNode & at "inputs" ?~ toJSON filled)
   fixupNode _ value = value
+  isLink (Array _) = True
+  isLink _ = False
   fill node inputs (position, name)
-    | has (ix name) inputs = inputs
     | Just value <- node.widgetsValues ^? ix position = inputs & at name ?~ value
     | otherwise = inputs
 

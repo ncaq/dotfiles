@@ -48,10 +48,53 @@ tests = describe "Prompt" do
             "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>"}
           }
         }|]
-    it "既にtextがあれば触らない" do
-      -- 公式の変換が対応した時に、ここが何もしなくなるため。
-      let prompt = [aesonQQ|{"16": {"inputs": {"text": "already"}}}|]
-      fixup prompt `shouldBe` prompt
+    it "位置を取り違えたtextとlora_stackを直す" do
+      -- comfy-cli 1.29.0の変換結果。
+      fixup
+        [aesonQQ|{
+          "16": {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {
+              "model": ["1", 0],
+              "text": {"textWidgetName": "text"},
+              "lora_stack": ""
+            }
+          }
+        }|]
+        `shouldBe` [aesonQQ|{
+          "16": {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>"}
+          }
+        }|]
+    it "繋がっていないclipへずれた値を消す" do
+      fixup
+        [aesonQQ|{
+          "16": {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {"model": ["1", 0], "text": {"textWidgetName": "text"}, "clip": ""}
+          }
+        }|]
+        `shouldBe` [aesonQQ|{
+          "16": {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>"}
+          }
+        }|]
+    it "リンクで繋がったlora_stackは残す" do
+      fixup
+        [aesonQQ|{
+          "16": {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {"model": ["1", 0], "lora_stack": ["3", 0]}
+          }
+        }|]
+        `shouldBe` [aesonQQ|{
+          "16": {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {"model": ["1", 0], "lora_stack": ["3", 0], "text": "<lora:a:0.8>"}
+          }
+        }|]
     it "対象でないノードは触らない" do
       let prompt = [aesonQQ|{"5": {"class_type": "KSampler", "inputs": {"seed": 1}}}|]
       fixup prompt `shouldBe` prompt

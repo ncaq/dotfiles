@@ -149,11 +149,17 @@ def read_chunks(path: str, chunk_frames: int, overlap_frames: int) -> Iterator[C
             pts.append(frame_pts(frame, index, time_base, frame_rate))
             fresh += 1
             if len(frames) == chunk_frames:
-                yield Chunk(np.stack(frames), list(pts))
+                chunk = Chunk(np.stack(frames), list(pts))
+                # `yield`で止まっている間、つまり呼び出し側がこのチャンクを推論している間も、
+                # ローカル変数は生き続ける。
+                # 先に重なりの分だけへ切り詰めておき、
+                # 入力のフレームをチャンクとリストの2重に持たないようにする。
                 keep = len(frames) - overlap_frames
                 frames = frames[keep:]
                 pts = pts[keep:]
                 fresh = 0
+                yield chunk
+                del chunk
         if fresh > 0:
             yield Chunk(np.stack(frames), list(pts))
 

@@ -24,14 +24,14 @@
 }:
 python3Packages.buildPythonApplication rec {
   pname = "plamo-translate-cli";
-  version = "1.2.0";
+  version = "1.2.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "pfnet";
     repo = "plamo-translate-cli";
     tag = version;
-    hash = "sha256-d8DXxRqb6YiHC4+BGKOmNZ7DgceTan6tpaEWJlhN9a8=";
+    hash = "sha256-55Q9uSTMPWVTDpVzGEk4vZOXB+WlIg2dPSpgZZQx1QI=";
   };
 
   build-system = with python3Packages; [ hatchling ];

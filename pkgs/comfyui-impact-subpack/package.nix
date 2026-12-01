@@ -8,6 +8,6 @@
 fetchFromGitHub {
   owner = "ltdrdata";
   repo = "ComfyUI-Impact-Subpack";
-  tag = "1.3.4";
-  hash = "sha256-BHtfkaqCPf/YXfGbF/xyryjt+M8izkdoUAKNJLfyvqI=";
+  tag = "1.3.6";
+  hash = "sha256-/px05e4JcvhVe2DGC+6UqjbHxoA/IvB55gjKXmsDZa4=";
 }

@@ -31,6 +31,7 @@ let
   # 配ったバイトコードが使われず、起動のたびにコンパイルし直されるだけである。
   inherit (comfy-ui.pythonRuntime) python;
   # ComfyUI本体やtorchに触れないモジュールのpytest。
+  # 動画の読み書きのテストのためにPyAVとnumpyを足す。
   #
   # 配るderivationの`checkPhase`では走らせない。
   # テストを入力に含めると、テストを書き換えただけで配るノードのstoreパスが変わり、
@@ -39,7 +40,11 @@ let
     runCommand "comfyui-ncaq-nodes-pytest"
       {
         nativeBuildInputs = [
-          (python.withPackages (pythonPkgs: [ pythonPkgs.pytest ]))
+          (python.withPackages (pythonPkgs: [
+            pythonPkgs.av
+            pythonPkgs.numpy
+            pythonPkgs.pytest
+          ]))
         ];
         src = lib.fileset.toSource {
           root = ./.;

@@ -60,12 +60,47 @@
       # ラップトップなどが信頼できないネットワークに接続することもあるため、
       # firewallの開放は全インタフェースではなくtailnetに限定する。
       openFirewall = false;
+      # 受け付ける鍵はNixで宣言した`/etc/ssh/authorized_keys.d`のものだけにする。
+      # ユーザの権限を奪われても、`~/.ssh/authorized_keys`に鍵を足して居座られないようにする。
+      authorizedKeysInHomedir = false;
+      # 鍵交換と暗号とMACの一覧は、nixpkgsが選んだ推奨の組に任せて上流の更新に追従する。
+      # 自分で一覧を書くと、書き損じがそのまま穴になりやすいため。
+      enableRecommendedAlgorithms = true;
+      # nixpkgsやOpenSSHの既定値と同じでも、安全性を左右する設定は明示して、
+      # このファイルだけで何が許されているかを読めるようにする。
+      # 複数の値を取る設定は、拒否するものではなく許すものを列挙する。
       settings = {
-        # パスワード認証を無効化
+        # ログインできるのは通常のユーザだけ。
+        AllowUsers = [ username ];
+        # `AllowUsers`に無いのでrootは既に入れないが、
+        # `/root/.ssh/authorized_keys`に鍵が置かれた場合も含めて明示的に禁止する。
+        PermitRootLogin = "no";
+
+        # 認証は公開鍵だけを許す。
+        AuthenticationMethods = "publickey";
+        PubkeyAuthentication = true;
+        # 以下の公開鍵以外の認証は`AuthenticationMethods`で既に通らないが、
+        # それぞれ止めていることも設定から読めるようにする。
+        # nixpkgsは`PasswordAuthentication`を見て、PAMのsshdからもパスワード認証を外す。
         PasswordAuthentication = false;
         # PAM側がpam_u2fの後にpam_denyで閉じているので実害は無いが、
-        # キーボード対話認証も明示的に止めて、鍵認証以外の経路が無いことを設定から読めるようにする。
+        # キーボード対話認証も明示的に止める。
         KbdInteractiveAuthentication = false;
+        HostbasedAuthentication = false;
+        # `authorized_keys`やホームディレクトリを他のユーザが書き換えられる時は鍵を読まない。
+        StrictModes = true;
+
+        # ログインした後のセッションに、
+        # `~/.ssh/environment`や鍵の`environment=`から`LD_PRELOAD`などを差し込ませない。
+        PermitUserEnvironment = false;
+        X11Forwarding = false;
+        # クライアントがリモートから転送させたポートはloopbackにだけ開き、他のホストに晒さない。
+        GatewayPorts = "no";
+        # tunデバイスでのVPNのような転送は使わない。
+        PermitTunnel = "no";
+
+        # ログインに使った鍵の指紋を残して、どの鍵で入られたかを後から追えるようにする。
+        LogLevel = "VERBOSE";
       };
     };
     programs.mosh = {

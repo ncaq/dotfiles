@@ -24,6 +24,7 @@ import chunked_video
 import numpy as np
 import pytest
 from av.codec.codec import UnknownCodecError
+from av.video.reformatter import ColorRange, Colorspace
 from chunked_video import Chunk, ChunkStitcher, LosslessAv1Writer
 from numpy.typing import NDArray
 
@@ -280,6 +281,38 @@ def test_to_rgb_reads_colors_of_subsampled_10bit_video(tmp_path: Path) -> None:
     chunk = next(chunked_video.read_chunks(str(source), 3, 0))
     # 4:2:0の色差の間引きによる誤差だけが残る。
     assert float(np.abs(chunk.frames - expected).mean()) < 0.01
+
+
+def test_to_rgb_reads_untagged_hd_video_as_bt709(tmp_path: Path) -> None:
+    # 色空間のタグが無いHDの動画は、再生ソフトと同じくBT.709として読むこと。
+    # BT.601として読むと、彩度の高い色ほど大きくずれる。
+    source = tmp_path / "source.mkv"
+    width, height = 16, 720
+    expected = np.empty((height, width, 3), dtype=np.float32)
+    expected[...] = (0.8, 0.2, 0.3)
+    with av.open(str(source), mode="w", format="matroska") as container:
+        video = container.add_stream("ffv1", rate=frame_rate)
+        if not isinstance(video, av.VideoStream):
+            raise TypeError(type(video))
+        video.width = width
+        video.height = height
+        video.pix_fmt = "yuv444p10le"
+        frame = av.VideoFrame.from_ndarray(expected, format="gbrpf32le").reformat(
+            format="yuv444p10le",
+            dst_colorspace=Colorspace.ITU709,
+            dst_color_range=ColorRange.MPEG,
+        )
+        frame.pts = 0
+        frame.time_base = Fraction(1, frame_rate)
+        container.mux(video.encode(frame))
+        container.mux(video.encode(None))
+    with av.open(str(source)) as container:
+        decoded = next(container.decode(container.streams.video[0]))
+        # このテストが確かめたいのはタグが無い時の推定なので、
+        # タグが付いたまま読めてしまっていないことを先に確かめる。
+        assert decoded.colorspace == chunked_video.unspecified_colorspace
+    chunk = next(chunked_video.read_chunks(str(source), 1, 0))
+    np.testing.assert_allclose(chunk.frames[0], expected, atol=0.01)
 
 
 @pytest.mark.skipif(not has_libsvtav1(), reason="FFmpeg is built without libsvtav1")

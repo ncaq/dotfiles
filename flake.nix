@@ -125,7 +125,7 @@
     };
 
     dot-emacs = {
-      url = "github:ncaq/.emacs.d";
+      url = "github:ncaq/.emacs.d/nixos-26.11-draft";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
@@ -134,7 +134,7 @@
     };
 
     dot-xmonad = {
-      url = "github:ncaq/.xmonad";
+      url = "github:ncaq/.xmonad/nixos-26.11-draft";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";

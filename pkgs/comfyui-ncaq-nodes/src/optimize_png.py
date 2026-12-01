@@ -101,7 +101,11 @@ def optimize_png(path: Path) -> None:
         logger.warning(
             "Failed to optimize PNG: %s: %s: %s", path, error, error.stderr.strip()
         )
-    except Exception as error:
+    # 想定している失敗は、ファイルの読み書きとoxipngの起動の失敗だけである。
+    # このスレッドで起きた例外は生成へ伝わらないので、
+    # それ以外を広く捕まえても生成は守れず、tracebackを失うだけになる。
+    # 捕まえなければ`threading.excepthook`がtraceback付きでstderrへ出す。
+    except OSError as error:
         logger.warning("Failed to optimize PNG: %s: %s", path, error)
     finally:
         # 失敗した時に書きかけを残さない。成功していれば既に消えている。

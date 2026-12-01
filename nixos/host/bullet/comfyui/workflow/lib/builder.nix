@@ -181,6 +181,17 @@ let
               };
               link = null;
             }
+            # lorasウィジェットに対応する入力スロット。
+            # v1.3.0からノード定義の必須入力になり、
+            # フロントエンドもtextと同じくスロットを持たせて保存する。
+            {
+              name = "loras";
+              type = "LORAS";
+              widget = {
+                name = "loras";
+              };
+              link = null;
+            }
             # shape 7はoptionalの意味。
             ((mkInput "clip" "CLIP" clipLink) // { shape = 7; })
             # 他のLoRAノードから積み上げる時だけ使うオプション入力。
@@ -428,7 +439,7 @@ let
           1
           1
           16
-          2
+          3
           "CLIP"
         ]
         [
@@ -690,6 +701,7 @@ let
         slotNames withClip.inputs == [
           "model"
           "text"
+          "loras"
           "clip"
           "lora_stack"
         ]
@@ -698,6 +710,7 @@ let
         slotTypes withClip.inputs == [
           "MODEL"
           "AUTOCOMPLETE_TEXT_LORAS"
+          "LORAS"
           "CLIP"
           "LORA_STACK"
         ]
@@ -721,16 +734,19 @@ let
           [ ]
         ]
       ) "ウィジェットの内容か並びが想定と違います";
-      # textスロットはウィジェットと連動する入力なのでwidget属性が要る。
+      # textとlorasのスロットはウィジェットと連動する入力なのでwidget属性が要る。
       assert lib.assertMsg (
         (lib.elemAt withClip.inputs 1).widget.name == "text"
       ) "textスロットのwidget名が想定と違います";
+      assert lib.assertMsg (
+        (lib.elemAt withClip.inputs 2).widget.name == "loras"
+      ) "lorasスロットのwidget名が想定と違います";
       # オプション入力はshape 7で描かれる。
       assert lib.assertMsg (
-        (lib.elemAt withClip.inputs 2).shape == 7 && (lib.elemAt withClip.inputs 3).shape == 7
+        (lib.elemAt withClip.inputs 3).shape == 7 && (lib.elemAt withClip.inputs 4).shape == 7
       ) "オプション入力のshapeが想定と違います";
       assert lib.assertMsg (
-        (lib.elemAt withClip.inputs 0).link == 28 && (lib.elemAt withClip.inputs 2).link == 29
+        (lib.elemAt withClip.inputs 0).link == 28 && (lib.elemAt withClip.inputs 3).link == 29
       ) "入力リンクが引数どおりに設定されていません";
       assert lib.assertMsg (
         (lib.elemAt withClip.outputs 0).links == [ 1 ]
@@ -745,7 +761,7 @@ let
         slotNames withoutClip.inputs == slotNames withClip.inputs
       ) "clipLink省略時に入力スロットの並びが変わりました";
       assert lib.assertMsg (
-        (lib.elemAt withoutClip.inputs 2).link == null && (lib.elemAt withoutClip.outputs 1).links == [ ]
+        (lib.elemAt withoutClip.inputs 3).link == null && (lib.elemAt withoutClip.outputs 1).links == [ ]
       ) "clipLink省略時にCLIPが未接続になっていません";
       assert lib.assertMsg (withoutClip.title == "LoRA(high noise用)") "titleが反映されていません";
       assert lib.assertMsg (!(withClip ? title)) "title未指定なのにtitleが付いています";

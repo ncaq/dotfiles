@@ -13,8 +13,8 @@ let
   src = fetchFromGitHub {
     owner = "willmiao";
     repo = "ComfyUI-Lora-Manager";
-    tag = "v1.2.0";
-    hash = "sha256-xwAXjD5/Yxlmz5F1bKlw6iksiRf+SuNAoeeUnhohfM4=";
+    tag = "v1.3.0";
+    hash = "sha256-Lk10gZbYlD2XXzoccmBCcIBgzXAqFLArhmIZqHGInpc=";
   };
   # Pythonの依存をrequirements.txtから自動導出する。
   # 手書きのリストだとtag更新時に依存の増減へ追随し忘れて、

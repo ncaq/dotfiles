@@ -45,7 +45,7 @@ tests = describe "Prompt" do
         `shouldBe` [aesonQQ|{
           "16": {
             "class_type": "Lora Loader (LoraManager)",
-            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>"}
+            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>", "loras": {"__value__": []}}
           }
         }|]
     it "位置を取り違えたtextとlora_stackを直す" do
@@ -64,7 +64,7 @@ tests = describe "Prompt" do
         `shouldBe` [aesonQQ|{
           "16": {
             "class_type": "Lora Loader (LoraManager)",
-            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>"}
+            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>", "loras": {"__value__": []}}
           }
         }|]
     it "繋がっていないclipへずれた値を消す" do
@@ -78,7 +78,7 @@ tests = describe "Prompt" do
         `shouldBe` [aesonQQ|{
           "16": {
             "class_type": "Lora Loader (LoraManager)",
-            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>"}
+            "inputs": {"model": ["1", 0], "text": "<lora:a:0.8>", "loras": {"__value__": []}}
           }
         }|]
     it "リンクで繋がったlora_stackは残す" do
@@ -92,7 +92,30 @@ tests = describe "Prompt" do
         `shouldBe` [aesonQQ|{
           "16": {
             "class_type": "Lora Loader (LoraManager)",
-            "inputs": {"model": ["1", 0], "lora_stack": ["3", 0], "text": "<lora:a:0.8>"}
+            "inputs": {
+              "model": ["1", 0],
+              "lora_stack": ["3", 0],
+              "text": "<lora:a:0.8>",
+              "loras": {"__value__": []}
+            }
+          }
+        }|]
+    it "lorasの一覧はリンクと見なされないよう__value__で包む" do
+      let entry = [aesonQQ|{"name": "a", "strength": 0.8, "active": true}|]
+          withLoras = loraLoader{widgetsValues = [String "", String "", toJSON [entry]]}
+          prompt =
+            [aesonQQ|{
+              "16": {"class_type": "Lora Loader (LoraManager)", "inputs": {"model": ["1", 0]}}
+            }|]
+      maybe prompt (toJSON . fixupPrompt [withLoras]) (asObject prompt)
+        `shouldBe` [aesonQQ|{
+          "16": {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {
+              "model": ["1", 0],
+              "text": "",
+              "loras": {"__value__": [{"name": "a", "strength": 0.8, "active": true}]}
+            }
           }
         }|]
     it "対象でないノードは触らない" do

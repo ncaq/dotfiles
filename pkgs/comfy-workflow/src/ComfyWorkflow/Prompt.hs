@@ -45,12 +45,12 @@ frontendWidgets :: [(Text, [(Int, Text)])]
 frontendWidgets =
   [ -- LoRA Managerの`Lora Loader (LoraManager)`。
     -- `text`は`AUTOCOMPLETE_TEXT_LORAS`という拡張だけが知る型で、
-    -- 先頭がテキスト補完のメタデータ、末尾が適用中のLoRAの一覧。
-    -- ノード定義が持つのは真ん中の`text`だけである。
+    -- 先頭がテキスト補完のメタデータ、末尾が適用中のLoRAの一覧の`loras`。
+    -- ノード定義が持つのは`text`と`loras`で、先頭のメタデータは持たない。
     -- comfy-cli 1.25.0は空文字列の値から`➕ Add Lora`という入力を作っていた。
     -- 1.29.0は先頭のメタデータを`text`に入れ、
     -- 真ん中の値を繋がっていない`clip`や`lora_stack`へずらして入れる。
-    ("Lora Loader (LoraManager)", [(1, "text")])
+    ("Lora Loader (LoraManager)", [(1, "text"), (2, "loras")])
   ]
 
 -- | API形式のプロンプト。ノードIDからノードの辞書への辞書。
@@ -84,8 +84,13 @@ fixupPrompt nodes = imap fixupNode
   isLink (Array _) = True
   isLink _ = False
   fill node inputs (position, name)
-    | Just value <- node.widgetsValues ^? ix position = inputs & at name ?~ value
+    | Just value <- node.widgetsValues ^? ix position = inputs & at name ?~ wrapArray value
     | otherwise = inputs
+  -- API形式では配列の値はリンクと見なされる。
+  -- フロントエンドと同じく`__value__`で包むと、
+  -- ComfyUIが剥がしてからノードへ渡す。
+  wrapArray value@(Array _) = toJSON ((mempty :: Map Text Value) & at "__value__" ?~ value)
+  wrapArray value = value
 
 -- | API形式のプロンプトへseedを配る。
 --

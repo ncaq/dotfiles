@@ -42,6 +42,9 @@ let
         weight_dtype = "default";
       };
     };
+    # `loras`は必須の入力なので空でも渡す。
+    # リストをそのまま書くとリンクと見なされるので、
+    # フロントエンドと同じく`__value__`で包む。
     "16" = {
       class_type = "Lora Loader (LoraManager)";
       inputs = {
@@ -50,6 +53,7 @@ let
           0
         ];
         text = "";
+        loras.__value__ = [ ];
       };
     };
     "2" = {

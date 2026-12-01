@@ -1,4 +1,4 @@
-# ワークフローの終わりでComfyUIが載せたままの重みをVRAMから降ろすノード。
+# ワークフローの終わりでComfyUIが載せたままの重みをVRAMから降ろさせるノード。
 #
 # ComfyUIはsmart memoryで実行後もモデルをVRAMへ保持する。
 # 同じモデルを連続で使う分には正しい挙動だが、
@@ -18,21 +18,38 @@
 # ブラウザからComfyUIを直接使う場合は保持したままの方が速い。
 # 生成のたびに人が戻ってこないOpen WebUI経由でだけ有効にする。
 #
-# IMAGEを素通しするのは、実行順を依存グラフで表すためである。
-# ComfyUIは接続の順序でしか実行順を決められないので、
-# 保存ノードの手前へ挟んで「生成が全て終わった後」を表現する。
-# 降ろすのはモデルであって画像のテンソルではないので、
-# 素通しした画像はこの後も保存できる。
+# このノードは自分では降ろさず、
+# `/free`のAPIと同じ`unload_models`のフラグをプロンプトのキューに立てるだけにする。
+# 実行を受け持つワーカは、
+# ワークフローを全て実行し終えた後にフラグを読んで`unload_all_models`を呼び、
+# 続けて`gc.collect`と`soft_empty_cache`も呼ぶ。
+# 常駐の`pkgs/comfyui-idle-free-memory`も`/free`で同じフラグを立てているので、
+# 降ろし方が揃う。
 #
-# ComfyUI本体は型注釈をほとんど持たないが、
-# このファイルが`comfy`へ触れるのは戻り値を使わない2つの呼び出しだけなので、
-# 他の自作ノードが置いている`# pyright:`によるUnknown系の抑制は要らない。
+# ノードの中で直接降ろさないのは、保存ノードの後に降ろすためである。
+# ComfyUIは接続の順序でしか実行順を決められず、
+# 標準のSaveImageは出力を持たないので、
+# 保存ノードの後にノードを繋ぐことはできない。
+# ノードの中で降ろすと、
+# 降ろすのに失敗した時に保存前の生成物を失わないよう例外を握り潰す必要があった。
+# フラグなら降ろすのは保存の後なので、失敗しても生成物は失われない。
+# フラグを立てるのはロックの中で辞書へ代入するだけで、
+# 失敗する余地もほぼ無い。
+#
+# IMAGEを素通しするのは、このノードを実行させるためである。
+# ComfyUIは保存ノードのような出力ノードへ繋がっていないノードを実行しない。
+# 既存のワークフローが保存ノードの手前へ挟んでいるので、
+# 入出力の形はそのまま残す。
+#
+# ComfyUI本体の`PromptQueue.set_flag`には型注釈が無く、
+# 呼ぶだけでstrictのUnknown系が出る。
+# 上流に型が付くまではこのファイルでだけ落とす。
+# pyright: reportUnknownMemberType=none
 
 import sys
-import traceback
 
-import comfy.model_management
 import torch
+from server import PromptServer
 
 
 class FreeVram:
@@ -55,38 +72,14 @@ class FreeVram:
 
     def free(self, image: torch.Tensor, enabled: bool) -> tuple[torch.Tensor]:
         if enabled:
-            try:
-                # `unload_all_models`だけでも他のプロセスから見た空きは増える。
-                # bulletでAnimaを載せた直後に`/free`で測ると、
-                # 5788MiBがこれだけで1506MiBまで落ちた。
-                #
-                # それでも`soft_empty_cache`を続けて呼ぶのは、
-                # 同じ測定で1506MiBが1358MiBまで下がったからである。
-                # 差は148MiBしかないが、
-                # 次に載るOllamaの汎用モデルは32GiBに対して28.8GiBあり、
-                # 全層をGPUへ載せた状態でも空きは2GiB程度しか残らない。
-                # 返せるものは返しておく方が、部分オフロードへ落ちる余地が減る。
-                comfy.model_management.unload_all_models()
-                comfy.model_management.soft_empty_cache(force=True)
-                # 降ろしたことをログに残す。
-                # 次の生成が遅い時に、
-                # 載せ直しが理由なのかどうかをジャーナルから判断できるようにする。
-                print("[FreeVram] モデルをVRAMから降ろしました", file=sys.stderr)
-            except Exception:
-                # 空け損ねても画像は返す。
-                # このノードは保存ノードの手前に挟まるので、
-                # ここで例外を投げると数分かけた生成が保存されないまま失われる。
-                # VRAMの解放は生成結果に対して副次的な処理でしかなく、
-                # 失敗しても次にOllamaがOOMになるだけで、生成物を捨てる理由にはならない。
-                #
-                # 例外の文字列だけでは足りないのでtracebackごと残す。
-                # `CUDA error`系はメッセージを持つが、
-                # 上流のAPIが変わった時の`AttributeError`のように、
-                # どこで何を呼んで失敗したのかが要る場面ほど文字列が短くなる。
-                print(
-                    f"[FreeVram] VRAMの解放に失敗しました:\n{traceback.format_exc()}",
-                    file=sys.stderr,
-                )
+            PromptServer.instance.prompt_queue.set_flag("unload_models", True)
+            # 降ろすよう指示したことをログに残す。
+            # 次の生成が遅い時に、
+            # 載せ直しが理由なのかどうかをジャーナルから判断できるようにする。
+            print(
+                "[FreeVram] 実行の終了後にモデルをVRAMから降ろすよう指示しました",
+                file=sys.stderr,
+            )
         return (image,)
 
 

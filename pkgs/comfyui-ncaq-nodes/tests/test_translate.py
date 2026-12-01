@@ -68,26 +68,29 @@ def test_returns_translation() -> None:
     )
 
 
-broken_payloads: list[tuple[object, str]] = [
-    ([], "invalid response"),
-    ({"error": "busy"}, "invalid choices"),
-    ({"choices": []}, "invalid choices"),
-    ({"choices": ["text"]}, "invalid choice"),
-    ({"choices": [{"finish_reason": "stop"}]}, "invalid message"),
-    (completion(42), "non-text translation data"),
-    (completion("  "), "empty translation"),
-    (completion("A girl", finish_reason="length"), "stopped with 'length'"),
+broken_payloads: list[tuple[object, type[Exception], str]] = [
+    ([], TypeError, "invalid response"),
+    ({"error": "busy"}, TypeError, "invalid choices"),
+    ({"choices": []}, ValueError, "invalid choices"),
+    ({"choices": ["text"]}, TypeError, "invalid choice"),
+    ({"choices": [{"finish_reason": "stop"}]}, TypeError, "invalid message"),
+    (completion(42), TypeError, "non-text translation data"),
+    (completion("  "), ValueError, "empty translation"),
+    (completion("A girl", finish_reason="length"), ValueError, "stopped with 'length'"),
 ]
 
 
-@pytest.mark.parametrize(("payload", "message"), broken_payloads)
-def test_rejects_broken_payload(payload: object, message: str) -> None:
+@pytest.mark.parametrize(("payload", "error", "message"), broken_payloads)
+def test_rejects_broken_payload(
+    payload: object, error: type[Exception], message: str
+) -> None:
     """期待した形をしていないレスポンスは、どこで壊れているか分かる形で拒否する。
 
+    型が違えば`TypeError`、型は合っていても使えない値なら`ValueError`になる。
     訳文が空の場合と、上限で切れた場合も拒否する。
     中途半端な訳文を返すと、訳せなかったことが伝わらないまま生成が進む。
     """
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(error, match=message):
         translate.translated_text(payload)
 
 

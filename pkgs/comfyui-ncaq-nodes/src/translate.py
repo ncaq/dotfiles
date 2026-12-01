@@ -70,7 +70,9 @@ def non_empty_list(value: object, message: str) -> list[object]:
     取り出した先を型検査が見てくれない。
     JSONの配列の要素は何であってもよいので`object`へ寄せる。
     """
-    if not isinstance(value, list) or not value:
+    if not isinstance(value, list):
+        raise TypeError(message)
+    if not value:
         raise ValueError(message)
     return cast(list[object], value)
 
@@ -78,14 +80,15 @@ def non_empty_list(value: object, message: str) -> list[object]:
 def json_object(value: object, message: str) -> dict[str, object]:
     """JSONのオブジェクトを、値の型が分かる形で取り出す。"""
     if not isinstance(value, dict):
-        raise ValueError(message)
+        raise TypeError(message)
     return cast(dict[str, object], value)
 
 
 def translated_text(payload: object) -> str:
     """`/v1/chat/completions`のレスポンスから訳文を取り出す。
 
-    形が違えばどこで壊れているのか分かるように`ValueError`にする。
+    形が違えばどこで壊れているのか分かるように例外にする。
+    型が違えば`TypeError`、型は合っていても値が使えなければ`ValueError`にする。
     """
     response = json_object(payload, "llama-server returned an invalid response")
     choices = non_empty_list(
@@ -102,7 +105,7 @@ def translated_text(payload: object) -> str:
     )
     content = message.get("content")
     if not isinstance(content, str):
-        raise ValueError("llama-server returned non-text translation data")
+        raise TypeError("llama-server returned non-text translation data")
     translated = content.strip()
     if not translated:
         raise ValueError("llama-server returned an empty translation")

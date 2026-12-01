@@ -34,6 +34,7 @@ python3Packages.buildPythonApplication rec {
     "blake3"
     "mixpanel"
     "posthog"
+    "semver"
   ];
 
   dependencies = with python3Packages; [

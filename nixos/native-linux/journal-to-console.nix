@@ -54,6 +54,9 @@
     # `/dev/console`は、コンテナではnspawnが繋ぐptyを指す。
     # microVMではvirtio-console(`hvc0`)を指す。
     # そうなるようにカーネルのコンソールを`nixos/host/seminar/microvm-log.nix`で決めている。
-    services.journald.console = "/dev/console";
+    services.journald.settings.Journal = {
+      ForwardToConsole = true;
+      TTYPath = "/dev/console";
+    };
   };
 }

@@ -26,7 +26,9 @@ let
   guestConfigs =
     lib.mapAttrs (_: c: c.config) config.containers // lib.mapAttrs (_: vm: vm.config.config) microvms;
   withoutConsole = lib.attrNames (
-    lib.filterAttrs (_: guest: guest.services.journald.console == "") guestConfigs
+    lib.filterAttrs (
+      _: guest: !(guest.services.journald.settings.Journal.ForwardToConsole or false)
+    ) guestConfigs
   );
   withoutNamespace = lib.filter (
     name: (config.systemd.services."microvm@${name}".serviceConfig.LogNamespace or null) != name

@@ -10,14 +10,14 @@
 }:
 python3Packages.buildPythonApplication rec {
   pname = "comfy-cli";
-  version = "1.25.0";
+  version = "1.29.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Comfy-Org";
     repo = "comfy-cli";
     tag = "v${version}";
-    hash = "sha256-0AtvBHfjpFh+x+SZMHZenK9BZ+Msh6QURN5eZIaZYGk=";
+    hash = "sha256-C0zTZpXEy8cgeDlzVpc1Vu3vRNrJI9qopatdmJmfwF4=";
   };
 
   # 上流は`pyproject.toml`のバージョンを`0.0.0`のまま置いて、

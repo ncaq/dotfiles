@@ -41,7 +41,7 @@ tests = describe "run" do
       filter (isInfixOf "unable to fast-forward") logs `shouldBe` logs
       length logs `shouldBe` 1
       gitTextIn fixture.subscription ["rev-parse", "HEAD"] >>= (`shouldBe` localHead)
-  it "originが無い時は警告を出して成功で終わる" do
+  it "追跡先のリモートが無い時は警告を出して成功で終わる" do
     withFixture \fixture -> do
       (cloned, _) <- runCapturing (run (arguments fixture))
       cloned `shouldBe` Right ()
@@ -49,7 +49,7 @@ tests = describe "run" do
       initialHead <- gitTextIn fixture.subscription ["rev-parse", "HEAD"]
       (result, logs) <- runCapturing (run (arguments fixture))
       result `shouldBe` Right ()
-      filter (isInfixOf "has no origin remote") logs `shouldBe` logs
+      filter (isInfixOf "does not track a configured remote") logs `shouldBe` logs
       length logs `shouldBe` 1
       gitTextIn fixture.subscription ["rev-parse", "HEAD"] >>= (`shouldBe` initialHead)
   it "URLとして読めない引数は1で終わり、置き場所を作らない" do

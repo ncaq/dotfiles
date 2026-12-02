@@ -8,6 +8,7 @@ module GitRepoSubscribe.Failure
   , WorktreePathError (..)
   , PartialCloneFilterError (..)
   , BranchNameError (..)
+  , RemoteNameError (..)
   , CommitIdError (..)
   , GitFailure (..)
   ) where
@@ -80,6 +81,13 @@ newtype BranchNameError = BranchNameError Text
 
 instance Exception BranchNameError where
   displayException (BranchNameError value) = "invalid branch name: " <> convert value
+
+-- | リモートの名前として受け付けられない値。その生の値。
+newtype RemoteNameError = RemoteNameError Text
+  deriving stock (Eq, Show)
+
+instance Exception RemoteNameError where
+  displayException (RemoteNameError value) = "invalid remote name: " <> convert value
 
 -- | 省略されていないオブジェクトIDとして読めなかった値。
 newtype CommitIdError = CommitIdError Text

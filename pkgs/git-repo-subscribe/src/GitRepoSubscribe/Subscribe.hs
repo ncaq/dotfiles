@@ -2,12 +2,17 @@
 --
 -- 既存のworktreeを更新するのは、以下が全て揃った時だけである。
 --
--- * 設定と同じ`origin`を向いている
+-- * チェックアウトしているブランチが、設定と同じURLのリモートを追跡している
 -- * ローカルの変更が無い
 -- * リモートのデフォルトブランチをチェックアウトしている
 --
 -- 揃わない時は何も変えずに、理由を`Skipped`で返す。
 -- 想定のうちなので失敗にはしない。
+--
+-- `origin`ではなくブランチの追跡先を見るのは、`gh repo fork`に合わせるためである。
+-- `gh`はフォークを`origin`にして、元のリポジトリを`upstream`へ改名する。
+-- 改名でブランチの追跡先も`upstream`へ付け替わるので、
+-- 追跡先を見ればこの構成でも元のリポジトリから更新できる。
 module GitRepoSubscribe.Subscribe
   ( subscribe
   ) where
@@ -26,8 +31,10 @@ import GitRepoSubscribe.Git
   )
 import GitRepoSubscribe.Outcome (Outcome (..), SkipReason (..))
 import GitRepoSubscribe.PartialCloneFilter (filterArgument)
+import GitRepoSubscribe.RemoteName (remoteNameText)
 import GitRepoSubscribe.RemoteUrl (remoteUrlText)
 import GitRepoSubscribe.Repository (Repository (..))
+import GitRepoSubscribe.TrackingRemote (TrackingRemote (..))
 import GitRepoSubscribe.Worktree
 import GitRepoSubscribe.WorktreePath (worktreeFilePath)
 import Himari
@@ -76,34 +83,41 @@ update repository = do
   toplevel <- gitText (inWorktree path ["rev-parse", "--show-toplevel"])
   isToplevel <- (==) <$> canonicalizePath path <*> canonicalizePath (convert toplevel)
   skipUnless NotWorktreeRoot isToplevel
-  origin <- originUrl path >>= orSkip NoOrigin
-  skipUnless (OriginMismatch origin) (configuredAs repository.remote origin)
   branch <- currentBranch path >>= orSkip DetachedHead
   -- 未追跡のファイルまで調べるので大きなworktreeでは高くつく。
-  -- originやbranchで弾ける時はここまで来ない。
+  -- ブランチで弾ける時はここまで来ない。
   hasLocalChanges path >>= skipUnless LocalChanges . not
   remoteHead <- queryDefaultBranch repository.remote >>= orSkip RemoteUnavailable
   defaultBranch <-
     either throwM pure (parseDefaultBranch remoteHead) >>= orSkip DefaultBranchUnknown
   skipUnless (NotDefaultBranch branch defaultBranch) (branch == defaultBranch)
+  -- 追跡先はデフォルトブランチにいると分かってから調べる。
+  -- 作業中のブランチは追跡先が無かったりフォークを向いていたりするので、
+  -- 先に調べるとデフォルトブランチにいないという本当の理由が隠れる。
+  tracking <- trackingRemote path branch >>= orSkip (NoTrackingRemote branch)
+  skipUnless (TrackingRemoteMismatch tracking) (configuredAs repository.remote tracking.url)
   headId <- optionalHeadId path >>= orSkip UnbornHead
   -- 並行して走る他の購読とぶつからないように、プロセスごとの一時refへfetchする。
   processId <- liftIO getCurrentPid
   let fetchRef = "refs/git-repo-subscribe/" <> show (toInteger processId)
+      remoteName = convert (remoteNameText tracking.name)
       heads = "+refs/heads/" <> convert (branchNameText branch)
       -- 同名のタグを拾わないように、fetch元は`refs/heads`まで書く。
       -- 追跡refも同じfetchで進めて、後の`git status`が古い位置を見ないようにする。
       refspecs =
         [ heads <> ":" <> fetchRef
-        , heads <> ":refs/remotes/origin/" <> convert (branchNameText branch)
+        , heads <> ":refs/remotes/" <> remoteName <> "/" <> convert (branchNameText branch)
         ]
-      initial = WorktreeState{origin = Just origin, headId = Just headId, branch = Just branch}
+      initial =
+        WorktreeState{branch = Just branch, remote = Just tracking, headId = Just headId}
   ExceptT $
-    runExceptT (fastForward initial fetchRef refspecs) `finally` removeTemporaryRef path fetchRef
+    runExceptT (fastForward initial remoteName fetchRef refspecs)
+      `finally` removeTemporaryRef path fetchRef
  where
   path = worktreeFilePath repository.worktree
-  fastForward initial fetchRef refspecs = do
-    gitRun (inWorktree path (["fetch", "--no-write-fetch-head", "origin"] <> refspecs))
+  fastForward initial remoteName fetchRef refspecs = do
+    -- リモートの名前は`-`で始まることもあるので、オプションの終わりを示してから渡す。
+    gitRun (inWorktree path (["fetch", "--no-write-fetch-head", "--", remoteName] <> refspecs))
       >>= skipUnless FetchFailed . (== ExitSuccess)
     -- fetchの間に人や他のプロセスがworktreeを触っていたら、mergeで壊しかねないのでやめる。
     current <- readWorktreeState path

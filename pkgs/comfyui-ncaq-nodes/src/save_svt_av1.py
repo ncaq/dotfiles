@@ -159,6 +159,18 @@ def prepare_audio_or_give_up(
         return None
 
 
+def add_audio_stream(container: OutputContainer, layout: str) -> av.AudioStream | None:
+    """`container`へOpusの音声ストリームを足す。足せなければNoneを返す。"""
+    try:
+        return container.add_stream("libopus", rate=OPUS_SAMPLE_RATE, layout=layout)
+    # 映像はまだ書き始めていないので、音声を諦めれば映像は保存できる。
+    # 失敗したストリームがコンテナに残ることがあるが、空の音声トラックになるだけである。
+    except Exception as error:
+        logger.warning("Failed to add audio stream; saving video only", exc_info=True)
+        notify_video_only(error)
+        return None
+
+
 def mux_audio(
     container: OutputContainer, stream: av.AudioStream, source: OpusSource
 ) -> None:
@@ -190,11 +202,7 @@ def write_video(
         )
         # ストリームは映像を書き始める前に全て足しておく必要がある。
         audio_stream = (
-            None
-            if audio is None
-            else container.add_stream(
-                "libopus", rate=OPUS_SAMPLE_RATE, layout=audio.layout
-            )
+            None if audio is None else add_audio_stream(container, audio.layout)
         )
         for index, image in enumerate(images):
             # IMAGEは4チャンネルのこともあるのでアルファは落とす。

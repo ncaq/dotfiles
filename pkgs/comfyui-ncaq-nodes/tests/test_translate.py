@@ -165,7 +165,7 @@ def rejecting_server(monkeypatch: pytest.MonkeyPatch) -> Iterator[StubServer]:
 def test_translates_through_server(healthy_server: StubServer) -> None:
     """環境変数の宛先へ本体をPOSTして、返ってきた訳文を返す。
 
-    用途の名前は、表から引いた文脈の英文にして送る。
+    用途は、`reference`が返す参照文脈の英文にして送る。
     """
     translated = translate.translate_to_english("女の子が微笑む", Context.VIDEO)
     assert translated == "A girl smiles."

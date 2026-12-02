@@ -73,8 +73,11 @@ def optimizing_saved_pngs[**P, R](save: Callable[P, R]) -> Callable[P, R]:
                 start_optimize_png(path)
         return result
 
-    # 目印の名前を定数で渡しているのは、
+    # 属性への代入で書かずに`setattr`を使うのは、
     # 関数オブジェクトに無い属性への代入をpyrightが型エラーにするためである。
+    # 名前を文字列リテラルではなく定数で渡すのは、
+    # 目印を読む`getattr`と同じ名前を使うためと、
+    # ruffが名前をリテラルで渡す`setattr`を属性への代入で書けと指摘する(B010)ためである。
     setattr(save_and_optimize, WRAPPED_MARKER, True)
     return save_and_optimize
 

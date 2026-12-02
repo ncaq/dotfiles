@@ -141,6 +141,16 @@
         };
       };
       # pluginを記述しておくことで起動時にインストールされていない場合自動でインストールされます。
+      #
+      # ただしマーケットプレイスのプラグインが、
+      # 先にどこかのプロジェクトの`.claude/settings.json`経由でインストールされると、
+      # `~/.claude/plugins/installed_plugins.json`に`scope: "project"`として記録されます。
+      # そうなるとここで有効にしていても、他のプロジェクトでは読み込まれません。
+      # マーケットプレイスを更新しても記録は直らず、
+      # `settings.json`が読み取り専用なので`claude plugin install --scope user`も書き込みで失敗します。
+      # `claude plugin list`のScopeで気付いたら、
+      # `installed_plugins.json`の該当するエントリの`scope`を`"user"`にして`projectPath`を消してください。
+      # konokaのように`llm-skill.nix`で直接読み込むプラグインは、この記録を使わないので関係ありません。
       enabledPlugins = {
         ## lsp plugin
         "clangd-lsp@claude-plugins-official" = true;

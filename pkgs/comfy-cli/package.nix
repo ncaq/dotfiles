@@ -10,6 +10,11 @@
 }:
 python3Packages.buildPythonApplication rec {
   pname = "comfy-cli";
+  # 版を上げた時は、上げる前と後で全ての`comfy-<名前>`のコマンドを`--seed 1 --dry-run`で実行し、
+  # 投げるプロンプトが変わらないことを確かめる。
+  # LoRA Managerのノードの変換は版ごとに違う壊れ方をしてきていて、
+  # `comfy-workflow`の`ComfyWorkflow.Prompt`の手直しが合わなくなることがあるためである。
+  # この壊れ方は上流には報告していない。
   version = "1.29.0";
   pyproject = true;
 

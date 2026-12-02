@@ -173,5 +173,12 @@
     # モデル個別の設定が優先されるので、
     # 対応モデルだけUIから有効化できる。
     DEFAULT_MODEL_METADATA = builtins.toJSON { capabilities.builtin_tools = false; };
+
+    # タイトルやタグの生成のような補助処理に別の軽量モデルを充てる`TASK_MODEL`は設定せず、
+    # 既定のまま会話と同じモデルで回す。
+    #
+    # bulletで補助処理のためにモデルを足さない理由は`docs/vram-policy.md`に書いている。
+    # フォールバック先のseminarもメモリに余裕が無く、
+    # 軽量モデルを同居させられずに入れ替えの往復が起きる点は同じである。
   };
 }

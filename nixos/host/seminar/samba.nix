@@ -167,6 +167,11 @@ in
           # ユーザへ切り替えた子プロセスへシグナルを送る。
           "CAP_KILL"
         ];
+        # 空き容量やクォータを聞かれた時に、共有のファイルシステムのクォータを読む。
+        # `@system-service`には無く、seccompに止められると接続のプロセスごと`SIGSYS`で落ちる。
+        # 設定を変える操作や他のユーザの分を読む操作は`CAP_SYS_ADMIN`が要り、
+        # 上の`CapabilityBoundingSet`に無いので、許しても読めるのは接続したユーザの分だけになる。
+        SystemCallFilter = hardening.network.SystemCallFilter ++ [ "quotactl" ];
         RestrictAddressFamilies = hardening.network.RestrictAddressFamilies ++ [
           # インタフェースの一覧をnetlinkで取る。
           "AF_NETLINK"
@@ -194,6 +199,10 @@ in
           "/etc/passwd"
           # ログの時刻。
           "-/etc/localtime"
+          # クォータを問い合わせられた時に、共有のパスからマウントを引くために読む。
+          # 無いと接続のたびに`sys_path_to_bdev() failed`をエラーとして出す。
+          # ホストでは`/proc/mounts`へのシンボリックリンク。
+          "/etc/mtab"
         ];
       };
     };

@@ -1,19 +1,29 @@
 """`merge`を小さな合成のGGUFで検査する。"""
 
+from collections.abc import Mapping, Sequence
+from contextlib import closing
 from pathlib import Path
+from types import MappingProxyType
+from typing import Final
 
 import gguf
 import numpy as np
 import pytest
 from merge_gguf_nextn.merge import MergeError, merge, same_bytes
+from numpy.typing import NDArray
 
-ARCH = "test"
-MAIN_BLOCKS = 2
+ARCH: Final = "test"
+MAIN_BLOCKS: Final = 2
 # Q8_0のようなブロック単位の量子化は最後の次元が32の倍数でないと書き出せない。
-WIDTH = 32
+WIDTH: Final = 32
+
+type Tensors = Mapping[str, NDArray[np.float32]]
+type Arrays = Mapping[str, Sequence[int]]
+
+NO_ARRAYS: Final[Arrays] = MappingProxyType({})
 
 
-def _layer(index: int, seed: float) -> dict[str, np.ndarray]:
+def _layer(index: int, seed: float) -> Tensors:
     return {
         f"blk.{index}.attn_q.weight": np.full(
             (4, WIDTH), seed + index, dtype=np.float32
@@ -24,7 +34,7 @@ def _layer(index: int, seed: float) -> dict[str, np.ndarray]:
     }
 
 
-def _shared(seed: float) -> dict[str, np.ndarray]:
+def _shared(seed: float) -> Tensors:
     return {
         "token_embd.weight": np.arange(4 * WIDTH, dtype=np.float32).reshape(4, WIDTH)
         + seed,
@@ -32,7 +42,7 @@ def _shared(seed: float) -> dict[str, np.ndarray]:
     }
 
 
-def _eh_proj() -> np.ndarray:
+def _eh_proj() -> NDArray[np.float32]:
     return np.full((8, 2 * WIDTH), 7.0, dtype=np.float32)
 
 
@@ -40,44 +50,44 @@ def _write(
     path: Path,
     *,
     block_count: int,
-    recurrent: list[bool],
+    recurrent: Sequence[bool],
     nextn: int | None,
-    tensors: dict[str, np.ndarray],
-    arrays: dict[str, list[int]] | None = None,
+    tensors: Tensors,
+    arrays: Arrays = NO_ARRAYS,
     qtype: gguf.GGMLQuantizationType = gguf.GGMLQuantizationType.F32,
 ) -> None:
-    writer = gguf.GGUFWriter(path, ARCH)
-    writer.add_string("general.name", "fixture")
-    writer.add_uint32(f"{ARCH}.block_count", block_count)
-    writer.add_array(f"{ARCH}.attention.recurrent_layers", recurrent)
-    for key, values in (arrays or {}).items():
-        writer.add_array(key, values)
-    if nextn is not None:
-        writer.add_uint32(f"{ARCH}.nextn_predict_layers", nextn)
-    for name, data in tensors.items():
-        if qtype == gguf.GGMLQuantizationType.F32:
-            writer.add_tensor(name, data)
-        else:
-            writer.add_tensor(name, gguf.quants.quantize(data, qtype), raw_dtype=qtype)
-    writer.write_header_to_file()
-    writer.write_kv_data_to_file()
-    writer.write_tensors_to_file()
-    writer.close()
+    with closing(gguf.GGUFWriter(path, ARCH)) as writer:
+        writer.add_string("general.name", "fixture")
+        writer.add_uint32(f"{ARCH}.block_count", block_count)
+        writer.add_array(f"{ARCH}.attention.recurrent_layers", recurrent)
+        for key, values in arrays.items():
+            writer.add_array(key, values)
+        if nextn is not None:
+            writer.add_uint32(f"{ARCH}.nextn_predict_layers", nextn)
+        for name, data in tensors.items():
+            if qtype == gguf.GGMLQuantizationType.F32:
+                writer.add_tensor(name, data)
+            else:
+                writer.add_tensor(
+                    name, gguf.quants.quantize(data, qtype), raw_dtype=qtype
+                )
+        writer.write_header_to_file()
+        writer.write_kv_data_to_file()
+        writer.write_tensors_to_file()
 
 
 def _main_file(
     path: Path,
     *,
-    arrays: dict[str, list[int]] | None = None,
+    arrays: Arrays = NO_ARRAYS,
     qtype: gguf.GGMLQuantizationType = gguf.GGMLQuantizationType.F32,
 ) -> Path:
-    tensors = {**_shared(0.0), **_layer(0, 1.0), **_layer(1, 1.0)}
     _write(
         path,
         block_count=MAIN_BLOCKS,
-        recurrent=[True, False],
+        recurrent=(True, False),
         nextn=None,
-        tensors=tensors,
+        tensors={**_shared(0.0), **_layer(0, 1.0), **_layer(1, 1.0)},
         arrays=arrays,
         qtype=qtype,
     )
@@ -88,21 +98,20 @@ def _draft_file(
     path: Path,
     *,
     shared_seed: float = 0.0,
-    recurrent: list[bool] | None = None,
+    recurrent: Sequence[bool] = (True, False, False),
     block_count: int = MAIN_BLOCKS + 1,
     qtype: gguf.GGMLQuantizationType = gguf.GGMLQuantizationType.F32,
 ) -> Path:
-    tensors = {
-        **_shared(shared_seed),
-        **_layer(2, 5.0),
-        "blk.2.nextn.eh_proj.weight": _eh_proj(),
-    }
     _write(
         path,
         block_count=block_count,
-        recurrent=recurrent if recurrent is not None else [True, False, False],
+        recurrent=recurrent,
         nextn=1,
-        tensors=tensors,
+        tensors={
+            **_shared(shared_seed),
+            **_layer(2, 5.0),
+            "blk.2.nextn.eh_proj.weight": _eh_proj(),
+        },
         qtype=qtype,
     )
     return path
@@ -125,8 +134,7 @@ def test_appends_nextn_layers_and_extends_metadata(tmp_path: Path) -> None:
     assert _value(reader, f"{ARCH}.nextn_predict_layers") == 1
     assert _value(reader, f"{ARCH}.attention.recurrent_layers") == [True, False, False]
 
-    names = [tensor.name for tensor in reader.tensors]
-    assert names == [
+    assert [tensor.name for tensor in reader.tensors] == [
         "token_embd.weight",
         "output_norm.weight",
         "blk.0.attn_q.weight",
@@ -194,7 +202,7 @@ def test_rejects_per_layer_array_disagreeing_with_main(tmp_path: Path) -> None:
     with pytest.raises(MergeError, match="recurrent_layers"):
         merge(
             _main_file(tmp_path / "main.gguf"),
-            _draft_file(tmp_path / "draft.gguf", recurrent=[False, False, False]),
+            _draft_file(tmp_path / "draft.gguf", recurrent=(False, False, False)),
             tmp_path / "out.gguf",
         )
 
@@ -206,7 +214,7 @@ def test_rejects_per_layer_array_missing_from_draft(tmp_path: Path) -> None:
         merge(
             _main_file(
                 tmp_path / "main.gguf",
-                arrays={f"{ARCH}.attention.head_count_kv": [4, 4]},
+                arrays={f"{ARCH}.attention.head_count_kv": (4, 4)},
             ),
             _draft_file(tmp_path / "draft.gguf"),
             tmp_path / "out.gguf",
@@ -219,7 +227,7 @@ def test_rejects_block_count_mismatch(tmp_path: Path) -> None:
             _main_file(tmp_path / "main.gguf"),
             _draft_file(
                 tmp_path / "draft.gguf",
-                recurrent=[True, False, False, False],
+                recurrent=(True, False, False, False),
                 block_count=MAIN_BLOCKS + 2,
             ),
             tmp_path / "out.gguf",
@@ -234,11 +242,9 @@ def test_rejects_main_that_already_has_nextn(tmp_path: Path) -> None:
 
 def test_same_bytes_compares_every_chunk() -> None:
     a = np.arange(10, dtype=np.float32)
-    b = a.copy()
-    assert same_bytes(a, b, chunk_bytes=12)
+    assert same_bytes(a, a.copy(), chunk_bytes=12)
     # 最後のチャンクだけが違う場合も見逃さない。
-    b[-1] = -1.0
-    assert not same_bytes(a, b, chunk_bytes=12)
+    assert not same_bytes(a, np.append(a[:-1], np.float32(-1.0)), chunk_bytes=12)
     assert not same_bytes(a, a[:-1], chunk_bytes=12)
 
 

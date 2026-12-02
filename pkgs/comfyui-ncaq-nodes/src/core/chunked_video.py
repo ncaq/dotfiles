@@ -142,15 +142,28 @@ def overlapping_windows[T](
 
     次のまとまりは前のまとまりの末尾`overlap`個から始まる。
     最後のまとまりだけは`size`より短くなりうる。
+
+    `overlap`は0以上で`size`より小さくなければならない。
+    そうでない引数は、読み始める前のこの呼び出しの時点で例外にする。
     """
-    iterator = iter(items)
-    window = tuple(islice(iterator, size))
-    while window:
-        yield window
-        fresh = tuple(islice(iterator, size - overlap))
-        # 新しい要素が無ければ終える。
-        # 重なりとして持ち越した要素だけのまとまりを作ると、同じ要素をもう一度渡すことになる。
-        window = (*window[len(window) - overlap :], *fresh) if fresh else ()
+    # 重なりがまとまりと同じ大きさだと、新しい要素を1つも読めずに先へ進めない。
+    # 黙って最初のまとまりだけを返して残りを落とすことになるので拒否する。
+    if not 0 <= overlap < size:
+        raise ValueError(
+            f"overlap must be >= 0 and less than size, got overlap={overlap} and size={size}"
+        )
+
+    def windows() -> Iterator[tuple[T, ...]]:
+        iterator = iter(items)
+        window = tuple(islice(iterator, size))
+        while window:
+            yield window
+            fresh = tuple(islice(iterator, size - overlap))
+            # 新しい要素が無ければ終える。
+            # 重なりとして持ち越した要素だけのまとまりを作ると、同じ要素をもう一度渡すことになる。
+            window = (*window[len(window) - overlap :], *fresh) if fresh else ()
+
+    return windows()
 
 
 def read_chunks(path: str, chunk_frames: int, overlap_frames: int) -> Iterator[Chunk]:

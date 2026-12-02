@@ -140,6 +140,24 @@ def test_overlapping_windows(
     assert [list(window) for window in windows] == expected
 
 
+@pytest.mark.parametrize(
+    ("size", "overlap"),
+    [
+        # 重なりがまとまりと同じ大きさだと、新しい要素を読めずに残りを落としてしまう。
+        (5, 5),
+        (5, 6),
+        (5, -1),
+        (0, 0),
+    ],
+)
+def test_overlapping_windows_rejects_overlap_out_of_range(
+    size: int, overlap: int
+) -> None:
+    # 読み始める前の、呼び出しの時点で分かる。
+    with pytest.raises(ValueError, match="overlap must be"):
+        chunked_video.overlapping_windows(range(10), size, overlap)
+
+
 def test_read_chunks_overlaps_previous_tail(tmp_path: Path) -> None:
     source = tmp_path / "source.mkv"
     make_source(source, 12, with_audio=False)

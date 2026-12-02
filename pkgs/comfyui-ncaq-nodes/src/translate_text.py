@@ -10,7 +10,7 @@ from typing import Final
 
 from comfy.comfy_types import IO, ComfyNodeABC, InputTypeDict
 
-from .core.translate import Context, translate_to_english
+from .core.translate import Context, translate_instruction
 
 # `context`を繋がなかった時の用途。
 # 用途を決め打ちできないノードなので、生成モデル向けの指示文だということだけを伝える。
@@ -46,10 +46,7 @@ class TranslateTextToEnglish(ComfyNodeABC):
 
     @staticmethod
     def translate(text: str, context: str = DEFAULT_CONTEXT.value) -> tuple[str]:
-        if not text.strip():
-            return ("",)
-        # 選択肢に無い名前は`Context`が`ValueError`にするので、サーバへは届かない。
-        return (translate_to_english(text, Context(context)),)
+        return (translate_instruction(text, context),)
 
 
 NODE_CLASS_MAPPINGS: Final = {"TranslateTextToEnglish": TranslateTextToEnglish}

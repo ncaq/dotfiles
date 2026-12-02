@@ -177,3 +177,16 @@ def translate_to_english(text: str, context: Context) -> str:
     """
     # `lru_cache`は包んだ関数の引数の型を消すので、型のある入口をここに分けている。
     return request_translation(text, reference(context))
+
+
+def translate_instruction(text: str, context_name: str) -> str:
+    """ノードが受け取ったままの指示文と用途の名前を、確かめてから英語へ翻訳する。
+
+    ComfyUIから届く用途の名前は実行時の文字列なので、ここで`Context`にする。
+    選択肢に無い名前は`ValueError`になり、サーバへは何も送らない。
+    """
+    context = Context(context_name)
+    # 空の指示文は訳すものが無いので、サーバへ送らずにそのまま返す。
+    if not text.strip():
+        return ""
+    return translate_to_english(text, context)

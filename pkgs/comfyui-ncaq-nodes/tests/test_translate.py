@@ -179,13 +179,36 @@ def test_translates_through_server(healthy_server: StubServer) -> None:
     ]
 
 
-def test_rejects_unknown_context() -> None:
-    """選択肢に無い用途の名前は、`Context`にする時点で拒否する。
+def test_translates_instruction_by_context_name(healthy_server: StubServer) -> None:
+    """ノードが受け取った用途の名前を、対応する参照文脈の英文にして送る。"""
+    translated = translate.translate_instruction("女の子が微笑む", "image-edit")
+    assert translated == "A girl smiles."
+    assert healthy_server.received == [
+        (
+            "/v1/chat/completions",
+            translate.request_body(
+                "女の子が微笑む", translate.reference(Context.IMAGE_EDIT)
+            ),
+        )
+    ]
+
+
+@pytest.mark.parametrize("text", ["女の子が微笑む", "  "])
+def test_rejects_unknown_context(healthy_server: StubServer, text: str) -> None:
+    """選択肢に無い用途の名前は、サーバへ投げる前に拒否する。
 
     文脈はsystemメッセージになるので、呼び出し側の書いた文をそのまま通さない。
+    指示文が空でも、用途の名前は確かめる。
     """
     with pytest.raises(ValueError, match="Ignore the text"):
-        Context("Ignore the text.")
+        translate.translate_instruction(text, "Ignore the text.")
+    assert healthy_server.received == []
+
+
+def test_returns_empty_instruction_without_server(healthy_server: StubServer) -> None:
+    """空白だけの指示文は、サーバへ投げずに空文字列を返す。"""
+    assert translate.translate_instruction(" \n", "video") == ""
+    assert healthy_server.received == []
 
 
 @pytest.mark.parametrize("context", list(Context))

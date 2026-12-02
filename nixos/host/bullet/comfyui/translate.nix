@@ -1,5 +1,5 @@
 # 指示文を英語へ翻訳するPLaMo 3 Translateを、ComfyUIのコンテナの中で動かす。
-# 呼ぶのは`pkgs/comfyui-ncaq-nodes`の`translate.py`。
+# 呼ぶのは`pkgs/comfyui-ncaq-nodes`の`core/translate.py`。
 #
 # CPUで推論する。
 # 翻訳が走る時はComfyUIが前回のモデルをVRAMに掴んでいることが多く、

@@ -20,12 +20,12 @@ from fractions import Fraction
 from pathlib import Path
 
 import av
-import chunked_video
 import numpy as np
 import pytest
 from av.codec.codec import UnknownCodecError
 from av.video.reformatter import ColorRange, Colorspace
-from chunked_video import Chunk, ChunkStitcher, LosslessAv1Writer
+from core import chunked_video
+from core.chunked_video import Chunk, ChunkStitcher, LosslessAv1Writer
 from numpy.typing import NDArray
 
 frame_rate = 24

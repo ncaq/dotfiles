@@ -7,7 +7,7 @@ PE-I2Iは思考の後に`{"rewritten_prompt": "...", "wh_ratio": "", "ratio_foll
 """
 
 import pytest
-import rewrite
+from core import rewrite
 
 
 def prompt_of(generated: str) -> str:

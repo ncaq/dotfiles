@@ -51,7 +51,7 @@ from comfy_extras.nodes_seedvr import (
 )
 from numpy.typing import NDArray
 
-from .chunked_video import (
+from .core.chunked_video import (
     Chunk,
     ChunkStitcher,
     LosslessAv1Writer,

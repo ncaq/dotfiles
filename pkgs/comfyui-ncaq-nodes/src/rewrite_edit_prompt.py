@@ -38,8 +38,8 @@ from typing import Any
 import comfy.utils
 import torch
 
-from .rewrite import build_prompt, canvas_size, parse_rewrite
-from .translate import translate_to_english
+from .core.rewrite import build_prompt, canvas_size, parse_rewrite
+from .core.translate import Context, translate_to_english
 
 # 公式のシステムプロンプト。
 # Qwen Research Licenseなのでリポジトリには置かず、
@@ -174,7 +174,7 @@ class RewriteEditPrompt:
                 file=sys.stderr,
             )
             size = canvas_size(None, image_sizes, resolution)
-            return (translate_to_english(text, "image-edit"), *size)
+            return (translate_to_english(text, Context.IMAGE_EDIT), *size)
         width, height = canvas_size(rewrite, image_sizes, resolution)
         # キャンバスの決め方は指示によって変わるので、何に従ったのかを残す。
         # 出力の寸法が編集する画像と違う時に、理由をジャーナルから追えるようにする。

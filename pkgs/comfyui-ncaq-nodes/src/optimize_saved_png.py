@@ -25,7 +25,7 @@ from typing import Any
 
 import nodes
 
-from .optimize_png import start_optimize_png
+from .core.optimize_png import start_optimize_png
 
 original_save_images = nodes.SaveImage.save_images
 

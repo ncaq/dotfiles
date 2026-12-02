@@ -4,6 +4,7 @@ let
 in
 {
   # ヘルスチェックに使うシステムユーザ。
+  # Mackerelのエージェント(`mackerel.nix`)とそのチェックはこのユーザで動きます。
   users = {
     users.healthcheck = {
       inherit (user) uid;

@@ -5,8 +5,10 @@ import GitRepoSubscribe.BranchName (parseBranchName)
 import GitRepoSubscribe.ConfiguredRemote (ConfiguredRemote (..))
 import GitRepoSubscribe.Outcome
 import GitRepoSubscribe.PartialCloneFilter (parsePartialCloneFilter)
+import GitRepoSubscribe.RemoteName (parseRemoteName)
 import GitRepoSubscribe.RemoteUrl (parseRemoteUrl)
 import GitRepoSubscribe.Repository (Repository (..))
+import GitRepoSubscribe.TrackingRemote (TrackingRemote (..))
 import GitRepoSubscribe.WorktreePath (parseWorktreePath)
 import Himari
 import Test.Sandwich
@@ -34,11 +36,20 @@ tests = describe "skipWarning" do
       `shouldBe` ( "unable to query the default branch of https://example.com/repo.git"
                      <> "; skipping update."
                  )
-  it "originが違う時は実際のURLと設定のURLを示す" do
+  it "追跡先のURLが違う時はリモートの名前と実際のURLと設定のURLを示す" do
     repository <- sample
-    skipWarning repository (OriginMismatch (ConfiguredRemote "git@example.com:fork.git"))
-      `shouldBe` ( "origin URL of /home/user/repo is git@example.com:fork.git"
+    upstream <- either throwM pure (parseRemoteName "upstream")
+    let fork = TrackingRemote upstream (ConfiguredRemote "git@example.com:fork.git")
+    skipWarning repository (TrackingRemoteMismatch fork)
+      `shouldBe` ( "upstream URL of /home/user/repo is git@example.com:fork.git"
                      <> ", expected https://example.com/repo.git; skipping update."
+                 )
+  it "追跡先が無い時はブランチを示す" do
+    repository <- sample
+    master <- either throwM pure (parseBranchName "master")
+    skipWarning repository (NoTrackingRemote master)
+      `shouldBe` ( "/home/user/repo is on master, which does not track a configured remote"
+                     <> "; skipping update."
                  )
   it "デフォルトブランチ以外にいる時は両方のブランチを示す" do
     repository <- sample

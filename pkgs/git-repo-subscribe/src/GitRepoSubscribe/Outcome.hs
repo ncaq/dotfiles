@@ -7,8 +7,10 @@ module GitRepoSubscribe.Outcome
 
 import GitRepoSubscribe.BranchName (BranchName, branchNameText)
 import GitRepoSubscribe.ConfiguredRemote (ConfiguredRemote (..))
+import GitRepoSubscribe.RemoteName (remoteNameText)
 import GitRepoSubscribe.RemoteUrl (remoteUrlText)
 import GitRepoSubscribe.Repository (Repository (..))
+import GitRepoSubscribe.TrackingRemote (TrackingRemote (..))
 import GitRepoSubscribe.WorktreePath (worktreeFilePath)
 import Himari
 
@@ -30,10 +32,10 @@ data SkipReason
     NotWorktree
   | -- | 置き場所はworktreeの中だが、そのルートではない。
     NotWorktreeRoot
-  | -- | `origin`が無い。
-    NoOrigin
-  | -- | `origin`のURLが設定と違う。その実際のURL。
-    OriginMismatch ConfiguredRemote
+  | -- | チェックアウトしているブランチが、設定に名前の付いたリモートを追跡していない。そのブランチ。
+    NoTrackingRemote BranchName
+  | -- | ブランチが追跡しているリモートのURLが設定と違う。そのリモート。
+    TrackingRemoteMismatch TrackingRemote
   | -- | 追跡されているか未追跡の、ローカルの変更がある。
     LocalChanges
   | -- | `HEAD`がdetachedである。
@@ -48,8 +50,8 @@ data SkipReason
     NotDefaultBranch BranchName BranchName
   | -- | デフォルトブランチのfetchが失敗した。
     FetchFailed
-  | -- | fetchの間に`origin`のURLが変わった。
-    OriginChanged
+  | -- | fetchの間にブランチの追跡しているリモートかそのURLが変わった。
+    TrackingRemoteChanged
   | -- | fetchの間に`HEAD`が変わった。
     HeadChanged
   | -- | fetchの間にチェックアウトしているブランチが変わった。
@@ -70,9 +72,10 @@ skipWarning repository reason = message <> "; skipping update."
     SymbolicLink -> path <> " is a symbolic link"
     NotWorktree -> path <> " is not a Git worktree"
     NotWorktreeRoot -> path <> " is not the root of its Git worktree"
-    NoOrigin -> path <> " has no origin remote"
-    OriginMismatch (ConfiguredRemote actual) ->
-      "origin URL of " <> path <> " is " <> actual <> ", expected " <> url
+    NoTrackingRemote branch ->
+      path <> " is on " <> branchNameText branch <> ", which does not track a configured remote"
+    TrackingRemoteMismatch TrackingRemote{name, url = ConfiguredRemote actual} ->
+      remoteNameText name <> " URL of " <> path <> " is " <> actual <> ", expected " <> url
     LocalChanges -> path <> " has local changes"
     DetachedHead -> path <> " has a detached HEAD"
     UnbornHead -> path <> " has an unborn HEAD"
@@ -85,7 +88,7 @@ skipWarning repository reason = message <> "; skipping update."
         <> ", not the default branch "
         <> branchNameText defaultBranch
     FetchFailed -> "unable to fetch " <> url
-    OriginChanged -> "origin URL of " <> path <> " changed while fetching"
+    TrackingRemoteChanged -> "tracked remote of " <> path <> " changed while fetching"
     HeadChanged -> "HEAD of " <> path <> " changed while fetching"
     BranchChanged -> "branch of " <> path <> " changed while fetching"
     LocalChangesDuringFetch -> path <> " gained local changes while fetching"

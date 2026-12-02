@@ -19,9 +19,6 @@
 # 「この子の服装を変えて」のような曖昧な指示でも、
 # 画像を見て実際に着ている服を指した指示文に書き下せる。
 #
-# PE-I2Iの回答を読めなければ、stderrへ理由を残して翻訳モデルで英語にする。
-# 生成そのものの失敗と、翻訳にも失敗した時は、原文で続けずにノードのエラーにする。
-#
 # ComfyUI本体は型注釈をほとんど持たないので、
 # CLIPのメソッドの型が決まらず、torchのスタブにも不明な部分がある。
 # strictのUnknown系はこれらに触れる式を全て挙げてしまう。
@@ -30,31 +27,41 @@
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
 
+import logging
 import math
-import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Final
 
 import comfy.utils
 import torch
+from comfy.comfy_types import IO, ComfyNodeABC, InputTypeDict
+from comfy.sd import CLIP
 
-from .core.rewrite import build_prompt, canvas_size, parse_rewrite
+from .core.rewrite import Size, build_prompt, canvas_size, parse_rewrite
 from .core.translate import Context, translate_to_english
+
+logger = logging.getLogger(__name__)
 
 # 公式のシステムプロンプト。
 # Qwen Research Licenseなのでリポジトリには置かず、
 # `package.nix`がビルド時に公式リポジトリから配置する。
-SYSTEM_PROMPT_PATH = Path(__file__).with_name("system_prompt_edit.txt")
+SYSTEM_PROMPT_PATH: Final = Path(__file__).with_name("system_prompt_edit.txt")
 
 # 1枚あたりの画素数の上限。
 # 公式の`pe_core.py`が学習時に合わせて入力画像を縮める上限と同じ値にする。
-MAX_IMAGE_PIXELS = 1024 * 1024
+MAX_IMAGE_PIXELS: Final = 1024 * 1024
 
 # 生成するトークン数の上限。
 # 公式の`pe_core.py`の編集用の既定値に揃える。
 # 思考が上限で切れると回答が無くなり翻訳へ退避することになるので、
 # テキストの生成でしかない分を削って公式から外れる理由は無い。
-MAX_NEW_TOKENS = 24000
+MAX_NEW_TOKENS: Final = 24000
+
+
+def image_size(image: torch.Tensor) -> Size:
+    """`(枚数, 高さ, 幅, チャンネル)`のIMAGEの寸法を返す。"""
+    return Size(width=int(image.shape[2]), height=int(image.shape[1]))
 
 
 def prepare_image(image: torch.Tensor) -> torch.Tensor:
@@ -64,14 +71,15 @@ def prepare_image(image: torch.Tensor) -> torch.Tensor:
     公式もPillowで`convert("RGB")`してから渡している。
     """
     picture = image[:1, ..., :3]
-    height, width = picture.shape[1], picture.shape[2]
-    if height * width <= MAX_IMAGE_PIXELS:
+    size = image_size(picture)
+    pixels = size.width * size.height
+    if pixels <= MAX_IMAGE_PIXELS:
         return picture
-    scale = math.sqrt(MAX_IMAGE_PIXELS / (height * width))
-    resized = comfy.utils.common_upscale(
+    scale = math.sqrt(MAX_IMAGE_PIXELS / pixels)
+    resized: torch.Tensor = comfy.utils.common_upscale(
         picture.movedim(-1, 1),
-        max(1, int(width * scale)),
-        max(1, int(height * scale)),
+        max(1, int(size.width * scale)),
+        max(1, int(size.height * scale)),
         "lanczos",
         "disabled",
     )
@@ -79,12 +87,12 @@ def prepare_image(image: torch.Tensor) -> torch.Tensor:
 
 
 def generate_rewrite(
-    clip: Any, text: str, images: list[torch.Tensor], seed: int
+    clip: CLIP, text: str, images: Sequence[torch.Tensor], seed: int
 ) -> str:
     """PE-I2Iに書き換えさせた生成結果を、解析する前の文字列のまま返す。"""
     system_prompt = SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").strip()
     prompt = build_prompt(system_prompt, text, len(images))
-    tokens = clip.tokenize(prompt, images=images, min_length=1)
+    tokens = clip.tokenize(prompt, images=list(images), min_length=1)
     # サンプリングの設定は公式の`pe_core.py`の編集用の値そのままである。
     # 公式は用途ごとに値が違う点を強調していて、
     # 特にpresence_penaltyは生成用の1.5に対して編集用は0になる。
@@ -100,30 +108,70 @@ def generate_rewrite(
         presence_penalty=0.0,
         seed=seed,
     )
-    return clip.decode(generated_ids)
+    generated: object = clip.decode(generated_ids)
+    # 本体の`decode`には型注釈が無いので、文字列が返っていることをここで確かめる。
+    if not isinstance(generated, str):
+        raise TypeError(f"CLIP.decode returned {type(generated).__name__}, not str")
+    return generated
 
 
-class RewriteEditPrompt:
+def rewrite_instruction(
+    text: str, clip: CLIP, seed: int, resolution: int, images: Sequence[torch.Tensor]
+) -> tuple[str, Size]:
+    """指示文を書き換えて、英文の編集命令と出力のキャンバスの寸法を返す。"""
+    image_sizes = [image_size(image) for image in images]
+    if not text.strip():
+        return "", canvas_size(None, image_sizes, resolution)
+    generated = generate_rewrite(
+        clip, text, [prepare_image(image) for image in images], seed
+    )
+    # 翻訳へ退避するのは、PE-I2Iの回答を読めなかった時だけにする。
+    # 思考が上限で切れるなど、確率的な生成では起こりうるためである。
+    # 生成の側の失敗は上流のAPIの変更やVRAMの不足なので、
+    # 翻訳で取り繕わずにノードのエラーにして気付けるようにする。
+    # 翻訳にも失敗した時も、原文で続けずにノードのエラーにする。
+    try:
+        rewrite = parse_rewrite(generated)
+    except ValueError as error:
+        logger.warning("PE-I2Iの回答を読めなかったので翻訳へ退避します: %s", error)
+        return (
+            translate_to_english(text, Context.IMAGE_EDIT),
+            canvas_size(None, image_sizes, resolution),
+        )
+    size = canvas_size(rewrite, image_sizes, resolution)
+    # キャンバスの決め方は指示によって変わるので、何に従ったのかを残す。
+    # 出力の寸法が編集する画像と違う時に、理由をジャーナルから追えるようにする。
+    logger.info(
+        "ratio_follow=%r wh_ratio=%r -> %dx%d",
+        rewrite.ratio_follow,
+        rewrite.wh_ratio,
+        size.width,
+        size.height,
+    )
+    return rewrite.prompt, size
+
+
+class RewriteEditPrompt(ComfyNodeABC):
     @classmethod
-    def INPUT_TYPES(cls) -> dict[str, object]:
+    def INPUT_TYPES(cls) -> InputTypeDict:
         return {
             "required": {
-                "text": ("STRING", {"multiline": True, "default": ""}),
+                "text": (IO.STRING, {"multiline": True, "default": ""}),
                 # PE-I2IのファイルをCLIPLoaderで読んだもの。
-                "clip": ("CLIP",),
+                "clip": (IO.CLIP, {}),
                 # 公式どおりtemperature 1.0でサンプリングするので、
                 # 同じ指示でも書き換えは毎回揺れる。
                 # 生成のseedとは分けて固定値にしておくと、
                 # 生成のseedだけ変える連打で書き換えまでやり直さずに済む。
                 "seed": (
-                    "INT",
+                    IO.INT,
                     {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF},
                 ),
                 # 出力の寸法を揃える総画素の平方根。
                 # `TextEncodeQwenImage21`のresolutionと同じ値を渡す。
                 # 1枚目に従う時にあちらが作るlatentと同じ寸法になる。
                 "resolution": (
-                    "INT",
+                    IO.INT,
                     {"default": 2048, "min": 32, "max": 4096, "step": 32},
                 ),
             },
@@ -132,23 +180,23 @@ class RewriteEditPrompt:
             # 3枚目だけ繋ぐとそれが`<image2>`になる。
             # エンコード側の`TextEncodeQwenImage21`も同じ数え方をする。
             "optional": {
-                "image1": ("IMAGE",),
-                "image2": ("IMAGE",),
-                "image3": ("IMAGE",),
+                "image1": (IO.IMAGE, {}),
+                "image2": (IO.IMAGE, {}),
+                "image3": (IO.IMAGE, {}),
             },
         }
 
     # 指示文に加えて、PE-I2Iが決めた出力のキャンバスの寸法を返す。
     # 空のlatentをこの寸法で作ってサンプリングする。
-    RETURN_TYPES: tuple[str, str, str] = ("STRING", "INT", "INT")
-    RETURN_NAMES: tuple[str, str, str] = ("english_text", "width", "height")
-    FUNCTION: str = "rewrite"
-    CATEGORY: str = "utils"
+    RETURN_TYPES = (IO.STRING, IO.INT, IO.INT)
+    RETURN_NAMES = ("english_text", "width", "height")
+    FUNCTION = "rewrite"
+    CATEGORY = "utils"
 
+    @staticmethod
     def rewrite(
-        self,
         text: str,
-        clip: Any,
+        clip: CLIP,
         seed: int,
         resolution: int,
         image1: torch.Tensor | None = None,
@@ -156,40 +204,10 @@ class RewriteEditPrompt:
         image3: torch.Tensor | None = None,
     ) -> tuple[str, int, int]:
         images = [image for image in (image1, image2, image3) if image is not None]
-        image_sizes = [(int(image.shape[2]), int(image.shape[1])) for image in images]
-        if not text.strip():
-            return ("", *canvas_size(None, image_sizes, resolution))
-        generated = generate_rewrite(
-            clip, text, [prepare_image(image) for image in images], seed
-        )
-        # 翻訳へ退避するのは、PE-I2Iの回答を読めなかった時だけにする。
-        # 思考が上限で切れるなど、確率的な生成では起こりうるためである。
-        # 生成の側の失敗は上流のAPIの変更やVRAMの不足なので、
-        # 翻訳で取り繕わずにノードのエラーにして気付けるようにする。
-        try:
-            rewrite = parse_rewrite(generated)
-        except ValueError as error:
-            print(
-                f"[RewriteEditPrompt] PE-I2Iの回答を読めなかったので翻訳へ退避します: {error}",
-                file=sys.stderr,
-            )
-            size = canvas_size(None, image_sizes, resolution)
-            return (translate_to_english(text, Context.IMAGE_EDIT), *size)
-        width, height = canvas_size(rewrite, image_sizes, resolution)
-        # キャンバスの決め方は指示によって変わるので、何に従ったのかを残す。
-        # 出力の寸法が編集する画像と違う時に、理由をジャーナルから追えるようにする。
-        print(
-            f"[RewriteEditPrompt] ratio_follow={rewrite.ratio_follow!r}"
-            f" wh_ratio={rewrite.wh_ratio!r} -> {width}x{height}",
-            file=sys.stderr,
-        )
-        return (rewrite.prompt, width, height)
+        prompt, size = rewrite_instruction(text, clip, seed, resolution, images)
+        return (prompt, size.width, size.height)
 
 
-NODE_CLASS_MAPPINGS: dict[str, type[RewriteEditPrompt]] = {
-    "RewriteEditPrompt": RewriteEditPrompt,
-}
+NODE_CLASS_MAPPINGS: Final = {"RewriteEditPrompt": RewriteEditPrompt}
 
-NODE_DISPLAY_NAME_MAPPINGS: dict[str, str] = {
-    "RewriteEditPrompt": "Rewrite Edit Prompt",
-}
+NODE_DISPLAY_NAME_MAPPINGS: Final = {"RewriteEditPrompt": "Rewrite Edit Prompt"}

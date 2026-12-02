@@ -67,6 +67,21 @@ def test_keeps_braces_inside_string() -> None:
     assert prompt_of(generated) == 'Write "{x}" on the sign.'
 
 
+def test_ignores_unbalanced_quote_before_answer() -> None:
+    """回答の前の文章に引用符が奇数個あっても読める。
+
+    波括弧を自分で数える作りだと、文字列の内外を取り違えて回答を見失う。
+    """
+    generated = 'The sign is 5" wide.\n{"rewritten_prompt": "Final."}'
+    assert prompt_of(generated) == "Final."
+
+
+def test_ignores_nested_object() -> None:
+    """入れ子のオブジェクトは外側の一部として読み、回答の候補にしない。"""
+    generated = '</think>\n{"rewritten_prompt": "Outer.", "draft": {"rewritten_prompt": "Inner."}}'
+    assert prompt_of(generated) == "Outer."
+
+
 def test_accepts_misspelled_key() -> None:
     """公式の実装と同じく綴り違いの`rewrited_prompt`も受け付ける。"""
     assert prompt_of('</think>{"rewrited_prompt": "Final."}') == "Final."
@@ -139,8 +154,8 @@ def answer(wh_ratio: str = "", ratio_follow: str = "") -> rewrite.Rewrite:
     return rewrite.Rewrite(prompt="Edit.", wh_ratio=wh_ratio, ratio_follow=ratio_follow)
 
 
-landscape = (1200, 800)
-portrait = (800, 1200)
+landscape = rewrite.Size(width=1200, height=800)
+portrait = rewrite.Size(width=800, height=1200)
 
 
 def test_canvas_follows_first_image_like_encoder() -> None:

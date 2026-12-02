@@ -6,6 +6,8 @@ PE-I2Iは思考の後に`{"rewritten_prompt": "...", "wh_ratio": "", "ratio_foll
 どの形を受け付けてどの形を拒否するのかが生成結果に直接効く。
 """
 
+from typing import Final
+
 import pytest
 from core import rewrite
 
@@ -152,31 +154,50 @@ def test_rejects_broken_response(generated: str) -> None:
         rewrite.parse_rewrite(generated)
 
 
-# 入れ子のオブジェクトを読み終えた後、外側が閉じる前に切れた応答。
-cut_off_after_nested: list[str] = [
-    # 値の後で切れた。
-    '</think>\n{"rewritten_prompt": "Outer.", "draft": {"rewritten_prompt": "Inner."}',
-    # カンマの後で切れた。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."},',
-    # キーの途中で切れた。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_pro',
-    # コロンの後で切れた。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt":',
-    # 文字列の途中で切れた。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt": "Make the',
-    # 文字列のエスケープの途中で切れた。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt": "Make\\',
-]
+# 入れ子のオブジェクトを最初に持つ外側のオブジェクトの、入れ子までの部分。
+NESTED_DRAFT: Final = '</think>\n{"draft": {"rewritten_prompt": "Inner."}'
+
+# 外側のオブジェクトの残り。
+# どの種類の値の途中で切れた場合も試せるように、JSONの値の種類を一通り並べる。
+# 文字列には1文字のエスケープと`\uXXXX`のエスケープを含める。
+REST_OF_OUTER: Final = (
+    ', "text": "a\\u3053b\\n\\"c", "number": -12.5e+3,'
+    ' "t": true, "f": false, "n": null, "list": [1, {"k": "v"}],'
+    ' "rewritten_prompt": "Outer."}'
+)
 
 
-@pytest.mark.parametrize("generated", cut_off_after_nested)
-def test_rejects_object_inside_cut_off_outer(generated: str) -> None:
+def is_rejected(generated: str) -> bool:
+    try:
+        rewrite.parse_rewrite(generated)
+    except ValueError:
+        return True
+    return False
+
+
+def test_reads_outer_object_when_complete() -> None:
+    """外側のオブジェクトが最後まであれば、入れ子ではなく外側の指示文を読む。"""
+    assert prompt_of(NESTED_DRAFT + REST_OF_OUTER) == "Outer."
+
+
+def test_rejects_object_inside_cut_off_outer() -> None:
     """生成が上限で切れて外側が閉じていない時は、その中の入れ子を回答にしない。
 
     入れ子は思考の下書きのようなもので、最終的な回答ではない。
+    切れる位置を選んで試すと抜けが残るので、入れ子より後ろのあらゆる位置で切って試す。
     """
-    with pytest.raises(ValueError, match="no rewritten_prompt"):
-        rewrite.parse_rewrite(generated)
+    accepted = [
+        REST_OF_OUTER[:cut]
+        for cut in range(len(REST_OF_OUTER))
+        if not is_rejected(NESTED_DRAFT + REST_OF_OUTER[:cut])
+    ]
+    assert accepted == []
+
+
+def test_rejects_object_before_raw_newline_in_outer_string() -> None:
+    """外側が入れ子より後ろの文字列の中の生の改行で読めなくなる時も、入れ子を回答にしない。"""
+    generated = NESTED_DRAFT + ', "rewritten_prompt": "Make line\nmore'
+    assert is_rejected(generated)
 
 
 malformed_outer_with_nested: list[str] = [

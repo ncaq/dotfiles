@@ -194,15 +194,24 @@ def test_rejects_object_inside_cut_off_outer() -> None:
     assert accepted == []
 
 
-def test_rejects_object_before_raw_newline_in_outer_string() -> None:
-    """外側が入れ子より後ろの文字列の中の生の改行で読めなくなる時も、入れ子を回答にしない。"""
-    generated = NESTED_DRAFT + ', "rewritten_prompt": "Make line\nmore'
+outer_broken_after_nested: list[str] = [
+    # 文字列の中に生の改行がある。
+    NESTED_DRAFT + ', "rewritten_prompt": "Make line\nmore',
+    # 末尾に余分なカンマがある。
+    NESTED_DRAFT + ",}",
+]
+
+
+@pytest.mark.parametrize("generated", outer_broken_after_nested)
+def test_rejects_object_read_before_outer_breaks(generated: str) -> None:
+    """外側が入れ子より後ろで読めなくなる時は、切れていなくても、その入れ子を回答にしない。
+
+    入れ子は、読めなかった外側の一部として読み終えられている。
+    """
     assert is_rejected(generated)
 
 
-malformed_outer_with_nested: list[str] = [
-    # 末尾に余分なカンマがある。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."},}',
+outer_broken_before_nested: list[str] = [
     # カンマが抜けている。
     '</think>\n{"rewritten_prompt": "Outer." "draft": {"rewritten_prompt": "Inner."}}',
     # カンマが重なっている。
@@ -210,11 +219,11 @@ malformed_outer_with_nested: list[str] = [
 ]
 
 
-@pytest.mark.parametrize("generated", malformed_outer_with_nested)
-def test_reads_object_inside_malformed_outer(generated: str) -> None:
-    """途中で壊れたオブジェクトの中にある読めるオブジェクトは、回答の候補になる。
+@pytest.mark.parametrize("generated", outer_broken_before_nested)
+def test_reads_object_after_outer_breaks(generated: str) -> None:
+    """外側が入れ子より前で読めなくなる時は、その入れ子が回答の候補になる。
 
-    壊れたオブジェクトと文章中の波括弧は見分けられない。
+    文章中の波括弧の後ろにある回答と見分けられない。
     文章中の波括弧の後ろの回答を読めることを優先して、こちらは割り切る。
     """
     assert prompt_of(generated) == "Inner."
@@ -228,8 +237,10 @@ def test_reads_object_inside_malformed_outer(generated: str) -> None:
         '{"final": {"rewritten_prompt": "Inner."}, "next":  \n',
     ],
 )
-def test_stops_at_cut_off_object_followed_by_whitespace(text: str) -> None:
-    """書きかけのオブジェクトの後ろに空白が続いていても、書きかけとして扱う。"""
+def test_skips_nested_object_in_cut_off_object_followed_by_whitespace(
+    text: str,
+) -> None:
+    """書きかけのオブジェクトの後ろに空白が続いていても、その中の入れ子は返さない。"""
     assert list(rewrite.json_objects(text)) == []
 
 

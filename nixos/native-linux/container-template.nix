@@ -20,6 +20,16 @@
   - `system.stateVersion`と`time.timeZone`: ホストと同じ値。
     コンテナにはホストのタイムゾーンが伝播しないので、
     渡さないとUTCになってログやファイル名の時刻がホストとずれる
+  - `networking.nftables.enable`: firewallのバックエンドを、ホストやmicroVMと同じnftablesにする。
+    ホストと同じ言語と同じ設定項目でルールを書けて、
+    `extraInputRules`のようなnftablesのバックエンドにしか無い設定項目も、
+    コンテナごとにバックエンドを切り替えずに使える。
+    nftablesを前提にした書き方の注意は`nftables.nix`に書いている。
+    `pick`のユーザ名前空間の中でも、
+    コンテナが自分のネットワーク名前空間に持つルールセットは読み込める。
+    nftablesのモジュールが入れる`ip_tables`の読み込み禁止は、
+    コンテナの中の`/etc/modprobe.d`に書かれるだけで、
+    カーネルモジュールを読み込むホストには効かない
 
   # `pkgs`
 
@@ -230,6 +240,7 @@ assert hostInterfaceOf "niks3-private" == "ve-niks3-pr*";
                 nixpkgs.pkgs = pkgs;
                 system.stateVersion = lib.mkDefault hostConfig.system.stateVersion;
                 time.timeZone = lib.mkDefault hostConfig.time.timeZone;
+                networking.nftables.enable = lib.mkDefault true;
                 networking.useHostResolvConf = lib.mkIf networked false;
                 services.resolved.enable = lib.mkIf networked (lib.mkDefault true);
                 users = lib.mkIf cfg.serviceUser {

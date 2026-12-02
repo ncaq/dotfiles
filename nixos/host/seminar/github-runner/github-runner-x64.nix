@@ -511,6 +511,16 @@ in
       lib.mapAttrsToList (name: def: (tapNetworkOf name def.tap).host) runnerVmDefs
     );
 
+    # microvm.nixは共有元のディレクトリを作るtmpfilesのルールを、
+    # 作る時の所有者を`microvm`にして`10-microvm.conf`へ自動で足します。
+    # 足させないオプションはありません。
+    # cdn.ncaq.netのステージングは同期のモジュールが`00-nixos.conf`でrootの所有として作っていて、
+    # 同じパスへの内容の違う行が2つになり、systemd-tmpfilesが重複の警告を出していました。
+    # rootの所有であることはジョブが`public`をシンボリックリンクへ差し替えられないための前提なので、
+    # 作るのは同期のモジュールに任せて、microvm.nixの行は消します。
+    # 後から読まれるmicrovm.nixの行は元から無視されていたので、作られるディレクトリは変わりません。
+    tmpfiles.settings."10-microvm".${cdnDeployRoot} = lib.mkForce { };
+
     # 登録トークンは1時間で切れます。
     # ephemeralなランナはジョブが終わるたびに登録し直すので、
     # 30分ごとに発行し直して、

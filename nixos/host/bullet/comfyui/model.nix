@@ -12,6 +12,19 @@
 # Civitaiからのオンデマンド取得はLoRA Manager(civitai.nix)が担う。
 # リポジトリの更新でハッシュがずれないように、
 # リビジョンは`main`ではなくcommit hashで固定する。
+#
+# 新しいモデルを探す時は、キーワードで検索する前に以下の2つを見ると漏れが少ない。
+#
+# - Hugging FaceのComfy-Orgの新着。
+#   `https://huggingface.co/api/models?author=Comfy-Org&sort=createdAt&direction=-1`で引ける。
+#   ComfyUIが対応したモデルは再配布のリポジトリがここに並び、ダウンロード数で勢いも分かる。
+# - 動いているComfyUIの`/object_info`の`CLIPLoader.input.required.type`と、
+#   `/templates/index.json`の公式テンプレート。
+#   今の版で動くモデルの系統と、その配線が分かる。
+#
+# 試すだけの時も、オンデマンド取得用のディレクトリへ手で置かずに、
+# なるべくここへ宣言を書いて試す。
+# モデルはキャッシュなども関わるためである。
 {
   lib,
   pkgs,

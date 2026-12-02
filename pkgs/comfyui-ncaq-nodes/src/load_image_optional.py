@@ -14,29 +14,35 @@
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
 
-from typing import Any, Literal
+from typing import Final, Literal
 
 import nodes
 import torch
 
-NONE_CHOICE = "(none)"
+NONE_CHOICE: Final = "(none)"
 
 
 class LoadImageOptional(nodes.LoadImage):
-    # 他の自作ノードは戻り値を`dict[str, object]`にしているが、
-    # ここは基底の戻り値を添字で辿って書き換えるので`object`へは狭められない。
+    # 戻り値の型は、本体のLoadImage.INPUT_TYPESから推論される型をそのまま書いている。
+    # 上流が形を変えると型検査がここで落ちるので、実行する前に気付ける。
     @classmethod
-    def INPUT_TYPES(cls) -> dict[str, Any]:
-        types = super().INPUT_TYPES()
-        files, config = types["required"]["image"]
-        types["required"]["image"] = ([NONE_CHOICE] + files, config)
-        return types
+    def INPUT_TYPES(cls) -> dict[str, dict[str, tuple[list[str], dict[str, bool]]]]:
+        base = super().INPUT_TYPES()
+        files, options = base["required"]["image"]
+        # 本体が返した辞書は書き換えずに、選択肢を足した新しい辞書を返す。
+        return {
+            **base,
+            "required": {
+                **base["required"],
+                "image": ([NONE_CHOICE, *files], options),
+            },
+        }
 
-    FUNCTION: str = "load_image_optional"
+    FUNCTION = "load_image_optional"
 
     def load_image_optional(
         self, image: str
-    ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    ) -> tuple[torch.Tensor, torch.Tensor] | tuple[None, None]:
         if image == NONE_CHOICE:
             return (None, None)
         return self.load_image(image)
@@ -57,10 +63,6 @@ class LoadImageOptional(nodes.LoadImage):
         return super().VALIDATE_INPUTS(image)
 
 
-NODE_CLASS_MAPPINGS: dict[str, type[LoadImageOptional]] = {
-    "LoadImageOptional": LoadImageOptional,
-}
+NODE_CLASS_MAPPINGS: Final = {"LoadImageOptional": LoadImageOptional}
 
-NODE_DISPLAY_NAME_MAPPINGS: dict[str, str] = {
-    "LoadImageOptional": "Load Image (Optional)",
-}
+NODE_DISPLAY_NAME_MAPPINGS: Final = {"LoadImageOptional": "Load Image (Optional)"}

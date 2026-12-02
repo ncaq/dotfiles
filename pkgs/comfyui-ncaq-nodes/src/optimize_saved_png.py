@@ -20,46 +20,67 @@
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
 
+import functools
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Final
 
 import nodes
 
 from .core.optimize_png import start_optimize_png
 
-original_save_images = nodes.SaveImage.save_images
+# 包んだ関数に付ける目印の属性の名前。
+WRAPPED_MARKER: Final = "optimize_png_wrapped"
 
 
-def save_images(self: nodes.SaveImage, *args: Any, **kwargs: Any) -> dict[str, Any]:
-    # 本体のSaveImage.save_imagesには型注釈が無く、
-    # 辞書リテラルからの推論のまま受けるとuiの中身を辿れない。
-    # ここの`Any`は他の型に置き換えられない。
-    # 引数を`object`にすると本体の推論済みシグネチャへ渡せず、
-    # 戻り値をTypedDictにすると本体の推論結果から代入できないうえ、
-    # この関数を`nodes.SaveImage.save_images`へ差し戻す代入も通らなくなる。
-    result: dict[str, Any] = original_save_images(self, *args, **kwargs)
-    # PreviewImageもSaveImageを継承していて、こちらは一時ディレクトリへ書く。
-    # すぐ消える画像を縮めても仕方がないので、出力ディレクトリの分だけ扱う。
-    # 属性が無い時に既定値で済ませると、
-    # 上流が名前を変えた時に黙って最適化をしなくなるので、直接読む。
-    if self.type != "output":
+def saved_png_paths(saver: nodes.SaveImage, result: object) -> Iterator[Path]:
+    """`save_images`の戻り値から、書き出されたPNGのパスを取り出す。
+
+    本体の戻り値には型注釈が無いので、形を確かめながら読む。
+    期待した形でなければ、黙って最適化をやめずに例外にする。
+    """
+    match result:
+        case {"ui": {"images": [*images]}}:
+            for image in images:
+                match image:
+                    case {"subfolder": str(subfolder), "filename": str(filename)}:
+                        yield Path(saver.output_dir) / subfolder / filename
+                    case _:
+                        raise TypeError(
+                            f"SaveImage returned an unexpected image entry: {image!r}"
+                        )
+        case _:
+            raise TypeError("SaveImage returned an unexpected result")
+
+
+def optimizing_saved_pngs[**P, R](save: Callable[P, R]) -> Callable[P, R]:
+    """`SaveImage.save_images`を、保存したPNGの最適化を始めるように包む。"""
+
+    # 引数は本体のシグネチャのまま通すので、上流が引数を増やしても追随が要らない。
+    @functools.wraps(save)
+    def save_and_optimize(*args: P.args, **kwargs: P.kwargs) -> R:
+        result = save(*args, **kwargs)
+        # メソッドとして呼ばれるので、先頭の引数がノードのインスタンスになる。
+        saver = args[0] if args else None
+        if not isinstance(saver, nodes.SaveImage):
+            raise TypeError("save_images was called without a SaveImage instance")
+        # PreviewImageもSaveImageを継承していて、こちらは一時ディレクトリへ書く。
+        # すぐ消える画像を縮めても仕方がないので、出力ディレクトリの分だけ扱う。
+        # 属性が無い時に既定値で済ませると、
+        # 上流が名前を変えた時に黙って最適化をしなくなるので、直接読む。
+        if saver.type == "output":
+            for path in saved_png_paths(saver, result):
+                start_optimize_png(path)
         return result
-    for image in result["ui"]["images"]:
-        start_optimize_png(
-            Path(self.output_dir) / image["subfolder"] / image["filename"]
-        )
-    return result
 
+    # 目印の名前を定数で渡しているのは、
+    # 関数オブジェクトに無い属性への代入をpyrightが型エラーにするためである。
+    setattr(save_and_optimize, WRAPPED_MARKER, True)
+    return save_and_optimize
 
-# ruffは`setattr`の第2引数が定数なら属性への代入で書けと言う(B010)が、
-# `save_images.optimize_png_wrapped = True`は、
-# 関数オブジェクトに無い属性への代入としてpyrightが型エラーにする。
-# 両方を満たす書き方が無いので、
-# 型検査を通る`setattr`を残してB010だけをこの行で抑制する。
-setattr(save_images, "optimize_png_wrapped", True)  # noqa: B010
 
 # ComfyUI-Managerによる再読み込みなどでこのモジュールが二度読まれると、
 # 何もしなければ包んだ関数を更に包んで1枚のPNGへoxipngを二重に走らせてしまう。
 # 目印を見て、既に包んであれば差し替えない。
-if not getattr(nodes.SaveImage.save_images, "optimize_png_wrapped", False):
-    nodes.SaveImage.save_images = save_images
+if not getattr(nodes.SaveImage.save_images, WRAPPED_MARKER, False):
+    nodes.SaveImage.save_images = optimizing_saved_pngs(nodes.SaveImage.save_images)

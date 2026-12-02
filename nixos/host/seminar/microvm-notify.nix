@@ -50,6 +50,40 @@ let
       relaySocket = "notify-relay.sock";
       # 差し替える前の、上流が作ったままのランナ。
       upstreamRunner = config.microvm.runner.cloud-hypervisor;
+
+      # 上流の起動スクリプトにある、置き換える行。
+      upstreamRelay = "${socat} -t0 -T0.2 UNIX-LISTEN:notify.vsock_8888,fork UNIX-SENDTO:$NOTIFY_SOCKET &";
+
+      # 置き換えた後の中継。起動スクリプトの中に入る。
+      #
+      # 常駐するsocatは、受け取ったデータグラムを1つずつそのままホストのsystemdへ送る。
+      # 送る役を1つに集めているので、終了したままになると以後の通知が全て届かなくなる。
+      # socatは送信のエラーでも終了するので、終了したら起動し直す。
+      # bindに失敗し続ける時に空回りしないように、起動し直す前に少し待つ。
+      #
+      # 接続ごとの子プロセスが最初の通知を渡す前にソケットができているように、できるのを待つ。
+      # 前回の起動のソケットが残っていると待たずに進んでしまうので、先に消す。
+      # 10秒待ってもできなければ起動を失敗させて、ユニットの`Restart=`に任せる。
+      relay = lib.removeSuffix "\n" ''
+        ${rm} -f ${relaySocket}
+        while :; do
+          status=0
+          ${socat} -u UNIX-RECV:${relaySocket},unlink-early UNIX-SENDTO:$NOTIFY_SOCKET || status=$?
+          echo "通知をホストへ送るsocatが終了コード''${status}で終了したので、起動し直します" >&2
+          ${sleep} 0.1
+        done &
+        for ((i = 0; i < 100; i++)); do
+          if [ -S ${relaySocket} ]; then
+            break
+          fi
+          ${sleep} 0.1
+        done
+        if ! [ -S ${relaySocket} ]; then
+          echo "通知をホストへ送るsocatのソケット${relaySocket}ができません" >&2
+          exit 1
+        fi
+        ${socat} -t0 UNIX-LISTEN:notify.vsock_8888,fork UNIX-SENDTO:${relaySocket} &
+      '';
     in
     # 上流が起動スクリプトへsocatの行を出すのは、vsockのCIDが決まっているVMだけ。
     # 行が無いVMで置き換えようとすると`--replace-fail`でビルドが失敗して、
@@ -72,20 +106,12 @@ let
         }
       ];
 
-      # 常駐するsocatは、受け取ったデータグラムを1つずつそのままホストのsystemdへ送る。
-      # 接続ごとの子プロセスが最初の通知を渡す前にソケットができているように、できるのを待つ。
-      # 前回の起動のソケットが残っていると待たずに進んでしまうので、先に消す。
       microvm.declaredRunner = upstreamRunner.overrideAttrs (old: {
         buildCommand = old.buildCommand + ''
           microvm_run=$(readlink "$out/bin/microvm-run")
           rm "$out/bin/microvm-run"
           substitute "$microvm_run" "$out/bin/microvm-run" \
-            --replace-fail \
-              '${socat} -t0 -T0.2 UNIX-LISTEN:notify.vsock_8888,fork UNIX-SENDTO:$NOTIFY_SOCKET &' \
-              '${rm} -f ${relaySocket}
-          ${socat} -u UNIX-RECV:${relaySocket} UNIX-SENDTO:$NOTIFY_SOCKET &
-          until [ -S ${relaySocket} ]; do ${sleep} 0.01; done
-          ${socat} -t0 UNIX-LISTEN:notify.vsock_8888,fork UNIX-SENDTO:${relaySocket} &'
+            --replace-fail ${lib.escapeShellArg upstreamRelay} ${lib.escapeShellArg relay}
           chmod +x "$out/bin/microvm-run"
         '';
       });

@@ -236,10 +236,54 @@ in
       size = 64 * 1024; # 物理メモリのサイズと合わせています。
     }
   ];
+  # bcacheのデバイスはinitrdで登録する。
+  # 登録するのはnixpkgsの`boot.initrd.services.bcache`がinitrdに入れるudevのルールで、
+  # そのルールが読み込むカーネルモジュールをここでinitrdに入れる。
+  #
+  # noaの解錠はルートへ切り替わった後なので、
+  # 解錠のためにはinitrdで登録しなくても良い。
+  # しかし下の`systemd.tmpfiles.rules`は、
+  # tmpfilesが走る時点でbcacheのデバイスが既にあることを前提にしている。
+  # `systemd-tmpfiles-setup.service`はudevのcoldplugの後に順序付けられていない。
+  # 切り替えの後のcoldplugで初めて登録すると、
+  # bcacheのデバイスが現れる前にtmpfilesが走って、
+  # 設定が黙って飛ばされることがある。
+  # `writeback_percent`はスーパーブロックに残らないので、
+  # 飛ばされると既定の10のままになる。
   boot = {
     kernelModules = [ "bcache" ];
     initrd.availableKernelModules = [ "bcache" ];
   };
+  # bcache-toolsのudevのルールが書き込む先を、
+  # `/sys/fs/bcache/register`から`/sys/fs/bcache/register_quiet`に変える。
+  #
+  # nixpkgsはこのルールをinitrdのudevと本体のudevの両方に入れている。
+  # initrdで登録したデバイスに、
+  # 切り替えの後のcoldplugで同じルールがもう一度書き込むと、
+  # カーネルが"device already registered"を返して、
+  # キャッシュと全てのメンバのデバイスでudevのルールが失敗する。
+  # 登録は済んでいるので実害は無いが、
+  # 毎回の起動でエラーがログに残る。
+  #
+  # `register_quiet`へ書き込むと、
+  # カーネルは登録済みのデバイスでは何もせずに成功を返す。
+  # 未登録のデバイスは`register`と同じく登録する。
+  # 他のものが掴んでいて開けないデバイスも同じく黙って成功になるが、
+  # noaのディスクをbcache以外が掴むことは無い。
+  #
+  # 上流のbcache-toolsはmasterでも`register`へ書き込むので、
+  # 更新しても直らない。
+  # nixpkgsが`bcache-register`をシェルの`echo`に置き換えている所で直すべきもの。
+  nixpkgs.overlays = [
+    (_final: prev: {
+      bcache-tools = prev.bcache-tools.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace 69-bcache.rules \
+            --replace-fail "> /sys/fs/bcache/register'" "> /sys/fs/bcache/register_quiet'"
+        '';
+      });
+    })
+  ];
   # noaのLUKSはinitrdではなく、
   # ルートへ切り替わった後に解錠する。
   # TPM2による復号の脅威モデルは`boot.nix`の`nixos-root`と同じ。

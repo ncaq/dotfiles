@@ -18,7 +18,7 @@ import av
 import numpy as np
 import pytest
 from av.codec.codec import UnknownCodecError
-from av.video.reformatter import Colorspace
+from av.video.reformatter import ColorPrimaries, ColorRange, Colorspace, ColorTrc
 from core import lossless_av1
 
 
@@ -62,8 +62,12 @@ def test_writes_hd_video_as_tagged_bt709(tmp_path: Path) -> None:
         video = container.streams.video[0]
         assert video.codec_context.pix_fmt == lossless_av1.YUV_FORMAT
         decoded = next(container.decode(video))
-        # FFmpegの`AVColorSpace`でBT.709を表す値。
+        # タグを1つでも書き漏らすと、再生ソフトがその分だけ推定に頼ることになる。
+        # FFmpegでは、変換行列と原色と伝達特性のBT.709も、limited rangeも1で表す。
         assert decoded.colorspace == 1
+        assert decoded.color_range == ColorRange.MPEG.value
+        assert decoded.color_primaries == ColorPrimaries.BT709.value
+        assert decoded.color_trc == ColorTrc.BT709.value
         rgb = decoded.reformat(
             format=lossless_av1.RGB_FORMAT, src_colorspace=Colorspace.ITU709
         ).to_ndarray()

@@ -61,6 +61,27 @@ def test_ignores_braces_after_answer() -> None:
     assert prompt_of(generated) == "Final."
 
 
+braces_before_answer: list[tuple[str, str]] = [
+    ('</think>\nSee {details}.\n{"rewritten_prompt": "Final."}', "Final."),
+    ('</think>\nUse { as the opener. {"rewritten_prompt": "Final."}', "Final."),
+    # `{`の直後の引用符から回答の`{`までが、文字列として読めてしまう入力。
+    (
+        '</think>\nThe user wants {"red} style. {"rewritten_prompt": "Make it red."}',
+        "Make it red.",
+    ),
+    ('</think>\nUse {"a": "b and {"rewritten_prompt": "Final."}', "Final."),
+]
+
+
+@pytest.mark.parametrize(("generated", "expected"), braces_before_answer)
+def test_ignores_braces_before_answer(generated: str, expected: str) -> None:
+    """回答の前の文章に読めない波括弧があっても、後ろの回答を読める。
+
+    読めなかった`{`から先を読み飛ばしすぎると、回答を見失って翻訳へ退避してしまう。
+    """
+    assert prompt_of(generated) == expected
+
+
 def test_keeps_braces_inside_string() -> None:
     """指示文の中の波括弧で対応が崩れない。"""
     generated = '</think>\n{"rewritten_prompt": "Write \\"{x}\\" on the sign."}'

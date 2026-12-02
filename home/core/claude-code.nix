@@ -71,32 +71,6 @@
       # セッションは作業した本人にしか見えないので、
       # 他の人が読むコミットメッセージやPRに書いても意味がないためです。
       attribution = false;
-      # グローバルに有効なhookを設定します。
-      hooks = {
-        SessionStart = [
-          {
-            matcher = "startup|clear"; # resume時はもう知っているはずなので除外。
-            hooks = [
-              # もうサーバで動いているのにサーバにsshしようとしたり、
-              # 使っているOSに合わないコマンドを実行しようとしたりするのを防ぐために、
-              # 起動時にfastfetchで環境情報を表示します。
-              {
-                type = "command";
-                command = ''
-                  cat <<'EOS'
-                  以下の情報はfastfetchの実行結果です。
-                  今どのようなマシンで動いているか、
-                  そのマシンが起動時にどのような状態にあるかを示しています。
-                  特に一行目のユーザ名の`@`の右に書いてあるhostnameと、
-                  OSの情報を覚えてください。
-                  EOS
-                  ${lib.getExe config.programs.fastfetch.package}
-                '';
-              }
-            ];
-          }
-        ];
-      };
       # ちらつきが少ないことが期待できる表示方法を選びます。
       tui = "fullscreen";
       # statuslineを設定します。

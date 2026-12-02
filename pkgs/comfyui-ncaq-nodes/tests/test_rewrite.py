@@ -142,13 +142,6 @@ broken_responses: list[str] = [
     '</think>\n{"rewritten_prompt": 42}',
     '</think>\n{"rewritten_prompt": "   "}',
     '</think>\n{"rewritten_prompt": "Make the keyboard red."',
-    # 外側のオブジェクトが読めない時に、その中の入れ子を回答として拾わない。
-    # 生成が上限で切れて外側が閉じていない場合。
-    '</think>\n{"rewritten_prompt": "Outer.", "draft": {"rewritten_prompt": "Inner."}',
-    # 外側の末尾に余分なカンマがある場合。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."},}',
-    # 入れ子の後ろの文字列の途中で切れた場合。
-    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt": "Make the',
 ]
 
 
@@ -157,6 +150,72 @@ def test_rejects_broken_response(generated: str) -> None:
     """期待した形でない応答は拒否する。"""
     with pytest.raises(ValueError, match="no rewritten_prompt"):
         rewrite.parse_rewrite(generated)
+
+
+# 入れ子のオブジェクトを読み終えた後、外側が閉じる前に切れた応答。
+cut_off_after_nested: list[str] = [
+    # 値の後で切れた。
+    '</think>\n{"rewritten_prompt": "Outer.", "draft": {"rewritten_prompt": "Inner."}',
+    # カンマの後で切れた。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."},',
+    # キーの途中で切れた。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_pro',
+    # コロンの後で切れた。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt":',
+    # 文字列の途中で切れた。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt": "Make the',
+    # 文字列のエスケープの途中で切れた。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt": "Make\\',
+]
+
+
+@pytest.mark.parametrize("generated", cut_off_after_nested)
+def test_rejects_object_inside_cut_off_outer(generated: str) -> None:
+    """生成が上限で切れて外側が閉じていない時は、その中の入れ子を回答にしない。
+
+    入れ子は思考の下書きのようなもので、最終的な回答ではない。
+    """
+    with pytest.raises(ValueError, match="no rewritten_prompt"):
+        rewrite.parse_rewrite(generated)
+
+
+malformed_outer_with_nested: list[str] = [
+    # 末尾に余分なカンマがある。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."},}',
+    # カンマが抜けている。
+    '</think>\n{"rewritten_prompt": "Outer." "draft": {"rewritten_prompt": "Inner."}}',
+    # カンマが重なっている。
+    '</think>\n{"x": 1,, "draft": {"rewritten_prompt": "Inner."}}',
+]
+
+
+@pytest.mark.parametrize("generated", malformed_outer_with_nested)
+def test_reads_object_inside_malformed_outer(generated: str) -> None:
+    """途中で壊れたオブジェクトの中にある読めるオブジェクトは、回答の候補になる。
+
+    壊れたオブジェクトと文章中の波括弧は見分けられない。
+    文章中の波括弧の後ろの回答を読めることを優先して、こちらは割り切る。
+    """
+    assert prompt_of(generated) == "Inner."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"final": {"rewritten_prompt": "Inner."}  \n',
+        '{"final": {"rewritten_prompt": "Inner."},  \n',
+        '{"final": {"rewritten_prompt": "Inner."}, "next":  \n',
+    ],
+)
+def test_stops_at_cut_off_object_followed_by_whitespace(text: str) -> None:
+    """書きかけのオブジェクトの後ろに空白が続いていても、書きかけとして扱う。"""
+    assert list(rewrite.json_objects(text)) == []
+
+
+def test_yields_objects_before_cut_off_object() -> None:
+    """書きかけのオブジェクトより前の、読めたオブジェクトは返す。"""
+    text = '{"rewritten_prompt": "First."} {"rewritten_prompt": "Second'
+    assert list(rewrite.json_objects(text)) == [{"rewritten_prompt": "First."}]
 
 
 def test_prompt_places_images_before_instruction() -> None:

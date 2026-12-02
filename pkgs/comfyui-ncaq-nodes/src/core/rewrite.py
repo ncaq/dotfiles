@@ -70,11 +70,38 @@ def answer_section(generated: str) -> str:
     return generated.strip()
 
 
+# 閉じていない文字列が、テキストの終わりまで続いていることを表す。
+# 引用符の後ろに、引用符でもバックスラッシュでもない文字かエスケープの組が続き、
+# 閉じる引用符が現れないまま終わる。エスケープの途中で切れていてもよい。
+UNTERMINATED_STRING: Final = re.compile(r'"(?:[^"\\]|\\.)*\\?\Z', re.DOTALL)
+
+
+def is_cut_off(text: str, error: json.JSONDecodeError) -> bool:
+    """パーサが、テキストの終わりまでを書きかけのJSONとして読めていたかを返す。
+
+    生成が上限で切れた時がこれに当たる。
+    読めなくなった位置がテキストの終わりか、
+    そこから閉じていない文字列がテキストの終わりまで続いていれば、書きかけとみなす。
+
+    数値や`true`の途中で切れた場合は見分けない。
+    公式の回答の値は文字列だけである。
+    """
+    return (
+        len(text) <= error.pos or UNTERMINATED_STRING.match(text, error.pos) is not None
+    )
+
+
 def json_objects(text: str) -> Iterator[dict[str, JsonValue]]:
-    """文章中の最も外側のJSONのオブジェクトを出現順に返す。
+    """文章中のJSONのオブジェクトを出現順に返す。
 
     `{`の位置からJSONのパーサに読ませて、読めた所までを1つのオブジェクトとする。
-    読めなければ、パーサが読み進めた所より後ろの`{`から試す。
+    読めたオブジェクトの中にある入れ子は、その一部なので返さない。
+
+    読めなかった`{`は文章中の波括弧とみなして、1文字先から探し直す。
+    壊れたオブジェクトと文章中の波括弧は見分けられないので、
+    途中で壊れたオブジェクトの中にある読めるオブジェクトは返すことになる。
+    見分けられるのは`{`からテキストの終わりまでを書きかけのJSONとして読めた時だけで、
+    その時は後ろが全てそのオブジェクトの中なので、そこで探すのをやめる。
 
     貪欲な正規表現で最初の`{`から最後の`}`までを取ると、
     JSONの後ろに波括弧を含む文章が続いた時に範囲が伸びて読めなくなる。
@@ -86,12 +113,11 @@ def json_objects(text: str) -> Iterator[dict[str, JsonValue]]:
         try:
             value, position = decoder.raw_decode(text, start)
         except json.JSONDecodeError as error:
-            # 読めなかったオブジェクトの中の入れ子を、回答の候補にしない。
             # 生成が上限で切れて外側が閉じていない時に、
-            # 思考の下書きのような入れ子を回答として拾ってしまう。
-            # `error.pos`は読めなくなった位置なので、
-            # そこまでは外側の一部として読めていたことになる。
-            position = max(error.pos, start + 1)
+            # その中の思考の下書きのような入れ子を回答として拾わない。
+            if is_cut_off(text, error):
+                return
+            position = start + 1
         else:
             parsed: JsonValue = value
             # `{`から読ませているので、読めたものは必ずオブジェクトになっている。

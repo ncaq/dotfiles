@@ -192,6 +192,10 @@ in
           search = {
             # https://github.com/mozilla-firefox/firefox/blob/09ba48590299a48636b0b4692f43f8fd5c59972b/toolkit/components/search/SearchEngine.sys.mjs#L934
             force = true;
+            # アイコンは全てNixストアのローカルファイルを`icon`に渡します。
+            # Firefoxはhome-managerが書いた`_iconMapObj`を取得し直さずにそのまま復元するので、
+            # httpsのURLを書くとアイコンを表示する時にそのサイトから読み込むことになります。
+            # アイコンのパッケージに無いサイトはfaviconを`fetchurl`で固定します。
             engines = {
               google.metadata.alias = "g";
               wikipedia-ja.metadata.alias = "w";
@@ -228,8 +232,11 @@ in
                     ];
                   }
                 ];
-                # TODO
-                # icon =
+                icon = "${pkgs.fetchurl {
+                  name = "eowf-favicon.ico";
+                  url = "https://eowf.alc.co.jp/favicon.ico";
+                  hash = "sha256-4DO7zFa0KIUUN8xxwy78vcnTjxj8quDQzSIR9THehJs=";
+                }}";
                 definedAliases = [
                   "e"
                   "@eof"
@@ -261,8 +268,13 @@ in
                     template = "https://dic.nicovideo.jp/s/a/t/{searchTerms}/rev_created/desc/1-";
                   }
                 ];
-                # TODO
-                # icon =
+                # dic.nicovideo.jpのfaviconは自動の取得を拒否されるので、
+                # 同じニコニコのwww.nicovideo.jpのfaviconを使います。
+                icon = "${pkgs.fetchurl {
+                  name = "nicovideo-favicon.ico";
+                  url = "https://www.nicovideo.jp/favicon.ico";
+                  hash = "sha256-FBghQLBrC7Oz+SnJ+p+e4BI5tF0MmGRZ9+qpFRhBE2E=";
+                }}";
                 definedAliases = [ "@nicovideo-dic" ];
               };
               mdn = {
@@ -278,8 +290,12 @@ in
                     ];
                   }
                 ];
-                # TODO
-                # icon
+                # URLの拡張子は`.ico`ですが中身はPNGなので、ファイル名の拡張子は中身に合わせます。
+                icon = "${pkgs.fetchurl {
+                  name = "mdn-favicon.png";
+                  url = "https://developer.mozilla.org/favicon.ico";
+                  hash = "sha256-Wnd0BqQIKgroGmV+R8vqV9uNBwDvcxBrQ8hXOLOFeKY=";
+                }}";
                 definedAliases = [
                   "m"
                   "@mdn"
@@ -359,8 +375,11 @@ in
                     ];
                   }
                 ];
-                # TODO
-                # icon =
+                icon = "${pkgs.fetchurl {
+                  name = "stackage-favicon.ico";
+                  url = "https://www.stackage.org/favicon.ico";
+                  hash = "sha256-yW/+UlXCKnjgJJAg3Clr3ETndicYwBuTYqfcCDbPW4I=";
+                }}";
                 definedAliases = [
                   "l"
                   "@stackage"
@@ -420,6 +439,17 @@ in
         };
       };
   };
+  # `search.json.mozlz4`はLZ4で圧縮されるので、
+  # 中に書いたアイコンのストアパスがNixの参照の検出から漏れることがあります。
+  # 漏れるとガベージコレクションで消えたり他のホストへコピーされなかったりするので、
+  # アイコンのファイルを明示的に構成の依存関係へ加えます。
+  home.extraDependencies = lib.pipe config.programs.firefox.profiles [
+    lib.attrValues
+    (lib.concatMap (profile: lib.attrValues profile.search.engines))
+    (lib.concatMap (engine: lib.optional (engine ? icon) engine.icon))
+    (lib.filter (lib.hasPrefix "${builtins.storeDir}/"))
+    lib.unique
+  ];
   # 各種プロファイルの`user.js`はNix管理の読み取り専用ファイルになりますが、
   # アドオン開発のためと考えるとweb-extがエラーを出すので読み取り専用は望ましくありません。
   # 開発のためのほぼ使い捨てのプロファイルであることを考えると、

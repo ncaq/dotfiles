@@ -1,3 +1,9 @@
+---
+name: gpg
+description: The user's GPG keys (fingerprints, subkey usages, and how the offline primary key is kept) and what GPG is used for. Use when signing, verifying or encrypting with GPG, when a signed Git commit or a sops decryption fails, or when configuring anything that refers to the user's PGP key.
+user-invocable: false
+---
+
 # 電子署名と暗号
 
 ## GPGを主に以下の用途で使用しています

@@ -1,3 +1,9 @@
+---
+name: script-language
+description: How to choose the language for a throwaway script and supply its dependencies through Nix, with templates for F# Script, Haskell, TypeScript and Python. Use before writing a script for investigation or bulk editing, including code that would otherwise be passed to an interpreter inline with `-c`, `-e` or a heredoc.
+user-invocable: false
+---
+
 # 書き捨てのスクリプトの言語の選び方
 
 調査や一括編集などのために書き捨てのスクリプトを書く時の、

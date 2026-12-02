@@ -1,3 +1,9 @@
+---
+name: hardware
+description: Hardware specs of the user's machines, namely the desktop bullet (which also boots pristine and SSD0086), the laptop creep, the home server seminar, the phone paint and the tablet lacquer, along with the commands that refresh this information. Use when a task depends on a machine's CPU, GPU, VRAM, memory, storage or displays, when sizing parallelism or models to a machine, or when identifying a machine by its host name.
+user-invocable: false
+---
+
 # ハードウェア情報
 
 簡単なハードウェアの情報を記載します。

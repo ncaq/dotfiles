@@ -23,6 +23,12 @@
 # `STATUS=`だと、ゲストのsystemdが実行中のジョブを知らせる通知で書き換えられることがあります。
 # `StatusErrno`は表示に使われるだけなので、他のトピックの確認には影響しません。
 #
+# 続けて、ホストのsystemdへ通知を送っている常駐のsocatを止めても、
+# その後の通知が届くことを確認します。
+# 送る役を1つのプロセスに集めているので、
+# そのプロセスが終了したままになると、VMが動いている間の通知が全て届かなくなります。
+# 止めた直後の通知は失われて構わないので、届くまで送り直します。
+#
 # テストVMでも起動するmicroVMだけを見ます。
 {
   lib,
@@ -35,6 +41,8 @@ let
   initScope = "/sys/fs/cgroup/init.scope";
   # 届いたことを見分けるための値。errnoとして有効な範囲の数なら何でも構いません。
   probeErrno = "123";
+  # 常駐のsocatを止めた後に送る通知の値。上の値と違えば何でも構いません。
+  restartErrno = "124";
   # 通知をvsockで受け取るmicroVMの名前。
   vmNames = lib.attrNames (
     lib.filterAttrs (
@@ -109,6 +117,33 @@ let
       fi
     '';
   };
+
+  # ホストのsystemdへ通知を送っている常駐のsocatを止めます。
+  # ユニットのcgroupのプロセスから、データグラムを受け取る側のsocatを探します。
+  killRelay = pkgs.writeShellApplication {
+    name = "microvm-notify-kill-relay";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.systemd
+    ];
+    text = ''
+      unit=$1
+
+      cgroup=$(systemctl show "$unit" --property=ControlGroup --value)
+      killed=0
+      while read -r pid; do
+        if tr '\0' ' ' < "/proc/$pid/cmdline" | grep --quiet --fixed-strings 'UNIX-RECV:'; then
+          kill "$pid"
+          killed=1
+        fi
+      done < "/sys/fs/cgroup$cgroup/cgroup.procs"
+      if [ "$killed" != 1 ]; then
+        echo "常駐のsocatが見つかりません" >&2
+        exit 1
+      fi
+    '';
+  };
 in
 lib.concatMapStrings (
   name: # python
@@ -119,6 +154,12 @@ lib.concatMapStrings (
     )
     machine.wait_until_succeeds(
         "test \"$(systemctl show microvm@${name}.service --property=StatusErrno --value)\" = ${probeErrno}",
+        timeout=60,
+    )
+    machine.succeed("${lib.getExe killRelay} microvm@${name}.service")
+    machine.wait_until_succeeds(
+        "${lib.getExe sendNotify} ${notifySocket name} ERRNO=${restartErrno}"
+        " && test \"$(systemctl show microvm@${name}.service --property=StatusErrno --value)\" = ${restartErrno}",
         timeout=60,
     )
   '') vmNames

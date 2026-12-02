@@ -105,14 +105,25 @@ in
       );
     };
 
-    systemd.services = lib.genAttrs' vmNames (
-      name:
-      lib.nameValuePair "microvm@${name}" {
-        # `microvm@`はテンプレートなので、このVMの分だけを追加の設定として重ねる。
-        overrideStrategy = "asDropin";
-        serviceConfig.LogNamespace = name;
-      }
-    );
+    systemd.services =
+      lib.genAttrs' vmNames (
+        name:
+        lib.nameValuePair "microvm@${name}" {
+          # `microvm@`はテンプレートなので、このVMの分だけを追加の設定として重ねる。
+          overrideStrategy = "asDropin";
+          serviceConfig.LogNamespace = name;
+        }
+      )
+      // {
+        # namespaceのjournaldは`ForwardToKMsg=`が無効でも起動時に`/dev/kmsg`を書き込み用に開くが、
+        # 上流のユニットは`DevicePolicy=closed`で許していないので、
+        # 起動のたびに`Failed to open /dev/kmsg`を警告として出す。
+        # 書き込みを許すのではなく`/dev`ごと最小のものに差し替えて`/dev/kmsg`を無くす。
+        # 無い時はコンテナの中と同じ扱いになり、journaldはデバッグのログしか出さない。
+        # namespaceのjournaldは`/dev/kmsg`を読まず、自分のログも既定のjournalへ送るので、
+        # 開けなくても失うものは無い。
+        "systemd-journald@".serviceConfig.PrivateDevices = true;
+      };
 
     assertions = [
       {

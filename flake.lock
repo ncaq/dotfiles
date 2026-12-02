@@ -299,11 +299,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796226301,
-        "narHash": "sha256-H95o/0jK0OyCuFzuAKwNOFKx4TLlGI7kFc0hyE55fkY=",
+        "lastModified": 1796227037,
+        "narHash": "sha256-wkL1itMuR9f7UmDEIHKESnvANINVI55fOfmoh0aZmf8=",
         "owner": "ncaq",
         "repo": "konoka",
-        "rev": "006d4be49bf0f16345baa8a817a18684919f42b5",
+        "rev": "af1f705557f240f399fdf83085a46ee0a62d154a",
         "type": "github"
       },
       "original": {

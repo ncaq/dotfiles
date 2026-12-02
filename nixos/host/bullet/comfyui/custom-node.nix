@@ -16,6 +16,8 @@
 # comfyui-nixのモジュールが掃除しないので残り、ComfyUIに読み込まれ続ける。
 # 外した時はホストの`/var/lib/comfyui/custom_nodes/`から該当するリンクを手で消して、
 # `sudo systemctl restart container@comfyui.service`でコンテナごと再起動する。
+# 古いリンクを起動時に自動で片付けないのは、
+# オンデマンドで入れたノードを試しにくくなるためである。
 {
   pkgs,
   config,

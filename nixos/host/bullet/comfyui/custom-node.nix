@@ -11,6 +11,13 @@
 # (ultralytics, segment-anything, opencv4など)が同梱されているので、
 # 大抵はソースを配置するだけでよい。
 # 同梱されていない依存は`services.comfyui.extraPythonPackages`で追加する。
+#
+# `customNodes`から外したノードの古いシンボリックリンクは、
+# comfyui-nixのモジュールが掃除しないので残り、ComfyUIに読み込まれ続ける。
+# 外した時はホストの`/var/lib/comfyui/custom_nodes/`から該当するリンクを手で消して、
+# `sudo systemctl restart container@comfyui.service`でコンテナごと再起動する。
+# 古いリンクを起動時に自動で片付けないのは、
+# オンデマンドで入れたノードを試しにくくなるためである。
 {
   pkgs,
   config,

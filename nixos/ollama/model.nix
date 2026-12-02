@@ -1,4 +1,7 @@
 # Ollamaに読み込ませるモデルの定義。
+#
+# CUDAのホストでモデルや量子化やcontextの長さを選ぶ時は、
+# `docs/vram-policy.md`の方針に従う。
 {
   lib,
   pkgs,
@@ -282,9 +285,9 @@ let
       # どちらのホストでも同じモデルが引ける必要がある。
       #
       # registryのpullではなくGGUFから組むのは`num_gpu 0`を焼き込むためである。
-      # bulletは27Bのチャットモデルを載せると空きVRAMが約2.5GiBしかなく、
-      # 埋め込みモデルを同居させるとデスクトップ用途の描画が押し出されるので、
-      # 埋め込みはCPUに縛る。CPUでもGGUFはtorchのfp32より速い。
+      # `docs/vram-policy.md`の方針に従い、
+      # 埋め込みはCPUに縛ってbulletでもGPUを取り合わないようにする。
+      # CPUでもGGUFはtorchのfp32より速い。
       #
       # このGGUFが正しい変換であることは、
       # 精度の実測に使ったregistryのjeffh/intfloat-multilingual-e5-large:q8_0と、

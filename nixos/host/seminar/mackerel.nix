@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  hardening,
   ...
 }:
 let
@@ -31,6 +32,7 @@ let
   # `--no-startup-time`を渡さないと、ホストの起動にかかった時間も検査されます。
   # 60秒より長いと警告、120秒より長いと異常になり、ユニットの状態は関係ありません。
   # `systemctl`は`mackerel-agent`のユニットの`PATH`から探されます。
+  # ユニットの状態はD-Bus越しに読むだけなので、rootでなくても読めます。
   systemdUnitCheck =
     unit:
     mkCheck [
@@ -70,6 +72,7 @@ let
   # GitHub ActionsのランナのVMのチェック。
   # VMの中のランナが全てGitHubに登録されていてonlineであることを、GitHubのAPIで確かめます。
   # 登録されていなくても正常として扱う条件は、コマンドの側(`pkgs/mackerel-check-github-runner`)に書いています。
+  # その条件のためにGCなどのユニットの状態も見ますが、D-Bus越しに読むだけなので、rootでなくても読めます。
   # APIはランナの一覧を読むだけのPATで読みます。
   # 登録トークンを発行するPATは書き込みの権限を持つので使い回しません。
   githubRunnerCheck =
@@ -96,7 +99,6 @@ in
 {
   services.mackerel-agent = {
     enable = true;
-    runAsRoot = true;
     apiKeyFile = config.sops.templates."mackerel-api-key.conf".path;
     settings = {
       # 上流モジュールの既定は`poweroff`で、
@@ -125,6 +127,8 @@ in
       plugin.checks = {
         ssh = systemdUnitCheck "sshd.service";
         # 正常にする条件は、コマンドの側(`pkgs/mackerel-check-tailscale`)に書いています。
+        # tailscaledのLocalAPIは、Unixソケットで繋いできたユーザなら誰にでも読み取りを許すので、
+        # rootでなくても状態を読めます。
         tailscale = mkCheck [ (lib.getExe pkgs.mackerel-check-tailscale) ] // {
           # 一時的な瞬断で自動復帰するケースが多いため、
           # 失敗を多めに許容します。
@@ -135,16 +139,12 @@ in
         caddy = httpCheck { url = "http://[::1]:2020/health"; };
         samba = systemdUnitCheck "samba-smbd.service";
         # サーバはコンテナ内で動いていて、ホストとはUnixソケットのディレクトリを共有しています。
-        # peer認証で繋ぐので、`healthcheck`ユーザになってから実行します。
+        # エージェントは`healthcheck`ユーザで動いているので、そのままpeer認証で繋がります。
         # `check-postgresql`はパスワードが空だと接続文字列が崩れてホストの指定が無視されるので、
         # 使われない値を渡しています。
         # 接続の数が70を超えると警告、90を超えると異常になります。
         # 繋がらない時は異常ではなくUNKNOWNを返します。
         postgresql = mkCheck [
-          (lib.getExe' pkgs.util-linux "runuser")
-          "-u"
-          "healthcheck"
-          "--"
           (lib.getExe' pkgs.go-check-plugins "check-postgresql")
           "connection"
           "--host"
@@ -206,12 +206,28 @@ in
       };
     };
   };
-  # チェックコマンドのストアパスが設定に入るので、
-  # nixpkgsを更新するとほぼ毎回このユニットは変更扱いになります。
-  # 既定では設定の適用の最初に止めて最後に起動するので、
-  # 適用にかかる時間だけメトリクスが欠けます。
-  # 適用の後に再起動させて、欠ける時間を再起動の一瞬にします。
-  systemd.services.mackerel-agent.stopIfChanged = false;
+  systemd.services.mackerel-agent = {
+    # チェックコマンドのストアパスが設定に入るので、
+    # nixpkgsを更新するとほぼ毎回このユニットは変更扱いになります。
+    # 既定では設定の適用の最初に止めて最後に起動するので、
+    # 適用にかかる時間だけメトリクスが欠けます。
+    # 適用の後に再起動させて、欠ける時間を再起動の一瞬にします。
+    stopIfChanged = false;
+    # rootでは動かさずに、ヘルスチェックのためのユーザ(`healthcheck.nix`)で動かします。
+    # 上流モジュールは`runAsRoot`を有効にしなければDynamicUserで動かしますが、
+    # PostgreSQLのチェックはpeer認証で繋ぐので、
+    # PostgreSQLのコンテナの中でユーザ名に解決できる、IDを固定したユーザが要ります。
+    # エージェント自身のメトリクスやホストの情報は`/proc`や`/sys`や`df`から読むので、
+    # rootでなくても取れます。
+    # 各チェックがrootを要らない理由は、それぞれのチェックに書いています。
+    serviceConfig = hardening.network // {
+      DynamicUser = lib.mkForce false;
+      User = "healthcheck";
+      Group = "healthcheck";
+      # ホストの情報に載せるネットワークインタフェースの一覧をnetlinkで読みます。
+      RestrictAddressFamilies = hardening.network.RestrictAddressFamilies ++ [ "AF_NETLINK" ];
+    };
+  };
   sops = {
     # Mackerel APIキー(純粋なキー文字列)をsopsで管理
     secrets."mackerel-api-key" = {
@@ -224,20 +240,21 @@ in
     # GitHub Actionsのランナの登録を確かめるためのPAT。
     # ランナを置いているリポジトリの`Administration: Read-only`だけを持つfine-grained PATです。
     # ランナの一覧を読むのに、これより狭い権限はありません。
-    # 今はチェックがrootで動くのでrootだけが読めるようにしていますが、
-    # チェックをrootから外す時は所有者をチェックのユーザに変えます。
+    # チェックはエージェントと同じユーザで動くので、そのユーザだけが読めるようにします。
     secrets."github-runner-read-pat" = {
       sopsFile = ../../../secrets/seminar/mackerel.yaml;
       key = "github_runner_read_pat";
-      owner = "root";
-      group = "root";
+      owner = "healthcheck";
+      group = "healthcheck";
       mode = "0400";
     };
     # sops.templatesでTOML形式の設定ファイルを生成
+    # エージェントが読むので、エージェントのユーザだけが読めるようにします。
     templates."mackerel-api-key.conf" = {
       content = ''
         apikey = "${config.sops.placeholder."mackerel-api-key"}"
       '';
+      owner = "healthcheck";
       mode = "0400";
     };
   };

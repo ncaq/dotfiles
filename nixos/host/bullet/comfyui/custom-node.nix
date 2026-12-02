@@ -16,9 +16,6 @@
 # comfyui-nixのモジュールが掃除しないので残り、ComfyUIに読み込まれ続ける。
 # 外した時はホストの`/var/lib/comfyui/custom_nodes/`から該当するリンクを手で消して、
 # `sudo systemctl restart container@comfyui.service`でコンテナごと再起動する。
-# `bundledCustomNodes`を切り替えた時も同じことが起きる。
-# ランチャが消すのは今のビルドの同梱ノードを指すリンクだけなので、
-# 切り替える前の版を指すリンクは残る。
 {
   pkgs,
   config,

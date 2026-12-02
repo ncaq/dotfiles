@@ -48,8 +48,16 @@ let
       # 常駐するsocatが通知を受け取るデータグラムのソケット。
       # 上流のソケットと同じく、VMの作業ディレクトリに置く。
       relaySocket = "notify-relay.sock";
+      # 差し替える前の、上流が作ったままのランナ。
+      upstreamRunner = config.microvm.runner.cloud-hypervisor;
     in
-    lib.mkIf (config.microvm.hypervisor == "cloud-hypervisor") {
+    # 上流が起動スクリプトへsocatの行を出すのは、vsockのCIDが決まっているVMだけ。
+    # 行が無いVMで置き換えようとすると`--replace-fail`でビルドが失敗して、
+    # 上流が行を変えた時の失敗と見分けられなくなる。
+    # CIDは`microvm.vsock.cid`の他に`cloud-hypervisor.extraArgs`の`--vsock`からも拾われるので、
+    # オプションを見ずに、上流のランナが出した判定の結果を読む。
+    # `declaredRunner`ではなく差し替える前のランナから読むので、自分の定義とは循環しない。
+    lib.mkIf (config.microvm.hypervisor == "cloud-hypervisor" && upstreamRunner.supportsNotifySocket) {
       assertions = [
         {
           # 上流は、ゲストが送信側を閉じたことをホストへ伝えないcloud-hypervisor 52以前のために、
@@ -67,7 +75,7 @@ let
       # 常駐するsocatは、受け取ったデータグラムを1つずつそのままホストのsystemdへ送る。
       # 接続ごとの子プロセスが最初の通知を渡す前にソケットができているように、できるのを待つ。
       # 前回の起動のソケットが残っていると待たずに進んでしまうので、先に消す。
-      microvm.declaredRunner = config.microvm.runner.cloud-hypervisor.overrideAttrs (old: {
+      microvm.declaredRunner = upstreamRunner.overrideAttrs (old: {
         buildCommand = old.buildCommand + ''
           microvm_run=$(readlink "$out/bin/microvm-run")
           rm "$out/bin/microvm-run"

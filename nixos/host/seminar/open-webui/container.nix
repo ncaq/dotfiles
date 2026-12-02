@@ -31,7 +31,7 @@ in
   # Open WebUIの出口はインターネットだけ。
   # web検索(`web-search.nix`)のAPIと検索結果のページの取得、
   # 書き起こしのモデル(`WHISPER_MODEL`)のHugging Faceからの取得に要る。
-  # OllamaとComfyUIへはホストのCaddy(`ollama-backend.nix`と`comfyui-backend.nix`)へ繋ぐので、
+  # OllamaへはホストのCaddy(`ollama-backend.nix`)へ繋ぐので、
   # 転送ではなくinputで届く。
   # PostgreSQLはUnixソケット。
   #

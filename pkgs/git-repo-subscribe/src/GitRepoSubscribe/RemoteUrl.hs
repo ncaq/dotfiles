@@ -3,6 +3,7 @@ module GitRepoSubscribe.RemoteUrl
   ( RemoteUrl
   , parseRemoteUrl
   , remoteUrlText
+  , remoteHost
   ) where
 
 import Data.Text (isInfixOf)
@@ -18,12 +19,26 @@ import Network.URI (URI (..), URIAuth (..), parseURI, uriToString)
 newtype RemoteUrl = RemoteUrl URI
   deriving stock (Eq, Show)
 
+-- | 設定ファイルの値。検証に落ちた理由をそのまま説明にする。
+instance FromJSON RemoteUrl where
+  parseJSON = withText "RemoteUrl" (either (fail . displayException) pure . parseRemoteUrl)
+
 -- | Gitへ渡す綴り。
 --
 -- `network-uri`は各部分を書かれた通りに保つので、検証に渡した綴りと一字も変わらない。
 -- Gitが保存しているURLと文字列として比べられるのはそのためである。
 remoteUrlText :: RemoteUrl -> Text
 remoteUrlText (RemoteUrl uri) = convert (uriToString id uri "")
+
+-- | 接続する前に名前解決の要るホスト名。
+--
+-- 手元のファイルを指す`file`と、名前解決の要らない`[...]`のIPアドレスは`Nothing`。
+remoteHost :: RemoteUrl -> Maybe Text
+remoteHost (RemoteUrl uri) = do
+  guard (uri.uriScheme /= "file:")
+  authority <- uri.uriAuthority
+  guard (headMay authority.uriRegName /= Just '[')
+  pure (convert authority.uriRegName)
 
 -- | リモートのURLを検証する。
 --

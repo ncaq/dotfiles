@@ -15,6 +15,10 @@ import Himari
 newtype WorktreePath = WorktreePath FilePath
   deriving stock (Eq, Show)
 
+-- | 設定ファイルの値。検証に落ちた理由をそのまま説明にする。
+instance FromJSON WorktreePath where
+  parseJSON = parseJSON >=> either (fail . displayException) pure . parseWorktreePath
+
 -- | 検証済みのファイルシステムのパス。
 worktreeFilePath :: WorktreePath -> FilePath
 worktreeFilePath (WorktreePath path) = path

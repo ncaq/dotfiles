@@ -51,89 +51,19 @@ let
     };
   };
 
-  mkSubscribeCommand =
-    repository:
-    lib.escapeShellArgs [
-      (lib.getExe git-repo-subscribe)
-      repository.url
-      repository.path
-      repository.partialCloneFilter
-    ];
+  # 購読する全てのリポジトリを並べた設定ファイル。
+  # 形はHaskell側の`GitRepoSubscribe.Config`に書いています。
+  configFile = pkgs.writers.writeJSON "git-repo-subscribe.json" {
+    repositories = lib.mapAttrs (_: repository: {
+      inherit (repository) url path partialCloneFilter;
+    }) cfg.repositories;
+  };
+  # 全てのリポジトリを並列に購読するコマンド。
+  # 失敗したリポジトリがあっても他の購読は続けて、全てを終えてから失敗で終わります。
+  subscribeCommand =
+    options: lib.escapeShellArgs ([ (lib.getExe git-repo-subscribe) ] ++ options ++ [ configFile ]);
 
-  repositories = lib.attrValues cfg.repositories;
-  # 全リポジトリを並列に購読して、失敗したものは警告だけ出して続行します。
-  subscribeAll = pkgs.writeShellApplication {
-    name = "git-repo-subscribe-all";
-    text = ''
-      names=()
-      pids=()
-      ${lib.concatStringsSep "\n" (
-        lib.mapAttrsToList (name: repository: ''
-          ${mkSubscribeCommand repository} &
-          names+=(${lib.escapeShellArg name})
-          pids+=("$!")
-        '') cfg.repositories
-      )}
-      for index in "''${!pids[@]}"; do
-        if ! wait "''${pids[$index]}"; then
-          echo "warning: unable to subscribe to Git repository ''${names[$index]}; continuing" >&2
-        fi
-      done
-    '';
-  };
-  # 名前解決を待つリモートのホスト名。
-  # ローカルの`file://`と、名前解決の要らない`[...]`のIPv6アドレスは含めません。
-  remoteHosts = lib.unique (
-    lib.concatMap (
-      repository:
-      let
-        matched = builtins.match "^(https|ssh)://([^@/]+@)?([^@/:]+).*$" repository.url;
-        host = lib.elemAt matched 2;
-      in
-      lib.optional (matched != null && !lib.hasPrefix "[" host) host
-    ) repositories
-  );
-  # ユーザのsystemdからはシステムの`network-online.target`を待てず、
-  # 待てたとしてもNetworkManagerは実際に繋がる前にこのtargetへ届かせます。
-  # 起動直後に購読すると名前解決に失敗して全て更新を諦めてしまうため、
-  # リモートのホストの名前が解決できるようになるまで待ちます。
-  # 時間内に解決できなければ警告を出して、購読はそのまま試みます。
-  waitForRemoteHosts = pkgs.writeShellApplication {
-    name = "git-repo-subscribe-wait-for-hosts";
-    runtimeInputs = with pkgs; [
-      coreutils
-      getent
-    ];
-    text = ''
-      timeout="$1"
-      shift
-      deadline=$((SECONDS + timeout))
-      for host in "$@"; do
-        until getent ahosts "$host" >/dev/null; do
-          if ((SECONDS >= deadline)); then
-            echo "warning: unable to resolve $host within $timeout seconds; subscribing anyway" >&2
-            exit 0
-          fi
-          sleep 1
-        done
-      done
-    '';
-  };
-  # systemdのユーザサービスとして、名前解決を待ってから購読します。
-  waitAndSubscribeAll = pkgs.writeShellApplication {
-    name = "git-repo-subscribe-wait-and-subscribe-all";
-    text = ''
-      ${lib.escapeShellArgs (
-        [
-          (lib.getExe waitForRemoteHosts)
-          "120"
-        ]
-        ++ remoteHosts
-      )}
-      exec ${lib.getExe subscribeAll}
-    '';
-  };
-  repositoryPaths = map (repository: repository.path) repositories;
+  repositoryPaths = lib.mapAttrsToList (_: repository: repository.path) cfg.repositories;
   haveNestedRepositoryPaths = lib.any (
     path: lib.any (other: path != other && lib.hasPrefix "${path}/" other) repositoryPaths
   ) repositoryPaths;
@@ -151,6 +81,8 @@ in
   config = lib.mkIf (cfg.repositories != { }) (
     lib.mkMerge [
       {
+        # 置き場所の重なる購読はHaskell側も設定を読む時に拒否しますが、
+        # 適用してから気づくのでは遅いので評価時にも確かめます。
         assertions = [
           {
             assertion = lib.length repositoryPaths == lib.length (lib.unique repositoryPaths);
@@ -173,19 +105,36 @@ in
         # oneshotにすると名前解決を待つ間は切り替えが終わりません。
         # `exec`にしてプロセスを起動した時点で起動ジョブを終わらせ、
         # 切り替えも`default.target`も購読を待たないようにします。
+        #
+        # ユーザのsystemdからはシステムの`network-online.target`を待てず、
+        # 待てたとしてもNetworkManagerは実際に繋がる前にこのtargetへ届かせます。
+        # 起動直後に購読すると名前解決に失敗して全て更新を諦めてしまうため、
+        # それぞれのリポジトリはリモートのホストの名前が解決できるようになるまで待ってから購読します。
+        # 120秒以内に解決できなければ警告を出して、購読はそのまま試みます。
+        #
+        # 失敗したリポジトリがあればユニットは失敗で終わり、
+        # `systemctl --user --failed`で気づけます。
         systemd.user.services.git-repo-subscribe = {
           Unit.Description = "Clone and update subscribed Git repositories";
           Service = {
             Type = "exec";
-            ExecStart = lib.getExe waitAndSubscribeAll;
+            ExecStart = subscribeCommand [
+              "--resolve-timeout"
+              "120"
+            ];
           };
           Install.WantedBy = [ "default.target" ];
         };
       })
       (lib.mkIf isTermux {
         # Termux環境ではsystemdが動作しないためactivationで直接実行します。
+        # activationを長く止めないように名前解決は待ちません。
+        # 失敗したリポジトリがあってもactivationは止めず、警告を出して続けます。
+        # 失敗したリポジトリと理由はコマンドが先に出しています。
         home.activation.subscribeGitRepositories = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          $DRY_RUN_CMD ${lib.getExe subscribeAll}
+          if ! $DRY_RUN_CMD ${subscribeCommand [ ]}; then
+            warnEcho "unable to subscribe to some Git repositories; continuing"
+          fi
         '';
       })
     ]

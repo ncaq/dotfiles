@@ -7,7 +7,33 @@ import Himari
 import Test.Sandwich
 
 tests :: TopSpec
-tests = describe "parseRemoteUrl" do
+tests = do
+  parseRemoteUrlTests
+  remoteHostTests
+
+remoteHostTests :: TopSpec
+remoteHostTests = describe "remoteHost" do
+  for_
+    [ ("https://github.com/NixOS/nixpkgs.git", "github.com")
+    , ("https://example.com:8443/path/to/repo.git", "example.com")
+    , ("ssh://git@github.com:22/NixOS/nixpkgs.git", "github.com")
+    , ("https://192.0.2.1/repo.git", "192.0.2.1")
+    ]
+    \(url, host) ->
+      it (convert url <> "は" <> convert host <> "の名前解決が要る") do
+        (remoteHost <$> parseRemoteUrl url) `shouldBe` Right (Just host)
+  for_
+    [ "https://[2001:db8::1]/repo.git"
+    , "ssh://git@[2001:db8::1]:22/repo.git"
+    , "file:///tmp/repository.git"
+    , "file://localhost/tmp/repository.git"
+    ]
+    \url ->
+      it (convert url <> "は名前解決が要らない") do
+        (remoteHost <$> parseRemoteUrl url) `shouldBe` Right Nothing
+
+parseRemoteUrlTests :: TopSpec
+parseRemoteUrlTests = describe "parseRemoteUrl" do
   -- Gitが保存しているURLと文字列として比べるので、受け付けた綴りは一字も変えない。
   for_
     [ "https://github.com/NixOS/nixpkgs.git"

@@ -2,8 +2,14 @@
 #
 # AUDIOが繋がっていれば、Opusにして一緒に入れる。
 # 音声は他のノードから何の形で来るか分からないので、
-# 音声の準備や書き込みに失敗しても、音声だけを諦めて映像は保存する。
+# 音声の準備とストリームの追加と書き込みに失敗しても、音声だけを諦めて映像は保存する。
 # 諦めたことはログに残し、ComfyUIの画面にもトーストで知らせる。
+#
+# Opusのエンコーダを開けない失敗だけは、この対象にできない。
+# PyAVは最初のパケットを書く時に全てのストリームのエンコーダをまとめて開くので、
+# 映像を書き始める所で保存の全体が失敗する。
+# エンコーダの設定は固定で、入力で変わるのはチャンネルの配置だけである。
+# `CHANNEL_LAYOUTS`にある配置は、どれも開けることを確かめてある。
 #
 # PyAVの`add_stream`のスタブと、
 # ComfyUI本体の`server.PromptServer`の`send_sync`に型が付いておらず、
@@ -160,11 +166,19 @@ def prepare_audio_or_give_up(
 
 
 def add_audio_stream(container: OutputContainer, layout: str) -> av.AudioStream | None:
-    """`container`へOpusの音声ストリームを足す。足せなければNoneを返す。"""
+    """`container`へOpusの音声ストリームを足す。足せなければNoneを返す。
+
+    ここで分かるのは、libopusが無い、配置の名前が不正といった、足す時の失敗だけである。
+    `add_stream`はエンコーダを開かないので、開けるかどうかはここでは分からない。
+    """
     try:
         return container.add_stream("libopus", rate=OPUS_SAMPLE_RATE, layout=layout)
     # 映像はまだ書き始めていないので、音声を諦めれば映像は保存できる。
     # 失敗したストリームがコンテナに残ることがあるが、空の音声トラックになるだけである。
+    #
+    # 開けるかをここで`codec_context.open()`を呼んで確かめても、映像は守れない。
+    # 開けなかったストリームはコンテナから取り除けず、
+    # 映像を書き始める時にPyAVがもう一度開こうとして失敗する。
     except Exception as error:
         logger.warning("Failed to add audio stream; saving video only", exc_info=True)
         notify_video_only(error)

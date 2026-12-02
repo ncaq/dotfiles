@@ -121,6 +121,13 @@ broken_responses: list[str] = [
     '</think>\n{"rewritten_prompt": 42}',
     '</think>\n{"rewritten_prompt": "   "}',
     '</think>\n{"rewritten_prompt": "Make the keyboard red."',
+    # 外側のオブジェクトが読めない時に、その中の入れ子を回答として拾わない。
+    # 生成が上限で切れて外側が閉じていない場合。
+    '</think>\n{"rewritten_prompt": "Outer.", "draft": {"rewritten_prompt": "Inner."}',
+    # 外側の末尾に余分なカンマがある場合。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."},}',
+    # 入れ子の後ろの文字列の途中で切れた場合。
+    '</think>\n{"draft": {"rewritten_prompt": "Inner."}, "rewritten_prompt": "Make the',
 ]
 
 

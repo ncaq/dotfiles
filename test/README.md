@@ -51,7 +51,7 @@ Nixで書いたテストのうち、
 `lib`を受け取らないファイルでは`assert 条件 || throw "メッセージ";`と書きます。
 
 トピックが複数ある時は、
-`nixos/host/seminar/open-webui/lib/comfyui-api-workflow.nix`のように、
+`nixos/host/bullet/comfyui/workflow/lib/builder.nix`のように、
 トピックごとの`let ... in assert ...; true`を`tests`の属性として並べて、
 まとめて`assert`します。
 トピックごとに束縛の名前が分かれるので、

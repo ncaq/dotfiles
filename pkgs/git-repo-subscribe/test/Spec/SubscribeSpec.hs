@@ -10,9 +10,11 @@ import GitRepoSubscribe.BranchName (parseBranchName)
 import GitRepoSubscribe.ConfiguredRemote (ConfiguredRemote (..))
 import GitRepoSubscribe.Failure (GitFailure (..))
 import GitRepoSubscribe.Outcome (Outcome (..), SkipReason (..))
+import GitRepoSubscribe.RemoteName (parseRemoteName)
 import GitRepoSubscribe.RemoteUrl (parseRemoteUrl, remoteUrlText)
 import GitRepoSubscribe.Repository (Repository)
 import GitRepoSubscribe.Subscribe
+import GitRepoSubscribe.TrackingRemote (TrackingRemote (..))
 import Himari
 import Test.Sandwich
 
@@ -130,20 +132,47 @@ tests = describe "subscribe" do
       liftIO (B.readFile (fixture.subscription </> "ignored"))
         >>= (`shouldBe` "local ignored content\n")
       temporaryRefs fixture.subscription >>= (`shouldBe` "")
-  it "originが設定と違えば実際のURLを報告して飛ばす" do
+  it "フォークがoriginで元のリポジトリがupstreamでも、追跡先のupstreamから更新する" do
+    withSubscription \fixture target -> do
+      let fork = fixture.root </> "fork.git"
+      git ["clone", "--bare", fixture.remote, fork]
+      -- `gh repo fork`がclone済みのリポジトリに作るのと同じ構成にする。
+      gitIn fixture.subscription ["remote", "rename", "origin", "upstream"]
+      gitIn fixture.subscription ["remote", "add", "origin", "file://" <> fork]
+      gitIn fixture.subscription ["fetch", "origin"]
+      forkHead <- gitTextIn fixture.subscription ["rev-parse", "origin/master"]
+      pushUpdate fixture "updated\n" "update"
+      subscribe target >>= (`shouldBe` Updated)
+      sourceHead <- gitTextIn fixture.source ["rev-parse", "HEAD"]
+      gitTextIn fixture.subscription ["rev-parse", "HEAD"] >>= (`shouldBe` sourceHead)
+      gitTextIn fixture.subscription ["rev-parse", "upstream/master"] >>= (`shouldBe` sourceHead)
+      gitTextIn fixture.subscription ["rev-parse", "origin/master"] >>= (`shouldBe` forkHead)
+      temporaryRefs fixture.subscription >>= (`shouldBe` "")
+  it "追跡先のリモートのURLが設定と違えば実際のURLを報告して飛ばす" do
     withSubscription \fixture target -> do
       let other = fixture.root </> "other.git"
           otherUrl = "file://" <> other
       git ["clone", "--bare", fixture.remote, other]
       gitIn fixture.subscription ["remote", "set-url", "origin", otherUrl]
-      subscribe target
-        >>= (`shouldBe` Skipped (OriginMismatch (ConfiguredRemote (convert otherUrl))))
-  it "originが無ければHEADを変えずに飛ばす" do
+      origin <- either throwM pure (parseRemoteName "origin")
+      let tracking = TrackingRemote origin (ConfiguredRemote (convert otherUrl))
+      subscribe target >>= (`shouldBe` Skipped (TrackingRemoteMismatch tracking))
+  it "追跡先のリモートが無ければHEADを変えずに飛ばす" do
     withSubscription \fixture target -> do
+      -- リモートを消すと、それを追跡していたブランチの設定も消える。
       gitIn fixture.subscription ["remote", "remove", "origin"]
       initialHead <- gitTextIn fixture.subscription ["rev-parse", "HEAD"]
-      subscribe target >>= (`shouldBe` Skipped NoOrigin)
+      master <- either throwM pure (parseBranchName "master")
+      subscribe target >>= (`shouldBe` Skipped (NoTrackingRemote master))
       gitTextIn fixture.subscription ["rev-parse", "HEAD"] >>= (`shouldBe` initialHead)
+  -- 追跡先には名前の代わりにURLも書けるが、追跡refの置き場所が決まらないので扱わない。
+  it "追跡先が設定と同じURLでも、名前の付いたリモートでなければ飛ばす" do
+    withSubscription \fixture target -> do
+      gitIn
+        fixture.subscription
+        ["config", "branch.master.remote", convert (remoteUrlText fixture.remoteUrl)]
+      master <- either throwM pure (parseBranchName "master")
+      subscribe target >>= (`shouldBe` Skipped (NoTrackingRemote master))
   it "リモートに届かなければ飛ばす" do
     withSubscription \fixture target -> do
       removeDirectoryRecursive fixture.remote
@@ -164,6 +193,9 @@ tests = describe "subscribe" do
       let unborn = fixture.root </> "unborn"
       git ["init", "--initial-branch=master", unborn]
       gitIn unborn ["remote", "add", "origin", convert (remoteUrlText fixture.remoteUrl)]
+      -- まだ追跡refが無いので、`git branch --set-upstream-to`ではなく設定を直接書く。
+      gitIn unborn ["config", "branch.master.remote", "origin"]
+      gitIn unborn ["config", "branch.master.merge", "refs/heads/master"]
       target <- repositoryAt fixture unborn
       subscribe target >>= (`shouldBe` Skipped UnbornHead)
   it "cloneの失敗をGitの終了コードと共に例外にして、置き場所を作らない" do

@@ -70,9 +70,12 @@ library
     GitRepoSubscribe.Git.Environment
     GitRepoSubscribe.Outcome
     GitRepoSubscribe.PartialCloneFilter
+    GitRepoSubscribe.RefNamePart
+    GitRepoSubscribe.RemoteName
     GitRepoSubscribe.RemoteUrl
     GitRepoSubscribe.Repository
     GitRepoSubscribe.Subscribe
+    GitRepoSubscribe.TrackingRemote
     GitRepoSubscribe.UnsafeCharacter
     GitRepoSubscribe.Worktree
     GitRepoSubscribe.WorktreePath
@@ -123,6 +126,7 @@ test-suite git-repo-subscribe-test
     Spec.GitEnvironmentSpec
     Spec.OutcomeSpec
     Spec.PartialCloneFilterSpec
+    Spec.RemoteNameSpec
     Spec.RemoteUrlSpec
     Spec.SubscribeSpec
     Spec.WorktreePathSpec

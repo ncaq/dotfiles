@@ -57,7 +57,7 @@ ignore = [
 # 実際に外部コマンドを起動しているファイルでだけ許可する。
 # 全体で落とすと、新しくプロセスを起動するコードを書いた時に何も言われなくなる。
 [lint.per-file-ignores]
-"pkgs/comfyui-ncaq-nodes/src/optimize_png.py" = ["S603"]
+"pkgs/comfyui-ncaq-nodes/src/core/optimize_png.py" = ["S603"]
 
 # 以下は検討した上で採らなかったもの。
 #

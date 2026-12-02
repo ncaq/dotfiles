@@ -7,6 +7,12 @@
 # ノードごとにディレクトリを分けないのは、
 # 翻訳のような複数のノードが使うモジュールを、
 # 普通の相対importで共有するためである。
+#
+# ノードのクラスはComfyUIが求める名前を並べる枠で、状態を持たない。
+# 処理はモジュールの関数に書き、クラスからは`staticmethod`で呼ぶ。
+# 本体のLoadImageを継承する`LoadImageOptional`だけは、基底に合わせてメソッドで書く。
+from typing import Final
+
 from . import (
     load_image_optional,
     rewrite_edit_prompt,
@@ -18,14 +24,14 @@ from . import (
 # ノードは提供せず、読み込んだ時に本体のSaveImageを包む副作用だけを持つ。
 from . import optimize_saved_png as optimize_saved_png
 
-NODE_CLASS_MAPPINGS: dict[str, type] = {
+NODE_CLASS_MAPPINGS: Final[dict[str, type]] = {
     **load_image_optional.NODE_CLASS_MAPPINGS,
     **rewrite_edit_prompt.NODE_CLASS_MAPPINGS,
     **save_svt_av1.NODE_CLASS_MAPPINGS,
     **seedvr2_streaming.NODE_CLASS_MAPPINGS,
     **translate_text.NODE_CLASS_MAPPINGS,
 }
-NODE_DISPLAY_NAME_MAPPINGS: dict[str, str] = {
+NODE_DISPLAY_NAME_MAPPINGS: Final[dict[str, str]] = {
     **load_image_optional.NODE_DISPLAY_NAME_MAPPINGS,
     **rewrite_edit_prompt.NODE_DISPLAY_NAME_MAPPINGS,
     **save_svt_av1.NODE_DISPLAY_NAME_MAPPINGS,
@@ -33,4 +39,4 @@ NODE_DISPLAY_NAME_MAPPINGS: dict[str, str] = {
     **translate_text.NODE_DISPLAY_NAME_MAPPINGS,
 }
 # `save_svt_av1.py`が出す警告をトーストで表示するフロントエンド拡張。
-WEB_DIRECTORY = "./web"
+WEB_DIRECTORY: Final = "./web"

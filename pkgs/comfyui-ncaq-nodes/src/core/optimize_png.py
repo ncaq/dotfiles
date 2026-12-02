@@ -15,7 +15,7 @@
 # 保存自体は既に成功しているので、
 # 縮めるのに失敗してもワークフローは成功のままにしてログだけ残す。
 # 書き込み途中のファイルを掴まれないよう、
-# `--out`で仮の名前へ書いてから`os.replace`で差し替える。
+# `--out`で仮の名前へ書いてから`Path.replace`で差し替える。
 # 仮の名前を`.oxipng-partial`にしているのは、
 # 保存側が使う`.partial`と名前空間を分けるためで、
 # 同じパスへの保存が最適化の最中に走っても互いの一時ファイルを奪わない。
@@ -29,6 +29,7 @@ import os
 import subprocess
 import threading
 from pathlib import Path
+from typing import Final
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ logger = logging.getLogger(__name__)
 # 頭打ちの範囲で一番縮む設定を取っておく。
 #
 # なお`--interlace`の既定は`off`なので明示していない。
-optimize_level = "max"
+OPTIMIZE_LEVEL: Final = "max"
 
 
 def start_optimize_png(path: Path) -> None:
@@ -62,6 +63,21 @@ def start_optimize_png(path: Path) -> None:
     ).start()
 
 
+def oxipng_command(source: Path, destination: Path) -> tuple[str, ...]:
+    """`source`を縮めた結果を`destination`へ書くoxipngのコマンドラインを返す。"""
+    return (
+        "oxipng",
+        "--opt",
+        OPTIMIZE_LEVEL,
+        # 差し替えは自分で行うので、oxipngには別名で書かせる。
+        "--out",
+        str(destination),
+        # 生成日時としての意味があるので、縮めた時刻で更新日時を上書きしない。
+        "--preserve",
+        str(source),
+    )
+
+
 def optimize_png(path: Path) -> None:
     # niceはLinuxではスレッド単位の属性で、子プロセスは生成元スレッドの値を継ぐ。
     # このスレッドだけを譲る側へ回して、oxipngが生成のCPUを奪わないようにする。
@@ -70,36 +86,26 @@ def optimize_png(path: Path) -> None:
     # 同じパスへの保存がこのスレッドの生存中に走った場合、
     # 名前を共有していると互いの一時ファイルを消し合ってしまう。
     partial = path.with_suffix(".oxipng-partial.png")
-    command = [
-        "oxipng",
-        "--opt",
-        optimize_level,
-        # 差し替えは自分で行うので、oxipngには別名で書かせる。
-        "--out",
-        os.fspath(partial),
-        # 生成日時としての意味があるので、縮めた時刻で更新日時を上書きしない。
-        "--preserve",
-        os.fspath(path),
-    ]
     try:
         before = path.stat().st_size
         # 成功時に出る統計は自前のログと重複するので捨てる。
         # `--quiet`だと失敗の理由まで消えてしまうため、
         # 黙らせるのではなく出力を受け取っておく。
         subprocess.run(
-            command,
+            oxipng_command(path, partial),
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
         )
         after = partial.stat().st_size
-        os.replace(partial, path)
+        partial.replace(path)
         logger.info("Optimized PNG: %s: %d -> %d bytes", path, before, after)
     # 元のPNGは既に保存されているので、ここで失敗しても生成はやり直させない。
     except subprocess.CalledProcessError as error:
+        stderr: str = error.stderr
         logger.warning(
-            "Failed to optimize PNG: %s: %s: %s", path, error, error.stderr.strip()
+            "Failed to optimize PNG: %s: %s: %s", path, error, stderr.strip()
         )
     # 想定している失敗は、ファイルの読み書きとoxipngの起動の失敗だけである。
     # このスレッドで起きた例外は生成へ伝わらないので、

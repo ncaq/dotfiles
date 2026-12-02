@@ -6,8 +6,10 @@ PE-I2Iは思考の後に`{"rewritten_prompt": "...", "wh_ratio": "", "ratio_foll
 どの形を受け付けてどの形を拒否するのかが生成結果に直接効く。
 """
 
+from typing import Final
+
 import pytest
-import rewrite
+from core import rewrite
 
 
 def prompt_of(generated: str) -> str:
@@ -61,10 +63,46 @@ def test_ignores_braces_after_answer() -> None:
     assert prompt_of(generated) == "Final."
 
 
+braces_before_answer: list[tuple[str, str]] = [
+    ('</think>\nSee {details}.\n{"rewritten_prompt": "Final."}', "Final."),
+    ('</think>\nUse { as the opener. {"rewritten_prompt": "Final."}', "Final."),
+    # `{`の直後の引用符から回答の`{`までが、文字列として読めてしまう入力。
+    (
+        '</think>\nThe user wants {"red} style. {"rewritten_prompt": "Make it red."}',
+        "Make it red.",
+    ),
+    ('</think>\nUse {"a": "b and {"rewritten_prompt": "Final."}', "Final."),
+]
+
+
+@pytest.mark.parametrize(("generated", "expected"), braces_before_answer)
+def test_ignores_braces_before_answer(generated: str, expected: str) -> None:
+    """回答の前の文章に読めない波括弧があっても、後ろの回答を読める。
+
+    読めなかった`{`から先を読み飛ばしすぎると、回答を見失って翻訳へ退避してしまう。
+    """
+    assert prompt_of(generated) == expected
+
+
 def test_keeps_braces_inside_string() -> None:
     """指示文の中の波括弧で対応が崩れない。"""
     generated = '</think>\n{"rewritten_prompt": "Write \\"{x}\\" on the sign."}'
     assert prompt_of(generated) == 'Write "{x}" on the sign.'
+
+
+def test_ignores_unbalanced_quote_before_answer() -> None:
+    """回答の前の文章に引用符が奇数個あっても読める。
+
+    波括弧を自分で数える作りだと、文字列の内外を取り違えて回答を見失う。
+    """
+    generated = 'The sign is 5" wide.\n{"rewritten_prompt": "Final."}'
+    assert prompt_of(generated) == "Final."
+
+
+def test_ignores_nested_object() -> None:
+    """入れ子のオブジェクトは外側の一部として読み、回答の候補にしない。"""
+    generated = '</think>\n{"rewritten_prompt": "Outer.", "draft": {"rewritten_prompt": "Inner."}}'
+    assert prompt_of(generated) == "Outer."
 
 
 def test_accepts_misspelled_key() -> None:
@@ -116,6 +154,102 @@ def test_rejects_broken_response(generated: str) -> None:
         rewrite.parse_rewrite(generated)
 
 
+# 入れ子のオブジェクトを最初に持つ外側のオブジェクトの、入れ子までの部分。
+NESTED_DRAFT: Final = '</think>\n{"draft": {"rewritten_prompt": "Inner."}'
+
+# 外側のオブジェクトの残り。
+# どの種類の値の途中で切れた場合も試せるように、JSONの値の種類を一通り並べる。
+# 文字列には1文字のエスケープと`\uXXXX`のエスケープを含める。
+REST_OF_OUTER: Final = (
+    ', "text": "a\\u3053b\\n\\"c", "number": -12.5e+3,'
+    ' "t": true, "f": false, "n": null, "list": [1, {"k": "v"}],'
+    ' "rewritten_prompt": "Outer."}'
+)
+
+
+def is_rejected(generated: str) -> bool:
+    try:
+        rewrite.parse_rewrite(generated)
+    except ValueError:
+        return True
+    return False
+
+
+def test_reads_outer_object_when_complete() -> None:
+    """外側のオブジェクトが最後まであれば、入れ子ではなく外側の指示文を読む。"""
+    assert prompt_of(NESTED_DRAFT + REST_OF_OUTER) == "Outer."
+
+
+def test_rejects_object_inside_cut_off_outer() -> None:
+    """生成が上限で切れて外側が閉じていない時は、その中の入れ子を回答にしない。
+
+    入れ子は思考の下書きのようなもので、最終的な回答ではない。
+    切れる位置を選んで試すと抜けが残るので、入れ子より後ろのあらゆる位置で切って試す。
+    """
+    accepted = [
+        REST_OF_OUTER[:cut]
+        for cut in range(len(REST_OF_OUTER))
+        if not is_rejected(NESTED_DRAFT + REST_OF_OUTER[:cut])
+    ]
+    assert accepted == []
+
+
+outer_broken_after_nested: list[str] = [
+    # 文字列の中に生の改行がある。
+    NESTED_DRAFT + ', "rewritten_prompt": "Make line\nmore',
+    # 末尾に余分なカンマがある。
+    NESTED_DRAFT + ",}",
+]
+
+
+@pytest.mark.parametrize("generated", outer_broken_after_nested)
+def test_rejects_object_read_before_outer_breaks(generated: str) -> None:
+    """外側が入れ子より後ろで読めなくなる時は、切れていなくても、その入れ子を回答にしない。
+
+    入れ子は、読めなかった外側の一部として読み終えられている。
+    """
+    assert is_rejected(generated)
+
+
+outer_broken_before_nested: list[str] = [
+    # カンマが抜けている。
+    '</think>\n{"rewritten_prompt": "Outer." "draft": {"rewritten_prompt": "Inner."}}',
+    # カンマが重なっている。
+    '</think>\n{"x": 1,, "draft": {"rewritten_prompt": "Inner."}}',
+]
+
+
+@pytest.mark.parametrize("generated", outer_broken_before_nested)
+def test_reads_object_after_outer_breaks(generated: str) -> None:
+    """外側が入れ子より前で読めなくなる時は、その入れ子が回答の候補になる。
+
+    文章中の波括弧の後ろにある回答と見分けられない。
+    文章中の波括弧の後ろの回答を読めることを優先して、こちらは割り切る。
+    """
+    assert prompt_of(generated) == "Inner."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"final": {"rewritten_prompt": "Inner."}  \n',
+        '{"final": {"rewritten_prompt": "Inner."},  \n',
+        '{"final": {"rewritten_prompt": "Inner."}, "next":  \n',
+    ],
+)
+def test_skips_nested_object_in_cut_off_object_followed_by_whitespace(
+    text: str,
+) -> None:
+    """書きかけのオブジェクトの後ろに空白が続いていても、その中の入れ子は返さない。"""
+    assert list(rewrite.json_objects(text)) == []
+
+
+def test_yields_objects_before_cut_off_object() -> None:
+    """書きかけのオブジェクトより前の、読めたオブジェクトは返す。"""
+    text = '{"rewritten_prompt": "First."} {"rewritten_prompt": "Second'
+    assert list(rewrite.json_objects(text)) == [{"rewritten_prompt": "First."}]
+
+
 def test_prompt_places_images_before_instruction() -> None:
     """画像は枚数分だけ指示文の前に並べ、思考ありの前置きで終える。"""
     prompt = rewrite.build_prompt("RULES", "赤くして", 2)
@@ -139,8 +273,8 @@ def answer(wh_ratio: str = "", ratio_follow: str = "") -> rewrite.Rewrite:
     return rewrite.Rewrite(prompt="Edit.", wh_ratio=wh_ratio, ratio_follow=ratio_follow)
 
 
-landscape = (1200, 800)
-portrait = (800, 1200)
+landscape = rewrite.Size(width=1200, height=800)
+portrait = rewrite.Size(width=800, height=1200)
 
 
 def test_canvas_follows_first_image_like_encoder() -> None:

@@ -1,8 +1,5 @@
 """指示文をQwen-Image-2.1向けの英文の編集命令へ書き換えるための、入出力の組み立てと解析。
 
-ComfyUIやtorchに触れないので、
-`tests/`のpytestからそのままimportできる。
-
 書き換えそのものはQwen-Image-2.1公式の編集指示リライト用モデルPE-I2Iが担う。
 PE-I2IはQwen3.5 9Bを公式のシステムプロンプトと回答形式で学習させたもので、
 プロンプトと回答形式が重みの一部になっている。
@@ -22,12 +19,16 @@ https://github.com/QwenLM/Qwen-Image-2.1/tree/fb7ae1d1f9611cd91524d03c53c5246b36
 import json
 import math
 import re
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import cast
+from types import MappingProxyType
+from typing import Final, NamedTuple
+
+from .json_value import JsonValue
 
 # Qwen3.5のチャットテンプレートが画像1枚ごとに置くトークン列。
 # ComfyUIのトークナイザは`<|image_pad|>`を見つけた順に渡した画像へ差し替える。
-VISION_BLOCK = "<|vision_start|><|image_pad|><|vision_end|>"
+VISION_BLOCK: Final = "<|vision_start|><|image_pad|><|vision_end|>"
 
 
 def build_prompt(system_prompt: str, instruction: str, image_count: int) -> str:
@@ -69,38 +70,39 @@ def answer_section(generated: str) -> str:
     return generated.strip()
 
 
-def json_objects(text: str) -> list[str]:
-    """文章中の最も外側の`{...}`を出現順に全て返す。
+def json_objects(text: str) -> Iterator[dict[str, JsonValue]]:
+    """文章中のJSONのオブジェクトを出現順に返す。
+
+    `{`の位置からJSONのパーサに読ませて、読めた所までを1つのオブジェクトとする。
+    読めたオブジェクトの中にある入れ子は、その一部なので返さない。
+
+    読めなかった`{`についても、パーサが読めなくなる位置までに読み終えていた入れ子は、
+    その読めなかったオブジェクトの一部なので返さない。
+    生成が上限で切れて外側が閉じていない時は、どこで切れても入れ子はこれに当たる。
+    読めなくなった位置より後ろまで続くオブジェクトは返す。
+    文章中の波括弧の後ろにある回答と、
+    読めなかったオブジェクトの読めなくなった位置より後ろにある入れ子は、見分けられない。
 
     貪欲な正規表現で最初の`{`から最後の`}`までを取ると、
     JSONの後ろに波括弧を含む文章が続いた時に範囲が伸びて読めなくなる。
-    文字列リテラルの中の波括弧は数えないので、
-    書き換え後の指示文が`{`を含んでいても崩れない。
+    波括弧を自分で数えると、文章中の引用符の数で文字列の内外を取り違える。
     """
-    objects: list[str] = []
-    depth = 0
-    start = 0
-    in_string = False
-    escaped = False
-    for index, char in enumerate(text):
-        if in_string:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                in_string = False
-        elif char == '"':
-            in_string = True
-        elif char == "{":
-            if depth == 0:
-                start = index
-            depth += 1
-        elif char == "}" and 0 < depth:
-            depth -= 1
-            if depth == 0:
-                objects.append(text[start : index + 1])
-    return objects
+    decoder = json.JSONDecoder()
+    position = 0
+    # 読めなかったオブジェクトを、パーサが読み進められた位置。
+    # エラーの種類は見ない。どの種類でも、その位置より前は読み終えている。
+    consumed = 0
+    while (start := text.find("{", position)) != -1:
+        try:
+            value, position = decoder.raw_decode(text, start)
+        except json.JSONDecodeError as error:
+            consumed = max(consumed, error.pos)
+            position = start + 1
+        else:
+            parsed: JsonValue = value
+            # `{`から読ませているので、読めたものは必ずオブジェクトになっている。
+            if consumed < position and isinstance(parsed, dict):
+                yield parsed
 
 
 @dataclass(frozen=True)
@@ -120,17 +122,31 @@ class Rewrite:
     ratio_follow: str
 
 
-def text_field(fields: dict[str, object], key: str) -> str:
+def text_field(fields: Mapping[str, JsonValue], key: str) -> str:
     """文字列の欄を取り出す。無いか文字列でなければ空文字列にする。"""
     value = fields.get(key)
     return value.strip() if isinstance(value, str) else ""
 
 
+def rewrite_from(fields: Mapping[str, JsonValue]) -> Rewrite | None:
+    """JSONのオブジェクトを回答として読む。指示文が無ければNoneを返す。"""
+    # 公式の実装に倣い、学習データの一部にあった綴り違いの`rewrited_prompt`も受け付ける。
+    raw_prompt = text_field(fields, "rewritten_prompt") or text_field(
+        fields, "rewrited_prompt"
+    )
+    # 改行や連続する空白を1つに潰す。指示文は1行で渡すため。
+    prompt = " ".join(raw_prompt.split())
+    if not prompt:
+        return None
+    return Rewrite(
+        prompt=prompt,
+        wh_ratio=text_field(fields, "wh_ratio"),
+        ratio_follow=text_field(fields, "ratio_follow"),
+    )
+
+
 def parse_rewrite(generated: str) -> Rewrite:
     """PE-I2Iの生成結果から回答を取り出す。
-
-    回答のJSONは末尾に出るので、候補を後ろから順に試す。
-    公式の実装に倣い、学習データの一部にあった綴り違いの`rewrited_prompt`も受け付ける。
 
     期待した形でなければ例外にする。
     呼び出し側が翻訳へ回すので、ここでは倒さずに落とす。
@@ -138,44 +154,39 @@ def parse_rewrite(generated: str) -> Rewrite:
     answer = answer_section(generated)
     if not answer:
         raise ValueError("PE-I2I stopped before finishing its thinking")
-    for candidate in reversed(json_objects(answer)):
-        try:
-            parsed: object = json.loads(candidate)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(parsed, dict):
-            continue
-        # `isinstance`だけでは要素の型が不明なままで、
-        # 取り出した先を型検査が見てくれない。
-        # JSONのオブジェクトの値は何であってもよいので`object`へ寄せる。
-        fields = cast(dict[str, object], parsed)
-        prompt = " ".join(
-            (
-                text_field(fields, "rewritten_prompt")
-                or text_field(fields, "rewrited_prompt")
-            ).split()
-        )
-        if prompt:
-            return Rewrite(
-                prompt=prompt,
-                wh_ratio=text_field(fields, "wh_ratio"),
-                ratio_follow=text_field(fields, "ratio_follow"),
-            )
-    raise ValueError("PE-I2I returned no rewritten_prompt")
+    # 回答のJSONは末尾に出るので、候補を後ろから順に試す。
+    rewrites = (
+        rewrite
+        for fields in reversed(tuple(json_objects(answer)))
+        if (rewrite := rewrite_from(fields)) is not None
+    )
+    found = next(rewrites, None)
+    if found is None:
+        raise ValueError("PE-I2I returned no rewritten_prompt")
+    return found
+
+
+class Size(NamedTuple):
+    """画像やキャンバスの寸法。"""
+
+    width: int
+    height: int
 
 
 # 公式の比率ごとの生成解像度。
 # 公式READMEがパイプラインへ渡す例に載せている表で、どれもネイティブ2Kの約4MPになる。
-PRESET_RESOLUTION = 2048
-PRESET_SIZES: dict[str, tuple[int, int]] = {
-    "1:1": (2048, 2048),
-    "4:3": (2400, 1792),
-    "3:4": (1792, 2400),
-    "3:2": (2528, 1696),
-    "2:3": (1696, 2528),
-    "16:9": (2752, 1536),
-    "9:16": (1536, 2752),
-}
+PRESET_RESOLUTION: Final = 2048
+PRESET_SIZES: Final[Mapping[str, Size]] = MappingProxyType(
+    {
+        "1:1": Size(2048, 2048),
+        "4:3": Size(2400, 1792),
+        "3:4": Size(1792, 2400),
+        "3:2": Size(2528, 1696),
+        "2:3": Size(1696, 2528),
+        "16:9": Size(2752, 1536),
+        "9:16": Size(1536, 2752),
+    }
+)
 
 
 def round_to_32(value: float) -> int:
@@ -183,36 +194,36 @@ def round_to_32(value: float) -> int:
     return max(32, round(value / 32) * 32)
 
 
-def fit_to_resolution(width: int, height: int, resolution: int) -> tuple[int, int]:
+def fit_to_resolution(size: Size, resolution: int) -> Size:
     """比率を保ったまま総画素を`resolution`の2乗へ揃えた32の倍数の寸法を返す。
 
     `TextEncodeQwenImage21`が参照画像を揃える式と同じにする。
     1枚目の画像に従う時に、あちらが作る空のlatentと寸法が一致する。
     """
-    ratio = width / height
-    return (
+    ratio = size.width / size.height
+    return Size(
         round_to_32(math.sqrt(resolution * resolution * ratio)),
         round_to_32(math.sqrt(resolution * resolution / ratio)),
     )
 
 
-def preset_size(wh_ratio: str, resolution: int) -> tuple[int, int] | None:
-    """`wh_ratio`に対応する寸法を返す。読めなければNoneを返す。
-
-    公式の表にある比率は表の寸法を`resolution`に合わせて縮尺する。
-    表に無い比率でも`5:4`の形で読めれば同じ総画素へ揃える。
-    """
+def preset_size(wh_ratio: str, resolution: int) -> Size | None:
+    """`wh_ratio`に対応する寸法を返す。読めなければNoneを返す。"""
+    # 公式の表にある比率は表の寸法を`resolution`に合わせて縮尺する。
     preset = PRESET_SIZES.get(wh_ratio)
     if preset is not None:
         scale = resolution / PRESET_RESOLUTION
-        return round_to_32(preset[0] * scale), round_to_32(preset[1] * scale)
+        return Size(
+            round_to_32(preset.width * scale), round_to_32(preset.height * scale)
+        )
+    # 表に無い比率でも`5:4`の形で読めれば同じ総画素へ揃える。
     matched = re.fullmatch(r"\s*(\d+)\s*:\s*(\d+)\s*", wh_ratio)
     if matched is None:
         return None
-    width, height = int(matched[1]), int(matched[2])
-    if width == 0 or height == 0:
+    ratio = Size(int(matched[1]), int(matched[2]))
+    if ratio.width == 0 or ratio.height == 0:
         return None
-    return fit_to_resolution(width, height, resolution)
+    return fit_to_resolution(ratio, resolution)
 
 
 def followed_image(ratio_follow: str, image_count: int) -> int | None:
@@ -224,23 +235,34 @@ def followed_image(ratio_follow: str, image_count: int) -> int | None:
     return index if 0 <= index < image_count else None
 
 
+def requested_size(
+    rewrite: Rewrite, image_sizes: Sequence[Size], resolution: int
+) -> Size | None:
+    """回答が指定したキャンバスの寸法を返す。指定が読めなければNoneを返す。"""
+    followed = followed_image(rewrite.ratio_follow, len(image_sizes))
+    if followed is not None:
+        return fit_to_resolution(image_sizes[followed], resolution)
+    return preset_size(rewrite.wh_ratio, resolution)
+
+
+def default_size(image_sizes: Sequence[Size], resolution: int) -> Size:
+    """指定が無い時のキャンバスの寸法を返す。1枚目に従い、画像も無ければ正方形にする。"""
+    if image_sizes:
+        return fit_to_resolution(image_sizes[0], resolution)
+    return Size(round_to_32(resolution), round_to_32(resolution))
+
+
 def canvas_size(
-    rewrite: Rewrite | None, image_sizes: list[tuple[int, int]], resolution: int
-) -> tuple[int, int]:
+    rewrite: Rewrite | None, image_sizes: Sequence[Size], resolution: int
+) -> Size:
     """出力のキャンバスの幅と高さを決める。
 
-    `image_sizes`は渡した画像の幅と高さを、指示文の`<image1>`からの順に並べたものである。
+    `image_sizes`は渡した画像の寸法を、指示文の`<image1>`からの順に並べたものである。
     `rewrite`がNoneなのは書き換えに失敗した時で、
     指示文が画像の比率について何も言っていないので1枚目に従う。
     回答の`ratio_follow`や`wh_ratio`が読めない時も同じく1枚目に従う。
     """
-    if rewrite is not None:
-        followed = followed_image(rewrite.ratio_follow, len(image_sizes))
-        if followed is not None:
-            return fit_to_resolution(*image_sizes[followed], resolution)
-        preset = preset_size(rewrite.wh_ratio, resolution)
-        if preset is not None:
-            return preset
-    if image_sizes:
-        return fit_to_resolution(*image_sizes[0], resolution)
-    return round_to_32(resolution), round_to_32(resolution)
+    requested = (
+        None if rewrite is None else requested_size(rewrite, image_sizes, resolution)
+    )
+    return requested if requested is not None else default_size(image_sizes, resolution)

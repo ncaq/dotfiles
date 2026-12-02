@@ -74,7 +74,7 @@ def json_objects(text: str) -> Iterator[dict[str, JsonValue]]:
     """文章中の最も外側のJSONのオブジェクトを出現順に返す。
 
     `{`の位置からJSONのパーサに読ませて、読めた所までを1つのオブジェクトとする。
-    読めなければ次の`{`から試す。
+    読めなければ、パーサが読み進めた所より後ろの`{`から試す。
 
     貪欲な正規表現で最初の`{`から最後の`}`までを取ると、
     JSONの後ろに波括弧を含む文章が続いた時に範囲が伸びて読めなくなる。
@@ -85,8 +85,13 @@ def json_objects(text: str) -> Iterator[dict[str, JsonValue]]:
     while (start := text.find("{", position)) != -1:
         try:
             value, position = decoder.raw_decode(text, start)
-        except json.JSONDecodeError:
-            position = start + 1
+        except json.JSONDecodeError as error:
+            # 読めなかったオブジェクトの中の入れ子を、回答の候補にしない。
+            # 生成が上限で切れて外側が閉じていない時に、
+            # 思考の下書きのような入れ子を回答として拾ってしまう。
+            # `error.pos`は読めなくなった位置なので、
+            # そこまでは外側の一部として読めていたことになる。
+            position = max(error.pos, start + 1)
         else:
             parsed: JsonValue = value
             # `{`から読ませているので、読めたものは必ずオブジェクトになっている。

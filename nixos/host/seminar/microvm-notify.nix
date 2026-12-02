@@ -1,0 +1,94 @@
+# microVMの起動完了の通知を、ホストのsystemdが取りこぼさないようにします。
+#
+# cloud-hypervisorのmicroVMは、ゲストのsystemdが起動を終えると`READY=1`をvsockで送ります。
+# ホスト側ではmicrovm.nixのランナが起動したsocatがそれを受けて、
+# ホストのsystemdの通知ソケットへ転送します。
+# ホストの`microvm@<名前>.service`は`Type=notify`なので、この通知が届くまで起動中のままです。
+#
+# microvm.nixのsocatは接続ごとに子プロセスを作り、その子が通知を転送してすぐに終了します。
+# ホストのsystemdは、通知を送ってきたPIDの`/proc/<PID>/cgroup`を読んで宛先のユニットを決めるので、
+# 通知を処理する時点で子プロセスがもう居ないと宛先が分からず、デバッグログだけを残して通知を捨てます。
+# ゲストのsystemdは`READY=1`を送り直しません。
+# 捨てられるとホストのユニットは起動中のまま`microvm.host.startupTimeout`の150秒を待って、
+# 起動を終えて動いているVMを強制終了して起動し直します。
+#
+# ホストが空いていればsystemdがすぐに処理するので間に合いますが、混んでいると間に合いません。
+# 実機でも、12秒で起動を終えたランナのVMが起動から150秒後に強制終了されることがありました。
+# CIのブートテストはランナのVMの中のテストVMでmicroVMを起動するのでさらに間に合いにくく、
+# `machine-ipv6`のトピックが`microvm@mcp-nixos.service`を待ったままタイムアウトしていたのもこれです。
+# 手元でテストVMのCPUを絞ると、3回に1回ほどの割合で再現しました。
+#
+# ホストのsystemdへ通知を送る役を、VMが動いている間ずっと居る1つのsocatに固定します。
+# 接続ごとの子プロセスは、通知をそのsocatへ渡すだけにします。
+# 送り主がずっと居るので、ホストのsystemdがどれだけ遅れて処理しても宛先が分かります。
+#
+# 接続ごとに`systemd-notify`を起動して、
+# ホストのsystemdが処理し終えるまで待たせる形も試しましたが、採りませんでした。
+# 通知のたびにプロセスを起動する分だけ高負荷の時にゲストの起動が1割ほど遅くなり、
+# socatの`nofork`と組み合わせた形ではゲストからの接続が切れて通知を失うことがありました。
+#
+# ランナの起動スクリプトはオプションでは差し替えられないので、
+# 生成されたスクリプトのsocatの行を置き換えます。
+# `--replace-fail`なので、上流がこの行を変えるとビルドが失敗します。
+# その時は、上流で直っていてこのファイルが要らなくなっていないかを確かめてください。
+# socatが転送の直後に終了するようになったのは次の変更からです。
+# https://github.com/microvm-nix/microvm.nix/pull/568
+#
+# コンテナの分が無いのは、
+# コンテナのsystemdはnspawnへ通知して、ずっと居るnspawn自身がホストへ伝えるので、この問題が無いためです。
+{ lib, ... }:
+let
+  notifyRelay =
+    { config, pkgs, ... }:
+    let
+      # 上流のスクリプトと同じ書き方でパスを作って、置き換える行に一致させる。
+      socat = "${pkgs.socat}/bin/socat";
+      rm = lib.getExe' pkgs.coreutils "rm";
+      sleep = lib.getExe' pkgs.coreutils "sleep";
+      # 常駐するsocatが通知を受け取るデータグラムのソケット。
+      # 上流のソケットと同じく、VMの作業ディレクトリに置く。
+      relaySocket = "notify-relay.sock";
+    in
+    lib.mkIf (config.microvm.hypervisor == "cloud-hypervisor") {
+      assertions = [
+        {
+          # 上流は、ゲストが送信側を閉じたことをホストへ伝えないcloud-hypervisor 52以前のために、
+          # 0.2秒のあいだ何も流れない接続を切る`-T0.2`をsocatへ渡している。
+          # 接続から0.2秒以内に中身が届かないと読む前に切ってしまうので、ここでは引き継がない。
+          # 53以降は送信側を閉じたことが伝わって、socatは通知の終わりで接続を閉じる。
+          assertion = lib.versionAtLeast config.microvm.cloud-hypervisor.package.version "53";
+          message = ''
+            cloud-hypervisorが53より古いので、microVMの起動完了の通知の中継が通知の終わりを知れません。
+            `nixos/host/seminar/microvm-notify.nix`を見直してください。
+          '';
+        }
+      ];
+
+      # 常駐するsocatは、受け取ったデータグラムを1つずつそのままホストのsystemdへ送る。
+      # 接続ごとの子プロセスが最初の通知を渡す前にソケットができているように、できるのを待つ。
+      # 前回の起動のソケットが残っていると待たずに進んでしまうので、先に消す。
+      microvm.declaredRunner = config.microvm.runner.cloud-hypervisor.overrideAttrs (old: {
+        buildCommand = old.buildCommand + ''
+          microvm_run=$(readlink "$out/bin/microvm-run")
+          rm "$out/bin/microvm-run"
+          substitute "$microvm_run" "$out/bin/microvm-run" \
+            --replace-fail \
+              '${socat} -t0 -T0.2 UNIX-LISTEN:notify.vsock_8888,fork UNIX-SENDTO:$NOTIFY_SOCKET &' \
+              '${rm} -f ${relaySocket}
+          ${socat} -u UNIX-RECV:${relaySocket} UNIX-SENDTO:$NOTIFY_SOCKET &
+          until [ -S ${relaySocket} ]; do ${sleep} 0.01; done
+          ${socat} -t0 UNIX-LISTEN:notify.vsock_8888,fork UNIX-SENDTO:${relaySocket} &'
+          chmod +x "$out/bin/microvm-run"
+        '';
+      });
+    };
+in
+{
+  options.microvm.vms = lib.mkOption {
+    type = lib.types.attrsOf (
+      lib.types.submodule {
+        config.extraModules = [ notifyRelay ];
+      }
+    );
+  };
+}

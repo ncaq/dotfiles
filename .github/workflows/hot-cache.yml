@@ -1,0 +1,133 @@
+name: hot-cache
+
+# 公式のキャッシュに無くビルドが重いものを、
+# 定期的にビルドしてniks3-publicへ載せておきます。
+# 何をビルドするかはflakeの`hotCacheJobs`に書いています。
+#
+# 今の対象はCPUに最適化したカーネルです。
+# stableのnixpkgsにカーネルの更新が入ると、
+# `flake.lock`を更新するPRのCIは、
+# セルフホステッドランナで全ホストのカーネルを同時にビルドして長い時間がかかり、
+# 他の更新も巻き添えで待たされます。
+# 先にキャッシュへ載せておけば、そのCIはキャッシュから取るだけで済みます。
+#
+# セルフホステッドランナはメモリに余裕が無いので、GitHubホステッドのランナで動かします。
+# ランナと違うCPUに最適化していても、
+# カーネルはビルドの途中で自身を実行しないのでビルドできます。
+#
+# 失敗しても次の定期実行でやり直すだけなので、死活監視はしていません。
+# キャッシュに載らなかった時は、今まで通りCIがビルドします。
+
+on:
+  schedule:
+    # 6時間ごとの41分に動かします。
+    # cronはUTCで解釈されるので、日本時間では3時41分、9時41分、15時41分、21時41分です。
+    #
+    # 動く時刻は保証されていません。
+    # GitHub Actions全体が混んでいると遅れて、混み具合によってはその回が飛ばされます。
+    # 特に正時は混むので、分をずらしています。
+    # 遅れは数分から数十分のことが多いようですが、数時間遅れた報告もあります。
+    # 遅れても飛ばされても次の回でビルドするだけで、
+    # 間に合わなかった時は今まで通りCIがビルドします。
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+  # `workflow_dispatch`はデフォルトブランチにworkflowが無いと使えないので、
+  # このworkflow自身を変えるPRでは、PRの上で動かして確かめます。
+  pull_request:
+    paths:
+      - .github/workflows/hot-cache.yml
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # カーネルのビルドには2時間ほどかかるので、
+  # 次の定期実行で途中のビルドを打ち切らずに、終わるまで待たせます。
+  # 待てるのは1つだけで、さらに次が来ると待っていた方は取り消されますが、
+  # 残った方が動き出す時にブランチの先頭を取り直すので困りません。
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan
+    # ビルドするnixpkgsのリビジョンと`hotCacheJobs`の属性を掛け合わせて、
+    # `build`のmatrixを作ります。
+    #
+    # カーネルのstoreパスはビルドに使う全ての依存で決まるので、
+    # masterのように依存の版が違うnixpkgsでビルドしても、stableで使うものには当たりません。
+    # そのため`flake.lock`が追っているstableのチャンネルから、2つのブランチを選びます。
+    #
+    # - `nixos-YY.MM`: チャンネルの先頭で、次に`flake.lock`の更新で入るもの
+    # - `release-YY.MM`: チャンネルへ入る前の更新が先に入るブランチ
+    #
+    # `release-YY.MM`は更新を早く拾えますが、
+    # ビルドした後にstdenvを変える更新が入ると、チャンネルに入るものとずれます。
+    # なので`nixos-YY.MM`も合わせてビルドします。
+    # 普段はどちらかが先にキャッシュへ載せているので、もう片方は評価だけで済みます。
+    # 2つのブランチが同じリビジョンを指している時は1つにまとめます。
+    #
+    # ブランチの先頭はここで1回だけリビジョンに解決して、全ての`build`が同じものを使うようにします。
+    # ブランチ名のまま渡すと、ジョブごとにNixがGitHub APIで解決するので、
+    # 実行中にブランチが進むとジョブごとに違うものをビルドしてしまい、レート制限にもかかりやすくなります。
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # リポジトリコンテンツの読み取り
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ncaq/nix-composite-action@e6c90d381dfec65ab27193cb8f04559a229f5c04 # v4.0.0
+      - name: Plan matrix
+        id: plan
+        run: |
+          set -euo pipefail
+
+          channel=$(jq -r '.nodes[.nodes.root.inputs.nixpkgs].original.ref' flake.lock)
+          release="release-${channel#nixos-}"
+          jobs=$(nix eval --json .#hotCacheJobs.x86_64-linux --apply builtins.attrNames)
+          matrix=$(
+            git ls-remote https://github.com/NixOS/nixpkgs "refs/heads/$channel" "refs/heads/$release" |
+              jq -R -s -c --argjson jobs "$jobs" '
+                [
+                  split("\n")[]
+                  | select(. != "")
+                  | split("\t")
+                  | {branch: (.[1] | ltrimstr("refs/heads/")), rev: .[0]}
+                ]
+                | unique_by(.rev)
+                | {include: [.[] as $ref | $jobs[] | $ref + {job: .}]}
+              '
+          )
+          echo "matrix=$matrix" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.job }} (${{ matrix.branch }})
+    # カーネルのビルドは4コアのランナで2時間ほどかかるので、
+    # 1つのジョブで1つの属性だけをビルドします。
+    #
+    # キャッシュにある時に取ってくるのは`outputsToInstall`の出力だけです。
+    # カーネルでは20MBほどの`out`だけで、大きい`dev`と`modules`は取りません。
+    # キャッシュに無くてビルドした時は、全ての出力がniks3-publicへ載ります。
+    needs: plan
+    permissions:
+      contents: read # リポジトリコンテンツの読み取り
+      id-token: write # `ncaq/nix-composite-action`内のniks3-publicとのOIDC認証に使用
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360 # GitHubホステッドのランナの上限。
+    strategy:
+      # 他のビルドの失敗に巻き込まずに、載せられるものは載せます。
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ncaq/nix-composite-action@e6c90d381dfec65ab27193cb8f04559a229f5c04 # v4.0.0
+      - name: Build
+        env:
+          JOB: ${{ matrix.job }}
+          REV: ${{ matrix.rev }}
+        run: nix build -L --no-link --override-input nixpkgs "github:NixOS/nixpkgs/$REV" ".#hotCacheJobs.x86_64-linux.$JOB"

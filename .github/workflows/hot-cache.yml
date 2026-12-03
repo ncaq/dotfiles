@@ -2,7 +2,9 @@ name: hot-cache
 
 # 公式のキャッシュに無くビルドが重いものを、
 # 定期的にビルドしてniks3-publicへ載せておきます。
-# 何をビルドするかはflakeの`hotCacheJobs`に書いています。
+# 何をビルドするかは、パッケージを定義しているモジュールが`local.hotCacheJobs`に登録しています。
+# 決まりは`nixos/core/hot-cache-jobs.nix`に書いています。
+# flakeの`hotCacheJobs`は、それを全ホストから集めて名前を付けるだけです。
 #
 # 対象はCPUに最適化したカーネルや、CUDAを使うパッケージです。
 # nixpkgsにそれらの更新が入ると、

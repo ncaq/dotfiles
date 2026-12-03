@@ -10,17 +10,22 @@
 # イメージを使うと`writableStore`の既定値が偽になり、overlayfsは重なりません。
 # 重ねるとidmapped mountできなくなるので、有効にしないでください。
 #
-# イメージはVMを起動する直前にテストのたびに作られるので、その分だけテストが遅くなります。
+# イメージはVMを起動する直前にテストのたびに、構成のclosure全体から作られます。
+# その分だけテストが遅くなり、closureと同じくらいの大きさのファイルがビルドの作業ディレクトリへ書かれます。
+# 要るのはコンテナを起動する時だけなので、コンテナを持つホストに限ります。
+{ lib, config, ... }:
 {
-  virtualisation.useNixStoreImage = true;
+  config = lib.mkIf (config.containers != { }) {
+    virtualisation.useNixStoreImage = true;
 
-  # ストアが読み取り専用なので、
-  # Nixはストアに`.links`を作れずにストアを開けず、
-  # ストアのパスをデータベースへ登録する`register-nix-paths.service`は必ず失敗します。
-  # 失敗するユニットを残さないように止めます。
-  # テストVMの中でNixのデータベースを使うテストはありません。
-  systemd.services.register-nix-paths.enable = false;
-  # nspawnはコンテナへデータベースのディレクトリを渡すので、
-  # 登録しなくてもディレクトリは要ります。
-  systemd.tmpfiles.rules = [ "d /nix/var/nix/db 0755 root root -" ];
+    # ストアが読み取り専用なので、
+    # Nixはストアに`.links`を作れずにストアを開けず、
+    # ストアのパスをデータベースへ登録する`register-nix-paths.service`は必ず失敗します。
+    # 失敗するユニットを残さないように止めます。
+    # テストVMの中でNixのデータベースを使うテストはありません。
+    systemd.services.register-nix-paths.enable = false;
+    # nspawnはコンテナへデータベースのディレクトリを渡すので、
+    # 登録しなくてもディレクトリは要ります。
+    systemd.tmpfiles.rules = [ "d /nix/var/nix/db 0755 root root -" ];
+  };
 }

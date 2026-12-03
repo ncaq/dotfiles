@@ -52,12 +52,7 @@ in
       persist = [ stateDir ];
     };
     config =
-      {
-        lib,
-        config,
-        options,
-        ...
-      }:
+      { lib, options, ... }:
       {
         services = {
           open-webui = {
@@ -139,25 +134,16 @@ in
               };
           };
         };
-        networking = {
-          # Tailscale Serveの転送先として中継する、ホスト側のCaddyからの接続だけを許可する。
-          # 他のコンテナからの転送はホストの`local.machineEgress`が落とすが、
-          # 認証を無効化したUIなので送信元の制限をこちらでも持って多層にする。
-          #
-          # `extraInputRules`はnftables backendでしか適用されず、
-          # iptables backendでは何の警告もなく無視される。
-          nftables.enable = true;
-          firewall.extraInputRules = ''
-            ip6 saddr ${addr.host6} tcp dport ${toString port} accept
-          '';
-        };
-        # 送信元の制限が黙って無効化されることは評価時に防げる。
-        assertions = [
-          {
-            assertion = config.networking.nftables.enable;
-            message = "open-webui container requires the nftables backend for firewall.extraInputRules to take effect";
-          }
-        ];
+        # Tailscale Serveの転送先として中継する、ホスト側のCaddyからの接続だけを許可する。
+        # 他のコンテナからの転送はホストの`local.machineEgress`が落とすが、
+        # 認証を無効化したUIなので送信元の制限をこちらでも持って多層にする。
+        #
+        # `extraInputRules`はnftables backendでしか適用されず、
+        # iptables backendでは何の警告もなく無視される。
+        # 全てのコンテナのbackendは`container-template.nix`がnftablesにしている。
+        networking.firewall.extraInputRules = ''
+          ip6 saddr ${addr.host6} tcp dport ${toString port} accept
+        '';
         # bind mountしたStateDirectoryを固定ユーザで扱う。
         systemd.services.open-webui = {
           # 音声ファイルの変換などに使うffmpegを実行パスへ追加する。

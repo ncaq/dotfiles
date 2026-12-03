@@ -4,10 +4,10 @@ name: hot-cache
 # 定期的にビルドしてniks3-publicへ載せておきます。
 # 何をビルドするかはflakeの`hotCacheJobs`に書いています。
 #
-# 今の対象はCPUに最適化したカーネルです。
-# stableのnixpkgsにカーネルの更新が入ると、
+# 対象はCPUに最適化したカーネルや、CUDAを使うパッケージです。
+# nixpkgsにそれらの更新が入ると、
 # `flake.lock`を更新するPRのCIは、
-# セルフホステッドランナで全ホストのカーネルを同時にビルドして長い時間がかかり、
+# セルフホステッドランナでそれらをまとめてビルドして長い時間がかかり、
 # 他の更新も巻き添えで待たされます。
 # 先にキャッシュへ載せておけば、そのCIはキャッシュから取るだけで済みます。
 #
@@ -41,7 +41,7 @@ permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # カーネルのビルドには2時間ほどかかるので、
+  # 重いもののビルドには数時間かかるので、
   # 次の定期実行で途中のビルドを打ち切らずに、終わるまで待たせます。
   # 待てるのは1つだけで、さらに次が来ると待っていた方は取り消されますが、
   # 残った方が動き出す時にブランチの先頭を取り直すので困りません。
@@ -53,18 +53,30 @@ jobs:
     # ビルドするnixpkgsのリビジョンと`hotCacheJobs`の属性を掛け合わせて、
     # `build`のmatrixを作ります。
     #
-    # カーネルのstoreパスはビルドに使う全ての依存で決まるので、
-    # masterのように依存の版が違うnixpkgsでビルドしても、stableで使うものには当たりません。
-    # そのため`flake.lock`が追っているstableのチャンネルから、2つのブランチを選びます。
+    # storeパスはビルドに使う全ての依存で決まるので、
+    # 依存の版が違うnixpkgsでビルドしても、構成で使うものには当たりません。
+    # そのため`flake.lock`の`nixpkgs`と`nixpkgs-unstable`が追っているブランチを基に、
+    # 以下の2つの系列でビルドします。
     #
-    # - `nixos-YY.MM`: チャンネルの先頭で、次に`flake.lock`の更新で入るもの
-    # - `release-YY.MM`: チャンネルへ入る前の更新が先に入るブランチ
+    # - `channel`: `flake.lock`が追っているブランチの先頭で、次に`flake.lock`の更新で入るもの
+    # - `early`: それより先に更新が入るブランチの先頭
     #
-    # `release-YY.MM`は更新を早く拾えますが、
-    # ビルドした後にstdenvを変える更新が入ると、チャンネルに入るものとずれます。
-    # なので`nixos-YY.MM`も合わせてビルドします。
+    # `early`に使うブランチは以下です。
+    #
+    # - `nixos-YY.MM`に対しては`release-YY.MM`
+    # - `nixos-unstable`に対しては`nixpkgs-unstable`
+    #
+    # `nixos-unstable`はNixOSのテストまで待つチャンネルで、
+    # `nixpkgs-unstable`はパッケージのビルドだけを待つので先に進みます。
+    # unstableで`master`を使わないのは、
+    # 先頭の依存がまだHydraでビルドされていないことが多く、
+    # ランナでツールチェーンからビルドすることになるためです。
+    #
+    # `early`は更新を早く拾えますが、
+    # ビルドした後に依存を変える更新が入ると、`channel`に入るものとずれます。
+    # なので`channel`も合わせてビルドします。
     # 普段はどちらかが先にキャッシュへ載せているので、もう片方は評価だけで済みます。
-    # 2つのブランチが同じリビジョンを指している時は1つにまとめます。
+    # 2つの系列のリビジョンが同じ時は1つにまとめます。
     #
     # ブランチの先頭はここで1回だけリビジョンに解決して、全ての`build`が同じものを使うようにします。
     # ブランチ名のまま渡すと、ジョブごとにNixがGitHub APIで解決するので、
@@ -85,31 +97,65 @@ jobs:
         run: |
           set -euo pipefail
 
-          channel=$(jq -r '.nodes[.nodes.root.inputs.nixpkgs].original.ref' flake.lock)
-          release="release-${channel#nixos-}"
-          jobs=$(nix eval --json .#hotCacheJobs.x86_64-linux --apply builtins.attrNames)
-          matrix=$(
-            git ls-remote https://github.com/NixOS/nixpkgs "refs/heads/$channel" "refs/heads/$release" |
-              jq -R -s -c --argjson jobs "$jobs" '
+          early_branch() {
+            case "$1" in
+              nixos-unstable) echo nixpkgs-unstable ;;
+              nixos-*) echo "release-${1#nixos-}" ;;
+              *)
+                echo "earlyに使うブランチが分からないチャンネルです: $1" >&2
+                return 1
+                ;;
+            esac
+          }
+
+          stable=$(jq -r '.nodes[.nodes.root.inputs.nixpkgs].original.ref' flake.lock)
+          unstable=$(jq -r '.nodes[.nodes.root.inputs["nixpkgs-unstable"]].original.ref' flake.lock)
+          stable_early=$(early_branch "$stable")
+          unstable_early=$(early_branch "$unstable")
+
+          revs=$(
+            git ls-remote https://github.com/NixOS/nixpkgs \
+              "refs/heads/$stable" "refs/heads/$stable_early" \
+              "refs/heads/$unstable" "refs/heads/$unstable_early" |
+              jq -R -s '
                 [
                   split("\n")[]
                   | select(. != "")
                   | split("\t")
-                  | {branch: (.[1] | ltrimstr("refs/heads/")), rev: .[0]}
+                  | {key: (.[1] | ltrimstr("refs/heads/")), value: .[0]}
                 ]
-                | unique_by(.rev)
-                | {include: [.[] as $ref | $jobs[] | $ref + {job: .}]}
+                | from_entries
+              '
+          )
+          jobs=$(nix eval --json .#hotCacheJobs.x86_64-linux --apply builtins.attrNames)
+          matrix=$(
+            jq -n -c \
+              --argjson revs "$revs" \
+              --argjson jobs "$jobs" \
+              --arg stable "$stable" \
+              --arg stable_early "$stable_early" \
+              --arg unstable "$unstable" \
+              --arg unstable_early "$unstable_early" '
+                def rev($branch): $revs[$branch] // error("ブランチが見つかりません: \($branch)");
+                [
+                  {track: "channel", stable: rev($stable), unstable: rev($unstable)},
+                  {track: "early", stable: rev($stable_early), unstable: rev($unstable_early)}
+                ]
+                | unique_by([.stable, .unstable])
+                | {include: [.[] as $track | $jobs[] | $track + {job: .}]}
               '
           )
           echo "matrix=$matrix" | tee -a "$GITHUB_OUTPUT"
 
   build:
-    name: ${{ matrix.job }} (${{ matrix.branch }})
+    name: ${{ matrix.job }} (${{ matrix.track }})
     # カーネルのビルドは4コアのランナで2時間ほどかかるので、
     # 1つのジョブで1つの属性だけをビルドします。
     #
-    # キャッシュにある時に取ってくるのは`outputsToInstall`の出力だけです。
-    # カーネルでは20MBほどの`out`だけで、大きい`dev`と`modules`は取りません。
+    # キャッシュにあるかは`nix-fast-build`の`--skip-cached`で確かめて、あれば何もしません。
+    # `nix build`はキャッシュにある時も、出力とその実行時クロージャを全て取ってきます。
+    # CUDAを使うパッケージはクロージャが数GBあり、
+    # 何もしない実行のたびにniks3-publicからそれを転送することになってしまいます。
     # キャッシュに無くてビルドした時は、全ての出力がniks3-publicへ載ります。
     needs: plan
     permissions:
@@ -129,5 +175,13 @@ jobs:
       - name: Build
         env:
           JOB: ${{ matrix.job }}
-          REV: ${{ matrix.rev }}
-        run: nix build -L --no-link --override-input nixpkgs "github:NixOS/nixpkgs/$REV" ".#hotCacheJobs.x86_64-linux.$JOB"
+          STABLE: ${{ matrix.stable }}
+          UNSTABLE: ${{ matrix.unstable }}
+        # 評価するのは1つの属性だけなので、評価のワーカは1つにします。
+        run: |
+          nix run .#nix-fast-build -- \
+            --flake ".#hotCacheJobs.x86_64-linux.$JOB" \
+            --override-input nixpkgs "github:NixOS/nixpkgs/$STABLE" \
+            --override-input nixpkgs-unstable "github:NixOS/nixpkgs/$UNSTABLE" \
+            --eval-workers 1 \
+            --no-nom

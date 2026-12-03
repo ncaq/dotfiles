@@ -167,6 +167,21 @@ in
   # Hugging Faceのモデルの配信元のcas-bridge.xethub.hf.coはIPv4にしか無いので、
   # IPv4も持たせている。
   local.machineEgress.comfyui.internet = true;
+  # CUDA版のComfyUIはbitsandbytesなどをnvccでビルドしていて、どのキャッシュにも無いので、
+  # 定期的にビルドしてキャッシュへ載せる。
+  # 登録するのはサービスが起動するパッケージで、
+  # `extraPythonPackages`を足したものになる。
+  # comfyui-nixのモジュールはこれを`effectivePackage`として内部でだけ組み立てているので、
+  # 同じ式で組み立て直す。
+  # モデルはこのパッケージのクロージャに入らないので、ランナで落としてくることはない。
+  local.hotCacheJobs.comfyui =
+    let
+      cfg = config.containers.comfyui.config.services.comfyui;
+    in
+    if cfg.extraPythonPackages == null then
+      cfg.package
+    else
+      cfg.package.withExtraPythonPackages cfg.extraPythonPackages;
   systemd = {
     services."container@comfyui".serviceConfig = {
       # OSや他の処理のために2スレッド分を残す既存のCPU予算を使う。

@@ -1,4 +1,5 @@
 {
+  lib,
   config,
   inputs,
   localLib,
@@ -6,6 +7,15 @@
 }:
 let
   addr = config.machineAddresses.niks3-private;
+  # ユニットごとに使う秘密情報。
+  # GCはAPIトークンでサーバへ繋ぐだけで、署名はしない。
+  unitSecrets = {
+    niks3 = [
+      "api-token"
+      "sign-key"
+    ];
+    niks3-gc = [ "api-token" ];
+  };
   # コンテナ内のniks3が待ち受けるポート。
   # ホスト側の中継Caddyも同じ番号のloopbackで待ち受ける。
   # niks3-publicのコンテナも同じ番号を使うが、あちらは自分のnetnsの中なので衝突しない。
@@ -30,18 +40,22 @@ in
       postgres = true;
       garageBucket = true;
     };
-    bindMounts = {
-      "/run/niks3-private/api-token" = {
-        hostPath = config.sops.secrets."niks3-private-api-token".path;
-        isReadOnly = true;
-      };
-      "/run/niks3-private/sign-key" = {
-        hostPath = config.sops.secrets."niks3-private-sign-key".path;
-        isReadOnly = true;
-      };
-    };
+    # sops-nixの秘密情報はidmapped mountできないramfsにあるので、
+    # nspawnがホストのrootとして読んで、コンテナのPID 1のcredentialへ渡す。
+    extraFlags = map (
+      secret: "--load-credential=${secret}:${config.sops.secrets."niks3-private-${secret}".path}"
+    ) unitSecrets.niks3;
     config = {
       imports = [ inputs.niks3.nixosModules.niks3 ];
+      # コンテナのPID 1のcredentialはrootしか読めないので、
+      # 使うユニットごとにniks3のユーザが読めるcredentialへ複製して、
+      # モジュールに渡したパスへ読み取り専用でbindする。
+      systemd.services = lib.mapAttrs (_: secrets: {
+        serviceConfig = {
+          LoadCredential = map (secret: "${secret}:/run/credentials/@system/${secret}") secrets;
+          BindReadOnlyPaths = map (secret: "%d/${secret}:/run/niks3-private/${secret}") secrets;
+        };
+      }) unitSecrets;
       networking = {
         firewall.allowedTCPPorts = [ port ];
         # 同じサーバ上にあるのにわざわざCloudflare Tunnelを経由すると無駄なので、
@@ -131,19 +145,16 @@ in
   # The public key output from `nix key convert-secret-to-public` should be added
   # to nix.conf as `trusted-public-keys` on clients.
   sops.secrets = {
+    # コンテナへはnspawnがrootとして読んで渡すので、所有者は既定のrootのままにする。
     "niks3-private-api-token" = {
       sopsFile = ../../../secrets/niks3-private.yaml;
       key = "api_token";
-      owner = "niks3-private";
-      group = "niks3-private";
-      mode = "0400";
+      restartUnits = [ "container@niks3-private.service" ];
     };
     "niks3-private-sign-key" = {
       sopsFile = ../../../secrets/niks3-private.yaml;
       key = "sign_key";
-      owner = "niks3-private";
-      group = "niks3-private";
-      mode = "0400";
+      restartUnits = [ "container@niks3-private.service" ];
     };
   };
 }

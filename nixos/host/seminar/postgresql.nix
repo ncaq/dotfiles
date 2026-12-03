@@ -12,7 +12,10 @@ let
   # JITコンパイラは単純なクエリには使われずデメリットが薄いため、
   # 有効にしておくメリットの方が大きいと判断して雑に有効化しておきます。
   postgresql = pkgs.postgresql_18_jit;
-  postgresUser = config.serviceUser.postgres;
+  # コンテナのモジュールでは`config`がコンテナ自身のものになるため、
+  # ホスト側のオプションはここで束縛しておく。
+  inherit (config) serviceUser;
+  postgresUser = serviceUser.postgres;
   clientNames = config.postgresClient;
   clientExtensions = config.postgresExtension;
   # `CREATE EXTENSION`に使う拡張名と`postgresql.pkgs`の属性名は一致しないため、
@@ -21,6 +24,13 @@ let
     vector = "pgvector";
   };
   extensionNames = lib.unique (lib.concatLists (lib.attrValues clientExtensions));
+  # クライアントごとの中継のソケットを置くホスト側のディレクトリ。
+  # PostgreSQLのコンテナとそのクライアントにだけ渡す。
+  clientDir = name: "/run/postgresql-client/${name}";
+  # 接続の受け付けを確かめる`postgresql-ready.service`が使うクライアント。
+  # `pg_isready`は認証を終えずに応答だけを見るので、どのクライアントのソケットでも足りる。
+  # ホストで動くクライアントの`healthcheck`(`healthcheck.nix`)を借りる。
+  readyClient = "healthcheck";
 in
 {
   options = {
@@ -29,6 +39,7 @@ in
       default = [ ];
       description = ''
         PostgreSQLへpeer認証で接続するクライアントユーザ名のリスト。
+        クライアントは`/run/postgresql-client/<name>`のソケットへ繋ぐ。
         コンテナは`containers.<name>.local.postgres`(`postgresql-client.nix`)で登録するので、
         直接書くのはホストで動くクライアントだけ。
       '';
@@ -52,34 +63,46 @@ in
       # `privateNetwork`でホストのネットワークスタックから隔離されているので、
       # TCPでは誰も繋げない。
       #
-      # peer認証はSO_PEERCREDで得たクライアントの実UIDを、
-      # このコンテナのユーザ名前空間で解決してユーザ名と照合する。
-      # クライアントはホストや他コンテナ(identity)のプロセスなので、
-      # pickにするとUIDが解決できず認証が全て失敗する。
-      # そのためidentity(UID分離なし、capability分離のみ)より厳しくできない。
-      privateUsers = "identity";
-      bindMounts = {
-        # Unixソケットディレクトリ。
-        # ホスト上のhealthcheckや他のコンテナからの接続経路として共有します。
-        "/run/postgresql" = {
-          hostPath = "/run/postgresql";
-          isReadOnly = false;
-        };
+      # クライアントはPostgreSQLのソケットへ直接は繋がず、
+      # クライアントごとのソケットから、このコンテナの中の中継を通して繋ぐ。
+      #
+      # peer認証は、`SO_PEERCRED`で得た相手のUIDをこのコンテナのユーザ名前空間で解決して照合する。
+      # カーネルはUIDを読む側のユーザ名前空間の値に変換して、
+      # 範囲の外のUIDは65534(nobody)にする。
+      # このコンテナもクライアントも`pick`で別々の範囲に割り当てられるので、
+      # 直接繋ぐと誰もユーザ名に解決できない。
+      # 中継はこのコンテナの中でクライアントと同じ名前のユーザとして動くので、
+      # PostgreSQLからはそのユーザが繋いできたように見える。
+      #
+      # クライアントごとのソケットはそのクライアントにしか渡さないので、
+      # コンテナの中で他のユーザになっても、自分のソケットの中継のユーザとしてしか繋げない。
+      # 全てのクライアントへ同じソケットを渡してUIDで見分けると、
+      # コンテナのrootを取ったものが他のクライアントのUIDになりすませる。
+      #
+      # ソケットの所有者はこのコンテナの中のクライアントのユーザで、
+      # クライアントのコンテナにもidmapで同じIDのまま見える。
+      # そのためクライアントのユーザのIDはこのコンテナとクライアントで揃える。
+      local.idmapBindMounts = {
         # PostgreSQLのデータディレクトリ。
         # 永続化が必要。
         "/var/lib/postgresql" = {
           hostPath = "/var/lib/postgresql";
           isReadOnly = false;
         };
-      };
+      }
+      // lib.genAttrs (map clientDir clientNames) (path: {
+        hostPath = path;
+        isReadOnly = false;
+      });
       config =
-        { lib, ... }:
+        { lib, config, ... }:
         {
           # データベースがホスト側で`ja_JP.UTF-8`で初期化されているため、
           # コンテナ内でも同じロケールが必要。
           i18n.defaultLocale = "ja_JP.UTF-8";
-          # `privateUsers = "identity"`によりpeer認証でコンテナ内外のUID/GIDが一致する必要があるため、
-          # postgresユーザとDB接続クライアントのUID/GIDを明示的に指定します。
+          # postgresユーザは、idmapで渡すデータディレクトリの所有者とIDを揃えます。
+          # クライアントのユーザは中継を動かすユーザで、
+          # ソケットの所有者としてクライアントの側とIDを揃えます。
           users = {
             users = {
               postgres = {
@@ -92,7 +115,7 @@ in
               map (name: {
                 inherit name;
                 value = {
-                  inherit (config.serviceUser.${name}) uid;
+                  inherit (serviceUser.${name}) uid;
                   group = name;
                   isSystemUser = true;
                 };
@@ -104,7 +127,7 @@ in
             // lib.listToAttrs (
               map (name: {
                 inherit name;
-                value.gid = config.serviceUser.${name}.gid;
+                value.gid = serviceUser.${name}.gid;
               }) clientNames
             );
           };
@@ -129,41 +152,73 @@ in
             }) clientNames;
             extensions = ps: map (ext: ps.${extensionPackageNames.${ext}}) extensionNames;
           };
-          # ensureDatabasesに拡張を有効化する仕組みはまだ無いため、
-          # ensure系と同じsetupサービスへ追記してsuperuserで作成する。
-          # trustedではない拡張はデータベースの所有者では作成できない。
-          systemd.services.postgresql-setup.script = lib.mkAfter (
-            lib.concatStrings (
-              lib.mapAttrsToList (
-                db:
-                lib.concatMapStrings (ext: ''
-                  psql -d '${db}' -tAc 'CREATE EXTENSION IF NOT EXISTS "${ext}"'
-                '')
-              ) clientExtensions
-            )
-          );
+          systemd = {
+            # クライアントごとの中継。
+            # ソケットはsystemdが先に用意するので、
+            # PostgreSQLの起動を待つ間に来た接続は失敗せずに待たされる。
+            # 所有者とモードで、クライアントの中でもそのユーザだけに繋がせる。
+            sockets = lib.listToAttrs (
+              map (
+                name:
+                lib.nameValuePair "postgresql-proxy-${name}" {
+                  description = "PostgreSQL socket for ${name}";
+                  wantedBy = [ "sockets.target" ];
+                  listenStreams = [ "${clientDir name}/.s.PGSQL.5432" ];
+                  socketConfig = {
+                    SocketUser = name;
+                    SocketGroup = name;
+                    SocketMode = "0660";
+                  };
+                }
+              ) clientNames
+            );
+            services = {
+              # ensureDatabasesに拡張を有効化する仕組みはまだ無いため、
+              # ensure系と同じsetupサービスへ追記してsuperuserで作成する。
+              # trustedではない拡張はデータベースの所有者では作成できない。
+              postgresql-setup.script = lib.mkAfter (
+                lib.concatStrings (
+                  lib.mapAttrsToList (
+                    db:
+                    lib.concatMapStrings (ext: ''
+                      psql -d '${db}' -tAc 'CREATE EXTENSION IF NOT EXISTS "${ext}"'
+                    '')
+                  ) clientExtensions
+                )
+              );
+            }
+            // lib.listToAttrs (
+              map (
+                name:
+                lib.nameValuePair "postgresql-proxy-${name}" {
+                  description = "PostgreSQL proxy for ${name}";
+                  requires = [ "postgresql.service" ];
+                  after = [ "postgresql.service" ];
+                  # Unixソケットからコンテナの中のPostgreSQLのUnixソケットへ中継するだけ。
+                  serviceConfig = hardening.unixSocket // {
+                    User = name;
+                    Group = name;
+                    # systemd-socket-proxydは`bin/`ではなく`lib/systemd/`に配置されるため、
+                    # `lib.getExe'`は使えない。
+                    # PID 1と別ビルドにならないように、コンテナで稼働中のsystemdと同じパッケージから取る。
+                    ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd /run/postgresql/.s.PGSQL.5432";
+                  };
+                }
+              ) clientNames
+            );
+          };
         };
     };
 
     # ホスト側にもpostgresユーザを作成。
-    # bindMountディレクトリの所有権とtmpfilesルールに必要。
+    # データディレクトリの所有権とtmpfilesルールに必要。
     users = {
-      users = {
-        postgres = {
-          inherit (postgresUser) uid;
-          group = "postgres";
-          isSystemUser = true;
-          home = "/var/lib/postgresql";
-        };
-      }
-      # /run/postgresqlが0750 postgres:postgresのため、
-      # ソケットにアクセスするクライアントユーザをpostgresグループに追加する。
-      // lib.listToAttrs (
-        map (name: {
-          inherit name;
-          value.extraGroups = [ "postgres" ];
-        }) clientNames
-      );
+      users.postgres = {
+        inherit (postgresUser) uid;
+        group = "postgres";
+        isSystemUser = true;
+        home = "/var/lib/postgresql";
+      };
       groups.postgres.gid = postgresUser.gid;
     };
 
@@ -195,9 +250,9 @@ in
           serviceConfig = hardening.unixSocket // {
             Type = "oneshot";
             RemainAfterExit = true;
-            User = "postgres";
-            Group = "postgres";
-            ExecStart = "${postgresql}/bin/pg_isready -h /run/postgresql --timeout=5";
+            User = readyClient;
+            Group = readyClient;
+            ExecStart = "${postgresql}/bin/pg_isready -h ${clientDir readyClient} --timeout=5";
             Restart = "on-failure";
             RestartSec = "1s";
           };
@@ -205,9 +260,10 @@ in
       };
 
       tmpfiles.rules = [
-        "d /run/postgresql 0750 postgres postgres -"
         "d /var/lib/postgresql 0750 postgres postgres -"
-      ];
+        "d /run/postgresql-client 0755 root root -"
+      ]
+      ++ map (name: "d ${clientDir name} 0750 ${name} ${name} -") clientNames;
     };
 
     # 名前の参照先が定義済みであることを検査。
@@ -215,6 +271,7 @@ in
     # - postgresClientのユーザ名がserviceUserに定義されていること
     # - postgresExtensionのデータベース名がpostgresClientに定義されていること
     # - postgresExtensionの拡張名がextensionPackageNamesに定義されていること
+    # - postgresql-readyが借りるクライアントがpostgresClientに定義されていること
     assertions =
       let
         serviceUserNames = lib.attrNames config.serviceUser;
@@ -240,6 +297,10 @@ in
           message =
             "postgresExtension contains extensions not defined in extensionPackageNames: "
             + lib.concatStringsSep ", " unknownExtension;
+        }
+        {
+          assertion = lib.elem readyClient clientNames;
+          message = "postgresql-ready uses the socket of ${readyClient}, which is not in postgresClient";
         }
       ];
   };

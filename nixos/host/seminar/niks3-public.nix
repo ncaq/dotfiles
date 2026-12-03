@@ -1,10 +1,20 @@
 {
+  lib,
   config,
   inputs,
   ...
 }:
 let
   addr = config.machineAddresses.niks3-public;
+  # ユニットごとに使う秘密情報。
+  # GCはAPIトークンでサーバへ繋ぐだけで、署名はしない。
+  unitSecrets = {
+    niks3 = [
+      "api-token"
+      "sign-key"
+    ];
+    niks3-gc = [ "api-token" ];
+  };
 in
 {
   containers.niks3-public = {
@@ -12,18 +22,22 @@ in
       postgres = true;
       garageBucket = true;
     };
-    bindMounts = {
-      "/run/niks3-public/api-token" = {
-        hostPath = config.sops.secrets."niks3-public-api-token".path;
-        isReadOnly = true;
-      };
-      "/run/niks3-public/sign-key" = {
-        hostPath = config.sops.secrets."niks3-public-sign-key".path;
-        isReadOnly = true;
-      };
-    };
+    # sops-nixの秘密情報はidmapped mountできないramfsにあるので、
+    # nspawnがホストのrootとして読んで、コンテナのPID 1のcredentialへ渡す。
+    extraFlags = map (
+      secret: "--load-credential=${secret}:${config.sops.secrets."niks3-public-${secret}".path}"
+    ) unitSecrets.niks3;
     config = {
       imports = [ inputs.niks3.nixosModules.niks3 ];
+      # コンテナのPID 1のcredentialはrootしか読めないので、
+      # 使うユニットごとにniks3のユーザが読めるcredentialへ複製して、
+      # モジュールに渡したパスへ読み取り専用でbindする。
+      systemd.services = lib.mapAttrs (_: secrets: {
+        serviceConfig = {
+          LoadCredential = map (secret: "${secret}:/run/credentials/@system/${secret}") secrets;
+          BindReadOnlyPaths = map (secret: "%d/${secret}:/run/niks3-public/${secret}") secrets;
+        };
+      }) unitSecrets;
       networking = {
         firewall.allowedTCPPorts = [ 5751 ];
         # 同じサーバ上にあるのにわざわざCloudflare Tunnelを経由すると無駄なので、
@@ -128,19 +142,16 @@ in
   # The public key output from `nix key convert-secret-to-public` should be added
   # to nix.conf as `trusted-public-keys` on clients.
   sops.secrets = {
+    # コンテナへはnspawnがrootとして読んで渡すので、所有者は既定のrootのままにする。
     "niks3-public-api-token" = {
       sopsFile = ../../../secrets/niks3-public.yaml;
       key = "api_token";
-      owner = "niks3-public";
-      group = "niks3-public";
-      mode = "0400";
+      restartUnits = [ "container@niks3-public.service" ];
     };
     "niks3-public-sign-key" = {
       sopsFile = ../../../secrets/niks3-public.yaml;
       key = "sign_key";
-      owner = "niks3-public";
-      group = "niks3-public";
-      mode = "0400";
+      restartUnits = [ "container@niks3-public.service" ];
     };
   };
 }

@@ -138,8 +138,9 @@ in
         # `nixos/core/caddy.nix`が`::1`限定で立てているヘルスエンドポイント。
         caddy = httpCheck { url = "http://[::1]:2020/health"; };
         samba = systemdUnitCheck "samba-smbd.service";
-        # サーバはコンテナ内で動いていて、ホストとはUnixソケットのディレクトリを共有しています。
-        # エージェントは`healthcheck`ユーザで動いているので、そのままpeer認証で繋がります。
+        # サーバはコンテナ内で動いていて、`healthcheck`専用の中継のソケットへ繋ぎます(`postgresql.nix`)。
+        # ソケットは`healthcheck`ユーザにだけ繋げるようになっていて、
+        # エージェントはそのユーザで動いているので、そのままpeer認証で繋がります。
         # `check-postgresql`はパスワードが空だと接続文字列が崩れてホストの指定が無視されるので、
         # 使われない値を渡しています。
         # 接続の数が70を超えると警告、90を超えると異常になります。
@@ -148,7 +149,7 @@ in
           (lib.getExe' pkgs.go-check-plugins "check-postgresql")
           "connection"
           "--host"
-          "/run/postgresql"
+          "/run/postgresql-client/healthcheck"
           "--user"
           "healthcheck"
           "--password"
@@ -223,8 +224,8 @@ in
     stopIfChanged = false;
     # rootでは動かさずに、ヘルスチェックのためのユーザ(`healthcheck.nix`)で動かします。
     # 上流モジュールは`runAsRoot`を有効にしなければDynamicUserで動かしますが、
-    # PostgreSQLのチェックはpeer認証で繋ぐので、
-    # PostgreSQLのコンテナの中でユーザ名に解決できる、IDを固定したユーザが要ります。
+    # PostgreSQLのチェックは`healthcheck`専用の中継のソケットへ繋ぐので、
+    # ソケットの所有者とIDを揃えた、IDを固定したユーザが要ります。
     # エージェント自身のメトリクスやホストの情報は`/proc`や`/sys`や`df`から読むので、
     # rootでなくても取れます。
     # 各チェックがrootを要らない理由は、それぞれのチェックに書いています。

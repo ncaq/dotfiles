@@ -5,21 +5,21 @@
   コンテナと同じ名前のユーザが、同じ名前のデータベースへUnixソケットで繋ぐ。
   そのために以下を揃える。
 
-  - `postgresClient`へ登録して、データベースとユーザを用意させる
-  - ソケットのある`/run/postgresql`を読み取り専用で渡す
-  - `/run/postgresql`は`0750 postgres:postgres`なので、
-    コンテナの中のユーザもpostgresグループへ入れる。
-    ホスト側のユーザは`postgresql.nix`が入れる
+  - `postgresClient`へ登録して、データベースとユーザと、自分専用の中継のソケットを用意させる
+  - 中継のソケットのある`/run/postgresql-client/<name>`を、
+    コンテナの中の`/run/postgresql`へ読み取り専用で渡す。
+    クライアントの接続先は`/run/postgresql`のままでよい
   - DBが接続を受け付けてからコンテナを起動する
 
-  peer認証は、接続してきたプロセスのUIDをPostgreSQLのコンテナの中でユーザ名に解決して照合する。
-  UIDをずらす`pick`では解決できないので、
-  `privateUsers`は`identity`(UID分離なし、capability分離のみ)にする。
-  同じ理由でDynamicUserにもできないので、`local.serviceUser`も有効にしてIDを固定したユーザを作る。
+  中継を挟む理由は`postgresql.nix`に書いている。
+
+  ソケットの所有者はPostgreSQLのコンテナの中の同じ名前のユーザで、
+  idmapでコンテナの中のこのユーザに見える。
+  IDを揃える必要があるのでDynamicUserにはできず、
+  `local.serviceUser`も有効にしてIDを固定したユーザを作る。
 */
 { lib, config, ... }:
 let
-  hostConfig = config;
   clients = lib.attrNames (lib.filterAttrs (_: c: c.local.postgres) config.containers);
 in
 {
@@ -35,15 +35,9 @@ in
           };
 
           config = lib.mkIf config.local.postgres {
-            privateUsers = "identity";
-            local.serviceUser = true;
-            bindMounts."/run/postgresql" = {
-              hostPath = "/run/postgresql";
-              isReadOnly = true;
-            };
-            config.users = {
-              users.${name}.extraGroups = [ "postgres" ];
-              groups.postgres.gid = hostConfig.serviceUser.postgres.gid;
+            local = {
+              serviceUser = true;
+              idmapBindMounts."/run/postgresql".hostPath = "/run/postgresql-client/${name}";
             };
           };
         }

@@ -9,7 +9,7 @@
 #   ホストとコンテナの両方に同じIDのユーザができること
 # - `serviceUser.<name>`の宣言が無い時に評価が止まること
 # - `privateUsers`が`pick`ならidmap付きの`extraFlags`と`RequiresMountsFor`で、
-#   それ以外なら`bindMounts`で、残すディレクトリを渡すこと
+#   それ以外なら`bindMounts`で、残すディレクトリと`local.idmapBindMounts`を渡すこと
 # - `machineAddresses.<name>`があるコンテナだけに、アドレスと名前解決の設定が入ること
 # - vethのアドレスを持つコンテナだけに、ホスト側のvethの`.network`を作り、`postStart`を空にすること
 # - ホスト側のvethを設定するコンテナが`extraVeths`を持つ時に、表明が落ちること
@@ -168,11 +168,17 @@ let
     };
     containers = {
       # 既定の`pick`のままで、アドレスを持つ。
-      pick.local.persist = [ "/var/lib/pick" ];
+      pick.local = {
+        persist = [ "/var/lib/pick" ];
+        idmapBindMounts."/run/pick-shared".hostPath = "/run/shared/pick";
+      };
       # `identity`で、アドレスを持たない。
       identity = {
         privateUsers = "identity";
-        local.persist = [ "/var/lib/identity" ];
+        local = {
+          persist = [ "/var/lib/identity" ];
+          idmapBindMounts."/run/identity-shared".hostPath = "/run/shared/identity";
+        };
       };
       # 何も宣言しない。
       plain = { };
@@ -264,22 +270,32 @@ assert lib.assertMsg (
   !(evaluates undeclared.containers.missing.config.users)
 ) "`serviceUser`の宣言が無いコンテナのコンテナ側のユーザが評価できてしまいます";
 assert lib.assertMsg (
-  containers.pick.extraFlags == [ "--bind=/var/lib/pick:/var/lib/pick:idmap" ]
+  containers.pick.extraFlags == [
+    "--bind-ro=/run/shared/pick:/run/pick-shared:idmap"
+    "--bind=/var/lib/pick:/var/lib/pick:idmap"
+  ]
   && containers.pick.bindMounts == { }
-) "`pick`のコンテナが残すディレクトリをidmap付きの`extraFlags`で渡していません";
+) "`pick`のコンテナがidmap付きの`extraFlags`で渡していません: ${show containers.pick.extraFlags}";
 assert lib.assertMsg (
-  containerUnits."container@pick".unitConfig.RequiresMountsFor == [ "/var/lib/pick" ]
+  containerUnits."container@pick".unitConfig.RequiresMountsFor == [
+    "/run/shared/pick"
+    "/var/lib/pick"
+  ]
 ) "`pick`のコンテナの`RequiresMountsFor`が違います";
 assert lib.assertMsg (
   containers.identity.extraFlags == [ ]
   &&
     containers.identity.bindMounts == {
+      "/run/identity-shared" = {
+        hostPath = "/run/shared/identity";
+        isReadOnly = true;
+      };
       "/var/lib/identity" = {
         hostPath = "/var/lib/identity";
         isReadOnly = false;
       };
     }
-) "`identity`のコンテナが残すディレクトリを`bindMounts`で渡していません";
+) "`identity`のコンテナが`bindMounts`で渡していません: ${show containers.identity.bindMounts}";
 assert lib.assertMsg (
   !(containerUnits ? "container@identity")
 ) "`bindMounts`で渡すコンテナに`RequiresMountsFor`を足しています";

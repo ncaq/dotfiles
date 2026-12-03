@@ -120,18 +120,30 @@
 
   コンテナの再作成をまたいで残すディレクトリ。
   ホストとコンテナで同じパスになる。
-  ホスト側に`0750`でサービスユーザの所有として用意して、コンテナへ読み書きできる形で渡す。
+  ホスト側に`0750`でサービスユーザの所有として用意して、
+  `local.idmapBindMounts`へ読み書きできる形で足す。
 
   コンテナの中のサービスがそのディレクトリをStateDirectoryにしていると、
   モードは起動ごとにsystemdが強制する。
   既定の`0755`のままだと、ブート直後とサービスの起動後でモードが変わるので、
   サービスの`StateDirectoryMode`も`0750`にする。
 
-  `pick`では素のbind mountだと所有者が無効なUIDに見えて書き込めないので、
+  # `local.idmapBindMounts`
+
+  所有者とモードでコンテナの中のユーザに使わせるファイルやディレクトリを渡すbind mount。
+  書き方は素の`bindMounts`と同じで、キーがコンテナの中のパスになる。
+
+  `pick`では素のbind mountだと所有者が無効なUIDに見えて、
+  所有者やグループに許した操作ができないので、
   idmapで数値のIDをホストとコンテナで同一視させる。
   `bindMounts`はマウントオプションを渡せないので`extraFlags`で渡す。
   `extraFlags`のbind mountには`bindMounts`と違って`RequiresMountsFor`が自動で付かないので、
   それもここで足す。
+  ユーザ名前空間を持たないコンテナでは、素の`bindMounts`で渡す。
+
+  idmapped mountに対応しないファイルシステムからは渡せない。
+  sops-nixが秘密情報を置くramfsがそうで、
+  秘密情報は`--load-credential`でコンテナのPID 1へ渡す。
 */
 {
   lib,
@@ -152,7 +164,13 @@ let
   };
   withServiceUser = lib.filterAttrs (_: c: c.local.serviceUser) config.containers;
   withPersist = lib.filterAttrs (_: c: c.local.persist != [ ]) config.containers;
-  usesIdmap = c: c.privateUsers == "pick";
+  withIdmapBindMounts = lib.filterAttrs (
+    _: c: usesIdmap c && c.local.idmapBindMounts != { }
+  ) config.containers;
+  idmapBindFlag =
+    path: mount: "--bind${lib.optionalString mount.isReadOnly "-ro"}=${mount.hostPath}:${path}:idmap";
+  # nixpkgsのコンテナのモジュールが`/nix/store`をidmapで渡すのと同じ条件。
+  usesIdmap = c: c.privateUsers == "pick" || (lib.isInt c.privateUsers && c.privateUsers > 0);
   # nixpkgsのコンテナのモジュールが`postStart`でホスト側のvethを設定するのと同じ条件。
   # アドレスのオプションが効くのは`privateNetwork`の時だけで、
   # ブリッジに繋ぐvethはアドレスを持たない。
@@ -226,6 +244,29 @@ assert hostInterfaceOf "niks3-private" == "ve-niks3-pr*";
                 ホストとコンテナで同じパスになり、サービスユーザが所有する。
               '';
             };
+            idmapBindMounts = lib.mkOption {
+              type = lib.types.attrsOf (
+                lib.types.submodule {
+                  options = {
+                    hostPath = lib.mkOption {
+                      type = lib.types.str;
+                      description = "ホスト側のパス。";
+                    };
+                    isReadOnly = lib.mkOption {
+                      type = lib.types.bool;
+                      default = true;
+                      description = "読み取り専用で渡すか。";
+                    };
+                  };
+                }
+              );
+              default = { };
+              description = ''
+                ホストと同じ数値のIDの所有者で見せるbind mount。
+                キーはコンテナの中のパス。
+                ユーザ名前空間を持つコンテナではidmapで渡す。
+              '';
+            };
           };
 
           config = lib.mkMerge [
@@ -236,6 +277,10 @@ assert hostInterfaceOf "niks3-private" == "ve-niks3-pr*";
               privateUsers = lib.mkDefault "pick";
               # 残すディレクトリには所有者になるユーザが要る。
               local.serviceUser = lib.mkIf (cfg.persist != [ ]) true;
+              local.idmapBindMounts = lib.genAttrs cfg.persist (path: {
+                hostPath = path;
+                isReadOnly = false;
+              });
               config = {
                 nixpkgs.pkgs = pkgs;
                 system.stateVersion = lib.mkDefault hostConfig.system.stateVersion;
@@ -256,13 +301,12 @@ assert hostInterfaceOf "niks3-private" == "ve-niks3-pr*";
               localAddress = lib.mkDefault addr.guest4;
             })
             (lib.mkIf (usesIdmap config) {
-              extraFlags = map (path: "--bind=${path}:${path}:idmap") cfg.persist;
+              extraFlags = lib.mapAttrsToList idmapBindFlag cfg.idmapBindMounts;
             })
             (lib.mkIf (!usesIdmap config) {
-              bindMounts = lib.genAttrs cfg.persist (path: {
-                hostPath = path;
-                isReadOnly = false;
-              });
+              bindMounts = lib.mapAttrs (_: mount: {
+                inherit (mount) hostPath isReadOnly;
+              }) cfg.idmapBindMounts;
             })
           ];
         }
@@ -307,8 +351,13 @@ assert hostInterfaceOf "niks3-private" == "ve-niks3-pr*";
       );
       services = lib.mkMerge [
         (lib.mapAttrs' (
-          name: c: lib.nameValuePair "container@${name}" { unitConfig.RequiresMountsFor = c.local.persist; }
-        ) (lib.filterAttrs (_: usesIdmap) withPersist))
+          name: c:
+          lib.nameValuePair "container@${name}" {
+            unitConfig.RequiresMountsFor = lib.mapAttrsToList (
+              _: mount: mount.hostPath
+            ) c.local.idmapBindMounts;
+          }
+        ) withIdmapBindMounts)
         (lib.mapAttrs' (
           name: _: lib.nameValuePair "container@${name}" { postStart = lib.mkForce ""; }
         ) withVeth)

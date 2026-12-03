@@ -120,6 +120,20 @@ in
                         "compress=zstd"
                       ];
                     };
+                    # microVMの置き場所。
+                    # ランナのVMの書き込み用の層のイメージは1回のCIで100GiBを超えることがあり、
+                    # VMを起動するたびに作り直されます。
+                    # `@`の中に置くとsnapperの`root`のスナップショットに入り、
+                    # 作り直されて消えた古いイメージも、
+                    # それを含むスナップショットが消えるまで領域が解放されません。
+                    # 中身はどれも作り直せるので、別のサブボリュームにしてスナップショットから外します。
+                    "@microvms" = {
+                      mountpoint = config.microvm.stateDir;
+                      mountOptions = [
+                        "noatime"
+                        "compress=zstd"
+                      ];
+                    };
                     "@snapshots" = {
                       mountpoint = "/.snapshots";
                       mountOptions = [

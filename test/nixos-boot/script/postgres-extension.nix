@@ -8,8 +8,11 @@
 # setupの完了をホスト側から観測するunitも無いため、
 # 拡張が現れるまでリトライで待ちます。
 #
+# superuserのソケットはコンテナの外へ出していないので、
+# `nixos-container run`でコンテナの名前空間へ入って、
+# コンテナの中のpostgresユーザとして繋ぎます。
 # ホストにはpsqlが無いので、
-# コンテナへ入れてあるPostgreSQLパッケージのpsqlをホスト側から直接使います。
+# コンテナへ入れてあるPostgreSQLパッケージのpsqlを使います。
 { lib, config, ... }:
 let
   postgresExtensions = config.postgresExtension or { };
@@ -27,7 +30,7 @@ lib.optionalString (postgresExtensions != { }) (
         ext: # python
         ''
           machine.wait_until_succeeds(
-              "runuser -u postgres --"
+              "nixos-container run postgresql -- runuser -u postgres --"
               " ${psql} -h /run/postgresql -d '${db}'"
               " -tAc \"SELECT 1 FROM pg_extension WHERE extname='${ext}'\""
               " | grep -q 1"

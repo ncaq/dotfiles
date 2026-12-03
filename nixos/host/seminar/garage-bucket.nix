@@ -14,6 +14,7 @@
 
   キーのファイルはコンテナと同じ名前のユーザの所有になるので、
   `local.serviceUser`も有効にして、ホストにもそのユーザを作る。
+  コンテナの中でもそのユーザの所有に見えるように、`local.idmapBindMounts`で渡す。
 
   garageへ繋ぐ経路はコンテナごとに違うので、
   `local.machineEgress`などの宣言は個々のコンテナの定義に残す。
@@ -76,11 +77,12 @@ in
           };
 
           config = lib.mkIf config.local.garageBucket {
-            local.serviceUser = true;
-            bindMounts = lib.genAttrs (keyFiles name) (path: {
-              hostPath = path;
-              isReadOnly = true;
-            });
+            local = {
+              serviceUser = true;
+              idmapBindMounts = lib.genAttrs (keyFiles name) (path: {
+                hostPath = path;
+              });
+            };
           };
         }
       )

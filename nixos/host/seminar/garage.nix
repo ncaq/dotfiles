@@ -42,9 +42,9 @@ in
         "/var/lib/garage/meta"
         "/mnt/noa/garage/data"
       ];
+      # 環境ファイルはtmpfsの上にあり、idmapped mountに対応している。
+      idmapBindMounts.${envDir}.hostPath = envDir;
     };
-    # 環境ファイルはtmpfsの上にあり、idmapped mountに対応している。
-    extraFlags = [ "--bind-ro=${envDir}:${envDir}:idmap" ];
     config = {
       networking.firewall.allowedTCPPorts = [
         3900 # S3 API

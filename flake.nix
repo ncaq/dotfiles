@@ -329,8 +329,11 @@
 
       inherit systems;
 
-      # `perSystem`の`ciJobs`を、flakeの出力の`ciJobs.<system>`にします。
-      transposition.ciJobs.adHoc = true;
+      # `perSystem`の`ciJobs`と`hotCacheJobs`を、flakeの出力の`ciJobs.<system>`などにします。
+      transposition = {
+        ciJobs.adHoc = true;
+        hotCacheJobs.adHoc = true;
+      };
 
       flake = {
         inherit
@@ -544,6 +547,22 @@
             // lib.mapAttrs' (name: lib.nameValuePair "boot-test-${name}") (
               lib.filterAttrs (name: _: hostDefsOfSystem ? ${name}) testNixosBoot
             );
+
+          # 公式のキャッシュに無くビルドが重いものを、
+          # `flake.lock`の更新で入ってくる前にキャッシュへ載せておくためのもの。
+          # `.github/workflows/hot-cache.yml`が、
+          # nixpkgsをstableの先頭へ差し替えて定期的にビルドする。
+          # 1つの属性をランナ1台が受け持つので、重いものは別の属性に分ける。
+          #
+          # 今はCPUに最適化したカーネルだけを置く。
+          # カーネルはCPUだけでなく`boot.kernelPatches`などのホストの構成でも変わるので、
+          # ホストごとに構成から取り、
+          # WSL2の上で動くホストのようにカーネルを持たないものは外す。
+          # 外すかを決めるために属性名を数えるだけで全ホストの構成を評価するが、
+          # `boot.kernel.enable`だけなら全ホストで1秒あまりで済む。
+          hotCacheJobs = lib.mapAttrs' (
+            name: def: lib.nameValuePair "kernel-${name}" def.nixosSystem.config.system.build.kernel
+          ) (lib.filterAttrs (_: def: def.nixosSystem.config.boot.kernel.enable) hostDefsOfSystem);
 
           checks =
             evalChecks

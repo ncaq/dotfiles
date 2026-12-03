@@ -39,7 +39,6 @@ import GitRepoSubscribe.Worktree
 import GitRepoSubscribe.WorktreePath (worktreeFilePath)
 import Himari
 import System.IO.Error (isDoesNotExistError)
-import System.Process (getCurrentPid)
 
 -- | 無いリポジトリをcloneするか、既存のworktreeを安全に更新する。
 --
@@ -97,9 +96,10 @@ update repository = do
   tracking <- trackingRemote path branch >>= orSkip (NoTrackingRemote branch)
   skipUnless (TrackingRemoteMismatch tracking) (configuredAs repository.remote tracking.url)
   headId <- optionalHeadId path >>= orSkip UnbornHead
-  -- 並行して走る他の購読とぶつからないように、プロセスごとの一時refへfetchする。
-  processId <- liftIO getCurrentPid
-  let fetchRef = "refs/git-repo-subscribe/" <> show (toInteger processId)
+  -- 並行して走る他の購読とぶつからないように、購読ごとに一意な一時refへfetchする。
+  -- 1つのリポジトリの複数のworktreeを別々に購読していると、同じプロセスの中の購読どうしでもrefを共有する。
+  fetchId <- liftIO nextRandom
+  let fetchRef = "refs/git-repo-subscribe/" <> show fetchId
       remoteName = convert (remoteNameText tracking.name)
       heads = "+refs/heads/" <> convert (branchNameText branch)
       -- 同名のタグを拾わないように、fetch元は`refs/heads`まで書く。

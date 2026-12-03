@@ -8,6 +8,7 @@ module Fixture
   , withFixture
   , repository
   , repositoryAt
+  , writeConfig
   , pushUpdate
   , commitLocally
   , git
@@ -19,6 +20,7 @@ module Fixture
   ) where
 
 import Data.ByteString qualified as B
+import Data.Map.Strict qualified as Map
 import Data.Text (strip)
 import GitRepoSubscribe.Git.Environment (gitEnvironment)
 import GitRepoSubscribe.PartialCloneFilter (parsePartialCloneFilter)
@@ -86,6 +88,26 @@ repositoryAt fixture path =
     Repository fixture.remoteUrl
       <$> over _Left toException (parseWorktreePath path)
       <*> over _Left toException (parsePartialCloneFilter "blob:none")
+
+-- | 名前ごとのリモートのURLと置き場所を、コマンドへ渡す設定ファイルとして書き出す。
+--
+-- partial cloneのフィルタは全て`blob:none`にする。
+writeConfig :: (MonadIO m) => FilePath -> [(Text, Text, FilePath)] -> m ()
+writeConfig path entries =
+  writeBinaryFile path . convert . encode $
+    Map.singleton
+      ("repositories" :: Text)
+      ( Map.fromList
+          [ ( name
+            , Map.fromList
+                [ ("url" :: Text, url)
+                , ("path", convert worktree)
+                , ("partialCloneFilter", "blob:none")
+                ]
+            )
+          | (name, url, worktree) <- entries
+          ]
+      )
 
 -- | 追跡されているファイルを書き換えてリモートへpushする。
 pushUpdate :: (MonadIO m) => Fixture -> ByteString -> String -> m ()

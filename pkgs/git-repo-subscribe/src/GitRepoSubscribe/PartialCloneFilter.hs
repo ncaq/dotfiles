@@ -17,6 +17,11 @@ import Himari
 newtype PartialCloneFilter = PartialCloneFilter Text
   deriving stock (Eq, Show)
 
+-- | 設定ファイルの値。検証に落ちた理由をそのまま説明にする。
+instance FromJSON PartialCloneFilter where
+  parseJSON =
+    withText "PartialCloneFilter" (either (fail . displayException) pure . parsePartialCloneFilter)
+
 -- | Gitへ渡す`--filter=<値>`の引数。
 filterArgument :: PartialCloneFilter -> Text
 filterArgument (PartialCloneFilter value) = "--filter=" <> value

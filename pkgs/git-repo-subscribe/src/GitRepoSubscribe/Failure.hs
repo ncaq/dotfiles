@@ -10,6 +10,7 @@ module GitRepoSubscribe.Failure
   , BranchNameError (..)
   , RemoteNameError (..)
   , CommitIdError (..)
+  , ConfigError (..)
   , GitFailure (..)
   ) where
 
@@ -95,6 +96,20 @@ newtype CommitIdError = CommitIdError Text
 
 instance Exception CommitIdError where
   displayException (CommitIdError value) = "Git returned an invalid commit ID: " <> convert value
+
+-- | 設定ファイルとして受け付けられない理由。
+data ConfigError
+  = -- | JSONとして読めないか、項目の値が検証に落ちた。aesonの説明。
+    InvalidConfig String
+  | -- | 2つの購読の置き場所が同じか、一方が他方の中にある。その2つの名前。
+    OverlappingWorktrees Text Text
+  deriving stock (Eq, Show)
+
+instance Exception ConfigError where
+  displayException = \case
+    InvalidConfig reason -> "invalid configuration: " <> reason
+    OverlappingWorktrees one other ->
+      "worktree paths of " <> convert one <> " and " <> convert other <> " overlap"
 
 -- | Gitの実行が続けられない形で失敗した理由。
 data GitFailure

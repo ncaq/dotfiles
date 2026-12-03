@@ -127,11 +127,6 @@ in
                     # 作り直されて消えた古いイメージも、
                     # それを含むスナップショットが消えるまで領域が解放されません。
                     # 中身はどれも作り直せるので、別のサブボリュームにしてスナップショットから外します。
-                    #
-                    # 既存のディスクにはdiskoがサブボリュームを作らないので、
-                    # 初回だけ全てのmicroVMを止めて、
-                    # トップレベル(`subvolid=5`)をマウントした場所に`btrfs subvolume create @microvms`で作り、
-                    # 既存の`/var/lib/microvms`の中身を退けてから適用します。
                     "@microvms" = {
                       mountpoint = config.microvm.stateDir;
                       mountOptions = [

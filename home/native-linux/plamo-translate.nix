@@ -83,4 +83,10 @@ let
 in
 {
   home.packages = [ plamo-translate-cli ];
+
+  # bulletのCUDA版はどのキャッシュにも無いので、定期的にビルドしてキャッシュへ載せる。
+  # 他のホストのものはunstableのものそのままで公式のキャッシュにある。
+  local.hotCacheJobs = lib.optionalAttrs (hostName == "bullet") {
+    inherit (setting) llama-cpp;
+  };
 }

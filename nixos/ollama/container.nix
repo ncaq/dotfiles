@@ -20,9 +20,10 @@ let
   # それがnixos-unstableに届くまで同じ依存を足す。
   package =
     if enableCuda then
-      pkgs-unstable.ollama-cuda.overrideAttrs (old: {
-        buildInputs = old.buildInputs ++ [ pkgs-unstable.cudaPackages.cuda_nvml_dev ];
-      })
+      (pkgs-unstable.ollama-cuda.override { inherit (config.local.ollama) cudaArches; }).overrideAttrs
+        (old: {
+          buildInputs = old.buildInputs ++ [ pkgs-unstable.cudaPackages.cuda_nvml_dev ];
+        })
     else
       pkgs-unstable.ollama-cpu;
   # 推論に必要な最小限だけを渡す。
@@ -209,4 +210,9 @@ in
   # 手で`ollama pull hf.co/...`する時のHugging Faceの配信元(cas-bridge.xethub.hf.co)はIPv4にしか無い。
   # そのためにIPv4も持たせている。
   local.machineEgress.ollama.internet = true;
+
+  # CUDA版は上の依存の追加とアーキテクチャの指定でどのキャッシュにも無いので、
+  # 定期的にビルドしてキャッシュへ載せる。
+  # CPU版はnixpkgsのものそのままで公式のキャッシュにある。
+  local.hotCacheJobs = lib.mkIf enableCuda { ollama = package; };
 }

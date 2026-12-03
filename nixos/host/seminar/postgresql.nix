@@ -240,10 +240,16 @@ in
           requires = [ "container@postgresql.service" ];
           after = [ "container@postgresql.service" ];
           bindsTo = [ "container@postgresql.service" ];
-          # ソケットファイルが未生成の場合`pg_isready`は`--timeout`に関わらず即座に終了するため、
-          # systemdのリスタートでリトライさせます。
-          # 1秒間隔で最大30回リトライし、
-          # それでも接続できなければ失敗とします。
+          # 中継のソケットが未生成の場合`pg_isready`は`--timeout`に関わらず即座に終了するため、
+          # systemdのリスタートで1秒間隔でリトライさせます。
+          #
+          # ソケットがあれば、コンテナの中のsystemdが先に接続を受けて、
+          # PostgreSQLが起動するまで中継の起動を待たせるので、1回の試行は`--timeout`まで掛かります。
+          # そのため起動の上限の30回に届くのは、
+          # ソケットが無いか中継が失敗して、即座に終わる試行が続いた時だけです。
+          # PostgreSQLの起動が遅いだけなら、上限に届かずに待ち続けます。
+          # 上限に届いて失敗しても、コンテナが動いている間は上の`upholds`が起動し直すので、
+          # これは最終的な上限ではなく、即座に終わる試行を繰り返す間隔を抑えるものです。
           startLimitBurst = 30;
           startLimitIntervalSec = 60;
           # pg_isreadyはUNIXソケットに接続を試みるだけ。

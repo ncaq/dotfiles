@@ -131,6 +131,13 @@ in
     # `confinement`で空のルートへ必要なものだけをbind mountする。
     # ホームや他のデータ、`/run/secrets`、`/etc/shadow`、SSHのホスト鍵などは、
     # rootのままでも名前空間の中に存在しないので読めない。
+    #
+    # 閉じ込めを変えて何かが足りなくなっても、smbdのログにはエラーが残らないことがある。
+    # seccompに止められた接続のプロセスは`SIGSYS`で黙って落ち、
+    # クライアントからは`df`が`EAGAIN`になるように見える。
+    # 変えた後は繋ぎ直して`df`し、`coredumpctl list`で`SIGSYS`が無いかを確かめる。
+    # journalへはログレベル0の一部しか出ないので、
+    # `smbcontrol <pid> debug 10`で上げた詳しいログは`/var/log/samba/log.smbd`で読む。
     services.samba-smbd = {
       # 共有がマウントされていない時は、bind mountの元が無いので起動に失敗する。
       # 共有を出せないSambaを動かす意味は無いので、マウントを必須にして順序も付ける。

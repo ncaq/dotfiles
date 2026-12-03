@@ -161,6 +161,14 @@ in
         # S3 APIのルートGETはデータ層の過負荷に巻き込まれて遅延しやすいので、
         # admin APIの軽量なlivenessエンドポイント/healthを使います。
         # /healthは認証不要で、quorumを満たせば200、不足すれば503を返します。
+        #
+        # 2026-06にここが時々異常になった原因は、
+        # niks3が`CreateMultipartUpload`だけを呼んで完了させず、
+        # 数万件の未完了のマルチパートがメタデータのGCとIOを取り合ったことでした。
+        # 上流のniks3の修正(Mic92/niks3#426)で収まっています。
+        # 再発した時はGarageの`/metrics`で、
+        # `CreateMultipartUpload`に対して`UploadPart`と`CompleteMultipartUpload`が伸びているかを見ます。
+        # 残骸は`garage bucket cleanup-incomplete-uploads`で手動でも掃除できます。
         garage = httpCheck { url = "http://[${config.machineAddresses.garage.guest6}]:3903/health"; };
         forgejo = httpCheck { url = "http://[${config.machineAddresses.forgejo.guest6}]:8080"; };
         niks3-public = httpCheck {

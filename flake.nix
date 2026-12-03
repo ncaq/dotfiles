@@ -152,6 +152,10 @@
       };
     };
 
+    # 上流のCIが通っていても、
+    # こちらのnixpkgsへfollowsさせるとdotnet SDKの版が変わってseminarのビルドだけ落ちることがある。
+    # その時は上流のクローンで直して、
+    # `--override-input blue-prompt path:<クローン>`でseminarのビルドを確かめてから上流へ入れる。
     blue-prompt = {
       url = "github:ncaq/blue-prompt";
       inputs = {

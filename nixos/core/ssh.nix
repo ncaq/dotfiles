@@ -34,10 +34,13 @@
     readOnly = true;
     default = {
       allowedTCPPorts = config.services.openssh.ports;
+      # nixpkgsの`programs.mosh`が`openFirewall`で開ける範囲と同じにする。
+      # mosh-serverが既定で待ち受けを探す60001から60999を含んでいないと、
+      # 切断されたセッションが溜まった時に、firewallに捨てられるポートで待ち受けてしまう。
       allowedUDPPortRanges = [
         {
           from = 60000;
-          to = 60100;
+          to = 61000;
         }
       ];
     };

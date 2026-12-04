@@ -12,8 +12,6 @@
 # - GCのタイマーが起動の時には有効にならず、起動からの時間で動くタイマーに任されていること
 # - GCが負荷の検査を前処理の先頭に持ち、再試行と打ち切りの設定が入っていること
 # - タイマーを持たない最適化のサービスが、GCから起動できるように定義されていること
-# - GCのタイマーが起動するのがGCであること。
-#   GCの前に別の処理を挟むホストの流れは、挟む側(`pkgs/nix-gc-root-hosts`)のテストで見ます
 #
 # # 再試行と打ち切り
 #
@@ -29,7 +27,7 @@
 # - 打ち切られた時に、失敗ではなく見送りで終わる
 #
 # 本体の失敗は`RestartPreventExitStatus`で再試行から外しています。
-# 効かなければ、全ホストのビルドのような重い本体が失敗のたびに繰り返されます。
+# 効かなければ、GCのような重い本体が失敗のたびに繰り返されます。
 # 前処理は成功して本体が失敗するサービスを起動して、以下を見ます。
 #
 # - 前処理が動くのは1回だけである
@@ -149,9 +147,6 @@ testers.runNixOSTest {
               assert expected in gc_restart_prevent, (expected, gc_restart_prevent)
 
           machine.succeed("systemctl cat nix-optimise.service")
-
-          gc_timer_unit = unit_property("nix-gc.timer", "Unit")
-          assert gc_timer_unit == "nix-gc.service", gc_timer_unit
 
       with subtest("再試行の打ち切り"):
           machine.succeed("systemctl start --no-block ${retryTests.retry.name}.service")

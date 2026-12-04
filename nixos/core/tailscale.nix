@@ -51,7 +51,7 @@
       # 名前に`DEBUG`を含むが、ローカルでモードを選ぶ手段はこの環境変数だけ。
       # https://tailscale.com/docs/features/firewall-mode
       #
-      # tailscaledのユニットは起動の前と停止の後に`tailscaled --cleanup`で両方のモードのルールを消すので、
+      # tailscaledのユニットは停止の後に`tailscaled --cleanup`で両方のモードのルールを消すので、
       # モードを切り替えても前のモードのルールは残らない。
       tailscaled.environment.TS_DEBUG_FIREWALL_MODE = "nftables";
 

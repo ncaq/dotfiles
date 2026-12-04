@@ -37,7 +37,7 @@ pkgs.runCommand (baseNameOf file)
     SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
     # Xetの転送並列度を上げます。
     # 同時接続数とワーカスレッド数と内部バッファが増えるため、
-    # `nixos/core/nix-daemon.nix`の`max-jobs = 3`の下では、
+    # `nixos/core/nix-daemon.nix`の`max-jobs = 6`の下では、
     # コンパイルを含む他のderivationやモデル取得同士と帯域とメモリを奪い合います。
     # それでもモデルの取得は数十GBに達してビルド時間の大半を占めるので、
     # 待ち時間の短縮を優先します。

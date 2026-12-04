@@ -78,6 +78,8 @@
       niks3-private = {
         host6 = "fdf2:a855:5a3f:100::80";
         guest6 = "fdf2:a855:5a3f:100::81";
+        # GitHub ActionsのOIDCのissuerのtoken.actions.githubusercontent.com。
+        ipv4 = true;
       };
       open-webui = {
         host6 = "fdf2:a855:5a3f:100::90";

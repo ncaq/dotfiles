@@ -17,16 +17,11 @@
     # EPPはそのヒントでしかないので、
     # 性能が低く固定されるわけではありません。
     cpuFreqGovernor = "powersave";
-    powertop = {
-      # USBデバイスはサーバには常時接続していないので、
-      # powertopがUSBデバイスをスリープさせることには問題はありません。
-      enable = true;
-      # powertopの`--auto-tune`はSATAのLPMも`med_power_with_dipm`にするので、
-      # 終わった後に下のSATAのLPMのudevルールをかけ直して戻します。
-      postStart = ''
-        ${lib.getExe' config.systemd.package "udevadm"} trigger --settle --action=add --subsystem-match=scsi_host
-      '';
-    };
+    # `powertop.enable`の`powertop --auto-tune`は使いません。
+    # 省電力のための値を一括で書き込むので、
+    # SATAのLPMのように他の設定と衝突することがあり、
+    # 版が上がって書き込む値が増えるたびに衝突しないか確かめる必要があります。
+    # https://github.com/ncaq/dotfiles/issues/1903
   };
   # SATAのLPMを省電力にすると、
   # HDDのリンクがリセットを繰り返して、
@@ -66,6 +61,6 @@
   # サーバはヘッドレスで`multi-user.target`までしか到達しないため、
   # そのままでは自動起動しません。
   systemd.services.power-profiles-daemon.wantedBy = [ "multi-user.target" ];
-  # `powertop`
+  # 消費電力を手で調べるための`powertop`です。
   environment.systemPackages = [ pkgs.powertop ];
 }

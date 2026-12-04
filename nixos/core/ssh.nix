@@ -38,11 +38,10 @@
     readOnly = true;
     default = {
       allowedTCPPorts = config.services.openssh.ports;
-      # nixpkgsのprograms.moshモジュールがopenFirewallで開放する範囲と同じ。
       allowedUDPPortRanges = [
         {
           from = 60000;
-          to = 61000;
+          to = 60100;
         }
       ];
     };

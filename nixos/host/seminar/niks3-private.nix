@@ -123,6 +123,9 @@ in
     # privateリポジトリのCI向けの入口はCloudflare Tunnelで、
     # `cloudflare-tunnel.nix`がコンテナへ直接繋ぐ。
     # どちらの入口でもreadとwriteの両方に認証が要る。
+    # 全権限を持つ静的なAPIトークンは、
+    # 漏れてもtailnetの中からしか使えないように、
+    # インターネット側ではCloudflareのWAFで拒否している(infra.ncaq.netの`cloudflare/security.tf`)。
     tailscaleServe.services.niks3-private = {
       service = localLib.niks3PrivateTailscaleService;
       label = "niks3 private";

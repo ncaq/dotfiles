@@ -5,17 +5,13 @@
   ...
 }:
 {
-  # ssh/moshを受け付けるインタフェースごとに同じポートの組を開けるので、
-  # 組を1箇所で定義して各インタフェースはこれを参照する。
-  # moshの範囲のような値が複数箇所にあると片方だけ直す漏れが起きやすい。
-  #
-  # 型は`attrs`ではなくキーを列挙したsubmoduleにする。
-  # `nixos/server/ssh.nix`は`networking.firewall.interfaces`へ代入せず、
-  # 各キーを個別に読んでnftablesのルールを組み立てる。
-  # `attrs`のままキーを増やすと、そちらが黙って無視して、
-  # tailnet側では開いているのにLAN側の復旧経路だけが閉じる食い違いが起きる。
-  # キーを列挙しておけば、増やした時に消費側を直すまで評価が通らない。
+  # tailnetとLAN(`nixos/server/ssh.nix`)に同じ組を開けるので、
+  # 1箇所で定義してmoshの範囲などの直し漏れを防ぐ。
   options.local.ssh.firewallRule = lib.mkOption {
+    # `nixos/server/ssh.nix`は各キーを個別に読んでnftablesのルールを組み立てるので、
+    # キーを増やす時はそちらも直す。
+    # `attrs`だとキーを足しても向こうが黙って無視して、LAN側の復旧経路だけが閉じる。
+    # キーを列挙した型にして、ここを通らずにキーを増やせないようにしている。
     type = lib.types.submodule {
       options = {
         allowedTCPPorts = lib.mkOption {
@@ -47,97 +43,73 @@
     };
     description = ''
       ssh/moshを受け付けるために1つのインタフェースへ開けるポートの組。
-      `networking.firewall.interfaces.<name>`にそのまま代入できる形で、
-      `nixos/server/ssh.nix`は各キーを個別に読んでnftablesのルールを組み立てる。
-      キーを増やす時はそちらも直すこと。
+      `networking.firewall.interfaces.<name>`にそのまま代入できる形。
     '';
   };
 
   config = {
     services.openssh = {
       enable = true;
-      # ラップトップなどが信頼できないネットワークに接続することもあるため、
-      # firewallの開放は全インタフェースではなくtailnetに限定する。
+      # 信頼できないネットワークに繋ぐラップトップもあるので、全インタフェースには開けない。
+      # 開けるのは下の`networking.firewall.interfaces`でtailnetだけ。
       openFirewall = false;
-      # 受け付ける鍵はNixで宣言した`/etc/ssh/authorized_keys.d`のものだけにする。
+      # 鍵はNixで宣言したものだけを受け付ける。
       # ユーザの権限を奪われても、`~/.ssh/authorized_keys`に鍵を足して居座られないようにする。
       authorizedKeysInHomedir = false;
-      # 鍵交換と暗号とMACの一覧は、nixpkgsが選んだ推奨の組に任せて上流の更新に追従する。
-      # 自分で一覧を書くと、書き損じがそのまま穴になりやすいため。
+      # 鍵交換と暗号とMACはnixpkgsの推奨に任せて、上流の更新に追従する。
+      # 自分で一覧を書くと、書き損じがそのまま穴になりやすい。
       enableRecommendedAlgorithms = true;
-      # nixpkgsやOpenSSHの既定値と同じでも、安全性を左右する設定は明示して、
+      # 安全性を左右する設定は、既定値と同じものや他の設定で既に塞がっているものも明示して、
       # このファイルだけで何が許されているかを読めるようにする。
       # 複数の値を取る設定は、拒否するものではなく許すものを列挙する。
       settings = {
-        # ログインできるのは通常のユーザだけ。
         AllowUsers = [ username ];
-        # `AllowUsers`に無いのでrootは既に入れないが、
-        # `/root/.ssh/authorized_keys`に鍵が置かれた場合も含めて明示的に禁止する。
         PermitRootLogin = "no";
 
-        # 認証は公開鍵だけを許す。
         AuthenticationMethods = "publickey";
         PubkeyAuthentication = true;
-        # 以下の公開鍵以外の認証は`AuthenticationMethods`で既に通らないが、
-        # それぞれ止めていることも設定から読めるようにする。
-        # nixpkgsは`PasswordAuthentication`を見て、PAMのsshdからもパスワード認証を外す。
+        # nixpkgsはこれを見て、PAMのsshdからもパスワード認証を外す。
         PasswordAuthentication = false;
-        # PAM側がpam_u2fの後にpam_denyで閉じているので実害は無いが、
-        # キーボード対話認証も明示的に止める。
         KbdInteractiveAuthentication = false;
         HostbasedAuthentication = false;
-        # `authorized_keys`やホームディレクトリを他のユーザが書き換えられる時は鍵を読まない。
+        # 鍵のファイルを他のユーザが書き換えられる時は読まない。
         StrictModes = true;
 
-        # ログインした後のセッションに、
-        # `~/.ssh/environment`や鍵の`environment=`から`LD_PRELOAD`などを差し込ませない。
+        # `~/.ssh/environment`などから`LD_PRELOAD`のような環境変数を差し込ませない。
         PermitUserEnvironment = false;
-        X11Forwarding = false;
-        # クライアントがリモートから転送させたポートはloopbackにだけ開き、他のホストに晒さない。
-        GatewayPorts = "no";
-        # tunデバイスでのVPNのような転送は使わない。
-        PermitTunnel = "no";
-        # agentとUnixドメインソケットの転送は使い道が無いので止める。
-        # ログインすればシェルがあるので自前で中継を立てられ、これらは防御の境界ではない。
-        # 使わないものを閉じて、転送を前提にしていないことを設定から読めるようにする。
-        #
-        # 接続元はどれも同じSSH鍵を自分のagentで使えるので、agentを転送してもらう必要が無い。
-        # NixOSのホストはgpg-vaultが鍵を持ち、Termuxは自前のgpg-agentが持つ。
-        # 許していても、home-managerのセッション変数が`SSH_AUTH_SOCK`をvaultのソケットへ上書きするので、
-        # 転送されたagentは使われない。
-        AllowAgentForwarding = false;
-        # Unixドメインソケットの転送の主な用途はgpg-agentのソケットの転送だが、
-        # gpg-vaultがあるので要らない。
-        AllowStreamLocalForwarding = "no";
-        # TCPの転送(`AllowTcpForwarding`)は使うことがあるが、許可するとは明示せず上流の既定に任せる。
-        # 今の既定は許可で、上流が何かの事情で既定を止めたら、それに合わせて止まってよい。
-        #
-        # tailnetのfirewallはssh/mosh以外を閉じているので、
-        # 他のホストのloopbackにだけ開いている開発サーバを一時的に見る時は`ssh -L`で中継する。
-        # 止めるとそのたびにfirewallを開けることになり、かえって外から届く範囲が広がる。
-        #
-        # 許していても危なくないのは、agentやUnixドメインソケットと同じく、
-        # ログインすればシェルから自前で同じ中継を立てられて、防御の境界ではないため。
-        # 転送の接続はログインしたユーザの権限で張られ、
-        # firewallからはシェルから張った接続と同じに見える。
-        # `-R`で開かせるポートは`GatewayPorts`でloopbackに限っているので、他のホストからは届かない。
 
-        # ログインに使った鍵の指紋を残して、どの鍵で入られたかを後から追えるようにする。
+        # 転送は使うものだけを許す。
+        # シェルがあれば自前で中継を立てられるので、転送の制限は防御の境界ではない。
+        # 使わないものを閉じて、何を前提にしているかを読めるようにする。
+        X11Forwarding = false;
+        # 接続元はどれも同じSSH鍵を自分のagentで使えるので、転送してもらう必要が無い。
+        # NixOSのホストではgpg-vaultが、Termuxでは自前のgpg-agentが鍵を持つ。
+        AllowAgentForwarding = false;
+        # 主な用途のgpg-agentのソケットの転送は、gpg-vaultがあるので要らない。
+        AllowStreamLocalForwarding = "no";
+        # TCPの転送は使うので、`AllowTcpForwarding`は上流の既定の許可に任せる。
+        # 上流が既定を止めたら、それに従って止まってよい。
+        # tailnetのfirewallはssh/mosh以外を閉じているので、
+        # 他のホストのloopbackにだけ開いている開発サーバは`ssh -L`で中継して見る。
+        # 止めるとそのたびにfirewallを開けることになり、かえって届く範囲が広がる。
+        # 転送の接続はログインしたユーザの権限で張られ、firewallからはシェルの接続と同じに見える。
+        # `-R`で開かせるポートは、他のホストに晒さずloopbackにだけ開く。
+        GatewayPorts = "no";
+        PermitTunnel = "no";
+
+        # どの鍵で入られたかを後から追えるように、ログインに使った鍵の指紋を残す。
         LogLevel = "VERBOSE";
       };
     };
     programs.mosh = {
       enable = true;
-      # sshdと同様にtailnetに限定する。
+      # sshdと同じくtailnetにだけ開ける。
       openFirewall = false;
     };
-    # ssh/moshはtailnet越しの接続のみ受け付ける。
     networking.firewall.interfaces.${config.services.tailscale.interfaceName} =
       config.local.ssh.firewallRule;
     users.users.${username}.openssh.authorizedKeys.keys = [
-      # 公開鍵は全世界に公開することが前提として設計されているので、dotfilesに含めて問題ない。
-
-      # GPGエージェントから利用できるSSH鍵。
+      # GPGの認証用の副鍵。
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYLEhh/AfM0TcAn15SgUcXZGtS3DxE/7xQmuxApawWg openpgp:0x79E75544"
     ];
   };

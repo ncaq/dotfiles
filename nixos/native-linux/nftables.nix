@@ -22,12 +22,10 @@ in
   # 特にインタフェース名のワイルドカードは`ve-*`で、
   # iptables時代の`ve-+`はnftablesではその名前そのものへの一致になって何にも合わない。
   #
-  # WSLはNixOS-WSLがfirewall自体を無効にしているので対象外。
+  # WSLは`nixos/wsl/core.nix`がfirewall自体を無効にしているので対象外。
   #
-  # rootless Dockerはユーザのネットワーク名前空間の中でiptables-nftを呼ぶだけで、
-  # ホストのルールには触らない。
-  # このモジュールが`ip_tables`カーネルモジュールを読み込み禁止にしても、
-  # iptables-nftはnf_tablesを使うので影響しない。
+  # firewallの外で自分のルールを入れるtailscaledとrootless Dockerも、
+  # それぞれ`nixos/core/tailscale.nix`と`nixos/client/docker.nix`でnftablesのバックエンドにしている。
   networking.nftables.enable = true;
 
   assertions = [

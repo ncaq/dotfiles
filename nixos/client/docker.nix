@@ -27,10 +27,21 @@
       "fixed-cidr-v6" = "fd3e:91b7:2c04::/64";
       # APIソケットはsystemdのdocker.socketから受け取る。
       hosts = [ "fd://" ];
+      # 名前空間の中のルールをnftablesでネイティブに入れる。
+      # 既定のiptablesのバックエンドは`iptables`コマンドを経由してxtの互換拡張を使うルールを入れる。
+      # nftablesのバックエンドのdockerdは転送を自分で有効にしないが、
+      # dockerd-rootless.shが名前空間の中でIPv4とIPv6の転送を有効にする。
+      # nftablesのバックエンドには`DOCKER-USER`チェインが無いが、使っていない。
+      "firewall-backend" = "nftables";
     };
-    # RootlessKitのネットワークドライバをpasta(passt)にする。
-    # passtはdockerパッケージに同梱されないので、デーモンのPATHへ足す。
-    extraPackages = [ pkgs.passt ];
+    extraPackages = with pkgs; [
+      # RootlessKitのネットワークドライバをpasta(passt)にする。
+      # passtはdockerパッケージに同梱されないので、デーモンのPATHへ足す。
+      passt
+      # nixpkgsのdockerdはlibnftablesを使わずに`nft`コマンドでルールを入れるが、
+      # dockerパッケージがPATHに足すのは`iptables`だけなので足す。
+      nftables
+    ];
   };
 
   systemd.user = {

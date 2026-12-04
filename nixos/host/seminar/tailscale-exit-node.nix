@@ -56,6 +56,7 @@ in
   # 出口はLANのインタフェースに限定する。
   # 広告しているサブネットルートはvethのホスト側アドレスで、
   # それはINPUTで受けるので転送の出口にはならない。
+  # INPUTでの許可は`caddy.nix`にある。
   # コンテナのvethやmicroVMのTAPへの転送はtailscaledのフィルタとACLが止めているが、
   # こちらでも許可しないことで多層にする。
   networking.firewall.extraForwardRules = ''

@@ -24,14 +24,25 @@ in
     };
   };
 
-  config.wsl = {
-    enable = true;
+  config = {
+    wsl = {
+      enable = true;
 
-    defaultUser = username;
-    wslConf.user.default = username;
+      defaultUser = username;
+      wslConf.user.default = username;
 
-    docker-desktop.enable = true;
+      docker-desktop.enable = true;
 
-    useWindowsDriver = true;
+      useWindowsDriver = true;
+    };
+
+    # NixOS-WSLはfirewallのユニットを止めるだけで、
+    # `networking.firewall.enable`は既定のtrueのまま残す。
+    # そのままだとルールは読み込まれないのに、
+    # iptablesのバックエンドのスクリプトが生成されて`iptables`もシステムに入る。
+    # ネイティブLinuxと同じくnftablesのバックエンドにすると、
+    # NixOS-WSLが止めない`nftables.service`がルールを読み込んでしまう。
+    # 実際の状態に合わせてfirewallごと無効にする。
+    networking.firewall.enable = false;
   };
 }

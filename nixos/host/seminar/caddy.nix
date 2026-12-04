@@ -4,6 +4,9 @@ let
   garageHostAddr = config.machineAddresses.garage.host6;
   niks3PublicHostAddr = config.machineAddresses.niks3-public.host6;
   niks3PrivateHostAddr = config.machineAddresses.niks3-private.host6;
+  tailscaleInterface = config.services.tailscale.interfaceName;
+  tailscaleIpv6Range = config.local.tailscale.ipv6Range;
+  internalHostAddrs = lib.attrNames config.local.caddyInternalHosts;
 in
 {
   # ホスト上でgarage.ncaq.netをローカルのCaddyへ向けます。
@@ -25,10 +28,12 @@ in
   # systemd-resolvedは`/etc/hosts`の内容も答えに使うためです。
   # その端末が内部アドレスへ辿り着けるようにする経路広告は`tailscale-exit-node.nix`にあり、
   # このオプションのアドレスをそのまま広告します。
+  # 届いた接続をfirewallで受け入れる許可も、
+  # 下の`networking.firewall`でこのオプションのアドレスから組み立てます。
   # `networking.hosts`に直接書かずオプションにしているのは、
-  # 名前の向き先と経路広告を手で揃える必要を無くすためです。
-  # 片方だけ変えると名前は引けるのに経路が無い状態になり、
-  # エラーも出ずに繋がらなくなります。
+  # 名前の向き先と経路広告とfirewallの許可を手で揃える必要を無くすためです。
+  # どれかだけ変えると、
+  # 名前は引けるのにエラーも出ずに繋がらなくなります。
   #
   # ただしinfra.ncaq.net側の経路の承認とACLまでは追従しません。
   # ここへ名前を足す時は、Caddyがその名前のvhostを受けることと、
@@ -42,7 +47,8 @@ in
     };
     description = ''
       ホスト上のCaddyへ向ける名前の、vethのホスト側アドレスから名前のリストへの対応。
-      `networking.hosts`と`tailscale-exit-node.nix`の経路広告の両方がここから組み立てる。
+      `networking.hosts`と`tailscale-exit-node.nix`の経路広告とTailscaleからのfirewallの許可が、
+      ここから組み立てる。
     '';
   };
 
@@ -70,29 +76,35 @@ in
     networking = {
       # 名前の向き先は`local.caddyInternalHosts`を参照。
       hosts = config.local.caddyInternalHosts;
-      # garage.ncaq.netをホストのCaddy経由で使うniks3の2つのコンテナのvethからだけ、
-      # Caddyの443への接続を許可する。
-      # 他のコンテナがvethのホスト側アドレスの443へ繋ぐ用途は無い。
-      # CIランナの中のniks3クライアントも公開DNSで引いてCloudflare Tunnel経由で届く。
-      # インタフェース名は`ve-niks3-private`が15文字に収まらず縮められるので、
-      # パターンになっている`containers.<name>.local.hostInterface`を使う。
-      #
-      # Tailscale経由の接続はここでは開けない。
-      # tailscaledが`INPUT`の先頭に挿す`ts-input`チェインが、
-      # Tailscaleインタフェースから入る全パケットを先にACCEPTするので、
-      # NixOSのfirewallはそもそも評価されない。
-      # exit node経由の端末からこのアドレスへ届くかどうかは、
-      # tailscaledのパケットフィルタとtailnetのACLで決まる。
-      # `tailscale-exit-node.nix`を参照。
-      firewall.interfaces =
-        lib.genAttrs
-          (map (name: config.containers.${name}.local.hostInterface) [
-            "niks3-public"
-            "niks3-private"
-          ])
-          (_: {
-            allowedTCPPorts = [ 443 ];
-          });
+      firewall = {
+        # garage.ncaq.netをホストのCaddy経由で使うniks3の2つのコンテナのvethからは、
+        # Caddyの443への接続を許可する。
+        # 他のコンテナがvethのホスト側アドレスの443へ繋ぐ用途は無い。
+        # CIランナの中のniks3クライアントも公開DNSで引いてCloudflare Tunnel経由で届く。
+        # インタフェース名は`ve-niks3-private`が15文字に収まらず縮められるので、
+        # パターンになっている`containers.<name>.local.hostInterface`を使う。
+        interfaces =
+          lib.genAttrs
+            (map (name: config.containers.${name}.local.hostInterface) [
+              "niks3-public"
+              "niks3-private"
+            ])
+            (_: {
+              allowedTCPPorts = [ 443 ];
+            });
+        # Tailscaleからは、
+        # `tailscale-exit-node.nix`が経路を広告している`local.caddyInternalHosts`のアドレスの443への接続だけを許可する。
+        # exit node経由の端末がここの名前を引くと、このアドレスへ繋ぎに来る。
+        # Caddyが待ち受けているniks3の2つのコンテナのホスト側アドレスは広告していないので開けない。
+        #
+        # tailscaledも自前のテーブルでTailscaleのインタフェースから入るパケットを許可しているが、
+        # nftablesでは同じフックの全てのベースチェインを通る必要があり、
+        # NixOSのfirewallで許可しないと落ちる。
+        # どの端末がこのアドレスへ届くかは、さらにtailnetのACLで絞っている。
+        extraInputRules = ''
+          iifname "${tailscaleInterface}" ip6 saddr ${tailscaleIpv6Range} ip6 daddr { ${lib.concatStringsSep ", " internalHostAddrs} } tcp dport 443 accept comment "Caddy from tailnet via subnet route"
+        '';
+      };
     };
     # vethインタフェースはコンテナ起動時に作成されるため、
     # Caddy起動時にはまだバインド先IPが存在しない場合がある。

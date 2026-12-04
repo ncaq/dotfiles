@@ -3,9 +3,9 @@
 
   型: { lib, tailnet } -> String
 
-  Service名は`lib/niks3-private-tailscale-service.nix`が持っている。
+  ホスト名は`lib/niks3-private-tailscale-host.nix`が持っている。
   そこからHTTPSのURLを作る手順まで各所で書くと、
-  `svc:`を落とす処理とsuffixの付け方が呼び出し側の数だけ散らばるため、
+  schemeと末尾の`/`の付け方が呼び出し側の数だけ散らばるため、
   URLの形はここに集める。
 
   末尾の`/`は`nixos/core/nix-daemon.nix`の他のsubstituter URLに揃えている。
@@ -22,6 +22,6 @@
 */
 { lib, tailnet }:
 let
-  service = import ./niks3-private-tailscale-service.nix;
+  host = import ./niks3-private-tailscale-host.nix { inherit lib tailnet; };
 in
-"https://${lib.removePrefix "svc:" service}.${tailnet}/"
+"https://${host}/"

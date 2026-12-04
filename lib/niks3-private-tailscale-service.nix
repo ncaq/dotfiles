@@ -10,8 +10,9 @@
   名前は1箇所に集める。
 
   公開するのは常時起動のseminarだけなので、
-  `lib/ollama-tailscale-service.nix`のようにホスト名は取らない。
+  `lib/ollama-tailscale-service.nix`のように公開するマシンのホスト名をService名に入れることはしない。
 
+  ホスト名の形は`lib/niks3-private-tailscale-host.nix`が、
   URLの形は`lib/niks3-private-tailscale-url.nix`が持っている。
 
   ```nix

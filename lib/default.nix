@@ -60,6 +60,8 @@ let
     localPackagesOverlay = import ./local-packages-overlay.nix { inherit lib inputs localLib; };
     machineAddress4 = import ./machine-address4.nix { inherit lib; };
     microvmTap = import ./microvm-tap.nix;
+    niks3PrivateTailscaleHost =
+      tailnet: import ./niks3-private-tailscale-host.nix { inherit lib tailnet; };
     niks3PrivateTailscaleService = import ./niks3-private-tailscale-service.nix;
     niks3PrivateTailscaleUrl =
       tailnet: import ./niks3-private-tailscale-url.nix { inherit lib tailnet; };

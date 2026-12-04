@@ -8,6 +8,7 @@ let
   mcpNixosAddr = config.machineAddresses.mcp-nixos.guest6;
   garageAddr = config.machineAddresses.garage.guest6;
   niks3PublicAddr = config.machineAddresses.niks3-public.guest6;
+  niks3PrivateAddr = config.machineAddresses.niks3-private.guest6;
 in
 {
   # To initialize (first time only):
@@ -27,6 +28,7 @@ in
         "mcp-nixos.ncaq.net" = "http://[${mcpNixosAddr}]:8080";
         "garage.ncaq.net" = "http://[${garageAddr}]:3900";
         "niks3-public.ncaq.net" = "http://[${niks3PublicAddr}]:5751";
+        "niks3-private.ncaq.net" = "http://[${niks3PrivateAddr}]:5751";
       };
     };
   };

@@ -43,47 +43,60 @@
       useRoutingFeatures = lib.mkDefault "client";
     };
 
-    systemd.services.tailscale-online = {
-      description = "Wait for Tailscale tailnet connection to be established";
-      wants = [
-        "network-online.target"
-        "tailscaled.service"
-      ];
-      after = [
-        "network-online.target"
-        "tailscaled.service"
-      ];
-      # tailscaledが止まったら、このユニットも待ち終わっていない状態へ戻す。
-      # `RemainAfterExit`のoneshotなので、放っておくとtailscaledが再起動してもactiveのまま残る。
-      # `tailscale-serve-*`のようにこのユニットを待つものは、
-      # tailscaledの再起動に引かれて起動し直す時に、もう待たずに走ってしまう。
-      # tailscaledはまだ準備中なので、`unexpected state: NoState`で失敗する。
-      bindsTo = [ "tailscaled.service" ];
-      # tailscale CLIはtailscaledのLocalAPIにUNIXソケット経由で接続するだけなので、
-      # UNIXソケットのみ許可のハードニングまで絞れる。
-      # seminar上で同等のサンドボックスを再現して`tailscale status --json`が
-      # 動作することを確認済み。
-      serviceConfig = hardening.unixSocket // {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = lib.getExe (
-          pkgs.writeShellApplication {
-            name = "wait-for-tailscale";
-            runtimeInputs = with pkgs; [
-              config.services.tailscale.package
-              jq
-            ];
-            # `tailscale status`の終了コードはtailscaledが応答するだけで成功になり、
-            # キャッシュされたログイン状態でも通ってしまうため接続性の保証にならない。
-            # `.Self.Online`はコーディネーションサーバに実際に接続できているかを示すので、
-            # これがtrueになるまで待つ。
-            text = ''
-              until tailscale status --json --peers=false | jq -e '.Self.Online == true' > /dev/null 2>&1; do
-                sleep 1
-              done
-            '';
-          }
-        );
+    systemd.services = {
+      # tailscaledのフィルタとNATのルールをnftablesでネイティブに入れさせる。
+      # 指定しないとtailscaledは既定でiptablesのモードを選び、
+      # `iptables`コマンドを経由してxtの互換拡張を使うルールを入れる。
+      # nftablesのモードは同じ名前のテーブルとチェインをnetlinkで直接作る。
+      # 名前に`DEBUG`を含むが、ローカルでモードを選ぶ手段はこの環境変数だけ。
+      # https://tailscale.com/docs/features/firewall-mode
+      #
+      # tailscaledのユニットは起動の前と停止の後に`tailscaled --cleanup`で両方のモードのルールを消すので、
+      # モードを切り替えても前のモードのルールは残らない。
+      tailscaled.environment.TS_DEBUG_FIREWALL_MODE = "nftables";
+
+      tailscale-online = {
+        description = "Wait for Tailscale tailnet connection to be established";
+        wants = [
+          "network-online.target"
+          "tailscaled.service"
+        ];
+        after = [
+          "network-online.target"
+          "tailscaled.service"
+        ];
+        # tailscaledが止まったら、このユニットも待ち終わっていない状態へ戻す。
+        # `RemainAfterExit`のoneshotなので、放っておくとtailscaledが再起動してもactiveのまま残る。
+        # `tailscale-serve-*`のようにこのユニットを待つものは、
+        # tailscaledの再起動に引かれて起動し直す時に、もう待たずに走ってしまう。
+        # tailscaledはまだ準備中なので、`unexpected state: NoState`で失敗する。
+        bindsTo = [ "tailscaled.service" ];
+        # tailscale CLIはtailscaledのLocalAPIにUNIXソケット経由で接続するだけなので、
+        # UNIXソケットのみ許可のハードニングまで絞れる。
+        # seminar上で同等のサンドボックスを再現して`tailscale status --json`が
+        # 動作することを確認済み。
+        serviceConfig = hardening.unixSocket // {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = lib.getExe (
+            pkgs.writeShellApplication {
+              name = "wait-for-tailscale";
+              runtimeInputs = with pkgs; [
+                config.services.tailscale.package
+                jq
+              ];
+              # `tailscale status`の終了コードはtailscaledが応答するだけで成功になり、
+              # キャッシュされたログイン状態でも通ってしまうため接続性の保証にならない。
+              # `.Self.Online`はコーディネーションサーバに実際に接続できているかを示すので、
+              # これがtrueになるまで待つ。
+              text = ''
+                until tailscale status --json --peers=false | jq -e '.Self.Online == true' > /dev/null 2>&1; do
+                  sleep 1
+                done
+              '';
+            }
+          );
+        };
       };
     };
   };

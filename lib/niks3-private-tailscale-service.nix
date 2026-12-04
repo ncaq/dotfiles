@@ -12,6 +12,7 @@
   公開するのは常時起動のseminarだけなので、
   `lib/ollama-tailscale-service.nix`のようにホスト名は取らない。
 
+  ホスト名の形は`lib/niks3-private-tailscale-host.nix`が、
   URLの形は`lib/niks3-private-tailscale-url.nix`が持っている。
 
   ```nix

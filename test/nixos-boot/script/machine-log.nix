@@ -48,8 +48,9 @@ let
   # ログが現れるのをタイムアウトまで待ち続けずに済みます。
   #
   # `wheel`のユーザがsudo無しで読めることも見ます。
-  # 読めるのは`/var/log/journal`の既定のACLを引き継いでいるからで、
-  # 置き場所を変えると黙って読めなくなります。
+  # 読めるのは、tmpfilesがマシンごとのディレクトリへACLを付けて、
+  # 受け手が作るファイルがそのディレクトリの既定のACLを引き継ぐからです。
+  # どちらかが崩れても評価とブートは通ったまま、黙って読めなくなります。
   vmNames = lib.filter startsInTestVm (lib.attrNames microvms);
   startedMachines =
     map (name: {

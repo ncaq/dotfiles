@@ -97,6 +97,18 @@
         GatewayPorts = "no";
         # tunデバイスでのVPNのような転送は使わない。
         PermitTunnel = "no";
+        # agentとUnixドメインソケットの転送は使い道が無いので止める。
+        # ログインすればシェルがあるので自前で中継を立てられ、これらは防御の境界ではない。
+        # 使わないものを閉じて、転送を前提にしていないことを設定から読めるようにする。
+        #
+        # 接続元はどれも同じSSH鍵を自分のagentで使えるので、agentを転送してもらう必要が無い。
+        # NixOSのホストはgpg-vaultが鍵を持ち、Termuxは自前のgpg-agentが持つ。
+        # 許していても、home-managerのセッション変数が`SSH_AUTH_SOCK`をvaultのソケットへ上書きするので、
+        # 転送されたagentは使われない。
+        AllowAgentForwarding = false;
+        # Unixドメインソケットの転送の主な用途はgpg-agentのソケットの転送だが、
+        # gpg-vaultがあるので要らない。
+        AllowStreamLocalForwarding = "no";
 
         # ログインに使った鍵の指紋を残して、どの鍵で入られたかを後から追えるようにする。
         LogLevel = "VERBOSE";

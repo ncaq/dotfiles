@@ -632,6 +632,10 @@
     };
 
   nixConfig = {
+    # 自前のniks3が落ちていても再試行を繰り返して極端に遅くならないようにします。
+    # NixOS以外の環境にも効くようにここでも有効にします。
+    # 理由は`nixos/core/nix-daemon.nix`の`fallback`のコメントに書いています。
+    fallback = true;
     extra-substituters = [
       "https://cache.nixos.org/"
       "https://niks3-public.ncaq.net/"

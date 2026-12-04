@@ -49,6 +49,15 @@
         "ncaq.cachix.org-1:XF346GXI2n77SB5Yzqwhdfo7r0nFcZBaHsiiMOEljiE="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       ];
+      # seminarで自分がホスティングしているniks3が落ちていても、
+      # ビルドが極端に遅くならないようにします。
+      # Nixは失敗したHTTPのsubstituterをしばらく無効化して問い合わせを飛ばしますが、
+      # その無効化は`fallback`が有効な時しか働きません。
+      # 無効だと問い合わせるパスごとに落ちているsubstituterへ再試行を繰り返します。
+      # 副作用としてsubstituteに失敗した時にローカルでのビルドへ黙って切り替わりますが、
+      # `cache.nixos.org`まで落ちることは稀なので許容します。
+      # 関連: [自分でホスティングしているsubstituterが落ちていると再試行を繰り返してビルドが極端に遅くなる · Issue #1932 · ncaq/dotfiles](https://github.com/ncaq/dotfiles/issues/1932)
+      fallback = true;
       cores = 0; # `make -j$NIX_BUILD_CORES`のようにコンパイルの並列度に使われます。0だと全コア。
       max-jobs = 3; # Nixが同時に実行するビルド(derivation)の数。
       # ビルドの途中でストアのファイルシステムの空きがこれを下回ると、

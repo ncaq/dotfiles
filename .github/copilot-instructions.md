@@ -148,6 +148,17 @@ IPv4はIPv4でしか届かない相手と繋がる時のレガシー対応に限
 
 詳しい方針は`docs/ip-version-policy.md`に書いています。
 
+## nftablesをネイティブに使う
+
+ファイアウォールやNATのルールは、
+なるべくnftablesでネイティブに書きます。
+`iptables`や`ip6tables`のコマンドを呼んだり、
+`networking.firewall.extraCommands`のようなiptablesのバックエンド向けの設定項目を使ったりはせずに、
+`networking.nftables.tables`や`networking.firewall.extraInputRules`のようなnftablesの設定を使います。
+
+ホストもNixOSコンテナもmicroVMもバックエンドをnftablesにしています。
+nftablesを前提にした書き方の注意は`nixos/native-linux/nftables.nix`に書いています。
+
 ## SSDは空き容量を保って使う
 
 SSDの上のファイルシステムは容量の10%以上を必ず空けておき、

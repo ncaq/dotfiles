@@ -67,8 +67,8 @@ let
     let
       machineLog = mkMachineLog {
         selectors = {
-          forgejo = "--unit=container@forgejo.service";
-          mcp-nixos = "--namespace=mcp-nixos";
+          forgejo = "--directory=/var/log/journal/remote/forgejo";
+          mcp-nixos = "--directory=/var/log/journal/remote/mcp-nixos";
         };
         journal = writeShellScriptBin "journalctl" ''
           printf '%s\n' "$@"
@@ -88,12 +88,12 @@ let
       expect "forgejo
       mcp-nixos" "$(machine-log)"
 
-      # コンテナはユニットで、microVMはjournalのnamespaceで選ぶ。
-      expect "--unit=container@forgejo.service" "$(machine-log forgejo)"
-      expect "--namespace=mcp-nixos" "$(machine-log mcp-nixos)"
+      # マシンごとに、そのマシンの選ぶ引数を渡す。
+      expect "--directory=/var/log/journal/remote/forgejo" "$(machine-log forgejo)"
+      expect "--directory=/var/log/journal/remote/mcp-nixos" "$(machine-log mcp-nixos)"
 
       # マシンの名前より後ろの引数は、選ぶ引数の後ろへそのまま渡る。
-      expect "--unit=container@forgejo.service
+      expect "--directory=/var/log/journal/remote/forgejo
       -b
       --grep=two words" "$(machine-log forgejo -b '--grep=two words')"
 

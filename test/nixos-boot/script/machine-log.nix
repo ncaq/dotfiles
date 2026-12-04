@@ -1,7 +1,7 @@
-# コンテナとmicroVMの中のjournalがホストのjournalへ届いていて、
+# コンテナとmicroVMの中のjournalが構造を保ったままホストへ届いていて、
 # `machine-log`(`nixos/native-linux/machine-log.nix`)で読めることを確認します。
 # ゲストのjournaldの設定が外れても、評価とブートは通ったまま、
-# ブートの表示だけが入る元の状態へ静かに戻ります。
+# ホストにログが残らない状態へ静かに戻ります。
 # 障害が起きて読もうとした時に初めて気付くことになります。
 {
   lib,
@@ -12,7 +12,7 @@
 let
   microvms = config.microvm.vms or { };
 
-  # 全てのコンテナとmicroVMに、ログを流す設定が入っていることを評価の結果で確認します。
+  # 全てのコンテナとmicroVMに、ログを送る設定が入っていることを評価の結果で確認します。
   # テストVMの中で実際のログを見られるのはテストVMで起動するマシンだけです。
   # 設定は`options.containers`と`options.microvm.vms`のsubmoduleへ足した定義が、
   # 各マシンの定義と合成されることで入るので、
@@ -21,19 +21,23 @@ let
   #
   # 以下を見ます。
   #
-  # - 全てのコンテナとmicroVMの中で、journaldがコンソールへ書く設定になっていること
-  # - 全てのmicroVMのホスト側のユニットが、VMと同じ名前のjournalのnamespaceへログを出すこと
+  # - 全てのコンテナとmicroVMの中で、journaldがソケットへ送る設定になっていること
+  # - 全てのmicroVMのホスト側のユニットが、VMと同じ名前のjournalのnamespaceへコンソールを出すこと
   guestConfigs =
     lib.mapAttrs (_: c: c.config) config.containers // lib.mapAttrs (_: vm: vm.config.config) microvms;
-  withoutConsole = lib.attrNames (
-    lib.filterAttrs (_: guest: guest.services.journald.console == "") guestConfigs
+  withoutForward = lib.attrNames (
+    lib.filterAttrs (
+      _: guest: !(lib.hasInfix "ForwardToSocket=" guest.services.journald.extraConfig)
+    ) guestConfigs
   );
   withoutNamespace = lib.filter (
     name: (config.systemd.services."microvm@${name}".serviceConfig.LogNamespace or null) != name
   ) (lib.attrNames microvms);
 
-  # ブートの表示(`[  OK  ] Started ...`)はjournaldを通らずに出るので、
-  # journaldが流した行にだけ現れる`systemd[1]: `の形を探します。
+  # 中のsystemdのログが、フィールドで絞り込める形で届いていることを見ます。
+  # `journalctl`は何も無い時に`-- No entries --`を標準出力へ出すので、`--quiet`で消します。
+  # コンソールの1行として入っていた頃は`_PID`や`SYSLOG_IDENTIFIER`が残らず、
+  # この絞り込みでは何も出ませんでした。
   #
   # テストVMでも起動するマシンだけを見ます。
   # microVMは`startsInTestVm`のもの、
@@ -43,10 +47,10 @@ let
   # 起動に失敗した時は`wait_for_unit`がその時点で落ちるので、
   # ログが現れるのをタイムアウトまで待ち続けずに済みます。
   #
-  # microVMの行がホストの既定のjournalには入っていないことも見ます。
-  # VMごとのjournalのnamespaceへ分けているのは、
-  # VMが大量に書いてホスト自身のログを押し出せないようにするためで、
-  # 分け方が外れてもログは既定のjournalへ入って読めてしまうので気付けません。
+  # `wheel`のユーザがsudo無しで読めることも見ます。
+  # 読めるのは、tmpfilesがマシンごとのディレクトリへACLを付けて、
+  # 受け手が作るファイルがそのディレクトリの既定のACLを引き継ぐからです。
+  # どちらかが崩れても評価とブートは通ったまま、黙って読めなくなります。
   vmNames = lib.filter startsInTestVm (lib.attrNames microvms);
   startedMachines =
     map (name: {
@@ -57,6 +61,13 @@ let
       name = "postgresql";
       unit = "container@postgresql.service";
     };
+  wheelUser = lib.findFirst (
+    name:
+    let
+      user = config.users.users.${name};
+    in
+    user.isNormalUser && lib.elem "wheel" user.extraGroups
+  ) null (lib.attrNames config.users.users);
 
   # 起動しないマシンも含めた全てのマシンの名前です。
   # 引数無しの一覧がこの名前を1行ずつ出すことを見て、
@@ -65,11 +76,11 @@ let
   allNames = lib.attrNames config.containers ++ lib.attrNames microvms;
 in
 assert lib.assertMsg (
-  withoutConsole == [ ]
-) "中のjournalをコンソールへ流す設定が入っていないマシンがあります: ${lib.concatStringsSep ", " withoutConsole}";
+  withoutForward == [ ]
+) "中のjournalをホストへ送る設定が入っていないマシンがあります: ${lib.concatStringsSep ", " withoutForward}";
 assert lib.assertMsg (
   withoutNamespace == [ ]
-) "ログをjournalのnamespaceへ分けていないmicroVMがあります: ${lib.concatStringsSep ", " withoutNamespace}";
+) "コンソールをjournalのnamespaceへ分けていないmicroVMがあります: ${lib.concatStringsSep ", " withoutNamespace}";
 lib.optionalString (allNames != [ ]) # python
   ''
     machine_log_list = machine.succeed("machine-log").splitlines()
@@ -80,14 +91,16 @@ lib.optionalString (allNames != [ ]) # python
   ''
     machine.wait_for_unit("${m.unit}")
     machine.wait_until_succeeds(
-        "machine-log ${m.name} --no-pager --output=cat | grep -F 'systemd[1]: '"
+        "machine-log ${m.name} --no-pager --quiet --output=cat _PID=1 SYSLOG_IDENTIFIER=systemd"
+        " | grep -q ."
     )
-  '') startedMachines
-+ lib.concatMapStrings (
-  name: # python
   ''
-    machine.fail(
-        "journalctl --unit=microvm@${name}.service --no-pager --output=cat"
-        " | grep -F 'systemd[1]: '"
-    )
-  '') vmNames
+  +
+    lib.optionalString (wheelUser != null) # python
+      ''
+        machine.succeed(
+            "runuser -u ${wheelUser} -- machine-log ${m.name} --no-pager --quiet --output=cat _PID=1"
+            " | grep -q ."
+        )
+      ''
+) startedMachines

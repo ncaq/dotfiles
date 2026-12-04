@@ -312,7 +312,7 @@ machine-log mcp-nixos -f
 
 引数を付けないとマシンの一覧を出します。
 マシン名より後ろの引数は`journalctl`へそのまま渡ります。
-中のユニット名では絞り込めないので、
-`--grep`で絞ります。
+中のjournalのフィールドが残っているので、
+`machine-log forgejo _SYSTEMD_UNIT=forgejo.service`のように絞り込めます。
 
 仕組みは`nixos/native-linux/machine-log.nix`に書いています。

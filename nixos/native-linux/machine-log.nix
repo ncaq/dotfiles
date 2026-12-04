@@ -1,120 +1,229 @@
 /**
-  コンテナとmicroVMの中のログを、ホストから同じコマンドで読めるようにする。
+  コンテナとmicroVMの中のログをホストで受けて、
+  ホストから同じコマンドで読めるようにする。
 
-  全てのコンテナの中のjournalをコンソールへ流して(理由は`journal-to-console.nix`)、
-  ホストのjournalに入ったものを読む`machine-log`コマンドを提供する。
+  中のjournalは、構造化されたフィールドを保ったままホストへ送らせている。
+  送り方と、その方法にしている理由は`journal-forward.nix`に書いている。
+  ここではホストでマシンごとに受けて書き、
+  それを読む`machine-log`コマンドを提供する。
 
   ```console
   machine-log                    # マシンの一覧
   machine-log forgejo            # forgejoのコンテナのログ
   machine-log mcp-nixos -f       # 引数はjournalctlへそのまま渡る
   machine-log garage -b --grep=error
+  machine-log forgejo _SYSTEMD_UNIT=forgejo.service
   ```
 
   コマンドにしているのは、
-  コンテナとmicroVMでログの入る場所が違っても、
-  マシンの名前だけで読めるようにするため。
+  ログを置くディレクトリを知らなくても、マシンの名前だけで読めるようにするため。
+
+  # 受け手
+
+  マシンごとに`machine-log-receiver@<名前>.socket`がソケットを用意して、
+  最初の接続で`machine-log-receiver@<名前>.service`の`systemd-journal-remote`を起動する。
+  受けたログは`/var/log/journal/remote/<名前>/`へjournalのファイルとして書く。
+
+  ホストの既定のjournalと同じく、`wheel`と`adm`のユーザがsudo無しで読めるようにする。
+  systemdのtmpfilesが`/var/log/journal/<machine-id>`へ付けているのと同じACLを、
+  マシンごとのディレクトリへ付ける。
+  受け手が作るファイルはディレクトリの既定のACLを引き継ぐ。
+  ディレクトリを`LogsDirectory=`で作らないのは、
+  systemdが作るディレクトリは親の既定のACLを引き継がず、
+  そこへ書かれるファイルも読めなくなるため。
+  ホストのjournaldが書くのは`/var/log/journal/<machine-id>`だけなので、
+  ホストのjournalには混ざらない。
+
+  nixpkgsの`services.journald.remote`は、
+  TCPのポートでHTTPを受けるインスタンスを1つ作ることしかできないので使わない。
+
+  # 押し出し
+
+  ゲストが書く量はゲストが決められる。
+  journalのファイルは上限に達すると古いものから消されるので、
+  保存先を共有すると、大量に書くゲストが他のログを押し出せる。
+  CIのランナのmicroVMでは持ち込まれたコードがrootで動くので、
+  これは証跡を消す手段になる。
+
+  マシンごとに受け手もディレクトリも分けていて、
+  `systemd-journal-remote`は上限を超えた時に書いているディレクトリの中の古いファイルだけを消す。
+  ゲストの中に留まっている限り、
+  大量に書くゲストが押し出せるのは、そのゲスト自身の古いログだけになる。
+  ゲストがVMMや受け手を乗っ取った場合にこれが崩れることは、
+  `journal-forward.nix`に書いている。
+  上限は`journal-remote.conf`の`MaxUse=`で、
+  受け手ごとに設定する方法がsystemd 260には無いので、全ての受け手で共通になる。
+
+  # コンソール
+
+  ゲストのjournaldはもうコンソールへ書かないが、
+  コンソールにはカーネルの出力とブートの表示が流れる。
+  これらはこれまで通りホストのjournalに入り、`machine-log`では読めない。
 
   - コンテナ: 既定のjournalの`container@<名前>.service`。`journalctl --unit`で読む
   - microVM: マシンと同じ名前のjournalのnamespace。`journalctl --namespace`で読む
 
-  microVMの中の設定は、
-  microVMのホストモジュールを取り込んだホストにしかオプションが無いので、
-  そのホストの設定(`nixos/host/seminar/microvm-log.nix`)に置いている。
+  microVMのコンソールもゲストが好きに書ける経路なので、
+  上と同じ理由で、VMごとのnamespaceへ分けて既定のjournalを押し出せないようにしている。
 
-  # microVMのログはjournalのnamespaceへ分ける
-
-  ゲストが書く量はゲストが決められる。
-  journaldは上限に達すると古いファイルから消すので、
-  既定のjournalへ入れると、
-  大量に書くゲストがホスト自身のログ(sshdやsudoの記録を含む)を押し出せる。
-  CIのランナのmicroVMでは持ち込まれたコードがrootで動くので、
-  これはホストの証跡を消す手段になる。
-  レート制限は量を減らすだけで、
-  保存先を共有している限り押し出せることは変わらない。
-
-  namespaceはjournaldのインスタンスも保存先も上限も別なので、
-  ゲストがどれだけ書いても消えるのはそのゲスト自身の古いログだけになる。
-  VMごとに分けているのは、
-  あるVMが他のVMのログを押し出すことも防ぐため。
-
-  # コンテナのログは分けていない
-
-  コンテナにも同じ`LogNamespace`を付けると、コンテナが起動しなくなる。
+  コンテナのコンソールにも同じ`LogNamespace`を付けると、コンテナが起動しなくなる。
   systemdはnamespaceのソケットを見せるためにサービスをマウント名前空間へ入れるが、
   その中ではnspawnの`--ephemeral`が、
   `Failed to create ephemeral snapshot: Too many open files`で失敗する。
   ブートテストのpostgresqlのコンテナで確かめた。
-
-  コンテナの中で動くのは自分で選んで入れたサービスで、
-  持ち込まれたコードがrootで動くmicroVMとは前提が違う。
-  コンテナが大量に書けばホストの古いログは押し出されうるが、
-  それは受け入れている。
+  コンテナのコンソールに流れるのはブートの表示だけなので、分けていない。
 */
 {
   lib,
   config,
   pkgs,
-  journalToConsole,
+  hardening,
+  journalForward,
   ...
 }:
 let
   containerNames = lib.attrNames config.containers;
   # microVMのホストモジュールを取り込んでいないホストでは`config.microvm`自体が無い。
   vmNames = lib.attrNames (config.microvm.vms or { });
+  machineNames = containerNames ++ vmNames;
   duplicated = lib.intersectLists containerNames vmNames;
 
-  # マシンの名前から、そのログを選ぶjournalctlの引数への対応。
-  selectors =
-    lib.genAttrs containerNames (name: "--unit=container@${name}.service")
-    // lib.genAttrs vmNames (name: "--namespace=${name}");
+  # マシンのログを書くディレクトリ。
+  logDirectoryOf = name: "/var/log/journal/remote/${name}";
+
+  # コンテナへ見せるソケットを置く、ホストのディレクトリ。
+  # ソケットだけでなくディレクトリごと見せるのは、
+  # 受け手のソケットが作り直されてもコンテナから同じパスで届くようにするため。
+  containerSocketDirOf = name: "/run/machine-log/${name}";
+  # コンテナの中から見たソケットのディレクトリ。
+  containerSocketDir = "/run/machine-log";
+
+  # 受け手のソケットのパス。
+  # microVMの分はcloud-hypervisorがvsockのポートへの接続を繋ぐ先で、
+  # 作業ディレクトリの`<vsockのソケット>_<ポート>`になる。
+  # vsockのソケットの名前はmicrovm.nixの既定の`notify.vsock`で、
+  # それに頼っていることは`nixos/host/seminar/microvm-log.nix`で確かめている。
+  socketPathOf =
+    name:
+    if config.containers ? ${name} then
+      "${containerSocketDirOf name}/socket"
+    else
+      "${config.microvm.stateDir}/${name}/notify.vsock_${toString journalForward.vsockPort}";
 
   # namespaceごとのjournalの上限。
   # 何も書かないとnamespaceごとにファイルシステムの10%(最大4G)まで使う。
+  # 受け手が書くマシンごとのディレクトリの上限も同じ値にする。
   maxUse = "1G";
 
   # コマンドの中身は`pkgs/machine-log`にあります。
   # このホストのマシンの一覧と、稼働中のsystemdと同じパッケージの`journalctl`を渡します。
   machineLog = pkgs.machine-log.override {
-    inherit selectors;
+    selectors = lib.genAttrs machineNames (name: "--directory=${logDirectoryOf name}");
     systemd = config.systemd.package;
   };
 in
 {
   options.containers = lib.mkOption {
     type = lib.types.attrsOf (
-      lib.types.submodule {
-        config.config = journalToConsole;
-      }
+      lib.types.submodule (
+        { name, ... }:
+        {
+          config = {
+            # 読み取り専用で渡しても、UNIXソケットへの接続には書き込みのマウントは要らない。
+            # `privateUsers = "pick"`のコンテナからはホストのrootの所有に見えないが、
+            # ディレクトリは`0755`でソケットは誰でも繋げる`0666`なので届く。
+            bindMounts.${containerSocketDir} = {
+              hostPath = containerSocketDirOf name;
+              isReadOnly = true;
+            };
+            config = journalForward.guestModule "${containerSocketDir}/socket";
+          };
+        }
+      )
     );
   };
 
-  config = lib.mkIf (selectors != { }) {
+  config = lib.mkIf (machineNames != [ ]) {
     environment = {
       systemPackages = [ machineLog ];
 
-      etc = lib.genAttrs' vmNames (
-        name:
-        lib.nameValuePair "systemd/journald@${name}.conf" {
-          text = ''
-            [Journal]
-            Storage=persistent
-            SystemMaxUse=${maxUse}
+      etc =
+        lib.genAttrs' vmNames (
+          name:
+          lib.nameValuePair "systemd/journald@${name}.conf" {
+            text = ''
+              [Journal]
+              Storage=persistent
+              SystemMaxUse=${maxUse}
+            '';
+          }
+        )
+        // {
+          # nixpkgsの`services.journald.remote`も同じファイルを作るので、
+          # あちらを有効にすると定義が衝突して評価が止まる。
+          "systemd/journal-remote.conf".text = ''
+            [Remote]
+            MaxUse=${maxUse}
           '';
-        }
-      );
+        };
     };
 
-    systemd.services =
-      lib.genAttrs' vmNames (
+    # ファイルの所有者にする専用ユーザ。
+    # `DynamicUser`ではtmpfilesで作るディレクトリの所有者にできない。
+    users = {
+      users.systemd-journal-remote = {
+        isSystemUser = true;
+        group = "systemd-journal-remote";
+      };
+      groups.systemd-journal-remote = { };
+    };
+
+    systemd = {
+      tmpfiles.settings.machine-log = lib.genAttrs' machineNames (
         name:
-        lib.nameValuePair "microvm@${name}" {
-          # `microvm@`はテンプレートなので、このVMの分だけを追加の設定として重ねる。
-          overrideStrategy = "asDropin";
-          serviceConfig.LogNamespace = name;
+        lib.nameValuePair (logDirectoryOf name) {
+          d = {
+            user = "systemd-journal-remote";
+            group = "systemd-journal-remote";
+            mode = "0755";
+          };
+          # `d:`の付いたものは中に作られるファイルが引き継ぐ既定のACL。
+          "a+".argument = lib.concatStringsSep "," [
+            "d:group:adm:r-x"
+            "d:group:wheel:r-x"
+            "group:adm:r-x"
+            "group:wheel:r-x"
+          ];
         }
-      )
-      // {
+      );
+
+      sockets = lib.genAttrs' machineNames (
+        name:
+        lib.nameValuePair "machine-log-receiver@${name}" {
+          description = "Socket receiving the journal of machine ${name}";
+          wantedBy = [ "sockets.target" ];
+          listenStreams = [ (socketPathOf name) ];
+        }
+      );
+
+      services = {
+        "machine-log-receiver@" = {
+          description = "Receive the journal of machine %i";
+          serviceConfig = hardening.unixSocket // {
+            # ソケットは`.socket`から受け取り、自分では待ち受けない。
+            # 受け取ったソケットはHTTPではなくJournal Export Formatのストリームとして扱われる。
+            # 書き先は1つのファイルにして、上限を超えたらそのディレクトリの中で古いものを消させる。
+            ExecStart = lib.escapeShellArgs [
+              "${config.systemd.package}/lib/systemd/systemd-journal-remote"
+              "--split-mode=none"
+              "--output=${logDirectoryOf "%i"}/remote.journal"
+            ];
+            User = "systemd-journal-remote";
+            Group = "systemd-journal-remote";
+            ReadWritePaths = [ (logDirectoryOf "%i") ];
+          };
+        };
+
         # namespaceのjournaldは`ForwardToKMsg=`が無効でも起動時に`/dev/kmsg`を書き込み用に開くが、
         # 上流のユニットは`DevicePolicy=closed`で許していないので、
         # 起動のたびに`Failed to open /dev/kmsg`を警告として出す。
@@ -123,7 +232,28 @@ in
         # namespaceのjournaldは`/dev/kmsg`を読まず、自分のログも既定のjournalへ送るので、
         # 開けなくても失うものは無い。
         "systemd-journald@".serviceConfig.PrivateDevices = true;
-      };
+      }
+      // lib.genAttrs' vmNames (
+        name:
+        lib.nameValuePair "microvm@${name}" {
+          # `microvm@`はテンプレートなので、このVMの分だけを追加の設定として重ねる。
+          overrideStrategy = "asDropin";
+          serviceConfig.LogNamespace = name;
+          # 最初のエントリから受けられるように、VMより先にソケットを用意する。
+          wants = [ "machine-log-receiver@${name}.socket" ];
+          after = [ "machine-log-receiver@${name}.socket" ];
+        }
+      )
+      // lib.genAttrs' containerNames (
+        name:
+        lib.nameValuePair "container@${name}" {
+          # bind mountするディレクトリはソケットと一緒に作られるので、
+          # ソケットが無いとコンテナが起動しない。
+          requires = [ "machine-log-receiver@${name}.socket" ];
+          after = [ "machine-log-receiver@${name}.socket" ];
+        }
+      );
+    };
 
     assertions = [
       {

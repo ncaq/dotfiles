@@ -264,6 +264,10 @@ let
     ++ modelNames.embedding;
   # 役割のリストに載っていない`ggufModels`の定義。
   orphanGgufModels = lib.subtractLists declaredModels (lib.attrNames ggufModels);
+  # このホストの役割のモデルのうち、`ggufModels`で組み立てていないもの。
+  pulledRoleModels = lib.subtractLists (lib.attrNames ggufModels) (
+    with config.local.ollama.hostModels; general ++ freedom ++ translate
+  );
 in
 {
   local.ollama = {
@@ -284,6 +288,18 @@ in
       message = ''
         local.ollama.ggufModelsのキーはいずれかの役割のリストに載っている必要があります。
         載っていないキー: ${lib.concatStringsSep ", " orphanGgufModels}
+      '';
+    }
+    # contextの長さは`ggufModels`のModelfileの`num_ctx`へ焼き込んでいる。
+    # registryからpullするモデルには長さが付かずOllamaが自動で決めるので、
+    # OpenCodeやClaude Codeへ伝える`lib/ollama-context.nix`の長さとずれ、
+    # contextが溢れても圧縮が始まらない。
+    # 評価では気付けないので、役割のモデルは全て`ggufModels`で組み立てることを確かめる。
+    {
+      assertion = pulledRoleModels == [ ];
+      message = ''
+        役割のモデルは全てlocal.ollama.ggufModelsで組み立てて、num_ctxを焼き込む必要があります。
+        ggufModelsに無いモデル: ${lib.concatStringsSep ", " pulledRoleModels}
       '';
     }
   ];

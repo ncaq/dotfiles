@@ -14,10 +14,6 @@
     {
       "root": "pkgs/comfyui-ncaq-nodes/tests",
       "extraPaths": ["pkgs/comfyui-ncaq-nodes/src"]
-    },
-    {
-      "root": "pkgs/merge-gguf-nextn",
-      "extraPaths": ["pkgs/merge-gguf-nextn/src"]
     }
   ]
 }

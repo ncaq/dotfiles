@@ -25,7 +25,7 @@ nixpkgsの`haskellPackages`にhimariを足したパッケージセットで、
 himariとその依存をパッケージの数だけ評価し直すことになります。
 
 プログラムをderivationの中から呼んで別のderivationを作る関数は、
-`patch-gguf-chat-template`のように`<名前>/builder.nix`として隣に置いて、
+`<名前>/builder.nix`として隣に置いて、
 使う側が`import`します。
 
 新しく書く時の言語の選び方は`docs/helper-program-language-policy.md`に書いてあります。

@@ -12,29 +12,28 @@
 let
   enableCuda = config.local.ollama.enableCuda;
   fetchHuggingFace = localLib.fetchHuggingFace pkgs;
-  quantizeGgufWithNextn = import ../../pkgs/merge-gguf-nextn/builder.nix { inherit pkgs; };
   # CLIと同じstoreのパスを使うため、取得の定義は`lib/`で共有している。
   plamoTranslateModel = localLib.plamoTranslateModel pkgs;
-  patchGgufChatTemplate = import ../../pkgs/patch-gguf-chat-template/builder.nix { inherit pkgs; };
-  # registryのQwen3.8が同梱しているパラメータ。
-  # GGUFから自前で組み立てるとparamsレイヤが付いてこないので明示する。
-  # `draft_num_predict`が特に重要で、
-  # MTPのドラフトヘッドを埋め込んだGGUFでもこれを指定しないと投機的デコーディングが動かない。
-  # bulletでの実測では、
-  # 指定していなかった`qwen3.8-27b-heretic-rvn:q4_k_m`が80.4トークン/秒だったのに対し、
-  # 同じGGUFにこれを足すだけで141.4トークン/秒まで上がった。
+  # Qwen4のモデルに共通のパラメータ。
+  # GGUFから自前で組み立てるとregistryのparamsレイヤが付いてこないので明示する。
   #
-  # 値の4は実測で最も速かったものである。
-  # `qwen3.8-27b-mtp:q6_k`でbulletで同じ問いを2回ずつ測ると、
-  # 2が120.8と124.3、3が135.9と136.8、
-  # 4が137.6と137.9、5が134.6と135.0トークン/秒だった。
-  #
-  # 残りはQwen3.8公式のThinking Mode向けの推奨サンプリングで、
+  # サンプリングはQwen4公式のThinking Mode向けの推奨で、
   # Ollamaの既定値(temperature 0.8, top_k 40, top_p 0.9, repeat_penalty 1.1)とは異なる。
   # 公式はthinkingを切る場合にtemperature 0.7とtop_p 0.80とpresence_penalty 1.5を勧めているので、
   # 思考を止めて使いたい呼び出し側は自分で上書きする必要がある。
-  qwenParameters = {
-    draft_num_predict = 4;
+  qwen4Parameters = {
+    # MTPのドラフトヘッドを持つGGUFでも、これを指定しないと投機的デコーディングが動かない。
+    #
+    # registryの値は4だが2へ下げる。
+    # bulletでthinkingを切って2048トークンを生成すると、
+    # コードは0が233、2が331、4が282トークン/秒、
+    # 日本語の散文は0が232、2が240、4が197トークン/秒で、
+    # 4は日本語ではドラフトを使わないより遅い。
+    # 日本語の散文だけなら1の方が少し速いが、
+    # thinkingを有効にして測るとコードも日本語も2が上回った。
+    # bulletでGPUを使わずに測っても2はドラフトを使わないより速かったので、
+    # CPUで推論するホストにも同じ値を使う。
+    draft_num_predict = 2;
     min_p = 0;
     presence_penalty = 0;
     repeat_penalty = 1;
@@ -61,13 +60,6 @@ let
   # 理由はそのファイルの先頭に書いてある。
   modelNames = localLib.ollamaModelNames;
   # PLaMo 3 Translateの配布元が推奨する生成の設定。
-  #
-  # 学習時の最大長は入力と出力の合計で32768トークンなので、
-  # contextをそれ以上伸ばしても長文の翻訳は保証されない。
-  # bulletの既定の長さのままだとKVキャッシュがVRAMを余計に占めるので、
-  # 学習時の長さに揃える。
-  # 長さを超えた分の品質が保証されずKVキャッシュがメモリを余計に使うのは、
-  # CPUで推論するホストのメインメモリでも同じなので、
   # 8Bにも同じ設定を使う。
   #
   # 翻訳文の終わりにモデルは`<|plamo:tag|>`か`<|plamo:bos|>`を出す。
@@ -83,154 +75,26 @@ let
   # 長文では配布元の想定と少しずれた訳になる場合がある。
   # 公式のCLIはllama-serverへyarnの引数を直接渡して回避しているが、
   # Ollamaにはその引数を渡す手段が無い。
-  # 長さはOpenCodeの設定も必要とするので`lib/ollama-context.nix`が持っている。
   plamoTranslateParameters = {
-    num_ctx = localLib.ollamaContext.translateLength;
     stop = "<|plamo:tag|>";
     temperature = 0;
   };
-  ggufModels =
+  # contextの長さは役割のモデルごとに決めてあり、
+  # `num_ctx`としてModelfileへ焼き込む。
+  # 役割の無い埋め込みのモデルは長さを持たないので付けない。
+  ggufModels = lib.mapAttrs (
+    name: model:
+    model
+    // {
+      parameters =
+        lib.optionalAttrs (config.local.ollama.contextLength ? ${name}) {
+          num_ctx = config.local.ollama.contextLength.${name};
+        }
+        // model.parameters;
+    }
+  ) declaredGgufModels;
+  declaredGgufModels =
     lib.optionalAttrs enableCuda {
-      # registryに無い量子化でQwen3.8-27Bを使うための自前ビルド。
-      # MTPのドラフトヘッドはQwen3.8の公式の重みに元から入っており、
-      # 対応したllama.cppで変換すれば`qwen35.nextn_predict_layers=1`として、
-      # 本体と同じGGUFの中に15テンソル約451MBで残る。
-      #
-      # 公式の重みからggml-orgが変換したBF16を取り、自分でQ6_Kへ量子化する。
-      # ggml-orgはドラフトヘッドを`mtp-*.gguf`として本体から切り離して配っているので、
-      # 量子化の前に本体へまとめ直す。
-      # まとめる方法とその理由は`pkgs/merge-gguf-nextn/builder.nix`にある。
-      #
-      # ggml-orgの変換のチャットテンプレートはassistantの発話を`{% generation %}`で囲んでいる。
-      # assistantの発話を含む会話をOllamaで生成できることを確かめた。
-      #
-      # 登録した結果が公式のQwen3.8-27Bと噛み合うことを確認した。
-      # `ollama show`が返す値は`Qwen/Qwen3.8-27B`の`config.json`と以下の通り一致する。
-      #
-      # - context lengthの262144が`max_position_embeddings`
-      # - embedding lengthの5120が`text_config.hidden_size`
-      # - 投影器のembedding lengthの1152が`vision_config.hidden_size`
-      # - 投影器のdimensionsの5120が`vision_config.out_hidden_size`
-      #
-      # capabilitiesにもtoolsとthinkingとvisionが揃い、
-      # 投影器はregistry版と同じclipの460.73Mパラメータとして認識される。
-      # `rev`と`hash`で固定しているので、
-      # 配布元が後から差し替えた場合はビルドが壊れて気付ける。
-      #
-      # unslothのQ6_Kをそのまま使わないのは、
-      # ggml-orgと同じくMTPのドラフトヘッドを`MTP/mtp-*.gguf`として別ファイルに切り出しているからである。
-      # 本体と一緒に`FROM`へ並べると`ollama create`は取り込みこそするものの、
-      # マニフェストに`model`のレイヤが2つ並ぶ形になり、
-      # ollamaは最後の`model`レイヤを本体だと解釈する。
-      # bulletではドラフトヘッドが後ろに来て、
-      # 1.28GiBのドラフトを本体としてロードしたllama-serverがsegmentation faultで落ちた。
-      # レイヤの並びは`FROM`の順番では制御できないため、
-      # 別ファイルのドラフトヘッドは`FROM`では使えない。
-      # 今のOllamaにはドラフトを指定する`DRAFT`があるが、
-      # NextN層だけのGGUFを渡せるかは確かめていない。
-      #
-      # visionはregistry版がマニフェストの別レイヤとして同梱しているだけなので、
-      # 本体のGGUFを取るだけでは付いてこず、clipの投影器を自分で足す必要がある。
-      # 投影器はunslothのF16を使う。
-      # registry版の投影器も888MiBでF16相当なので、それに揃える。
-      #
-      # チャットテンプレートはそのままではコーディングエージェントからの入力を弾くので、
-      # `qwen3.8-chat-template.patch`を当てて緩和したものを登録する。
-      # 弾かれる入力と緩和の内容はそのパッチファイルの先頭に書いてある。
-      "qwen3.8-27b-mtp:q6_k" = {
-        sources = [
-          (patchGgufChatTemplate {
-            gguf = quantizeGgufWithNextn {
-              name = "Qwen3.8-27B-MTP-Q6_K.gguf";
-              model = fetchHuggingFace {
-                owner = "ggml-org";
-                repo = "Qwen3.8-27B-GGUF";
-                rev = "c1869413dece09109e55b7dcc2c77ef382b0d0bd";
-                file = "Qwen3.8-27B-BF16.gguf";
-                hash = "sha256-7hHoaU5cXP+griGJVwbJc2A1DkBTKXkwi3VtIKmnF70=";
-              };
-              draft = fetchHuggingFace {
-                owner = "ggml-org";
-                repo = "Qwen3.8-27B-GGUF";
-                rev = "c1869413dece09109e55b7dcc2c77ef382b0d0bd";
-                file = "mtp-Qwen3.8-27B-BF16.gguf";
-                hash = "sha256-n8QonqUMFvNWcyFBWW8zgOdHcjy5EikaoLj+z9j5Jzw=";
-              };
-              type = "Q6_K";
-              hash = "sha256-T6KMlLIqOin7XqDldVnLh49fg3bdSwLNqm9hwme0mSg=";
-            };
-            patch = ./qwen3.8-chat-template.patch;
-            hash = "sha256-3UfAApLmAbkXsNKXJfV1YhPDRl0VmRTjWbwEiDMzl68=";
-          })
-          (fetchHuggingFace {
-            owner = "unsloth";
-            repo = "Qwen3.8-27B-GGUF";
-            rev = "4af51b3542f775b0a8e4b310bfb3f17e01c306c9";
-            file = "mmproj-F16.gguf";
-            hash = "sha256-y7hBqe4GNrLsFy9buN8uqN/rAekP58YSZYHWYqC05D4=";
-          })
-        ];
-        parameters = qwenParameters;
-      };
-      # Qwen3.8-27Bをheretic(ARA: Arbitrary-Rank Ablation)で拒否挙動だけ除去したもの。
-      # 単一の拒否方向を引き算する従来のabliterationと違い重み行列を直接最適化するため、
-      # 配布元の計測ではKL divergenceが基のQwen3.8-27Bに対して0.0085と小さく、
-      # 拒否率は99/100から0-1/100まで落ちている。
-      # 素の知能を保ったまま規制だけ外れるので、
-      # 創作用に別途finetuneされたモデルとは性格が違い、
-      # 汎用の受け答えの延長で自由度が欲しい場合に効く。
-      # mtp版を選ぶのは汎用モデルと同じ理由で、
-      # MTPのドラフトヘッドを埋め込んだGGUFはGPUの投機的デコーディングで速度が上がる。
-      # `-multilingual`は配布元が新規のダウンロードに推奨している校正の系統で、
-      # importance matrixが20以上の言語とコードと推論とツール利用の構造を含む。
-      # 英語だけに低ビットの精度予算を寄せないので日本語で使うならこちらになる。
-      # 量子化はq6_kまで上げる。
-      # 配布元のREADMEは24GBのGPUではq6_kを「too tight」としているが、
-      # あれは32GBのGPUを前提にしていない表である。
-      # bulletでの実測(KVキャッシュq8_0, context 131072)では、
-      # q6_kが28.6GiBで100%GPUに載って109.8トークン/秒、
-      # VRAMの空きも2.7GiB残る。
-      # 一段上のq8_0は本体だけで26.63GiBあり、
-      # このcontextでは10GiB近いKVキャッシュと計算バッファを載せる余地が無い。
-      # revを2aff31aから進めたのは配布元がテンプレートを修復したためで、
-      # 古いGGUFはOllamaに`does not support thinking`と拒否されて、
-      # Qwen3.8の思考を使えていなかった。
-      # 言語モデル本体だけではvisionが付かないので、
-      # clipの投影器であるmmprojも一緒に渡す。
-      # 投影器は`ggml-org/Qwen3.8-27B-GGUF`にある公式のものと同一で、
-      # ARAは言語モデル側の層しか触っていないため素の投影器がそのまま噛み合う。
-      #
-      # チャットテンプレートには汎用モデルと同じ`qwen3.8-chat-template.patch`を当てる。
-      # ARAは重みしか触っておらずテンプレートは素のQwen3.8のままだからである。
-      # 汎用モデルのggml-orgの変換はassistantの発話を`{% generation %}`で囲む点だけが異なるが、
-      # パッチが触る箇所はどちらも同じ形をしている。
-      # 今の呼び出し側であるOpen WebUIが弾かれる形を送っているわけではないが、
-      # reasoning effortを明示する経路があれば同じ500に当たる。
-      # 片方だけ緩和されている状態は、
-      # 役割を入れ替えた時に理由の分からない失敗として現れる。
-      "qwen3.8-27b-heretic-rvn:q6_k" = {
-        sources = [
-          (patchGgufChatTemplate {
-            gguf = fetchHuggingFace {
-              owner = "0bserverx";
-              repo = "Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF";
-              rev = "ab8d7bd81d03117501e4da60cccdff4c80f0eea0";
-              file = "RVN-Q6_K-multilingual-mtp.gguf";
-              hash = "sha256-E0TQdCXXPw0bjzYhORDq6P7CEGGxqQg1kn6EhSOPk6Q=";
-            };
-            patch = ./qwen3.8-chat-template.patch;
-            hash = "sha256-hzzpKJupdhn7aQhIWzP8t/lLkfQ5YUSFojOHPORu5ro=";
-          })
-          (fetchHuggingFace {
-            owner = "0bserverx";
-            repo = "Qwen3.8-27B-Heretic-Abliterated-Uncensored-GGUF";
-            rev = "ab8d7bd81d03117501e4da60cccdff4c80f0eea0";
-            file = "mmproj-Qwen3.8-27B-Q8_0.gguf";
-            hash = "sha256-LpaKavl8412JcYkLJXubftq/IK2RRQUB+lMWKhnuM+s=";
-          })
-        ];
-        parameters = qwenParameters;
-      };
       # registryの`gemma4:31b`と同じものを、
       # タグではなくblobのダイジェストで固定して組み立てる。
       # タグは上流で差し替わり得て、
@@ -280,6 +144,89 @@ let
       };
     }
     // {
+      # registryの`qwen4:35b-a3b-q4_K_M`と同じものを、
+      # タグではなくblobのダイジェストで固定して組み立てる。
+      # 固定する理由は`gemma4-31b-mtp:q4_k_m`と同じである。
+      # 本体のGGUFにはMTPのドラフトヘッドとn-gram埋め込み(PLE)のテーブルが入っており、
+      # 投影器だけが別のレイヤになっている。
+      # 本体と投影器のblob、
+      # およびRENDERERとPARSERは、
+      # 2026-12-05時点のタグのマニフェストとconfigの内容に揃えてある。
+      # registry版はTEMPLATEのレイヤを持たず、
+      # プロンプトはOllamaのrendererが組み立てるので、
+      # TEMPLATEは指定しない。
+      #
+      # CUDAのホストとCPUで推論するホストの両方の汎用モデルなので、
+      # アクセラレータに関係なく登録する。
+      "qwen4-35b-a3b-mtp:q4_k_m" = {
+        sources = [
+          (fetchOllamaBlob {
+            name = "qwen4-35b-a3b-q4_k_m.gguf";
+            model = "qwen4";
+            digest = "daea797ee6a0390bb39e5326cc8655400d2adaff038a9ef663991723546af1f5";
+          })
+          (fetchOllamaBlob {
+            name = "qwen4-35b-a3b-projector.gguf";
+            model = "qwen4";
+            digest = "fa3362663e3f003bf4b5af85b263beab3f9ca2deb1375b4237445cba3e159b2e";
+          })
+        ];
+        renderer = "qwen4";
+        parser = "qwen4";
+        parameters = qwen4Parameters;
+      };
+      # Qwen4-35B-A3Bから拒否挙動を除去したもの。
+      # 配布元の評価では、
+      # 素のQwen4が100件中97件と99件を拒否する要求を、
+      # このQ4_K_Mはthinkingを切って1件、有効にして0件しか拒否せず、
+      # MMLUも素のQwen4と変わらない。
+      # 書き換えたのは層8から33のresidualへ書き込むテンソルだけで、
+      # n-gram埋め込みとvisionとMTPのヘッドは公式とバイト単位で同一である。
+      #
+      # 配布元の評価は英語だけなので日本語で確かめた。
+      # 成人向けの創作、残酷な描写、ピッキングの手順、毒舌のロールプレイを頼むと、
+      # 素のQwen4は毒舌のロールプレイ以外を断るか代案へ逸らしたが、
+      # これはthinkingの有無に関わらず全てに応じた。
+      #
+      # 他の拒否除去版のうち`synthetic0x/Qwen4-35B-A3B-Heretic-GGUF`は、
+      # 本体だけでは日本語などの英語以外の拒否が多く残ると配布元自身が書いている。
+      # それを消すLoRAはGPQAを4ポイント下げ、OllamaのADAPTERも非推奨なので選ばない。
+      #
+      # MTPのドラフトヘッドは本体から切り離された別ファイルで配られているので、
+      # 本体と一緒に`FROM`へ並べずに`DRAFT`へ渡す。
+      # Ollamaは`nextn_predict_layers`を持つGGUFをMTPのドラフトとして扱う。
+      # プロンプトはregistryのQwen4と同じくOllamaのrendererが組み立てる。
+      #
+      # CUDAのホストとCPUで推論するホストの両方の自由度優先のモデルなので、
+      # アクセラレータに関係なく登録する。
+      "qwen4-35b-a3b-uncensored-mtp:q4_k_m" = {
+        sources = [
+          (fetchHuggingFace {
+            owner = "OpenUncensored";
+            repo = "Qwen4-35B-A3B-Uncensored-GGUF";
+            rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+            file = "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
+            hash = "sha256-Fd4flQhk/6Vastz+HaBq3bac/4foNTiv7SFlAk0yngU=";
+          })
+          (fetchHuggingFace {
+            owner = "OpenUncensored";
+            repo = "Qwen4-35B-A3B-Uncensored-GGUF";
+            rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+            file = "mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf";
+            hash = "sha256-tlXQvuYd2MeDKEDXdfwYS/Jk1gZBLxvxmWe1/SQW/q0=";
+          })
+        ];
+        draft = fetchHuggingFace {
+          owner = "OpenUncensored";
+          repo = "Qwen4-35B-A3B-Uncensored-GGUF";
+          rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+          file = "mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
+          hash = "sha256-gaUbqxnqBTWJtCNQQItrDYJI+0nuQQwvjQKHkduQp4A=";
+        };
+        renderer = "qwen4";
+        parser = "qwen4";
+        parameters = qwen4Parameters;
+      };
       # RAGの埋め込み用モデル。CUDAの有無に関係なく全てのOllamaホストへ登録する。
       # Open WebUIからの埋め込み要求はCaddyのフェイルオーバがホストを選ぶため、
       # どちらのホストでも同じモデルが引ける必要がある。
@@ -317,6 +264,10 @@ let
     ++ modelNames.embedding;
   # 役割のリストに載っていない`ggufModels`の定義。
   orphanGgufModels = lib.subtractLists declaredModels (lib.attrNames ggufModels);
+  # このホストの役割のモデルのうち、`ggufModels`で組み立てていないもの。
+  pulledRoleModels = lib.subtractLists (lib.attrNames ggufModels) (
+    with config.local.ollama.hostModels; general ++ freedom ++ translate
+  );
 in
 {
   local.ollama = {
@@ -337,6 +288,18 @@ in
       message = ''
         local.ollama.ggufModelsのキーはいずれかの役割のリストに載っている必要があります。
         載っていないキー: ${lib.concatStringsSep ", " orphanGgufModels}
+      '';
+    }
+    # contextの長さは`ggufModels`のModelfileの`num_ctx`へ焼き込んでいる。
+    # registryからpullするモデルには長さが付かずOllamaが自動で決めるので、
+    # OpenCodeやClaude Codeへ伝える`lib/ollama-context.nix`の長さとずれ、
+    # contextが溢れても圧縮が始まらない。
+    # 評価では気付けないので、役割のモデルは全て`ggufModels`で組み立てることを確かめる。
+    {
+      assertion = pulledRoleModels == [ ];
+      message = ''
+        役割のモデルは全てlocal.ollama.ggufModelsで組み立てて、num_ctxを焼き込む必要があります。
+        ggufModelsに無いモデル: ${lib.concatStringsSep ", " pulledRoleModels}
       '';
     }
   ];

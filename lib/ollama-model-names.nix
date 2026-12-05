@@ -28,6 +28,7 @@
   # どのモデルもKVキャッシュまで含めて全層がVRAMに載るものを選び、
   # 互いに同時には載せずに入れ替わりで動かす。
   # 空きを残す量も含めたVRAMの方針は`docs/vram-policy.md`に書いている。
+  # モデルごとのcontextの長さとVRAMの空きの実測は`lib/ollama-context.nix`にある。
   cuda = {
     general = [
       # Googleの31Bのdense。visionに対応する。
@@ -40,24 +41,22 @@
       # - 生成速度: 同じ条件で2回測って123.3と132.4トークン/秒
       # 一段上のq8_0は本体だけで30.39GiBあり、KVキャッシュを載せる余地が無い。
       "gemma4-31b-mtp:q4_k_m"
-      # Alibabaの27Bのdense。visionに対応する。
+      # Alibabaの35B(active 3B)のMoE。visionに対応する。
+      # registryの`qwen4:35b-a3b-q4_K_M`をblobのダイジェストで固定して組み立てたもの。
       #
-      # bulletでQwen3.8-27Bの量子化違いを同じ条件で測ると以下の通り。
-      # 条件はKVキャッシュq8_0, context 131072で、
-      # 1024トークンの生成を2回測った。
-      # - q4_K_M: 23.1GiBで全層がGPUに載り、114.6と114.4トークン/秒
-      # - q6_k: 28.0GiBで全層がGPUに載り、98.5と104.6トークン/秒
-      # - q8_0: GPUに載りきらず24%がCPUへ溢れ、13.3と12.2トークン/秒
-      # q8_0はcontextを32768まで削ってKVキャッシュを3.2GiB浮かせても載らない。
-      # 全層がGPUに載る中で最も重いq6_kにする。
-      #
-      # registryのmtp付きタグはq4_K_Mとq8_0とbf16しか無いので、
-      # Hugging FaceのGGUFから自前で組む。
-      # q6_kは量子化としては事実上無損失の領域なので、
-      # これ以上重みに割いても品質はほとんど変わらない。
-      "qwen3.8-27b-mtp:q6_k"
+      # bulletでの生成速度は、thinkingを切ったコードで約330トークン/秒。
+      # GGUFは36GBあるが、
+      # そのうち13.1GiBのn-gram埋め込み(PLE)のテーブルは、
+      # llama.cppがVRAMへ載せずにメインメモリから必要な行だけを読む。
+      # registryに他の量子化はq4_K_Mより上だとbf16しか無く、
+      # `nvfp4`はApple silicon向けのMLXの形式なのでCUDAでは使えない。
+      "qwen4-35b-a3b-mtp:q4_k_m"
     ];
-    freedom = [ "qwen3.8-27b-heretic-rvn:q6_k" ];
+    # Qwen4-35B-A3Bから拒否挙動を除去したもの。
+    # 選んだ理由は`nixos/ollama/model.nix`に書いてある。
+    # bulletでの生成速度は素のQwen4とほぼ同じで、
+    # thinkingを切ったコードで約310トークン/秒。
+    freedom = [ "qwen4-35b-a3b-uncensored-mtp:q4_k_m" ];
     # 配布元の評価ではQ4_K_MとBF16の翻訳精度の差は誤差の範囲に収まる。
     # 19.5GBあるので汎用モデルとは同時にVRAMへ載らないが、
     # 他のモデルと同じく入れ替わりで動く。
@@ -69,24 +68,12 @@
   # 基本的に同じ品質帯ならdenseよりMoEの方が圧倒的に速い。
   cpu = {
     general = [
-      # seminarでの実測では9Bのdenseが約10トークン/秒に対し、
-      # このactive 3BのMoEは約19トークン/秒だった。
-      # CUDAのホストとqwen3.8へ揃えられないのは、
-      # qwen3.8が27Bのdenseしか公開しておらずMoE版が存在しないためである。
-      # GPUで効いたmtpタグはCPUでは逆効果で、
-      # seminarでの実測では素のq4_K_Mの約18.9トークン/秒に対し、
-      # `qwen3.6:35b-a3b-mtp-q4_K_M`は約17.0トークン/秒しか出ない。
-      # 投機的デコーディングは余った演算能力を使って帯域を節約する手法だが、
-      # CPUにはその余りがないため検証のコストだけが乗る。
-      # 同じactive 3BのMoEである`nemotron-3.5-lightning:30b`も測ったが、
-      # 約18.2トークン/秒とほぼ同速なのに、
-      # Artificial Analysis Intelligence Indexは24でqwen3.6の32に届かない。
-      "qwen3.6:35b-a3b"
+      # CUDAのホストと同じactive 3BのMoE。
+      "qwen4-35b-a3b-mtp:q4_k_m"
     ];
-    # 表現の自由度を優先したモデルで、
-    # CPUで実用的な速度が出るものは今のところ無いので、
-    # CPUで推論するホストには置かない。
-    freedom = [ ];
+    # CUDAのホストと同じもの。
+    # 汎用モデルと同じactive 3BのMoEなのでCPUでも同じように動く。
+    freedom = [ "qwen4-35b-a3b-uncensored-mtp:q4_k_m" ];
     # 31BのdenseはCPUでは待っていられる速度が出ないので8Bにする。
     # 配布元の評価では8Bと31Bの翻訳精度の差は小さい。
     translate = [ "plamo-3-translate-8b:q4_k_m" ];

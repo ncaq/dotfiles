@@ -165,7 +165,7 @@ in
       serviceConfig = {
         # 音声の書き起こしではfaster-whisperがプロセス内でCPU推論する。
         # 常時起動のホストで他のワークロードを巻き添えにしないよう上限を設ける。
-        # OSや他の処理のために2スレッド分を残す既存のCPU予算を使う。
+        # OSや他の処理のための分を残したCPU予算を使う。
         CPUQuota = "${toString (config.local.cpuBudgetThreads * 100)}%";
         MemoryHigh = "8G"; # ソフトリミット。これを超えるとメモリを積極的に解放する。
         MemoryMax = "16G"; # ハードリミット。大きな文書の取り込みでも足りるだろうという推定値。

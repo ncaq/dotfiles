@@ -43,11 +43,6 @@
 let
   inherit (localLib) cpuTargets;
   cpuTarget = config.local.cpuTarget;
-  # 1物理コア分のスレッドはOSやその他プロセスのために空けておく。
-  # コアごとのスレッド数が揃っているとは限らないので、
-  # 割り切れない時は安全のため切り上げる。
-  # `cpuThreads`が`null`のホストでは使われないので評価されない。
-  reservedThreads = (config.local.cpuThreads + config.local.cpuCores - 1) / config.local.cpuCores;
   # 最適化したパッケージを最適化なしに戻した構成。
   withoutCpuOptimizedPackages = extendModules {
     modules = [ { local.cpuOptimizedPackages = false; } ];
@@ -113,15 +108,15 @@ in
 
     cpuBudgetThreads = lib.mkOption {
       type = lib.types.nullOr lib.types.ints.positive;
-      default =
-        if config.local.cpuThreads == null then null else config.local.cpuThreads - reservedThreads;
+      default = if config.local.cpuThreads == null then null else config.local.cpuThreads - 1;
       defaultText = lib.literalMD ''
-        `cpuThreads`から予約分(1物理コア分のスレッドを切り上げた数)を引いた値。
+        `cpuThreads`から予約分の1スレッドを引いた値。
         `cpuThreads`が`null`なら`null`。
       '';
       description = ''
         CIジョブやテストVMなどに割り当ててよいスレッド数。
-        全論理スレッドからOSや他プロセス用の予約分を引いた値で、
+        全論理スレッドからOSや他プロセス用の予約分の1スレッドを引いた値で、
+        1スレッド空いていればホストの操作やsshは応答できる。
         ビルド並列度やコンテナのCPU割り当て量の単一の出典として使う。
         `cpuTarget`未登録のホストでは`null`になるため、
         この値を使う側は`cpuTarget`が設定済みであることを前提にする。

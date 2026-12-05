@@ -184,7 +184,7 @@ in
       cfg.package.withExtraPythonPackages cfg.extraPythonPackages;
   systemd = {
     services."container@comfyui".serviceConfig = {
-      # OSや他の処理のために2スレッド分を残す既存のCPU予算を使う。
+      # OSや他の処理のための分を残したCPU予算を使う。
       CPUQuota = "${toString (config.local.cpuBudgetThreads * 100)}%";
       # VRAMだけでなくシステムRAMも大量に使うことがあり、
       # モデルのロードやオフロードの挙動次第でホスト全体が応答しなくなるため上限を設ける。

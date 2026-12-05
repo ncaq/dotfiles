@@ -191,7 +191,7 @@ in
 
   systemd = {
     services."container@ollama".serviceConfig = {
-      # OSや他の処理のために2スレッド分を残す既存のCPU予算を使う。
+      # OSや他の処理のための分を残したCPU予算を使う。
       # CPU推論のホストではメモリを大量に使うため、
       # 推論の速度よりホスト全体のメモリ保護を優先する。
       CPUQuota = "${toString (config.local.cpuBudgetThreads * 100)}%";

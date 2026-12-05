@@ -16,8 +16,10 @@
   長い会話で長い応答を生成した瞬間に合計が溢れる。
 
   比率の1/4は、
-  CUDAのホストで最も短いモデルでも`output`がClaude Codeが未知のモデルに使う既定の32000を超え、
+  対話に使うモデル(汎用と自由度優先)のうち最も短いものでも、
+  `output`がClaude Codeが未知のモデルに使う既定の32000を超え、
   思考を出力するモデルでも1回の応答が収まる大きさとして選んだ。
+  翻訳のモデルは学習時の長さに縛られていて対話には使わないので、この根拠の対象にしない。
 
   home-managerの設定もこれらを必要とするため実体をここへ置く。
   OpenCodeはOllamaのモデルの長さを`/api/show`のGGUFの最大長から推測するため、
@@ -153,6 +155,16 @@ assert builtins.all (
     b.context == contextLength && b.output + b.history == b.context
     || throw "長さ${toString contextLength}の配分の合計がcontextと一致しません"
   ) (builtins.attrValues length.${accelerator})
+) (builtins.attrNames length);
+# 比率の1/4は、
+# 対話に使うモデルで応答の上限がClaude Codeの既定の32000を下回らないことを根拠に選んでいる。
+assert builtins.all (
+  accelerator:
+  builtins.all (
+    model:
+    (budget length.${accelerator}.${model}).output >= 32000
+    || throw "${accelerator}の${model}の応答の上限がClaude Codeの既定の32000を下回っています"
+  ) (modelNames.${accelerator}.general ++ modelNames.${accelerator}.freedom)
 ) (builtins.attrNames length);
 {
   inherit length budget;

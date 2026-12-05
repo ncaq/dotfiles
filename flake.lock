@@ -16,11 +16,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796094295,
-        "narHash": "sha256-iqN3XAC6QLNCk1ktbQ+RCRqBG11AgWJ7h6+37f+G++0=",
+        "lastModified": 1796391304,
+        "narHash": "sha256-lm5+jxWQIcknsoL25XwNBN0v2RT3+a6IRj8HlRVYl+o=",
         "owner": "ncaq",
         "repo": "blue-prompt",
-        "rev": "5786dbd8e52386f223e67e9f9a70b33ca599589a",
+        "rev": "43254272e21a4036e8c45da15137007cb6d35440",
         "type": "github"
       },
       "original": {

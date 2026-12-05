@@ -161,6 +161,20 @@ in
               # メインメモリは貴重ではなく、
               # 量子化と復元の計算コストがそのまま生成速度に効いてしまう。
               OLLAMA_KV_CACHE_TYPE = "q8_0";
+            }
+            // lib.optionalAttrs (!enableCuda) {
+              # CPUのホストでは同時に1つのモデルしか載せない。
+              # 対話に使うQwen4の2つはそれぞれ約25GiBと約26GiBあり、
+              # 2つ載るとコンテナのMemoryHigh(全体の50%で約31GiB)を超える。
+              # nspawnの中では`/sys/fs/cgroup/memory.max`が`max`に見えるので、
+              # Ollamaはcgroupの上限を知らず自分では入れ替えない。
+              # GPUのホストはVRAMの見積もりで入れ替えるので要らない。
+              #
+              # 埋め込みのモデルも数に入るので、
+              # Open WebUIの埋め込みと対話を両方受ける時は入れ替えが起きる。
+              # 重みはページキャッシュに残るので読み直しは速く、
+              # CPUのホストは速度を求めていないので許容する。
+              OLLAMA_MAX_LOADED_MODELS = "1";
             };
           };
         };

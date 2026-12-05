@@ -14,6 +14,7 @@ let
   # unstableのOllamaの版を上げる。
   # nixpkgsはmasterでもまだ0.40.19なので、
   # 0.40.21以上がnixos-unstableに届いたらこの上書きは消す。
+  # その時は末尾の`local.hotCacheJobs`も見直す。
   bumpVersion =
     drv:
     drv.overrideAttrs (
@@ -209,8 +210,9 @@ in
   # そのためにIPv4も持たせている。
   local.machineEgress.ollama.internet = true;
 
-  # CUDA版は上の依存の追加とアーキテクチャの指定でどのキャッシュにも無いので、
+  # CUDA版もCPU版も`bumpVersion`で版を上げているのでどのキャッシュにも無く、
   # 定期的にビルドしてキャッシュへ載せる。
-  # CPU版はnixpkgsのものそのままで公式のキャッシュにある。
-  local.hotCacheJobs = lib.mkIf enableCuda { ollama = package; };
+  # CUDA版はアーキテクチャの指定でもnixpkgsのものと変わっている。
+  # 版の上書きを消せばCPU版は公式のキャッシュに戻るので、その時はCPU版を外す。
+  local.hotCacheJobs.ollama = package;
 }

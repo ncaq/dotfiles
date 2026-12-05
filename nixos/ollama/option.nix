@@ -74,23 +74,20 @@ in
     };
 
     contextLength = lib.mkOption {
-      type = lib.types.int;
+      type = lib.types.attrsOf lib.types.int;
       readOnly = true;
-      default = if config.local.ollama.enableCuda then contextLength.cuda else contextLength.cpu;
-      defaultText = lib.literalExpression ''
-        if config.local.ollama.enableCuda then contextLength.cuda else contextLength.cpu
-      '';
+      default = contextLength.${if config.local.ollama.enableCuda then "cuda" else "cpu"};
+      defaultText = lib.literalExpression ''contextLength.''${if config.local.ollama.enableCuda then "cuda" else "cpu"}'';
       description = ''
-        Ollamaが既定で使うcontextの長さ。
-        `container.nix`が`OLLAMA_CONTEXT_LENGTH`へ設定する。
-        この大きさにした根拠の実測はそちらのコメントにある。
+        このホストで動かすモデルの名前から、contextの長さを引く表。
+        `model.nix`がモデルの`num_ctx`へ焼き込む。
 
         クライアント側も同じ値を必要とする。
         接続先が実際に扱える長さを知らないハーネスは、
         それより長いプロンプトを組み立ててしまい、
         Ollamaが黙って先頭を切り捨てる形で壊れるためである。
 
-        値そのものは`lib/ollama-context.nix`が持っている。
+        値と長さを選んだ根拠の実測は`lib/ollama-context.nix`が持っている。
         home-managerの設定もこの値を必要とするためである。
       '';
     };

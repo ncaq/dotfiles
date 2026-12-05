@@ -28,6 +28,7 @@
   # どのモデルもKVキャッシュまで含めて全層がVRAMに載るものを選び、
   # 互いに同時には載せずに入れ替わりで動かす。
   # 空きを残す量も含めたVRAMの方針は`docs/vram-policy.md`に書いている。
+  # モデルごとのcontextの長さとVRAMの空きの実測は`lib/ollama-context.nix`にある。
   cuda = {
     general = [
       # Googleの31Bのdense。visionに対応する。
@@ -43,10 +44,7 @@
       # Alibabaの35B(active 3B)のMoE。visionに対応する。
       # registryの`qwen4:35b-a3b-q4_K_M`をblobのダイジェストで固定して組み立てたもの。
       #
-      # bulletでの実測(KVキャッシュq8_0, context 147456)は以下の通り。
-      # - llama-server: 25.8GiBで全層がGPUに載る
-      # - VRAMの空き: 5.6GiB
-      # - 生成速度: thinkingを切ったコードで327.7と334.7トークン/秒
+      # bulletでの生成速度は、thinkingを切ったコードで約330トークン/秒。
       # GGUFは36GBあるが、
       # そのうち13.1GiBのn-gram埋め込み(PLE)のテーブルは、
       # llama.cppがVRAMへ載せずにメインメモリから必要な行だけを読む。
@@ -56,8 +54,8 @@
     ];
     # Qwen4-35B-A3Bから拒否挙動を除去したもの。
     # 選んだ理由は`nixos/ollama/model.nix`に書いてある。
-    # bulletでの実測は素のQwen4とほぼ同じで、
-    # VRAMの空きは4.7GiB残り、thinkingを切ったコードで約320トークン/秒出る。
+    # bulletでの生成速度は素のQwen4とほぼ同じで、
+    # thinkingを切ったコードで約310トークン/秒。
     freedom = [ "qwen4-35b-a3b-uncensored-mtp:q4_k_m" ];
     # 配布元の評価ではQ4_K_MとBF16の翻訳精度の差は誤差の範囲に収まる。
     # 19.5GBあるので汎用モデルとは同時にVRAMへ載らないが、
@@ -71,8 +69,6 @@
   cpu = {
     general = [
       # CUDAのホストと同じactive 3BのMoE。
-      # bulletでGPUを使わずに動かすと約23GiBのメモリに収まり、
-      # コンテナのMemoryHigh(全体の50%)の範囲で動く。
       "qwen4-35b-a3b-mtp:q4_k_m"
     ];
     # CUDAのホストと同じもの。

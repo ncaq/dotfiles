@@ -60,13 +60,6 @@ let
   # 理由はそのファイルの先頭に書いてある。
   modelNames = localLib.ollamaModelNames;
   # PLaMo 3 Translateの配布元が推奨する生成の設定。
-  #
-  # 学習時の最大長は入力と出力の合計で32768トークンなので、
-  # contextをそれ以上伸ばしても長文の翻訳は保証されない。
-  # bulletの既定の長さのままだとKVキャッシュがVRAMを余計に占めるので、
-  # 学習時の長さに揃える。
-  # 長さを超えた分の品質が保証されずKVキャッシュがメモリを余計に使うのは、
-  # CPUで推論するホストのメインメモリでも同じなので、
   # 8Bにも同じ設定を使う。
   #
   # 翻訳文の終わりにモデルは`<|plamo:tag|>`か`<|plamo:bos|>`を出す。
@@ -82,13 +75,25 @@ let
   # 長文では配布元の想定と少しずれた訳になる場合がある。
   # 公式のCLIはllama-serverへyarnの引数を直接渡して回避しているが、
   # Ollamaにはその引数を渡す手段が無い。
-  # 長さはOpenCodeの設定も必要とするので`lib/ollama-context.nix`が持っている。
   plamoTranslateParameters = {
-    num_ctx = localLib.ollamaContext.translateLength;
     stop = "<|plamo:tag|>";
     temperature = 0;
   };
-  ggufModels =
+  # contextの長さは役割のモデルごとに決めてあり、
+  # `num_ctx`としてModelfileへ焼き込む。
+  # 役割の無い埋め込みのモデルは長さを持たないので付けない。
+  ggufModels = lib.mapAttrs (
+    name: model:
+    model
+    // {
+      parameters =
+        lib.optionalAttrs (config.local.ollama.contextLength ? ${name}) {
+          num_ctx = config.local.ollama.contextLength.${name};
+        }
+        // model.parameters;
+    }
+  ) declaredGgufModels;
+  declaredGgufModels =
     lib.optionalAttrs enableCuda {
       # registryの`gemma4:31b`と同じものを、
       # タグではなくblobのダイジェストで固定して組み立てる。

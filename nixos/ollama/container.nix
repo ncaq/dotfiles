@@ -46,13 +46,7 @@ let
   # unstableの0.40.15は読める。
   package = bumpVersion (
     if enableCuda then
-      (pkgs-unstable.ollama-cuda.override { inherit (config.local.ollama) cudaArches; }).overrideAttrs
-        (old: {
-          # unstableの0.40.18のCUDA版は、同梱するllama.cppが`nvml.h`を読むのに依存に無く、ビルドが失敗する。
-          # nixpkgsのmasterでは[ollama: fix cuda build](https://github.com/NixOS/nixpkgs/commit/5f51998ffc)で直っているので、
-          # それがnixos-unstableに届くまで同じ依存を足す。
-          buildInputs = old.buildInputs ++ [ pkgs-unstable.cudaPackages.cuda_nvml_dev ];
-        })
+      pkgs-unstable.ollama-cuda.override { inherit (config.local.ollama) cudaArches; }
     else
       pkgs-unstable.ollama-cpu
   );

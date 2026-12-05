@@ -18,11 +18,6 @@
   比率の1/4は、
   CUDAのホストで最も短いモデルでも`output`がClaude Codeが未知のモデルに使う既定の32000を超え、
   思考を出力するモデルでも1回の応答が収まる大きさとして選んだ。
-  CPUのホストでは`output`は8192で既定を大きく下回るが、
-  contextが小さいホストで応答へ既定分を確保すると履歴がほとんど残らず、
-  会話が数往復で圧縮に入ってしまうので、1回の応答の長さより会話の長さを優先する。
-  そもそもCPU推論は毎秒20トークン程度なので、
-  8192トークンでも書き切るのに数分かかる。
 
   home-managerの設定もこれらを必要とするため実体をここへ置く。
   OpenCodeはOllamaのモデルの長さを`/api/show`のGGUFの最大長から推測するため、
@@ -81,13 +76,14 @@ let
     };
     # CPUで推論するホストでは伸ばしても生成速度は落ちず、
     # 制約になるのはコンテナのMemoryHigh(全体の50%で約31GiB)の方である。
-    # 細かく詰めても使い道が無いので、全てのモデルで32768にする。
-    # bulletでGPUを使わずに測ると、Qwen4はこの長さで約23GiBに収まる。
+    # 細かく詰めても使い道が無いので、対話に使うモデルは全て163840にする。
+    # bulletでGPUを使わずに測ると、
+    # この長さでQwen4は約25GiB、拒否除去版は約26GiBに収まる。
     cpu =
       builtins.listToAttrs (
         map (name: {
           inherit name;
-          value = 32768;
+          value = 163840;
         }) (modelNames.cpu.general ++ modelNames.cpu.freedom)
       )
       // builtins.listToAttrs (

@@ -20,9 +20,8 @@ in
   imports = [ inputs.blue-prompt.nixosModules.default ];
 
   # `lib.head`は空リストへ`head: empty list`としか言いません。
-  # 役割のリストは空を許す型で、
-  # 実際CPUで推論するホストの`freedom`は空にしてあります。
-  # CUDAのホストからも消した時に原因の分からないエラーで評価が落ちるのを防ぎます。
+  # 役割のリストは空を許す型なので、
+  # CUDAのホストから消した時に原因の分からないエラーで評価が落ちるのを防ぎます。
   assertions = [
     {
       assertion = config.local.ollama.models.cuda.freedom != [ ];
@@ -40,8 +39,8 @@ in
     # seminar自身ではなくCUDAのホストのモデルを指す。
     # Open WebUIの上流は`ollama-backend.nix`のCaddyがbulletを優先して選ぶため、
     # ここで要るのは接続先のハードウェアで選ばれた名前の方である。
-    # seminarのOllamaへフォールバックした場合は、
-    # CPUでは表現の自由度を優先したモデルを置いていないので、このModelは応答できない。
+    # CPUで推論するホストにも同じ名前のモデルを置いているので、
+    # seminarのOllamaへフォールバックしてもこのModelは応答できる。
     baseModelId = lib.head config.local.ollama.models.cuda.freedom;
     # コンテナのOpen WebUIは`WEBUI_AUTH = "False"`で動いているため、
     # APIキーを渡さなくても書き込みできる。

@@ -34,9 +34,6 @@ let
     # ここで設定する狙いは、
     # 既定が小さすぎるから広げることではなく、
     # 圧縮の閾値と足してcontextに収まる配分にすることである。
-    # 応答が途中で切れる問題の主因はチャットテンプレートの側にあり、
-    # 未知のreasoning effortをxhighへ倒して思考を最大まで伸ばしていたためだった。
-    # そちらは`nixos/ollama/qwen3.8-chat-template.patch`でmediumへ倒して直してある。
     #
     # llama.cppのcontextはプロンプトと生成したトークンの両方を含むため、
     # 圧縮の閾値をcontextそのものにすると、

@@ -11,21 +11,51 @@ let
   port = 11434;
   dataDir = config.local.ollama.dataDir;
   enableCuda = config.local.ollama.enableCuda;
+  # unstableのOllamaの版を上げる。
+  # nixpkgsはmasterでもまだ0.40.19なので、
+  # 0.40.21以上がnixos-unstableに届いたらこの上書きは消す。
+  bumpVersion =
+    drv:
+    drv.overrideAttrs (
+      finalAttrs: old: {
+        # Qwen4-35B-A3Bを動かすには0.40.21以上が要る。
+        # registryの`qwen4`のconfigが`requires`に0.40.21を宣言している。
+        version = "0.40.21";
+        src = pkgs-unstable.fetchFromGitHub {
+          owner = "ollama";
+          repo = "ollama";
+          tag = "v${finalAttrs.version}";
+          hash = "sha256-Xz5NVnrMuJIWb5iMhsDB/66d2V4rzuiRJUI7nxVaznk=";
+        };
+        vendorHash = "sha256-uve9hwFUf+AJC05tu8R5jii6llDGyEe3ZCxnnvede78=";
+        passthru = old.passthru // {
+          # 0.40.21が同梱するQwen4に対応したllama.cpp。
+          # Ollamaのソースの`LLAMA_CPP_VERSION`と一致しないとビルドが止まる。
+          llamaCppVersion = "b12973";
+          llamaCppSrc = pkgs-unstable.fetchFromGitHub {
+            owner = "ggml-org";
+            repo = "llama.cpp";
+            tag = finalAttrs.passthru.llamaCppVersion;
+            hash = "sha256-sgTY3x8G5wCiMdUd33k+OYpYAS4Z6Z3jnHBx0GTHZrc=";
+          };
+        };
+      }
+    );
   # unstableのOllamaを使う。
   # stableの0.40.3が同梱するllama.cppはPLaMo 3のトークナイザ`plamo3`を読めず、
   # unstableの0.40.15は読める。
-  #
-  # unstableの0.40.18のCUDA版は、同梱するllama.cppが`nvml.h`を読むのに依存に無く、ビルドが失敗する。
-  # nixpkgsのmasterでは[ollama: fix cuda build](https://github.com/NixOS/nixpkgs/commit/5f51998ffc)で直っているので、
-  # それがnixos-unstableに届くまで同じ依存を足す。
-  package =
+  package = bumpVersion (
     if enableCuda then
       (pkgs-unstable.ollama-cuda.override { inherit (config.local.ollama) cudaArches; }).overrideAttrs
         (old: {
+          # unstableの0.40.18のCUDA版は、同梱するllama.cppが`nvml.h`を読むのに依存に無く、ビルドが失敗する。
+          # nixpkgsのmasterでは[ollama: fix cuda build](https://github.com/NixOS/nixpkgs/commit/5f51998ffc)で直っているので、
+          # それがnixos-unstableに届くまで同じ依存を足す。
           buildInputs = old.buildInputs ++ [ pkgs-unstable.cudaPackages.cuda_nvml_dev ];
         })
     else
-      pkgs-unstable.ollama-cpu;
+      pkgs-unstable.ollama-cpu
+  );
   # 推論に必要な最小限だけを渡す。
   # NVIDIAのcharデバイスはioctl経由の攻撃面が広く、
   # このコンテナは認証のないHTTP APIをtailnetへ公開しているため、
@@ -116,18 +146,15 @@ in
               OLLAMA_KEEP_ALIVE = if enableCuda then "5m" else "15m";
               # Ollamaの既定は4096で、長い文書やコードを扱う時に足りない。
               # KVキャッシュはnum_ctxの分を先に確保するので常にメモリを消費する。
-              # bulletでの実測では、
-              # `qwen3.8:27b-mtp-q4_K_M`が131072でも27GiBに収まって全層がGPUに載り、
-              # 生成速度は32768の時と変わらなかった。
-              # モデルの上限である262144まで伸ばすとVRAMから溢れて速度が1/4になる。
               # CUDAのホストの147456は、
               # 汎用と自由度優先の全てのモデルが全層GPUに載り、
               # VRAMの空きを0.5GiB以上残せる最大の長さである。
               # bulletでの実測(KVキャッシュq8_0)は以下の通り。
-              # - `qwen3.8-27b-mtp:q6_k`: 163840まで速度は129トークン/秒のまま全層が載り、180224で9%がCPUへ溢れて76トークン/秒
-              # - `qwen3.8-27b-heretic-rvn:q6_k`: 163840でも全層が載り、VRAMの空きは0.9GiB
               # - `gemma4-31b-mtp:q4_k_m`: 147456でVRAMの空きは1.1GiBだが、163840では0.15GiBしか残らない
-              # Qwen3.8だけ163840にする手もあるが、
+              # - `qwen4-35b-a3b-mtp:q4_k_m`: KVキャッシュを持つ層が41層のうち10層だけなので伸ばしても増え方が小さく、
+              #   262144でもVRAMの空きは3.2GiB残って速度は変わらない。
+              #   524288ではllama.cppが7層分のMoEのエキスパートをメインメモリへ移し、速度は約半分に落ちる
+              # Qwen4だけ262144にする手もあるが、
               # モデルごとに長さが変わるとハーネスへ伝える値もモデルごとに分ける必要があるので、
               # 全てのモデルで共通の長さにしている。
               # CPU推論のホストでは伸ばしても生成速度は落ちない。

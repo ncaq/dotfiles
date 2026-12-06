@@ -12,8 +12,9 @@
         # uidの範囲を持つビルドはcgroupの中で動かす決まりなので、
         # 下の`uid-range`を提供するために要ります。
         "cgroups"
-        # このリポジトリの前提であるNix Flakesと、それを扱う`nix`コマンドです。
+        # このリポジトリの前提であるNix Flakes。
         "flakes"
+        # Nix Flakesを扱う`nix`コマンド。
         "nix-command"
       ];
       # ビルドに使うuidを、`nixbld`のユーザからではなく動的に割り当てます。

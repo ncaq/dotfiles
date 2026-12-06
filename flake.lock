@@ -16,11 +16,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796391304,
-        "narHash": "sha256-lm5+jxWQIcknsoL25XwNBN0v2RT3+a6IRj8HlRVYl+o=",
+        "lastModified": 1796529767,
+        "narHash": "sha256-MEmcCgqQYwOlTvfettbCj4Fe0QWsMof7cdi+mdEH1R4=",
         "owner": "ncaq",
         "repo": "blue-prompt",
-        "rev": "43254272e21a4036e8c45da15137007cb6d35440",
+        "rev": "6f0b1ff172d1def72ad7659966d96531b18b8819",
         "type": "github"
       },
       "original": {
@@ -36,11 +36,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796277492,
-        "narHash": "sha256-IWgefl/exW0JzcZakXp0KTU0HhGEkgavrsPzBu4PHLc=",
+        "lastModified": 1796482669,
+        "narHash": "sha256-L2RgFwBcQMlF625Nw6UnoWGDYckb9o/bbUHaIYgZzls=",
         "owner": "nmcbride",
         "repo": "claude-desktop-nix",
-        "rev": "6bc97d24f65e6aa7cdfe21e0028167a5c7ff5f84",
+        "rev": "28fc07c5e6efc126d355e2f737044c8ea85aa0f7",
         "type": "github"
       },
       "original": {
@@ -216,11 +216,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796222367,
-        "narHash": "sha256-bFV9Zq/hVzIGufbNlYxkW8hNDtTgbmuLoyakTUcO0T0=",
+        "lastModified": 1796554303,
+        "narHash": "sha256-2UacYZb9iojT07Sf2IbanEvlYNFI6rLsnB0iEs9gQ6k=",
         "owner": "ncaq",
         "repo": "git-hooks",
-        "rev": "2b2cda3dae98ba288d557de9d31394301048c38a",
+        "rev": "e9787bed507144922054e37aee9f93ba931db962",
         "type": "github"
       },
       "original": {
@@ -249,11 +249,11 @@
     "himari-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1796276698,
-        "narHash": "sha256-5Vkxi+jfYw2m22X/WqOhXKS8KY5xoOmreRZY5kEu73Y=",
+        "lastModified": 1796529215,
+        "narHash": "sha256-4cIF1XQLKeQsq8NFVgSQZnHy/Uq0WMtAdYyUmFBrJJs=",
         "owner": "ncaq",
         "repo": "himari",
-        "rev": "b87f2a0b969558f8c6753a48d53afd9a24b51e43",
+        "rev": "5b6dfc748bc1e4ff102e2818c8ce9beed3a69808",
         "type": "github"
       },
       "original": {
@@ -299,11 +299,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796270087,
-        "narHash": "sha256-ub80MQUNFQVE4XU98dWRn5qsnD2LWtvGq9W6h9bqt4E=",
+        "lastModified": 1796530758,
+        "narHash": "sha256-Xh1QI2uvBXOBhzrp2/k4hK9xNMFSWc9xd3TaMjkNG8M=",
         "owner": "ncaq",
         "repo": "konoka",
-        "rev": "20b8e8d6aa1d7c51590055026a7c70c0dc6d6f81",
+        "rev": "6707c1433892a08eabf1c789b5ecb91bf47e96a0",
         "type": "github"
       },
       "original": {
@@ -551,11 +551,11 @@
     "www-ncaq-net": {
       "flake": false,
       "locked": {
-        "lastModified": 1796093850,
-        "narHash": "sha256-CDK0IkKBe74fgLBPvQ9c5/reiIyM/bXbTwKF//IOmgw=",
+        "lastModified": 1796554331,
+        "narHash": "sha256-DAsXwhvGM8itfXteJ0OBwxr1S+BWhHXZM8TVS5UqIqo=",
         "owner": "ncaq",
         "repo": "www.ncaq.net",
-        "rev": "4ddc629461b2ce918259271485aa593922f36c15",
+        "rev": "c1e3645156fde55e1b6ea72e2e9acbd96991ac95",
         "type": "github"
       },
       "original": {
@@ -567,16 +567,16 @@
     "xremap": {
       "flake": false,
       "locked": {
-        "lastModified": 1794243668,
-        "narHash": "sha256-lETW8I19p7NjdPL5zte3B3skTw6vAiJ1oWx9lNlVFLs=",
+        "lastModified": 1796469828,
+        "narHash": "sha256-ZrHoxnm5R2dtxvIGlG49PW+pKlY5/dcVPcKfpratvGE=",
         "owner": "k0kubun",
         "repo": "xremap",
-        "rev": "23e880d441bf968de396c731fdcea18b1af62d9b",
+        "rev": "948cdf664dff0c6946879b373cab668bac12d228",
         "type": "github"
       },
       "original": {
         "owner": "k0kubun",
-        "ref": "v0.15.18",
+        "ref": "v0.15.20",
         "repo": "xremap",
         "type": "github"
       }
@@ -593,11 +593,11 @@
         "xremap": "xremap"
       },
       "locked": {
-        "lastModified": 1794244210,
-        "narHash": "sha256-7nqo6Y3hc9J38O/7xzOTq+vnZnoVKVMf16TyDBq72wE=",
+        "lastModified": 1796470725,
+        "narHash": "sha256-qkMYEVhgHMBX1Dp/spn7uSA+Vw7o9nvl6LUe2FmomD8=",
         "owner": "xremap",
         "repo": "nix-flake",
-        "rev": "0c48328034c0a6527a0e385555629b65c7db7a8b",
+        "rev": "d62ab7b014e793b9d9a628fd6526c6bd023cb044",
         "type": "github"
       },
       "original": {

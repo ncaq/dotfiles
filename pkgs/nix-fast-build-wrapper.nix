@@ -10,10 +10,9 @@
 # 抑える必要があるリポジトリは自分で`--eval-workers`を渡します。
 # このリポジトリは`check.sh`で渡しています。
 #
-# home-managerの環境と、
-# GitHub ActionsのセルフホステッドランナのVMに入れます。
-# flakeの`packages`の`nix-fast-build`としても出しているので、
-# `./check.sh`はPATHに無い環境でも同じラッパを使います。
+# 手元で直接使うためにhome-managerの環境に入れます。
+# flakeの`packages`の`nix-fast-build`としても出していて、
+# `./check.sh`やCIはflake.lockで固定したこのラッパを`nix run`で使います。
 {
   writeShellApplication,
   nix-fast-build,

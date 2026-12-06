@@ -88,11 +88,4 @@ fi
 arguments+=("$@")
 
 # `nix-fast-build`は、このリポジトリのラッパを使います。
-# home-managerの環境やセルフホステッドランナのVMのようにPATHにあれば、
-# flakeの評価を省けるのでそれを使います。
-# PATHに無い環境では、flakeが出している同じラッパを使います。
-if command -v nix-fast-build >/dev/null 2>&1; then
-  exec nix-fast-build "${arguments[@]}"
-else
-  exec nix run '.#nix-fast-build' -- "${arguments[@]}"
-fi
+exec nix run '.#nix-fast-build' -- "${arguments[@]}"

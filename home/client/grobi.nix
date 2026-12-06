@@ -29,7 +29,7 @@ in
 {
   services.grobi = {
     enable = true;
-    rules = [
+    settings.rules = [
       {
         name = "dominaria-full";
         # 単一のxrandrコマンドで全て設定。

@@ -1,8 +1,6 @@
 # `nix-fast-build`をカスタマイズするラッパ。
 # 設定ファイル機能がないので引数を上書きするラッパを作ることでカスタマイズしています。
 #
-# `--no-link`は、
-# チェックするだけで`result`リンクが作成されるのを回避するものです。
 # `--skip-cached`は、
 # ビルドキャッシュがあるものはスキップして高速化するものです。
 #
@@ -25,7 +23,6 @@ writeShellApplication {
   runtimeInputs = [ nix-fast-build ];
   text = ''
     exec nix-fast-build \
-      --no-link \
       --skip-cached \
       "$@"
   '';

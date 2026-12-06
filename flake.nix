@@ -595,7 +595,7 @@
                 home-manager
                 ;
               # 既定の引数を足した`nix-fast-build`のラッパ。
-              # `./check.sh`がPATHに無い環境で`nix run`する対象です。
+              # `./check.sh`やCIがflake.lockで固定したものを使うために`nix run`する対象です。
               nix-fast-build = pkgs.nix-fast-build-wrapper;
             }
             // lib.optionalAttrs hasComfyui {

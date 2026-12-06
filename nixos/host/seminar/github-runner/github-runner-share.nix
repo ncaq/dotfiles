@@ -13,9 +13,6 @@ let
     [
       cachix
       inputs.niks3.packages.${pkgs.stdenv.hostPlatform.system}.niks3
-      # `./check.sh`はPATHにあるこのラッパを使います。
-      # PATHにあればflakeを評価して取り出す手間を省けます。
-      nix-fast-build-wrapper
     ];
   # runnerが使うTypeScriptコードをビルドしてGitHub Actionsで利用できるようにします。
   # 吐き出されるコードはピュアなJavaScriptなのでアーキテクチャ非依存です。

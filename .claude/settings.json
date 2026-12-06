@@ -1,20 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "extraKnownMarketplaces": {
-    "konoka": {
-      "source": {
-        "source": "github",
-        "repo": "ncaq/konoka"
-      }
-    }
-  },
-  "enabledPlugins": {
-    "haskell-tasuke@konoka": true,
-    "kyosei@konoka": true,
-    "nix-tasuke@konoka": true,
-    "programming-tasuke@konoka": true,
-    "web-tasuke@konoka": true
-  },
   "permissions": {
     "allow": ["Bash(./check.sh:*)", "Bash(./install.sh:*)"],
     "additionalDirectories": [
@@ -23,5 +8,22 @@
       "~/Desktop/home-manager",
       "~/Desktop/infra.ncaq.net"
     ]
+  },
+  "enabledPlugins": {
+    "haskell-tasuke@konoka": true,
+    "kyosei@konoka": true,
+    "nix-tasuke@konoka": true,
+    "programming-tasuke@konoka": true,
+    "web-tasuke@konoka": true,
+    "research@konoka": true,
+    "commit@konoka": true
+  },
+  "extraKnownMarketplaces": {
+    "konoka": {
+      "source": {
+        "source": "github",
+        "repo": "ncaq/konoka"
+      }
+    }
   }
 }

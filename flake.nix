@@ -91,15 +91,10 @@
       };
     };
 
-    # stableのtransformers 5.5.4では、
-    # flash_attnが無い環境でSeedVR2のカスタムノードがKeyErrorで読み込めないので、
-    # 直っている5.16.1以上を持つunstableへfollowさせます。
-    # followする先を変える時は、
-    # `nixos/host/bullet/comfyui/container.nix`が同じnixpkgsから取っているプログラムも揃えます。
     utensils-comfyui-nix = {
       url = "github:utensils/comfyui-nix";
       inputs = {
-        nixpkgs.follows = "nixpkgs-unstable";
+        nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
       };
     };
@@ -366,7 +361,7 @@
             # モデルとドラフトはラッパの検査の分岐を通すためだけの値で、
             # 検査は推論しないので実在しなくてよい。
             plamo-translate-cli = pkgs.plamo-translate-cli.override {
-              inherit (pkgsUnstable) llama-cpp;
+              inherit (pkgs) llama-cpp;
               model = "pfnet/plamo-3-translate-8b-GGUF:Q4_K_M";
               draftModel = "pfnet/plamo-3-translate-0.8b-GGUF:Q4_0";
             };

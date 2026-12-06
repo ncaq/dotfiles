@@ -15,7 +15,6 @@
   lib,
   config,
   pkgs,
-  pkgs-unstable,
   hardening,
   localLib,
   ...
@@ -74,8 +73,7 @@ in
         description = "PLaMo 3 Translate for ComfyUI prompts";
         wantedBy = [ "multi-user.target" ];
         serviceConfig = hardening.network // {
-          # stableのllama.cppはPLaMo 3に対応する前の版なのでunstableから取る。
-          ExecStart = "${lib.getExe' pkgs-unstable.llama-cpp "llama-server"} ${lib.escapeShellArgs arguments}";
+          ExecStart = "${lib.getExe' pkgs.llama-cpp "llama-server"} ${lib.escapeShellArgs arguments}";
           DynamicUser = true;
           # 終了は全て異常なので再起動する。
           # 待っても直らない原因で繰り返さないよう、

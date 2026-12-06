@@ -1,7 +1,7 @@
 # ComfyUI本体を隔離して動かすNixOS Containersの定義。
 {
   lib,
-  pkgs-unstable,
+  pkgs,
   config,
   inputs,
   ...
@@ -142,11 +142,7 @@ in
         };
       };
       systemd.services.comfyui = {
-        # ComfyUI本体と同じnixpkgsから取る。
-        # comfyui-nixのnixpkgsは`flake.nix`でunstableへfollowさせている。
-        # comfyui-nixのランチャはglibなどのライブラリを`LD_LIBRARY_PATH`で子プロセスにも渡すので、
-        # 別のnixpkgsのffmpegを`path`に置くとglibcの版が合わずに起動できなかった。
-        path = with pkgs-unstable; [
+        path = with pkgs; [
           ffmpeg-headless
           oxipng
         ];

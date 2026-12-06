@@ -262,12 +262,15 @@ let
           hypervisor = "cloud-hypervisor";
           vsock.cid = config.microvmCid.${name};
           inherit vcpu mem;
-          # cloud-hypervisorは何も指定しないとネストした仮想化をVMへ見せます。
-          # モジュールを読み込まないだけではVMのrootが自分で読み込めるので、
-          # 要らないVMではハイパバイザの側で見せないようにします。
-          cloud-hypervisor.extraArgs = lib.optionals (!nestedVirt) [
+          # ネストした仮想化をVMへ見せるかは、ハイパバイザの側で必ず明示します。
+          # cloud-hypervisorの既定は54.0で見せる側から見せない側へ変わったので、既定には頼りません。
+          # 見せないと、VMの中でKVMのモジュールを読み込んでも`/dev/kvm`は使えず、
+          # NixOS TestのVMがTCGへ落ちて極端に遅くなります。
+          # 要らないVMでは、モジュールを読み込まないだけではVMのrootが自分で読み込めるので、
+          # ハイパバイザの側で見せないようにします。
+          cloud-hypervisor.extraArgs = [
             "--cpus"
-            "nested=off"
+            "nested=${if nestedVirt then "on" else "off"}"
           ];
           # VMが使っていないメモリをホストへ返させます。
           # 返させないと、一度使ったメモリはVMが止まるまでホストに戻りません。

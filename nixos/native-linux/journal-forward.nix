@@ -92,9 +92,7 @@
     # ゲストのjournaldに、全てのエントリを`address`へ送らせる。
     # `address`の書式は`journald.conf(5)`の`ForwardToSocket=`のもの。
     guestModule = address: {
-      services.journald.extraConfig = ''
-        ForwardToSocket=${address}
-      '';
+      services.journald.settings.Journal.ForwardToSocket = address;
     };
   };
 }

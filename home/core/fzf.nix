@@ -24,19 +24,23 @@ in
     defaultCommand = "fd --type f --hidden --exclude .git";
 
     # ファイル選択(batでプレビュー)
-    fileWidgetCommand = "fd --type f --hidden --exclude .git";
-    fileWidgetOptions = [
-      "--preview 'bat --color=always --style=numbers --line-range=:500 {}'"
-    ];
+    fileWidget = {
+      command = "fd --type f --hidden --exclude .git";
+      options = [
+        "--preview 'bat --color=always --style=numbers --line-range=:500 {}'"
+      ];
+    };
 
     # ディレクトリ移動(treeでプレビュー)
-    changeDirWidgetCommand = "fd --type d --hidden --exclude .git";
-    changeDirWidgetOptions = [
-      "--preview 'tree -C -L 2 {}'"
-    ];
+    changeDirWidget = {
+      command = "fd --type d --hidden --exclude .git";
+      options = [
+        "--preview 'tree -C -L 2 {}'"
+      ];
+    };
 
     # 履歴検索
-    historyWidgetOptions = [
+    historyWidget.options = [
       "--exact"
     ];
 

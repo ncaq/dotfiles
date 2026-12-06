@@ -27,7 +27,7 @@ let
     lib.mapAttrs (_: c: c.config) config.containers // lib.mapAttrs (_: vm: vm.config.config) microvms;
   withoutForward = lib.attrNames (
     lib.filterAttrs (
-      _: guest: !(lib.hasInfix "ForwardToSocket=" guest.services.journald.extraConfig)
+      _: guest: !(guest.services.journald.settings.Journal ? ForwardToSocket)
     ) guestConfigs
   );
   withoutNamespace = lib.filter (

@@ -13,14 +13,13 @@
   fetchPnpmDeps,
   makeBinaryWrapper,
   nodejs,
-  pnpm_10_latest,
+  pnpm_10,
   pnpmConfigHook,
 }:
 let
   # 上流の`packageManager`がpnpm 10を指定しています。
-  # `pnpm_10`は互換のため古い版に固定されていて脆弱性があるので、
-  # pnpm 10の最新版を使います。
-  pnpm = pnpm_10_latest;
+  # nixpkgsの既定の`pnpm`は12なので、10系を明示します。
+  pnpm = pnpm_10;
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "backlog-mcp-server";

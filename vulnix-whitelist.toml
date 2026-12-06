@@ -61,8 +61,20 @@ comment = "Haskell yaml。NVDはGoのyaml"
 # 同上だが、pnameが別の本物のパッケージ(glib, zlibなど)と同じもの。
 # 本物を巻き込まないよう `["pname-version"]` でバージョンを限定する。
 
+["filelock-0.1.1.9"]
+comment = [
+  "Haskell filelock。NVDはPythonのfilelock",
+  "Pythonのものは `python3.14-filelock` のように接頭辞が付くが、`toPythonApplication` を通すと同じpnameになる",
+]
+
 ["opentelemetry-0.8.0"]
 comment = "Haskell opentelemetry (hls-plugin-apiが依存)。NVDはGo/.NET/C++/JS/Jenkinsのもの"
+
+["websockets-0.13.0.0"]
+comment = [
+  "Haskell websockets。NVDはPythonのwebsockets",
+  "Pythonのものは `python3.14-websockets` のように接頭辞が付くが、`toPythonApplication` を通すと同じpnameになる",
+]
 
 ["zlib-0.7.1.1"]
 comment = "Haskell zlib。NVDはzlib本体やRubyのzlib"
@@ -182,6 +194,12 @@ cve = [
 ]
 comment = "CVE-2023-26154はpubnubのSDKのもの"
 
+["thrift"]
+cve = [
+  "CVE-2021-24028", # [9.8] テーブルを使うシリアライズの不正な解放でクラッシュ、コード実行の可能性
+]
+comment = "Apache Thrift。CVE-2021-24028はFacebookのfbthriftのもの"
+
 ["zlib"]
 cve = [
   "CVE-2023-6992",  # [4.0] deflateのヒープバッファオーバーフローでDoS
@@ -223,12 +241,6 @@ comment = "NixOSが生成するD-Busの設定ディレクトリ(/etc/dbus-1)。D
 ["lapack-3"]
 comment = "nixpkgsのlapackラッパ(実体はopenblas)。NVDのlapack <= 3.10.0 とは無関係"
 
-["libiff-0-unstable-2024-03-02"]
-comment = [
-  "0-unstable-... を 20190123 より古いバージョンとして照合している",
-  "上流のissue #10はopenのままだが、IFF_IDを整数にしたf5f173f(2024-02-01)で原因の文字列の読み過ぎは無くなった",
-]
-
 ["polkit-1.pam"]
 comment = "/etc/pam.d/polkit-1 の設定ファイル。pkexecのバイナリではない"
 
@@ -253,20 +265,17 @@ cve = [
 ]
 comment = "対象は1.0.3から1.2.0まで。1.2.1は修正済み"
 
-["capstone-5.0.7"]
+["capstone-5.0.9"]
 cve = [
   "CVE-2025-67873", # [4.8] 利用者のskipdataコールバック経由でヒープバッファオーバーフロー
   "CVE-2025-68114", # [4.8] 利用者指定のvsnprintf経由でスタックバッファを破壊
-  "CVE-2026-47143", # [5.1] 3DNow!命令の逆アセンブルでNULL参照でクラッシュ
 ]
 comment = [
-  "CVE-2025-67873とCVE-2025-68114は4d90b137 (CVE v5 backports) として5.0.7に含まれる",
+  "4d90b137 (CVE v5 backports) として5.0.7から含まれ、5.0.9のタグもこのコミットを含む",
   "NVDの範囲が6.0.0未満の全てなので版比較で誤検知になる",
-  "CVE-2026-47143は-DCAPSTONE_X86_REDUCEビルド限定で、nixpkgsはCMakeの既定(OFF)でビルドしている",
-  "ビルド設定に依存する判断なので、バージョンを上げる時に前提を見直せるようバージョン付きにしている",
 ]
 
-# ["cups-2.4.19"] は修正待ちの項目で使っているので、バージョン無しで書く。
+# NVDがAppleの版番号で登録していて、版が上がっても外れないので、バージョン無しで書く。
 ["cups"]
 cve = [
   "CVE-2022-26691", # [6.7] ローカル認証の証明書の比較の不備で権限昇格
@@ -274,111 +283,6 @@ cve = [
 comment = [
   "CUPS本体のctcompareの不備で、上流の2.4.2で修正済み(de4f8c19)",
   "NVDがAppleの版番号(499.4未満)で登録しているので版比較で誤検知になる",
-]
-
-["ffmpeg-6.1.6"]
-cve = [
-  # 6.1.1から6.1.6のポイントリリースにcherry-pickが含まれるもの
-  "CVE-2023-49502",  # [8.8] bwdifフィルタのバッファオーバーフロー
-  "CVE-2023-50007",  # [4.0] av_samples_set_silenceへ負のサイズを渡す
-  "CVE-2023-50008",  # [7.8] colorcorrectフィルタのメモリ消費
-  "CVE-2023-50009",  # [8.0] edgedetectフィルタのヒープバッファオーバーフロー
-  "CVE-2023-50010",  # [7.8] gradfunフィルタのバッファの読み過ぎ
-  "CVE-2024-31578",  # [7.5] av_hwframe_ctx_initのuse-after-free
-  "CVE-2024-31582",  # [7.8] codecviewフィルタのヒープバッファオーバーフロー
-  "CVE-2024-31585",  # [5.3] showspectrumフィルタのoff-by-oneでDoS
-  "CVE-2025-10256",  # [5.3] firequalizerフィルタのNULL参照でクラッシュ
-  "CVE-2025-12343",  # [3.3] TensorFlowバックエンドの二重解放でクラッシュ
-  "CVE-2025-1594",   # [6.3] AACエンコーダのスタックバッファオーバーフロー
-  "CVE-2026-107698", # [5.4] RTSPのリダイレクトを検証せず辿るSSRF
-  "CVE-2026-30754",  # [8.8] H.264/HEVCのRTP出力で負のサイズのmemcpy
-  "CVE-2026-30997",  # [7.5] AV1デコーダの境界外読み出しでDoS
-  "CVE-2026-30999",  # [7.5] av_bprint_finalizeのヒープバッファオーバーフローでDoS
-  "CVE-2026-40962",  # [4.9] movのCENCサブサンプルの整数溢れで境界外書き込み
-  "CVE-2026-52296",  # [2.9] WMAエンコーダのextradataのパディング不足で境界外読み出し
-  # 6.1に該当コード(IAMF, HEIF ispe, mov tts)が無いもの。IAMFとHEIF ispeは7.0、mov ttsは8.0で追加された
-  "CVE-2025-1373",  # [3.3] mov_read_trakのNULL参照でクラッシュ
-  "CVE-2025-25468", # [6.5] mux時のパケットのメモリリーク
-  "CVE-2025-25469", # [8.8] libavutil/iamf.cのメモリリーク
-  "CVE-2026-52295", # [2.9] IAMFの書き出しのextradataのパディング不足で境界外読み出し
-  "CVE-2026-52297", # [2.9] mov_read_iacbのextradataのパディング不足で境界外読み出し
-  "CVE-2026-66037", # [6.5] IAMFデマルチプレクサの巨大なメモリ確保でDoS
-  "CVE-2026-96611", # [6.9] HEIFのispeボックスの符号付き整数溢れ
-  # 6.1に該当コード(pngencのeXIf書き出し)が無いもの。8.1で追加された
-  "CVE-2026-66040", # [8.8] PNG/APNGエンコーダのeXIf書き出しでヒープ境界外書き込み
-  # mbedtlsの問題でnixpkgsはmbedtlsを使わない
-  "CVE-2026-107660", # [4.8] IPアドレスのホストで証明書のホスト名検証を省く
-  # Debianがbogus CVEと判定。zmqsendはlibzmqが無効なのでビルドもされない
-  "CVE-2026-30998", # [7.5] tools/zmqsendのリソース解放漏れでDoS
-  # 6.1に該当コード(lcevcdec)が無いもの。7.1で追加された
-  "CVE-2026-125262", # [7.8] LCEVCの出力画像の寸法を検証せずヒープバッファオーバーフロー
-  # ビルドで無効になっている機能や、Android専用のコードのもの
-  "CVE-2026-125198", # [2.5] Androidのmediacodec_wrapperでバッファのメモリリーク
-  "CVE-2026-135706", # [7.0] libmodplugのデマルチプレクサでヒープバッファオーバーフロー
-  "CVE-2026-135733", # [6.5] zmqフィルタが認証の無いコマンドソケットを全インタフェースで待ち受ける
-  "CVE-2026-135742", # [7.5] zmqフィルタの巨大なメッセージでヒープバッファオーバーフロー
-]
-comment = [
-  "CVE-2023-49502からCVE-2026-52296までは6.1.1から6.1.6のポイントリリースにcherry-pickが含まれる",
-  "CVE-2025-1373, CVE-2025-25468, CVE-2025-25469, CVE-2026-52295, CVE-2026-52297は6.1に該当コードが無い",
-  "CVE-2026-66037, CVE-2026-96611も同じく6.1に該当コードが無い",
-  "該当コードはIAMF, HEIF ispe, mov ttsで、IAMFとHEIF ispeは7.0、mov ttsは8.0で追加されたもの",
-  "CVE-2025-25468はIAMFではなく、8.0で入った865c73c86f(movのstts処理)が原因で、6.1にはそのコミットが無い",
-  "NVDがCVE-2025-25468の修正として挙げるd5873be583はCVE-2025-25469のもので、実際の修正は292c1df7c1",
-  "CVE-2026-66040はpngencのeXIf書き出しの問題で、8.1で追加されたコードなので6.1には無い",
-  "CVE-2026-107660はmbedtlsの問題でnixpkgsはmbedtlsを使わない",
-  "CVE-2026-30998はDebianがbogus CVEと判定。zmqsendはlibzmqが無効なのでビルドもされない",
-  "CVE-2026-125262のlcevcdecは7.1で追加されたコードなので6.1には無い",
-  "CVE-2026-125198のmediacodecはAndroid専用でLinuxではビルドされない",
-  "CVE-2026-135706はlibmodplug、CVE-2026-135733とCVE-2026-135742はlibzmqが無効なのでビルドされない",
-]
-
-["ffmpeg-7.1.5"]
-cve = [
-  # 7.1.1から7.1.5のポイントリリースにcherry-pickが含まれるもの
-  "CVE-2025-10256", # [5.3] firequalizerフィルタのNULL参照でクラッシュ
-  "CVE-2025-12343", # [3.3] TensorFlowバックエンドの二重解放でクラッシュ
-  "CVE-2025-25469", # [8.8] libavutil/iamf.cのメモリリーク
-  "CVE-2026-30754", # [8.8] H.264/HEVCのRTP出力で負のサイズのmemcpy
-  "CVE-2026-30997", # [7.5] AV1デコーダの境界外読み出しでDoS
-  "CVE-2026-30999", # [7.5] av_bprint_finalizeのヒープバッファオーバーフローでDoS
-  "CVE-2026-40962", # [4.9] movのCENCサブサンプルの整数溢れで境界外書き込み
-  "CVE-2026-52295", # [2.9] IAMFの書き出しのextradataのパディング不足で境界外読み出し
-  "CVE-2026-52296", # [2.9] WMAエンコーダのextradataのパディング不足で境界外読み出し
-  "CVE-2026-52297", # [2.9] mov_read_iacbのextradataのパディング不足で境界外読み出し
-  "CVE-2026-96611", # [6.9] HEIFのispeボックスの符号付き整数溢れ
-  # 7.1に原因のコミット(865c73c86f, movのstts処理)が無いもの。8.0で入った
-  "CVE-2025-25468", # [6.5] mux時のパケットのメモリリーク
-  # 7.1に該当コード(pngencのeXIf書き出し)が無いもの。8.1で追加された
-  "CVE-2026-66040", # [8.8] PNG/APNGエンコーダのeXIf書き出しでヒープ境界外書き込み
-  # mbedtlsの問題でnixpkgsはmbedtlsを使わない
-  "CVE-2026-107660", # [4.8] IPアドレスのホストで証明書のホスト名検証を省く
-  # Debianがbogus CVEと判定。zmqsendはlibzmqが無効なのでビルドもされない
-  "CVE-2026-30998", # [7.5] tools/zmqsendのリソース解放漏れでDoS
-  # vf_quircの問題で、smallバリアントはlibquircを有効にしていない
-  "CVE-2026-66041", # [8.8] vf_quircフィルタのヒープ境界外書き込み
-  # ビルドで無効になっている機能や、Android専用のコードのもの
-  "CVE-2026-125172", # [6.1] libxevdのNAL長を検証せず境界外読み出し
-  "CVE-2026-125173", # [5.5] libxevdのアクセスユニットのメモリリーク
-  "CVE-2026-125198", # [2.5] Androidのmediacodec_wrapperでバッファのメモリリーク
-  "CVE-2026-125262", # [7.8] LCEVCの出力画像の寸法を検証せずヒープバッファオーバーフロー
-  "CVE-2026-135706", # [7.0] libmodplugのデマルチプレクサでヒープバッファオーバーフロー
-  "CVE-2026-135718", # [5.5] dvdvideoのメニューの音声ストリーム数を検証せず境界外読み出し
-  "CVE-2026-135733", # [6.5] zmqフィルタが認証の無いコマンドソケットを全インタフェースで待ち受ける
-  "CVE-2026-135742", # [7.5] zmqフィルタの巨大なメッセージでヒープバッファオーバーフロー
-]
-comment = [
-  "CVE-2025-10256からCVE-2026-96611までは7.1.1から7.1.5のポイントリリースにcherry-pickが含まれる",
-  "CVE-2025-25468は8.0で入った865c73c86f(movのstts処理)が原因で、7.1にはそのコミットが無い",
-  "NVDがCVE-2025-25468の修正として挙げるd5873be583はCVE-2025-25469のもので、実際の修正は292c1df7c1",
-  "CVE-2026-66040はpngencのeXIf書き出しの問題で、8.1で追加されたコードなので7.1には無い",
-  "CVE-2026-107660はmbedtlsの問題でnixpkgsはmbedtlsを使わない",
-  "CVE-2026-30998はDebianがbogus CVEと判定。zmqsendはlibzmqが無効なのでビルドもされない",
-  "CVE-2026-66041はvf_quircの問題で、smallバリアントはlibquircを有効にしていない",
-  "CVE-2026-125198のmediacodecはAndroid専用でLinuxではビルドされない",
-  "CVE-2026-125172とCVE-2026-125173はlibxevd、CVE-2026-125262はliblcevc-decが無効なのでビルドされない",
-  "CVE-2026-135706はlibmodplug、CVE-2026-135718はlibdvdnavが無効なのでビルドされない",
-  "CVE-2026-135733とCVE-2026-135742はlibzmqが無効なのでビルドされない",
 ]
 
 ["ffmpeg-8.1.3"]
@@ -437,36 +341,6 @@ comment = [
   "CVE-2026-135706はlibmodplug、CVE-2026-135733とCVE-2026-135742はlibzmqが無効なのでビルドされない",
 ]
 
-["giflib-5.2.2"]
-cve = [
-  "CVE-2024-45993", # [6.5] gif2rgbのヒープバッファオーバーフロー
-]
-comment = [
-  "nixpkgsが当てているCVE-2025-31344.patchが、同じDumpScreen2RGBに色インデックスの範囲検査を足している",
-  "公開されているPoVは素の5.2.2ではヒープバッファオーバーフローになり、クロージャのgif2rgbではImage is defectiveで止まる",
-  "上流の同じ修正7bbe8eaは6.1.1から含まれる",
-]
-
-["gimp-3.0.8"]
-cve = [
-  "CVE-2026-79902", # [5.5] SFWの読み込みの無制限のスタック確保でクラッシュ
-  "CVE-2026-82330", # [6.1] PVRの読み込みのヒープ境界外読み出し
-]
-comment = "SFWプラグインは3.1.4、PVRプラグインは3.2.0で追加されたもので3.0.8には無い"
-
-["glibc-2.42-103"]
-cve = [
-  "CVE-2025-15281", # [7.5] wordexpが未初期化メモリを返しwordfreeでabort
-  "CVE-2026-4046",  # [7.5] iconvのIBM1390/IBM1399の変換でassert失敗でクラッシュ
-  "CVE-2026-4437",  # [7.5] gethostbyaddrがDNS応答のanswer以外の部分を回答として扱う
-  "CVE-2026-4438",  # [5.4] gethostbyaddrが不正なホスト名を返す
-  "CVE-2026-5435",  # [7.3] ns_printrrなどがTSIGの出力で境界外書き込み
-  "CVE-2026-5450",  # [9.8] scanfの%mcで1バイトのヒープバッファオーバーフロー
-  "CVE-2026-5928",  # [7.5] ungetwcがバッファの手前を読む
-  "CVE-2026-6238",  # [6.5] ns_printrrなどがRDATA長を検証せず未初期化メモリを読む
-]
-comment = "nixpkgsの2.42-master.patch(release/2.42/masterの103コミット)に全ての修正コミットが含まれる"
-
 ["glibc-2.44-57"]
 cve = [
   "CVE-2026-5435", # [7.3] ns_printrrなどがTSIGの出力で境界外書き込み
@@ -474,42 +348,11 @@ cve = [
 ]
 comment = "2.44リリース自体に修正済み(NEWSのBZ 34033, 34069)。NVDの範囲が2.44を除外できていない"
 
-["gstreamer-1.26.11"]
-cve = [
-  "CVE-2026-1940", # [5.1] wavparseの境界外読み出し
-  "CVE-2026-2920", # [7.8] ASFデマルチプレクサのヒープバッファオーバーフローでコード実行
-  "CVE-2026-2921", # [7.8] RIFFのパレットの整数溢れでコード実行
-  "CVE-2026-2922", # [7.8] RealMediaデマルチプレクサの境界外書き込みでコード実行
-  "CVE-2026-2923", # [7.8] DVB字幕の境界外書き込みでコード実行
-  "CVE-2026-3081", # [7.8] H.266パーサのスタックバッファオーバーフローでコード実行
-  "CVE-2026-3082", # [7.8] JPEGパーサのヒープバッファオーバーフローでコード実行
-  "CVE-2026-3083", # [8.8] rtpqdm2depayの境界外書き込みでコード実行
-  "CVE-2026-3084", # [7.8] H.266パーサの整数アンダーフローでコード実行
-  "CVE-2026-3085", # [8.8] rtpqdm2depayのヒープバッファオーバーフローでコード実行
-  "CVE-2026-3086", # [7.8] H.266パーサの境界外書き込みでコード実行
-]
-comment = [
-  "GStreamer-SA-2026-0001と0003から0011。修正のバックポートが1.26.11に含まれることをgitの履歴で確認した",
-  "実体はプラグイン側だがNVDのCPEはgstreamer",
-]
-
 ["jq-1.8.2"]
 cve = [
   "CVE-2026-44777", # [5.5] 互いにincludeするモジュールで無限再帰してクラッシュ
 ]
 comment = "GHSA-rmpv-jgvr-wpr9は1.8.2が修正版。1.8.2rc1 and earlierの文言で誤検知"
-
-["libraw-0.22.1"]
-cve = [
-  "CVE-2026-20884", # [8.1] deflate_dng_load_rawの整数溢れでヒープバッファオーバーフロー
-  "CVE-2026-20911", # [9.8] HuffTable::initvalのヒープバッファオーバーフロー
-  "CVE-2026-21413", # [9.8] lossless_jpeg_load_rawのヒープバッファオーバーフロー
-  "CVE-2026-24450", # [8.1] uncompressed_fp_dng_load_rawの整数溢れでヒープバッファオーバーフロー
-]
-comment = [
-  "修正は0.22-stableへのcherry-pickとして全て0.22.1に含まれ、ChangelogにもTALOS-2026-2330, 2331, 2363, 2364がある",
-  "Talosが挙げる脆弱なコミットはmasterのもので、NVDが0.22.1を名指ししているのは不正確",
-]
 
 ["lua-5.2.4"]
 cve = [
@@ -547,36 +390,8 @@ comment = "perl-5.42.3-env というderivation名のバージョンが 5.42.3-en
 #   ["foo-1.2.3"]
 #   cve = ["CVE-2026-00000"]
 #   issue_url = "https://github.com/NixOS/nixpkgs/pull/000000"
-#   until = "2026-12-06"
-#   comment = "1.2.4への更新PR。staging-26.05へのバックポート待ち"
-
-# gimpは ["gimp"] も ["gimp-3.0.8"] も誤検知の判定で使っているので、
-# 期限で一緒に外れないよう ["*"] にgimp固有のCVEを列挙する。
-["*"]
-cve = [
-  "CVE-2026-4150",  # [7.8] PSDの整数溢れでコード実行
-  "CVE-2026-4151",  # [7.8] ANIの整数溢れでコード実行
-  "CVE-2026-4152",  # [7.8] JP2のヒープバッファオーバーフローでコード実行
-  "CVE-2026-4153",  # [7.8] PSPのヒープバッファオーバーフローでコード実行
-  "CVE-2026-4154",  # [7.8] XPMの整数溢れでコード実行
-  "CVE-2026-4887",  # [6.1] PCXのoff-by-oneでヒープの読み過ぎ
-  "CVE-2026-58380", # [7.3] PNMのoff-by-oneでスタックへ1バイトの境界外書き込み
-  "CVE-2026-58381", # [6.1] PSPの二重解放でメモリ破壊
-  "CVE-2026-58384", # [7.3] PSDのRLEの整数溢れでヒープ破壊
-  "CVE-2026-66758", # [7.8] FITSの整数溢れでヒープバッファオーバーフロー
-  "CVE-2026-66759", # [7.1] ICNSのマスクの展開で境界外読み出し
-  "CVE-2026-78475", # [6.1] PIXの無制限のスタック確保とスタックの読み過ぎでクラッシュ
-  "CVE-2026-80101", # [4.4] XWDの幅と行バイト数の検証の不備で境界外アクセス
-  "CVE-2026-82324", # [6.1] IFF/ILBMの行サイズの不整合で境界外アクセス
-  "CVE-2026-82328", # [6.1] ICOのパレット数の検証の不備でヒープ境界外読み出し
-  "CVE-2026-82343", # [6.1] PSDのチャンネル数の検証の不備でヒープとスタックの境界外アクセス
-]
-issue_url = [
-  "https://github.com/NixOS/nixpkgs/pull/505244",
-  "https://github.com/NixOS/nixpkgs/pull/562061",
-]
-until = "2026-12-06"
-comment = "gimp 3.0.8のCVE。unstableの3.2.6で修正済み。26.05へのバックポートは無く26.11待ち"
+#   until = "2027-01-06"
+#   comment = "1.2.4への更新PR。staging-26.11へのバックポート待ち"
 
 # ["binutils-2.46"] は誤検知の判定で使っているので、バージョン無しで書く。
 ["binutils"]
@@ -584,206 +399,5 @@ cve = [
   "CVE-2026-6846", # [7.8] XCOFFのリンクでヒープバッファオーバーフロー、コード実行の可能性
 ]
 issue_url = "https://github.com/NixOS/nixpkgs/pull/575360"
-until = "2026-12-06"
+until = "2027-01-06"
 comment = "上流コミット7a089e03をパッチとして当てるPRがstaging向けにopen。2.46.1でも直らない"
-
-["bun-1.3.13"]
-cve = [
-  "CVE-2026-111497", # [9.8] 同梱のbrotliのデコーダのバッファオーバーフローでメモリ破壊、コード実行の可能性
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/582258"
-until = "2026-12-06"
-comment = "1.4.4へのrelease-26.05向けバックポートPRがopen。unstableは1.4.4に更新済み"
-
-["busybox-1.37.0"]
-cve = [
-  "CVE-2025-46394", # [3.2] tarの一覧で端末のエスケープシーケンスによりファイル名を隠せる
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/575361"
-until = "2026-12-06"
-comment = "unstableにだけパッチ済み。26.05へのバックポートは無く26.11待ち"
-
-["cups-2.4.19"]
-cve = [
-  "CVE-2026-107886", # [2.3] クラス管理の二重解放
-  "CVE-2026-107888", # [5.1] 削除済みの一時プリンタを指すジョブでNULL参照でクラッシュ
-  "CVE-2026-107890", # [3.3] IPPのグループタグの繰り返しでNULL参照でクラッシュ
-  "CVE-2026-55453",  # [3.3] プリンタが返すmarker-messageの改行でスケジューラの状態行を注入
-  "CVE-2026-55467",  # [2.5] FAXキューのURIからオプション文字列を注入
-  "CVE-2026-55480",  # [5.7] 予測できる一時PPDのパスをrootがシンボリックリンクを辿って開く
-  "CVE-2026-61702",  # [5.3] attributes-natural-languageでバナーのパストラバーサル
-]
-issue_url = [
-  "https://github.com/NixOS/nixpkgs/pull/583991",
-  "https://github.com/NixOS/nixpkgs/pull/586508",
-]
-until = "2026-12-06"
-comment = [
-  "2.4.20への更新とそのバックポートがstagingとstaging-26.05にマージ済みで、チャンネルへの降下待ち",
-  "CVE-2026-107885は2.4.20でも直らないので列挙していない",
-]
-
-["dhcpcd-10.3.1"]
-cve = [
-  "CVE-2026-56113", # [5.3] 同一リンクからのDHCPv6応答でヒープのuse-after-freeでクラッシュ
-  "CVE-2026-56114", # [5.3] 同一リンクからのDHCPv6でスタックへ1バイトの境界外書き込み
-  "CVE-2026-56116", # [6.5] 同一リンクからのRouter AdvertisementでメモリリークによるDoS
-  "CVE-2026-56117", # [4.7] ローカルから制御ソケット経由でヒープのuse-after-free
-]
-issue_url = [
-  "https://github.com/NixOS/nixpkgs/pull/591315",
-  "https://github.com/NixOS/nixpkgs/pull/594054",
-]
-until = "2026-12-06"
-comment = [
-  "10.5.2への更新がstaging-nixosにマージ済みで、staging-nixos-26.05向けのバックポートPR(#594054)がopen",
-  "10.3.2へのバックポート(#534919)では直らない",
-]
-
-["fzf-0.72.0"]
-cve = [
-  "CVE-2026-53432", # [7.5] 巨大な入力行の整数溢れでpanicしてクラッシュ
-  "CVE-2026-53433", # [7.5] --listenのHTTPボディの処理が二乗時間でDoS
-]
-issue_url = [
-  "https://github.com/NixOS/nixpkgs/pull/524290",
-  "https://github.com/NixOS/nixpkgs/pull/572684",
-]
-until = "2026-12-06"
-comment = [
-  "CVE-2026-53432は0.73.0、CVE-2026-53433は0.73.1で修正済みでunstableにだけある",
-  "26.05へのバックポートは閉じられたので26.11待ち",
-  "CVE-2026-53432の整数溢れは32bitビルドでしか起きず、x86_64では発現しない",
-]
-
-["glib-2.88.3"]
-cve = [
-  "CVE-2026-58016", # [7.5] 不正なD-BusのイントロスペクションXMLで符号無し整数のアンダーフロー
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/559510"
-until = "2026-12-06"
-comment = [
-  "上流の修正は2.89.0以降にしか無く、26.05の2.88.4への更新(#575749)では直らない",
-  "glib 2.90を含むGNOME 51はunstableにあり、26.11で追い付く",
-]
-
-["gst-plugins-good-1.26.11"]
-cve = [
-  "CVE-2026-46469", # [4.0] qtdemuxのMP4の音声トラックの解析でゼロ除算によるDoS
-  "CVE-2026-46470", # [4.0] qtdemuxのMP4の音声トラックの解析でゼロ除算によるDoS
-]
-issue_url = [
-  "https://github.com/NixOS/nixpkgs/pull/514056",
-  "https://github.com/NixOS/nixpkgs/pull/588689",
-]
-until = "2026-12-06"
-comment = [
-  "GStreamer-SA-2026-0018。1.28.2で修正済み",
-  "1.28.9へのバックポート(#588689)がstaging-26.05にマージ済みで、チャンネルへの降下待ち",
-]
-
-# ["gstreamer-1.26.11"] は誤検知の判定で使っているので、バージョン無しで書く。
-["gstreamer"]
-cve = [
-  "CVE-2026-18295", # [7.8] MRFファイルの解析の境界外書き込みでコード実行
-  "CVE-2026-18296", # [7.8] MRFファイルの解析のヒープバッファオーバーフローでコード実行
-  "CVE-2026-18297", # [7.8] OGGファイルの解析のスタックバッファオーバーフローでコード実行
-  "CVE-2026-18298", # [7.8] PNGファイルの解析のヒープバッファオーバーフローでコード実行
-  "CVE-2026-18299", # [7.8] rtpsbcdepayのuse-after-freeでコード実行
-  "CVE-2026-73433", # [6.6] avidemuxのstrdの解析で残り長さがアンダーフロー
-  "CVE-2026-73434", # [6.1] avidemuxのvprpの解析で要素数の計算を誤り境界外アクセス
-]
-issue_url = [
-  "https://github.com/NixOS/nixpkgs/pull/541369",
-  "https://github.com/NixOS/nixpkgs/pull/549902",
-  "https://github.com/NixOS/nixpkgs/pull/588689",
-]
-until = "2026-12-06"
-comment = [
-  "GStreamer-SA-2026-0050から0053は1.28.5、SA-2026-0072は1.28.6で修正済み",
-  "1.28.9へのバックポート(#588689)がstaging-26.05にマージ済みで、チャンネルへの降下待ち",
-]
-
-["kotlin-2.3.21"]
-cve = [
-  "CVE-2026-53914", # [6.7] ビルドキャッシュのメタデータの安全でない逆シリアライズでコード実行
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/560918"
-until = "2026-12-06"
-comment = "2.4.20で修正済みでunstableにだけある。26.05へのバックポートは無く26.11待ち"
-
-["libusb-1.0.29"]
-cve = [
-  "CVE-2026-23679", # [6.2] 不正なUSBディスクリプタでNULL参照でクラッシュ
-  "CVE-2026-47104", # [4.0] 不正なUSBディスクリプタで1バイトの境界外読み出しによるDoS
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/521420"
-until = "2026-12-06"
-comment = "1.0.30で修正済みでunstableにだけある。26.05へのバックポートは無く26.11待ち"
-
-["miniaudio-0.11.25"]
-cve = [
-  "CVE-2026-32837", # [4.0] WAVのBEXTメタデータの解析でヒープ境界外読み出し
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/581302"
-until = "2026-12-06"
-comment = "0.11.26への更新がmasterにマージ済み。26.05へのバックポートは無く26.11待ち"
-
-["mupdf-1.27.2"]
-cve = [
-  "CVE-2026-7233", # [3.3] CFFフォントのサブセット化で境界外読み出し
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/573327"
-until = "2026-12-06"
-comment = [
-  "上流は1.28.0で修正(611f75f0)。1.28.5への更新がunstableにある",
-  "NVDの範囲は1.27.2以下。26.05へのバックポートは無い",
-]
-
-["nghttp2-1.69.0"]
-cve = [
-  "CVE-2026-58055", # [5.4] nghttpxがUpgradeとContent-Lengthを併せて転送しリクエストスマグリング
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/547111"
-until = "2026-12-06"
-comment = "1.70.0で修正済みでunstableにだけある。needs: port to stableだがバックポートPRは無い"
-
-["nmap-7.99"]
-cve = [
-  "CVE-2026-58058", # [6.5] スキャン対象が返すIPv6拡張ヘッダの走査で境界外読み出し
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/550056"
-until = "2026-12-06"
-comment = "7.991で修正済みでunstableにだけある。26.05へのバックポートは無く26.11待ち"
-
-["patch-2.8"]
-cve = [
-  "CVE-2026-56288", # [5.5] 不正なパッチファイルでNULL参照でクラッシュ
-  "CVE-2026-56289", # [5.5] 巨大な行番号のパッチで事実上の無限ループによるDoS
-]
-issue_url = [
-  "https://github.com/NixOS/nixpkgs/pull/575363",
-  "https://github.com/NixOS/nixpkgs/pull/578579",
-]
-until = "2026-12-06"
-comment = "CVEパッチと2.8.1への更新はunstableにだけある。26.05へのバックポートは無く26.11待ち"
-
-["sqlite-3.53.3"]
-cve = [
-  "CVE-2026-119371", # [5.5] CTEの連鎖でスタックを使い果たしてクラッシュ
-  "CVE-2026-119372", # [5.5] FTS3のsnippetでuse-after-free
-  "CVE-2026-119373", # [7.8] FTS5のプレフィックス検索でヒープバッファオーバーフロー
-  "CVE-2026-119374", # [7.8] FTS5のsecure-deleteでヒープバッファオーバーフロー
-  "CVE-2026-119375", # [5.5] WALのページサイズの不整合で未初期化メモリを読み出す
-  "CVE-2026-119376", # [5.5] COLLATEの連鎖でスタックを使い果たしてクラッシュ
-  "CVE-2026-119377", # [2.5] JOINのUSING列でauthorizerの読み取り制限を迂回
-  "CVE-2026-119378", # [5.5] R-Treeのシャドウテーブルの細工でuse-after-free
-  "CVE-2026-119379", # [7.8] sessionのchangesetの適用でヒープバッファオーバーフロー
-  "CVE-2026-119591", # [5.5] 巨大なVALUESへのcount(*)でスタックを使い果たしてクラッシュ
-]
-issue_url = "https://github.com/NixOS/nixpkgs/pull/572495"
-until = "2026-12-06"
-comment = [
-  "3.54.0で修正済みでunstableにだけある。26.05へのバックポートは無く26.11待ち",
-  "CVE-2026-119586は3.54.1以下が対象で3.54.0でも直らないので列挙していない",
-]

@@ -139,17 +139,20 @@ in
       hosts = config.local.caddyInternalHosts;
       firewall = {
         # 名前をホストのCaddyへ向けているコンテナとmicroVMからは、
-        # Caddyの443への接続を許可する。
+        # その名前を向けたアドレスのCaddyの443への接続だけを許可する。
         # 他のマシンがvethやTAPのホスト側アドレスの443へ繋ぐ用途は無い。
+        #
+        # インタフェースだけで許可すると、
+        # そのマシンからはホストの他のアドレスの443にもinputとして届く。
+        # LANやTailscaleのアドレスや、他のマシンのvethのホスト側アドレスがそうで、
+        # `local.machineEgress`が絞るのは転送だけなのでそこでは止まらない。
+        # 今は443で待ち受けるのがアドレスを限定したCaddyだけでも、
+        # 後から足したサービスがそのままCIのジョブから届くようになるので、宛先も条件にする。
+        #
         # インタフェース名は`ve-niks3-private`が15文字に収まらず縮められ、
         # microVMのTAPは名前を導けないので、
         # どちらも持っている`local.machineEgress.<name>.interface`を使う。
-        interfaces =
-          lib.genAttrs
-            (map (machine: config.local.machineEgress.${machine}.interface) (lib.attrNames machineNames))
-            (_: {
-              allowedTCPPorts = [ 443 ];
-            });
+        #
         # Tailscaleからは、
         # `tailscale-exit-node.nix`が経路を広告している`local.caddyInternalHosts`のアドレスの443への接続だけを許可する。
         # exit node経由の端末がここの名前を引くと、このアドレスへ繋ぎに来る。
@@ -159,9 +162,17 @@ in
         # nftablesでは同じフックの全てのベースチェインを通る必要があり、
         # NixOSのfirewallで許可しないと落ちる。
         # どの端末がこのアドレスへ届くかは、さらにtailnetのACLで絞っている。
-        extraInputRules = ''
-          iifname "${tailscaleInterface}" ip6 saddr ${tailscaleIpv6Range} ip6 daddr { ${lib.concatStringsSep ", " internalHostAddrs} } tcp dport 443 accept comment "Caddy from tailnet via subnet route"
-        '';
+        extraInputRules =
+          lib.concatStrings (
+            lib.mapAttrsToList (machine: hosts: ''
+              iifname "${
+                config.local.machineEgress.${machine}.interface
+              }" ip6 daddr { ${lib.concatStringsSep ", " (lib.attrNames hosts)} } tcp dport 443 accept comment "Caddy from ${machine}"
+            '') config.local.caddyMachineHosts
+          )
+          + ''
+            iifname "${tailscaleInterface}" ip6 saddr ${tailscaleIpv6Range} ip6 daddr { ${lib.concatStringsSep ", " internalHostAddrs} } tcp dport 443 accept comment "Caddy from tailnet via subnet route"
+          '';
       };
     };
     # vethとTAPのインタフェースはコンテナやmicroVMの起動時に作成されるため、

@@ -121,13 +121,18 @@ in
       # 外部クライアント(GitHubホステッドのランナなど)はCloudflare Tunnel経由でアクセスします。
       # ホストの443を完全に占有してしまわないように、
       # その名前を向けているvethやTAPのホスト側アドレスのみにバインドします。
+      #
+      # どこからも向けられていない名前の仮想ホストは作りません。
+      # ランナのVMの定義を全て外した時の`niks3-public.ncaq.net`がそうなります。
+      # 作ると引数の無い`bind`になり、どこで待ち受けるかがCaddyの暗黙の挙動で決まります。
+      # Caddy 2.11.9はその仮想ホストを設定ごと落としますが、それには頼りません。
       virtualHosts = lib.mapAttrs (name: backend: {
         useACMEHost = name;
         extraConfig = ''
           bind ${lib.concatMapStringsSep " " (addr: "[${addr}]") (bindAddrsOf name)}
           reverse_proxy ${backend}
         '';
-      }) backends;
+      }) (lib.filterAttrs (name: _: bindAddrsOf name != [ ]) backends);
     };
     networking = {
       # 名前の向き先は`local.caddyInternalHosts`を参照。

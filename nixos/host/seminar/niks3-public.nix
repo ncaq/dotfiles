@@ -3,9 +3,6 @@
   inputs,
   ...
 }:
-let
-  addr = config.machineAddresses.niks3-public;
-in
 {
   containers.niks3-public = {
     local = {
@@ -24,7 +21,8 @@ in
         # GarageへはHTTPで転送します。
         # presigned URLはhttps://garage.ncaq.net/...のままなので、
         # 外部クライアントはCloudflare Tunnel経由でアクセスできます。
-        hosts."${addr.host6}" = [ "garage.ncaq.net" ];
+        # 向ける名前とアドレスは`caddy.nix`が持っています。
+        hosts = config.local.caddyMachineHosts.niks3-public;
       };
       services = {
         niks3 = {

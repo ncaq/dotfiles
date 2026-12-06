@@ -342,6 +342,12 @@ let
         };
         networking = {
           hostName = name;
+          # niks3-publicとGarageへは、公開DNSで引いてCloudflare Tunnelを往復するのではなく、
+          # 同じサーバ上のCaddyへ直接繋ぎます。
+          # キャッシュの取得も登録も量が多いので、同じサーバの中で済むものを外へ往復させるのは無駄です。
+          # 向ける名前とアドレスは`caddy.nix`が持っていて、
+          # Caddyの待ち受けとホストのfirewallの許可も同じ定義から組み立てます。
+          hosts = config.local.caddyMachineHosts.${name};
           # CIジョブ中にリッスンするため全許可。
           # VMへ届く通信はホスト側で絞っています。
           firewall.enable = false;
@@ -513,9 +519,13 @@ in
     # CIランナの出口はインターネットだけ。
     #
     # ランナの中ではリポジトリのワークフローが持ち込んだコードが動く。
-    # 必要な通信先はGitHubやcache.nixos.orgで、
-    # niks3-public.ncaq.netへのキャッシュの登録も、
-    # VMの中では公開DNSで引いてCloudflare Tunnel経由で届く。
+    # 必要な通信先はGitHubやcache.nixos.orgで、どれもインターネットにある。
+    # niks3-public.ncaq.netとgarage.ncaq.netだけは、
+    # VMの`hosts`でTAPのホスト側アドレスへ向けてホストのCaddyに繋ぐ。
+    # ホスト自身への接続は転送ではなくinputで届くので、ここの許可リストには現れず、
+    # `caddy.nix`がTAPからの443だけを開けている。
+    # Caddyがそのアドレスで受けるのはインターネットにも公開している2つの名前だけなので、
+    # ジョブから届くサービスは増えない。
     #
     # 自宅LAN、tailnet、他のコンテナ(forgejoの2222のようにホストでDNATされる経路も含む)に、
     # CIジョブを触らせる理由は無い。

@@ -18,7 +18,14 @@
   ここで絞るのはforwardフック、
   つまりコンテナから外(インターネット、LAN、tailnet、他のコンテナ)へ向かう経路だけ。
   ホスト自身のサービス(vethのホスト側アドレスのCaddyなど)へはinputフックで届くので、
-  そちらは`networking.firewall.interfaces.<veth>`で開ける。
+  ここでは絞れない。
+  そちらは`networking.firewall.extraInputRules`で、
+  インタフェースに加えて宛先アドレスも条件にして開ける。
+  `networking.firewall.interfaces.<veth>`のようにインタフェースだけで開けると、
+  そのマシンからはホストの他のアドレスの同じポートにも届く。
+  LANやtailnetのアドレスや、他のマシンのvethのホスト側アドレスがそうで、
+  後からそのポートで待ち受けるサービスを足すと、そのまま届くようになる。
+  書き方の例は`nixos/host/seminar/caddy.nix`にある。
   ホストからコンテナへの接続はoutputフックで、これも対象外。
 
   # 独立したテーブルにしている理由

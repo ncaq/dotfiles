@@ -36,8 +36,9 @@ in
   # そちらのアドレスはここと同じ値を手で揃えている。
   #
   # 経路は`local.caddyInternalHosts`で名前を向けているアドレスだけを`/128`で広告する。
-  # Caddyはniks3-publicとniks3-privateのホスト側アドレスにもbindしているが、
-  # そこへ向けている名前は無いので広告しない。
+  # Caddyは`local.caddyMachineHosts`のコンテナとmicroVMのホスト側アドレスにもbindしているが、
+  # そこへ名前を向けているのはそのマシンの中の`/etc/hosts`だけで、
+  # exit node経由の端末がその名前を引いても返らないので広告しない。
   # `/64`で広告すると承認した途端にコンテナ側のアドレスまでexit node経由の端末から見えるようになるので、
   # 必要なものに絞る。
   services.tailscale.extraSetFlags = [

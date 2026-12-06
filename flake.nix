@@ -2,7 +2,7 @@
   description = "dotfiles, NixOS and home-manager.";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     flake-parts = {
@@ -18,7 +18,7 @@
     };
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -595,7 +595,7 @@
                 home-manager
                 ;
               # 既定の引数を足した`nix-fast-build`のラッパ。
-              # `./check.sh`がPATHに無い環境で`nix run`する対象です。
+              # `./check.sh`やCIがflake.lockで固定したものを使うために`nix run`する対象です。
               nix-fast-build = pkgs.nix-fast-build-wrapper;
             }
             // lib.optionalAttrs hasComfyui {

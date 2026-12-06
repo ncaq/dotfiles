@@ -18,25 +18,30 @@ system=$(nix eval --raw --impure --expr builtins.currentSystem)
 # ホストの構成のビルドとブートテストまで含めたものを1回で処理します。
 output=${CHECK_OUTPUT:-checks}
 
-# 評価のワーカ数。
-# `nix-fast-build`の既定はCPUスレッド数ですが、
-# このリポジトリはホストの構成の評価が1つで数GiBを使うので、メモリに合わせて抑えます。
-# `nix-eval-jobs`のワーカは評価中にGCをしないため、確保した分がそのまま使用量になります。
-#
-# 搭載メモリの半分を予算にして、ワーカ1つあたり3400MiBで割ります。
-# 3400MiBは実測から決めた値です。
-# 下の`--eval-max-memory-size 1024`を付けた時の評価全体のピークは、
-# 時間が頭打ちになるワーカ数(`checks`で6、`ciJobs`で8)までは、
-# ワーカを1つ増やすごとに3GiBほど増えました。
-# その先は重い属性が残っていないので、増やしてもメモリはあまり増えず、速くもなりません。
-# 計測の詳細は https://github.com/ncaq/dotfiles/issues/1752 にあります。
+# 評価に使うメモリの予算(MiB)。
+# 搭載メモリの半分です。
+# 残りは、評価の途中から動き出すビルドやブートテストのVMのために空けておきます。
 mem_total_kib=0
 while read -r key value _; do
   if [ "$key" = MemTotal: ]; then
     mem_total_kib=$value
   fi
 done </proc/meminfo
-workers=$((mem_total_kib / 2 / 1024 / 3400))
+budget_mib=$((mem_total_kib / 2 / 1024))
+
+# 評価のワーカ数。
+# `nix-fast-build`の既定はCPUスレッド数ですが、
+# このリポジトリはホストの構成の評価が1つで数GiBを使うので、メモリに合わせて抑えます。
+# `nix-eval-jobs`のワーカは評価中にGCをしないため、確保した分がそのまま使用量になります。
+#
+# 予算の3400MiBごとにワーカを1つにします。
+# `nix-eval-jobs`は予算に空きがある間しか次の属性を割り振らないので、
+# 予算に対してワーカを増やしても速くなりません。
+# CPUをランナのVMと同じ11スレッドに絞ったbulletで、予算を約16GiBにして`ciJobs`を評価すると、
+# ワーカが4つ、6つ、8つ、11のどれでも33秒から38秒で、増やしても速くなりませんでした。
+# ピークは、ワーカが4つの時の13.0GiBから、11の時の15.6GiBへ上がりました。
+# 3400MiBを決めた時の計測は https://github.com/ncaq/dotfiles/issues/1752 にあります。
+workers=$((budget_mib / 3400))
 cpu_threads=$(nproc)
 if [ "$workers" -gt "$cpu_threads" ]; then
   workers=$cpu_threads
@@ -45,26 +50,30 @@ if [ "$workers" -lt 1 ]; then
   workers=1
 fi
 
+# ワーカ1つあたりのメモリの取り分(MiB)。
+# ワーカ数との積が予算になるように決めます。
+max_memory_mib=$((budget_mib / workers))
+
 # `--eval-workers`は、上で求めた評価のワーカ数です。
-# `--eval-max-memory-size`は、
-# 属性を1つ評価し終えたワーカのメモリがこの値(MiB)を超えていたら、ワーカを作り直すものです。
-# 評価の途中では何もしないので、1つの属性が使うメモリを抑えるものではありません。
-# 既定の4096では、軽い属性を続けて評価して膨らんだワーカがそのまま重い属性を引きます。
-# 1024にすると評価全体のピークが15%から35%下がり、時間はほぼ変わりませんでした。
-# 256まで下げると、作り直しが増えて遅くなりました。
+# `--eval-max-memory-size`は、上で求めたワーカ1つあたりの取り分です。
+# `nix-eval-jobs`は2.35.3から、ワーカ数とこの値の積を全ワーカの合計の予算として扱います。
+# 予算に空きがある間だけ次の属性を割り振り、
+# 属性を1つ評価し終えたワーカが取り分を超えていたら、ワーカを作り直します。
+# それでも合計が予算を超えたら、一番大きいワーカを止めて、その属性を単独で評価し直します。
+# 単独でも予算に収まらない属性は評価エラーになるので、
+# 予算には一番重いホストの構成を単独で評価できる大きさが要ります。
+# 実測では、予算が約4GiBだと`boot-test-seminar`などが評価エラーになり、
+# 約8GiBだと通りますが、評価し直しが起きて時間が倍になりました。
 # `--option eval-cache false`は、
 # 評価のワーカが評価キャッシュを取り合って出す競合の警告を抑止するものです。
 # 警告が大量に出て結果が読みにくくなるのを防ぐだけで、チェックの結果は変わりません。
-# `--no-link`は、
-# チェックするだけで`result`リンクが作成されるのを回避するものです。
 # `--skip-cached`は、
 # ビルドキャッシュがあるものはスキップして高速化するものです。
 arguments=(
   --flake ".#$output.$system"
   --eval-workers "$workers"
-  --eval-max-memory-size 1024
+  --eval-max-memory-size "$max_memory_mib"
   --option eval-cache false
-  --no-link
   --skip-cached
 )
 
@@ -79,11 +88,4 @@ fi
 arguments+=("$@")
 
 # `nix-fast-build`は、このリポジトリのラッパを使います。
-# home-managerの環境やセルフホステッドランナのVMのようにPATHにあれば、
-# flakeの評価を省けるのでそれを使います。
-# PATHに無い環境では、flakeが出している同じラッパを使います。
-if command -v nix-fast-build >/dev/null 2>&1; then
-  exec nix-fast-build "${arguments[@]}"
-else
-  exec nix run '.#nix-fast-build' -- "${arguments[@]}"
-fi
+exec nix run '.#nix-fast-build' -- "${arguments[@]}"

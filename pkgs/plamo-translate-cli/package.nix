@@ -22,6 +22,44 @@
   # `--draft-model`で指定すればこの既定値は上書きされる。
   draftModel ? null,
 }:
+let
+  # 上流は`mcp<2`を要求するが、nixpkgsのmcpは2系になり、
+  # 使っている`streamablehttp_client`が無くなった。
+  # 上流が2系に対応するまで、1系の最後の版をこのパッケージの中でだけ使う。
+  # 依存は1系の`pyproject.toml`に合わせる。
+  # テストは2系の定義に合わせたものなので走らせない。
+  mcp = python3Packages.mcp.overridePythonAttrs (old: rec {
+    version = "1.30.0";
+    src = fetchFromGitHub {
+      owner = "modelcontextprotocol";
+      repo = "python-sdk";
+      tag = "v${version}";
+      hash = "sha256-EkmTqsK+vBJcURuwFkhtNJMFgtzgw/7Cd+Fpav4P/ko=";
+    };
+    dependencies =
+      with python3Packages;
+      [
+        anyio
+        httpx
+        httpx-sse
+        jsonschema
+        pydantic
+        pydantic-settings
+        pyjwt
+        python-multipart
+        sse-starlette
+        starlette
+        typing-extensions
+        typing-inspection
+        uvicorn
+      ]
+      ++ pyjwt.optional-dependencies.crypto;
+    doCheck = false;
+    meta = old.meta // {
+      changelog = "https://github.com/modelcontextprotocol/python-sdk/releases/tag/v${version}";
+    };
+  });
+in
 python3Packages.buildPythonApplication rec {
   pname = "plamo-translate-cli";
   version = "1.2.1";

@@ -82,6 +82,12 @@ in
       # `$XDG_RUNTIME_DIR`は`environment.d`が展開するのでUIDのハードコードは不要。
       # デフォルトのgpg homedirを使う限りソケットパスは、
       # `$XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh`で固定。
+      #
+      # home-manager 26.11からは`enableSshSupport`が`sshAuthSock`モジュールを有効にして、
+      # `set-SSH_AUTH_SOCK.service`が同じ値をsystemdとD-Busへ伝えるようになった。
+      # ただしそのユニットは`default.target`で起動するだけで他のユニットより前に並ばないので、
+      # 同じく`default.target`で起動するサービスには間に合わないことがある。
+      # `environment.d`はユーザマネージャの起動時に読まれるので、こちらも残す。
       systemd.user.sessionVariables.SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh";
     })
     (lib.mkIf isTermux {

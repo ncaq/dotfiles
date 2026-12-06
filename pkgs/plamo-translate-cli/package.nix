@@ -29,26 +29,31 @@ let
   # 依存は1系の`pyproject.toml`に合わせる。
   # テストは2系の定義に合わせたものなので走らせない。
   mcp = python3Packages.mcp.overridePythonAttrs (old: rec {
-    version = "1.26.0";
+    version = "1.30.0";
     src = fetchFromGitHub {
       owner = "modelcontextprotocol";
       repo = "python-sdk";
       tag = "v${version}";
-      hash = "sha256-TGkAyuBcIstL2BCZYBWoi7PhnhoBvap67sLWGe0QUoU=";
+      hash = "sha256-EkmTqsK+vBJcURuwFkhtNJMFgtzgw/7Cd+Fpav4P/ko=";
     };
-    dependencies = with python3Packages; [
-      anyio
-      httpx
-      httpx-sse
-      jsonschema
-      pydantic
-      pydantic-settings
-      pyjwt
-      python-multipart
-      sse-starlette
-      starlette
-      uvicorn
-    ];
+    dependencies =
+      with python3Packages;
+      [
+        anyio
+        httpx
+        httpx-sse
+        jsonschema
+        pydantic
+        pydantic-settings
+        pyjwt
+        python-multipart
+        sse-starlette
+        starlette
+        typing-extensions
+        typing-inspection
+        uvicorn
+      ]
+      ++ pyjwt.optional-dependencies.crypto;
     doCheck = false;
     meta = old.meta // {
       changelog = "https://github.com/modelcontextprotocol/python-sdk/releases/tag/v${version}";

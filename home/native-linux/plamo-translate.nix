@@ -1,10 +1,6 @@
 # PLaMo Translateでローカル翻訳するCLI。
 #
 # 推論を任せる`llama-server`とモデルはホストのハードウェアに合わせて選ぶ。
-# PLaMo 3を読み込むllama.cppはunstableから取る。
-# トークナイザ`plamo3`を読めるのはv0.7.0からである。
-# stableの9190は上流がタグを`b9190`の連番から`v0.1.0`以降の形式へ変える前の版で、v0.7.0より古い。
-# <https://github.com/ggml-org/llama.cpp/pull/30045>
 #
 # 知っているホストではOllamaと同じstoreのGGUFをパスで渡す。
 # パスで渡すと上流は既定のドラフトを自動では付けないので、
@@ -12,7 +8,6 @@
 {
   lib,
   pkgs,
-  pkgs-unstable,
   osConfig ? null,
   localLib,
   ...
@@ -32,7 +27,7 @@ let
       # nvccに渡すアーキテクチャをこのGPUのsm_120だけに絞ってビルド時間を抑える。
       # VRAMに余裕があるので最も精度の高い31Bを使う。
       bullet = {
-        llama-cpp = pkgs-unstable.llama-cpp-cuda.overrideAttrs (old: {
+        llama-cpp = pkgs.llama-cpp-cuda.overrideAttrs (old: {
           cmakeFlags =
             lib.filter (flag: builtins.match ".*CMAKE_CUDA_ARCHITECTURES.*" flag == null) old.cmakeFlags
             ++ [ (lib.cmakeFeature "CMAKE_CUDA_ARCHITECTURES" "120") ];
@@ -54,7 +49,7 @@ let
       # 対話的に待てる速度を優先して上流の既定の2Bのままにする。
       # ドラフトも上流の既定と同じ0.8Bにする。
       creep = {
-        inherit (pkgs-unstable) llama-cpp;
+        inherit (pkgs) llama-cpp;
         model = plamoTranslateModel."2b-q4_k_m";
         draftModel = plamoTranslateModel."0.8b-q4_0";
       };
@@ -69,14 +64,14 @@ let
       # 2Bならドラフトを足して38トークン/秒出るが、
       # 8Bでも待っていられる速さが出るので精度を優先する。
       seminar = {
-        inherit (pkgs-unstable) llama-cpp;
+        inherit (pkgs) llama-cpp;
         model = plamoTranslateModel."8b-q4_k_m";
         draftModel = plamoTranslateModel."0.8b-q4_0";
       };
     }
     .${hostName} or {
       # 知らないホストでは多くのGPUで動くVulkan版と上流の既定のモデルにする。
-      llama-cpp = pkgs-unstable.llama-cpp-vulkan;
+      llama-cpp = pkgs.llama-cpp-vulkan;
       model = null;
     };
   plamo-translate-cli = pkgs.plamo-translate-cli.override setting;
@@ -85,7 +80,7 @@ in
   home.packages = [ plamo-translate-cli ];
 
   # bulletのCUDA版はどのキャッシュにも無いので、定期的にビルドしてキャッシュへ載せる。
-  # 他のホストのものはunstableのものそのままで公式のキャッシュにある。
+  # 他のホストのものはnixpkgsのものそのままで公式のキャッシュにある。
   local.hotCacheJobs = lib.optionalAttrs (hostName == "bullet") {
     inherit (setting) llama-cpp;
   };

@@ -20,10 +20,9 @@
 # 依存を変えたら`vendorHash`も取り直します。
 {
   lib,
-  buildGo127Module,
+  buildGoModule,
 }:
-# `tailscale.com`のモジュールが要求するGoの版が、既定のGoより新しい。
-buildGo127Module {
+buildGoModule {
   pname = "mackerel-check-tailscale";
   version = "0.1.0";
 

@@ -42,9 +42,7 @@ let
         };
       }
     );
-  # unstableのOllamaを使う。
-  # stableの0.40.3が同梱するllama.cppはPLaMo 3のトークナイザ`plamo3`を読めず、
-  # unstableの0.40.15は読める。
+  # 0.40.21以上が要るので、stableより先に新しい版が届くunstableのOllamaを使う。
   package = bumpVersion (
     if enableCuda then
       pkgs-unstable.ollama-cuda.override { inherit (config.local.ollama) cudaArches; }

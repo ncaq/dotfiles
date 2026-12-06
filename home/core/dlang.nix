@@ -1,9 +1,10 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 {
-  # stableのdmd 2.110.0はビルドに失敗するので、ldcだけをインストールします。
-  # 直っている2.112.1はunstableにだけあり、stableが2.112.1以上になればdmdを戻せます。
-  # <https://github.com/NixOS/nixpkgs/pull/479273>
-  home.packages = with pkgs; [
-    ldc
-  ];
+  # 現状nixが提供するdmdコンパイラはARMをサポートしていないため、
+  # x86_64でのみインストールします。
+  home.packages =
+    with pkgs;
+    lib.optionals stdenv.hostPlatform.isx86_64 [
+      dmd
+    ];
 }

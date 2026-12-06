@@ -10,7 +10,7 @@
         # 入力フォーカスのあるウィンドウのモニタに表示します。
         # フォーカスが無い時はdunstがマウスの位置に切り替えます。
         follow = "keyboard";
-        # 上端のxmobarとtrayerに被らないように下へずらします。
+        # 上端のxmobarとstalonetrayに被らないように下へずらします。
         # `offset`にも`Xft.dpi`由来の倍率が掛かるので論理ピクセルで書きます。
         origin = "top-right";
         offset = "(16, 24)";

@@ -43,15 +43,19 @@
         );
       };
     };
+    # キーの名前を間違えても黙って無視されないように、
+    # パッケージが同梱するJSON Schemaでビルド時に確かめます。
+    validateFiles.cli = true;
     # `home/linked/.claude/keybindings.json`と共通の操作へ寄せます。
-    tui.keybinds = {
-      editor_open = "ctrl+l";
-      messages_undo = "ctrl+/";
-      session_interrupt = "ctrl+g";
-      input_submit = "meta+return";
-      input_newline = "return";
-      history_previous = "up,ctrl+t";
-      history_next = "down,ctrl+n";
+    # `~/.config/opencode/cli.json`に配置されます。
+    cli.keybinds = {
+      "prompt.editor" = "ctrl+l";
+      "session.undo" = "ctrl+/";
+      "session.interrupt" = "ctrl+g";
+      "input.submit" = "meta+return";
+      "input.newline" = "return";
+      "prompt.history.previous" = "up,ctrl+t";
+      "prompt.history.next" = "down,ctrl+n";
       "dialog.select.prev" = "up,ctrl+t";
       "dialog.select.next" = "down,ctrl+n";
       "dialog.select.submit" = "meta+return";
@@ -62,16 +66,16 @@
       # tmuxのスクロールキーと同じ操作でメッセージをスクロールできるようにします。
       # tmuxはalternate screen上のペインではこれらのキーをアプリに透過してくるので、
       # OpenCode側で同じ挙動を割り当てて通常のターミナルとスクロール操作を揃えます。
-      messages_line_up = "shift+up";
-      messages_line_down = "shift+down";
-      messages_page_up = "pageup,shift+left";
-      messages_page_down = "pagedown,shift+right";
+      "session.line.up" = "shift+up";
+      "session.line.down" = "shift+down";
+      "session.page.up" = "pageup,shift+left";
+      "session.page.down" = "pagedown,shift+right";
       # shift+矢印のデフォルトは入力欄のテキスト選択ですが、
       # スクロールキーとして使うため無効化します。
-      input_select_up = "none";
-      input_select_down = "none";
-      input_select_left = "none";
-      input_select_right = "none";
+      "input.select.up" = "none";
+      "input.select.down" = "none";
+      "input.select.left" = "none";
+      "input.select.right" = "none";
     };
   };
 }

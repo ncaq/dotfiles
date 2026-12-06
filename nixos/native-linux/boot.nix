@@ -48,11 +48,6 @@
         '';
       };
     };
-    initrd = {
-      systemd = {
-        enable = true;
-      };
-    };
   };
 
   # Limineの`remember_last_entry`はエントリのパス名をEFI変数`LimineLastBootedEntry`に保存します。

@@ -95,7 +95,6 @@
         # キーをそのままアプリに透過して、アプリ側のスクロール機能に任せます。
         # Claude Codeはclaude-code.nixのtui = "fullscreen"設定によりalternate screenで動作し、
         # keybindings.jsonのScrollコンテキストで同じキーにスクロールを割り当てています。
-        # OpenCodeも同様にopencode.nixのtui.keybindsで割り当てています。
         # 通常画面(シェルなど)では従来通りcopy-modeでスクロールします。
         # copy-modeの-eは最下部まで戻った時に自動でcopy-modeを抜けるオプションで、
         # 普通のターミナルのスクロールバックと同じ感覚になります。

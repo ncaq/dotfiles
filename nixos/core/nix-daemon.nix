@@ -21,7 +21,8 @@
       # 下の`uid-range`が求めるuidの範囲は、この方法でしか割り当てられません。
       # コンテナを使わない普通のビルドも、動的に割り当てたuidで動くようになります。
       auto-allocate-uids = true;
-      # NixOS Testのマシンを、QEMUのVMではなくsystemd-nspawnのコンテナ(`containers`)で動かせるようにします。
+      # NixOS Testのマシンを、
+      # QEMUのVMではなくsystemd-nspawnのコンテナ(`containers`)で動かせるようにします。
       # コンテナはビルドのサンドボックスの中で起動するので、
       # サンドボックスの中にrootを含むuidの範囲が要ります。
       # テストのderivationはそれを`uid-range`という機能として要求するので、
@@ -53,7 +54,6 @@
       # 無効だと問い合わせるパスごとに落ちているsubstituterへ再試行を繰り返します。
       # 副作用としてsubstituteに失敗した時にローカルでのビルドへ黙って切り替わりますが、
       # `cache.nixos.org`まで落ちることは稀なので許容します。
-      # 関連: [自分でホスティングしているsubstituterが落ちていると再試行を繰り返してビルドが極端に遅くなる · Issue #1932 · ncaq/dotfiles](https://github.com/ncaq/dotfiles/issues/1932)
       fallback = true;
       cores = 0; # `make -j$NIX_BUILD_CORES`のようにコンパイルの並列度に使われます。0だと全コア。
       # Nixが同時に実行するビルド(derivation)の数。
@@ -94,7 +94,6 @@
     # 本当は構造化された`access-tokens`フィールドを使いたいけれど、
     # sopsのファイルをパスで読み込ませる方法が分からないため、
     # nix.confのフラグメントをsopsで生成して読み込む方法で回避します。
-    # 関連: [Specify access token via file · Issue #6536 · NixOS/nix](https://github.com/NixOS/nix/issues/6536)
     extraOptions = ''
       !include ${config.sops.templates."github-nix-avoid-rate-limit-token.conf".path}
     '';

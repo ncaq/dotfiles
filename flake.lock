@@ -125,11 +125,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796199332,
-        "narHash": "sha256-xGLOAWOq04Ja5m/vt/zyEm/9BmMqK36m2Vm+1tZhSE4=",
+        "lastModified": 1796531088,
+        "narHash": "sha256-ogPPfElYRJdC4E806D9V6FWIzlOYWZKEruDLIDLzlMY=",
         "owner": "ncaq",
         "repo": ".xmonad",
-        "rev": "ce3aa7709b42c2d402dcff76b33c98dbbf801718",
+        "rev": "353dfb5a2261fc11789793d605b884fdb9772714",
         "type": "github"
       },
       "original": {

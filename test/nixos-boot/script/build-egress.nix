@@ -33,8 +33,8 @@ lib.optionalString (uids != null) # python
     build_table = "${config.networking.nftables.tables.nix-build-egress.name}"
 
     def nix_setting(name):
-        # 出力は`名前 = 値`の1行です。
-        return int(machine.succeed(f"nix config show {name}").split()[-1])
+        # 名前を指定すると、値だけの1行を出します。
+        return int(machine.succeed(f"nix config show {name}").strip())
 
     start_id = nix_setting("start-id")
     id_count = nix_setting("id-count")

@@ -12,8 +12,9 @@
 #   IPv4のマルチキャストとブロードキャストも含みます。
 #   ホスト自身のアドレスでもプライベートな範囲でもないので、
 #   宛先の種類が`broadcast`か`multicast`であることで落とします
-# - その範囲のUIDのプロセスが、インターネットに当たる宛先と、
+# - その範囲のUIDのプロセスが、IPv4とIPv6のインターネットに当たる宛先と、
 #   systemd-resolvedのスタブへは送れること。
+#   IPv6を基本にしているので、IPv6が丸ごと落ちると取得のほとんどが止まります。
 #   スタブが塞がると、fixed-output derivationが名前を引けなくなります
 # - rootは落とすはずの宛先へ送れること。UIDで絞っていることを確かめます
 #
@@ -78,8 +79,10 @@ let
     "limited broadcast" = "255.255.255.255";
   };
   # ビルドのUIDから送れるはずの宛先。`198.51.100.0/24`は文書用の、プライベートでない範囲です。
+  # IPv6の宛先は、下で`dummy`のインタフェースへ足す、ルータ越しの経路の先にあります。
   accepted = {
     "internet" = "198.51.100.1";
+    "internet (IPv6)" = "2001:db8:ffff::1";
   };
 in
 lib.optionalString (uids != null) # python
@@ -101,18 +104,41 @@ lib.optionalString (uids != null) # python
     for route in ${builtins.toJSON routes}:
         machine.succeed(f"${ip} route add {route} dev lo")
 
+    # インターネット宛のIPv6は、nexthopがルータのリンクローカルアドレスになります。
+    # `dummy`のインタフェースにルータ越しの経路を足して、同じ形にします。
+    # 送信元に使えるグローバルなアドレスも要ります。
+    # ルールはoutputのフックで近隣探索より前なので、ルータが居なくても結果は変わりません。
+    # `2001:db8:1::/64`は、NixOSのテストがテストVM自身へ割り当てる範囲なので避けます。
+    machine.succeed(
+        "${ip} link add egress-probe type dummy",
+        "${ip} link set egress-probe up",
+        "${ip} -6 address add 2001:db8:fffe::1/64 dev egress-probe nodad",
+        "${ip} -6 route add 2001:db8:ffff::/64 via fe80::1 dev egress-probe",
+    )
+
     as_build_user = "${setpriv} --reuid=${toString uids.first} --regid=${toString uids.first} --clear-groups"
 
     def probe(prefix, address, port=9):
         return machine.succeed(f"{prefix} ${probe} {address} {port}").strip()
 
-    for name, address in ${builtins.toJSON dropped}.items():
-        assert probe(as_build_user, address) == "EPERM", (name, address)
-        assert probe("", address) == "sent", (name, address)
+    def expect(prefix, address, expected, port=9):
+        result = probe(prefix, address, port)
+        # 失敗した時に、どのルールが落としたかをカウンタで読めるようにします。
+        assert result == expected, (
+            address,
+            result,
+            expected,
+            machine.succeed(f"${nft} list chain inet {build_table} build"),
+            machine.succeed(f"${ip} -6 route get {address}") if ":" in address else "",
+        )
 
-    for name, address in ${builtins.toJSON accepted}.items():
-        assert probe(as_build_user, address) == "sent", (name, address)
+    for address in ${builtins.toJSON (lib.attrValues dropped)}:
+        expect(as_build_user, address, "EPERM")
+        expect("", address, "sent")
+
+    for address in ${builtins.toJSON (lib.attrValues accepted)}:
+        expect(as_build_user, address, "sent")
 
     machine.wait_for_unit("systemd-resolved.service")
-    assert probe(as_build_user, "127.0.0.53", 53) == "sent"
+    expect(as_build_user, "127.0.0.53", "sent", port=53)
   ''

@@ -64,28 +64,18 @@ max_memory_mib=$((budget_mib / workers))
 # 予算には一番重いホストの構成を単独で評価できる大きさが要ります。
 # 実測では、予算が約4GiBだと`boot-test-seminar`などが評価エラーになり、
 # 約8GiBだと通りますが、評価し直しが起きて時間が倍になりました。
-# `--option eval-cache false`は、
-# 評価のワーカが評価キャッシュを取り合って出す競合の警告を抑止するものです。
-# 警告が大量に出て結果が読みにくくなるのを防ぐだけで、チェックの結果は変わりません。
 # `--skip-cached`は、
-# ビルドキャッシュがあるものはスキップして高速化するものです。
+# ローカルのストアかバイナリキャッシュに出力が既にあるものを、
+# ビルドもダウンロードもせずに飛ばします。
 arguments=(
   --flake ".#$output.$system"
   --eval-workers "$workers"
   --eval-max-memory-size "$max_memory_mib"
-  --option eval-cache false
   --skip-cached
 )
-
-# `--no-nom`は、
-# 端末を書き換える進捗表示をやめて、ログとして読める出力にするものです。
-# CIやコーディングエージェントのように出力が端末ではない時だけ付けます。
-if [ ! -t 1 ]; then
-  arguments+=(--no-nom)
-fi
 
 # このスクリプトへの追加の引数は、そのまま`nix-fast-build`へ渡します。
 arguments+=("$@")
 
-# `nix-fast-build`は、このリポジトリのラッパを使います。
+# `nix-fast-build`は、flake.lockで固定したものを使います。
 exec nix run '.#nix-fast-build' -- "${arguments[@]}"

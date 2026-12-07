@@ -588,10 +588,8 @@
                 fastfetch
                 git
                 home-manager
+                nix-fast-build
                 ;
-              # 既定の引数を足した`nix-fast-build`のラッパ。
-              # `./check.sh`やCIがflake.lockで固定したものを使うために`nix run`する対象です。
-              nix-fast-build = pkgs.nix-fast-build-wrapper;
             }
             // lib.optionalAttrs hasComfyui {
               # pyrightがPython環境とComfyUIのソースを辿るためのディレクトリ。

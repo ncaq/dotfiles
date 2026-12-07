@@ -123,14 +123,14 @@ lib.optionalString (uids != null) # python
 
     def expect(prefix, address, expected, port=9):
         result = probe(prefix, address, port)
-        # 失敗した時に、どのルールが落としたかをカウンタで読めるようにします。
-        assert result == expected, (
-            address,
-            result,
-            expected,
-            machine.succeed(f"${nft} list chain inet {build_table} build"),
-            machine.succeed(f"${ip} -6 route get {address}") if ":" in address else "",
-        )
+        if result == expected:
+            return
+        # 失敗した時に、どのルールが落としたかと、宛先への経路を読めるようにします。
+        # 経路が無い宛先では`ip route get`自体が失敗するので、
+        # 失敗しても例外を投げない`execute`で読んで、結果を必ずメッセージに出します。
+        _, rules = machine.execute(f"${nft} list chain inet {build_table} build 2>&1")
+        _, route = machine.execute(f"${ip} route get {address} 2>&1")
+        raise AssertionError((address, result, expected, rules, route))
 
     for address in ${builtins.toJSON (lib.attrValues dropped)}:
         expect(as_build_user, address, "EPERM")

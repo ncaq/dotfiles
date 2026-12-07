@@ -102,6 +102,21 @@ arguments=(
   --skip-cached
 )
 
+# キャッシュへの登録。
+# nix-daemonがランナのユーザを信頼している時は、
+# `ncaq/nix-composite-action`が設定する`post-build-hook`がビルドのたびに登録するので、ここでは何もしません。
+# セルフホステッドランナはホストのnix-daemonから信頼されていないので、`post-build-hook`を使えません。
+# その時はアクションが、明示的に登録するための宛先とトークンのファイルを、
+# `niks3`が読む環境変数で渡してきます。
+# 渡された時だけ、`nix-fast-build`にビルドしたものを登録させます。
+# `--niks3-server`は属性の出力を、
+# `--push-build-closure`は途中でビルドしたderivationの出力も、ビルドが終わるたびに登録します。
+# `post-build-hook`が登録するのと同じ範囲です。
+# `post-build-hook`と違って、登録に失敗すると`nix-fast-build`も失敗します。
+if [ -n "${NIKS3_SERVER_URL:-}" ] && [ -n "${NIKS3_AUTH_TOKEN_FILE:-}" ]; then
+  arguments+=(--niks3-server "$NIKS3_SERVER_URL" --push-build-closure)
+fi
+
 # このスクリプトへの追加の引数は、そのまま`nix-fast-build`へ渡します。
 arguments+=("$@")
 

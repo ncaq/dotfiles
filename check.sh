@@ -16,6 +16,8 @@ system=$(nix eval --raw --impure --expr builtins.currentSystem)
 # 既定の`checks`は、ホストの構成を評価するだけに留めた手元向けの軽いものです。
 # CIは`CHECK_OUTPUT=ciJobs`を渡して、
 # ホストの構成のビルドとブートテストまで含めたものを1回で処理します。
+# aarch64-linuxのランナでは`CHECK_OUTPUT=nixOnDroidJobs`を渡して、
+# Nix-on-Droidの実機で使うものをビルドします。
 output=${CHECK_OUTPUT:-checks}
 
 # このプロセスが使えるメモリ(KiB)。

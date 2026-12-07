@@ -26,13 +26,13 @@ df -h /
 mount | grep -iE 'rw-store|overlay|/nix'
 sudo mount -o remount,size=48G /nix/.rw-store
 
-nix build "path:$PWD#nixosConfigurations.${NEW_HOST}.config.system.build.toplevel" \
-  --out-link /mnt/build/toplevel \
-  --extra-experimental-features "nix-command flakes"
+nix --extra-experimental-features "flakes nix-command" \
+  build "path:$PWD#nixosConfigurations.${NEW_HOST}.config.system.build.toplevel" \
+  --out-link /mnt/build/toplevel
 
 TOPLEVEL=$(readlink -f /mnt/build/toplevel)
-sudo nix copy --to /mnt "$TOPLEVEL" --no-check-sigs \
-  --extra-experimental-features "nix-command flakes"
+sudo nix --extra-experimental-features "flakes nix-command" \
+  copy --to /mnt "$TOPLEVEL" --no-check-sigs
 
 sudo nixos-install --system "$TOPLEVEL" --root /mnt --no-channel-copy
 ```

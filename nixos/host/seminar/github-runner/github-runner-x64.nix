@@ -99,9 +99,10 @@ let
       url = "https://github.com/ncaq/dotfiles";
       cpuThreads = config.local.cpuBudgetThreads;
       # `./check.sh`が評価のワーカを4つにする大きさにしています。
-      # `check.sh`は見えるメモリの半分を、ワーカ1つあたりの3400MiBで割ります。
-      # ワーカ4つでの`ciJobs`の評価のピークは、実測で13GiBほどでした。
-      # 上限まで使うことは無く、ホストのメモリを確保しておくわけでもありません。
+      # `check.sh`はこの上限の半分を評価の予算にして、ワーカ1つあたりの3400MiBで割ります。
+      # 残りの半分は、予算を越えて膨らむ評価と、ランナやキャッシュへの登録のプロセスのための余裕です。
+      # ワーカ4つで`ciJobs`を処理したジョブのピークは、コンテナ全体の実測で16.3GiBでした。
+      # ホストのメモリを確保しておくわけではありません。
       memoryGiB = 32;
     };
     github-runner-cdn-ncaq-net-x64 = {

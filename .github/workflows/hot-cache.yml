@@ -173,7 +173,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # CUDAを使うパッケージは公式のキャッシュに無い依存まで含めると、
+      # nixpkgsのmass rebuildの後などにtorchやncclをソースからまとめてビルドすることになります。
+      # 4コアでメモリ16GiBのランナで複数のderivationを並べてnvccに掛けると、
+      # メモリが尽きると見られ、実際にランナごと応答しなくなってログも残らずに失敗しました。
+      # そのためderivationは1つずつビルドして、1つのビルドの中でだけ全コアを使います。
+      # ビルドの中間生成物も大きいので、プリインストールのソフトウェアを消して空きを増やします。
       - uses: ncaq/nix-composite-action@a1ae154968e9b2bbbefa6f0aabaa00b264ffcf04 # v4.3.1
+        with:
+          free-disk-space: true
+          extra-nix-config: |
+            max-jobs = 1
       - name: Build
         env:
           JOB: ${{ matrix.job }}

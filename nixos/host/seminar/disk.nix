@@ -121,11 +121,8 @@ in
                       ];
                     };
                     # microVMの置き場所。
-                    # GitHub ActionsのランナをmicroVMで動かしていた頃に、
-                    # 1回のCIで100GiBを超える書き込み用の層のイメージが、
-                    # snapperの`root`のスナップショットに入らないように分けました。
-                    # 今はそのイメージは無く、置いているのは小さなものだけです。
-                    # 中身はどれも作り直せるので、スナップショットから外したままにしています。
+                    # 仮想マシンのイメージは置きません。
+                    # 中身はどれも作り直せるので、snapperの`root`のスナップショットから外しています。
                     "@microvms" = {
                       mountpoint = config.microvm.stateDir;
                       mountOptions = [

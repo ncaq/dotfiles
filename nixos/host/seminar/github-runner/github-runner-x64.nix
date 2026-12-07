@@ -16,7 +16,9 @@
   - ユーザ名前空間は`privateUsers = "pick"`のままです。
     コンテナの中のrootも、ジョブを動かす`github-runner`も、ホストでは権限の無いUIDです
   - ホストのnix-daemonの`trusted-users`には入れません。下の「ストア」に書いています
-  - 出口はインターネットだけです(`local.machineEgress`)
+  - 出口はインターネットだけです。
+    コンテナからの転送は`local.machineEgress`が絞ります。
+    ジョブがホストのnix-daemonに頼んだビルドの出口は`build-egress.nix`が絞ります
   - GitHubへ登録するための権限は、1時間で切れる登録トークンだけを渡します。
     トークンを発行するPATはホストのrootだけが持ちます
   - コンテナの全てのプロセスに`NoNewPrivileges`が掛かるので、

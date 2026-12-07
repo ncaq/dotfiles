@@ -10,43 +10,16 @@
   未対応CPUのホストは何も書かなくてよい。
   ただし`cpuCores`や`cpuThreads`や`cpuBudgetThreads`を前提にするモジュール(beesなど)を使うホストでは、
   CPUを登録した上で`cpuTarget`を設定する必要がある。
-
-  # 最適化なしの構成
-
-  `system.build.toplevelWithoutCpuOptimizedPackages`に、
-  `local.cpuOptimizedPackages`を切った構成のtoplevelを置く。
-  `.github/workflows/nvd-diff.yml`はGitHubホステッドのランナで比べるので、
-  キャッシュに無いものはそのランナでビルドする。
-  最適化したパッケージはランナのCPUが持たない命令を含み得て、
-  そのパッケージ自身のビルドや、
-  それを実行する別のderivationのビルドがSIGILLで落ちる。
-  今の対象のEmacsとalacrittyは、
-  最適化なしだとスタンドアロンのhome-managerの構成のものと同じになり、
-  CIがビルドしてキャッシュに載せている。
-  名前もバージョンも同じなので、nvdの比較にもほとんど影響しない。
-
-  カーネルは最適化したまま残す。
-  ビルドの途中で実行されることは無く、
-  最適化なしのものはどこでもビルドしていないのでキャッシュに無いため。
-
-  作り方は`nixos-rebuild build-vm`の`system.build.vm`と同じ`extendModules`で、
-  要求された時だけ評価されるので、
-  `toplevel`だけを見るCIの評価の重さは変わらない。
 */
 {
   lib,
   config,
-  extendModules,
   localLib,
   ...
 }:
 let
   inherit (localLib) cpuTargets;
   cpuTarget = config.local.cpuTarget;
-  # 最適化したパッケージを最適化なしに戻した構成。
-  withoutCpuOptimizedPackages = extendModules {
-    modules = [ { local.cpuOptimizedPackages = false; } ];
-  };
 in
 {
   options.local = {
@@ -58,19 +31,6 @@ in
         `/proc/cpuinfo`の`model name`文字列をそのまま指定する。
         `lib/cpu-targets.nix`に登録されているCPUモデルのみ指定可能。
         未登録のCPUを使うホストは`null`のままにする。
-      '';
-    };
-
-    cpuOptimizedPackages = lib.mkOption {
-      type = lib.types.bool;
-      default = cpuTarget != null;
-      defaultText = lib.literalMD ''
-        `cpuTarget`が`null`でなければ`true`。
-      '';
-      description = ''
-        `lib/cpu-optimized-overlay.nix`が対象にするパッケージを、
-        `cpuTarget`向けに最適化するか。
-        カーネルはこのオプションに関わらず`cpuTarget`で最適化する。
       '';
     };
 
@@ -124,15 +84,9 @@ in
     };
   };
 
-  config = lib.mkMerge [
-    (lib.mkIf config.local.cpuOptimizedPackages {
-      nixpkgs.overlays = [
-        (localLib.cpuOptimizedOverlay cpuTarget)
-      ];
-    })
-    {
-      system.build.toplevelWithoutCpuOptimizedPackages =
-        withoutCpuOptimizedPackages.config.system.build.toplevel;
-    }
-  ];
+  config = lib.mkIf (cpuTarget != null) {
+    nixpkgs.overlays = [
+      (localLib.cpuOptimizedOverlay cpuTarget)
+    ];
+  };
 }

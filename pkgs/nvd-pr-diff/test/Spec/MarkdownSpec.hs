@@ -1,6 +1,7 @@
 -- | コメントの本文の組み立てのテスト。
 module Spec.MarkdownSpec (tests) where
 
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Text (intercalate)
 import Himari
 import NvdPrDiff.Markdown
@@ -8,16 +9,15 @@ import NvdPrDiff.Report
 import Test.Sandwich
 
 closure :: ClosureSize
-closure =
-  ClosureSize{before = 1234, after = 1240, added = 10, removed = 4, diskUsage = Just "+1.2 MiB"}
+closure = ClosureSize{before = 1234, after = 1240, added = 10, removed = 4, diskUsage = 1258291}
 
 -- | `closure`をnvdの形で書いたもの。
 closureLine :: Text
 closureLine =
-  "Closure size: 1234 -> 1240 (10 paths added, 4 paths removed, delta +6, disk usage +1.2 MiB)."
+  "Closure size: 1234 -> 1240 (10 paths added, 4 paths removed, delta +6, disk usage +1.2MiB)."
 
 report :: [Section] -> Report
-report sections = Report{before = "/nix/store/a", after = "/nix/store/b", sections, closure}
+report sections = Report{sections, closure}
 
 single :: Text -> Version
 single raw = Version{label = Just raw, count = 1}
@@ -26,31 +26,20 @@ upgraded :: Package
 upgraded =
   Package
     { install = Upgraded
-    , selection = Just Unselected
+    , selection = Unselected
     , name = "foo"
-    , before = [single "1.0"]
-    , after = Just [single "1.1", Version{label = Just "1.2", count = 2}]
-    }
-
--- | 変化前のバージョンの一覧が空のパッケージ。
-bare :: Package
-bare =
-  Package
-    { install = Changed
-    , selection = Just Unselected
-    , name = "bare"
-    , before = []
-    , after = Just [single "1.0"]
+    , before = pure (single "1.0")
+    , after = Just (single "1.1" :| [Version{label = Just "1.2", count = 2}])
     }
 
 system :: Package
 system =
   Package
     { install = Changed
-    , selection = Just Unselected
+    , selection = Unselected
     , name = "nixos-system-seminar"
-    , before = [single "26.05.1"]
-    , after = Just [single "26.05.2"]
+    , before = pure (single "26.05.1")
+    , after = Just (pure (single "26.05.2"))
     }
 
 tests :: TopSpec
@@ -60,16 +49,16 @@ tests = describe "render" do
       "seminar"
       "master"
       ( report
-          [ Section{kind = VersionChanges, packages = [upgraded, bare]}
+          [ Section{kind = VersionChanges, packages = [upgraded]}
           , -- Bash版が拾えていなかった区分。見出しも同じ形で出ることを固定する。
             Section
               { kind = SelectionStateChanges
               , packages =
                   [ Package
                       { install = Changed
-                      , selection = Just NewlySelected
+                      , selection = NewlySelected
                       , name = "qux"
-                      , before = [single "3.0"]
+                      , before = pure (single "3.0")
                       , after = Nothing
                       }
                   ]
@@ -79,9 +68,9 @@ tests = describe "render" do
               , packages =
                   [ Package
                       { install = Removed
-                      , selection = Nothing
+                      , selection = NewlyUnselected
                       , name = "old-pkg"
-                      , before = [Version{label = Nothing, count = 1}]
+                      , before = pure Version{label = Nothing, count = 2}
                       , after = Nothing
                       }
                   ]
@@ -98,7 +87,6 @@ tests = describe "render" do
         , "| State | Package | Version |"
         , "| --- | --- | --- |"
         , "| `U.` | `foo` | `1.0` -> `1.1, 1.2 x2` |"
-        , "| `C.` | `bare` | `<no versions>` -> `1.0` |"
         , ""
         , "### Selection state changes"
         , ""
@@ -110,7 +98,7 @@ tests = describe "render" do
         , ""
         , "| State | Package | Version |"
         , "| --- | --- | --- |"
-        , "| `R` | `old-pkg` | `<none>` |"
+        , "| `R-` | `old-pkg` | `<none> x2` |"
         , ""
         , closureLine
         , ""
@@ -121,7 +109,10 @@ tests = describe "render" do
       "master"
       ( report
           [ Section{kind = VersionChanges, packages = [system]}
-          , Section{kind = AddedPackages, packages = [upgraded{install = Added, after = Nothing}]}
+          , Section
+              { kind = AddedPackages
+              , packages = [upgraded{install = Added, selection = Selected, after = Nothing}]
+              }
           ]
       )
       `shouldBe` intercalate
@@ -133,7 +124,7 @@ tests = describe "render" do
         , ""
         , "| State | Package | Version |"
         , "| --- | --- | --- |"
-        , "| `A.` | `foo` | `1.0` |"
+        , "| `A*` | `foo` | `1.0` |"
         , ""
         , closureLine
         , ""
@@ -150,12 +141,12 @@ tests = describe "render" do
         , closureLine
         , ""
         ]
-  it "ディスク使用量が無ければ省き、減った差は負の数で書く" do
+  it "減った差は負の数で書く" do
     render
       "seminar"
       "master"
       (report [])
-        { closure = ClosureSize{before = 10, after = 8, added = 1, removed = 3, diskUsage = Nothing}
+        { closure = ClosureSize{before = 10, after = 8, added = 1, removed = 3, diskUsage = -512}
         }
       `shouldBe` intercalate
         "\n"
@@ -164,6 +155,6 @@ tests = describe "render" do
         , ""
         , "No version or selection state changes."
         , ""
-        , "Closure size: 10 -> 8 (1 paths added, 3 paths removed, delta -2)."
+        , "Closure size: 10 -> 8 (1 paths added, 3 paths removed, delta -2, disk usage -512B)."
         , ""
         ]

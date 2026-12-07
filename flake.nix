@@ -328,10 +328,11 @@
 
       inherit systems;
 
-      # `perSystem`の`ciJobs`と`hotCacheJobs`を、flakeの出力の`ciJobs.<system>`などにします。
+      # `perSystem`の`ciJobs`と`hotCacheJobs`と`nixOnDroidJobs`を、flakeの出力の`ciJobs.<system>`などにします。
       transposition = {
         ciJobs.adHoc = true;
         hotCacheJobs.adHoc = true;
+        nixOnDroidJobs.adHoc = true;
       };
 
       flake = {
@@ -546,6 +547,20 @@
             // lib.mapAttrs' (name: lib.nameValuePair "boot-test-${name}") (
               lib.filterAttrs (name: _: hostDefsOfSystem ? ${name}) testNixosBoot
             );
+
+          # Nix-on-Droidの実機で使うものを、CIがビルドしてキャッシュへ載せておくためのもの。
+          # `CHECK_OUTPUT=nixOnDroidJobs ./check.sh --impure`で実行する。
+          # Nix-on-Droidの構成の評価は`builtins.storePath`を使うので`--impure`が要る。
+          #
+          # `install.sh`が呼ぶ`dotfiles-install`も含める。
+          # 実機ではソースを展開できずビルドできないので、キャッシュから取れるようにしておく。
+          # `checks`にも含まれるが、CIがビルドする`checks`はx86_64-linuxの分だけ。
+          #
+          # Nix-on-Droidの構成はaarch64-linuxなので、他のシステムでは空にする。
+          nixOnDroidJobs = lib.optionalAttrs (system == "aarch64-linux") {
+            activation = nixOnDroidConfigurations.default.activationPackage;
+            inherit (localPackages) dotfiles-install;
+          };
 
           # 公式のキャッシュに無くビルドが重いものを、
           # `flake.lock`の更新で入ってくる前にキャッシュへ載せておくためのもの。

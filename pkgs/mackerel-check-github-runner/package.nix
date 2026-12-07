@@ -1,4 +1,4 @@
-# GitHub Actionsのランナのコンテナのランナが、GitHubに登録されていてonlineかを確かめる、Mackerelのチェックのコマンド。
+# GitHub Actionsのランナが、GitHubに登録されていてonlineかを確かめる、Mackerelのチェックのコマンド。
 #
 # `nixos/host/seminar/mackerel.nix`がチェックとして登録する。
 #
@@ -8,7 +8,7 @@
 #   --repository ncaq/dotfiles --runner dotfiles-x64-0
 # ```
 #
-# `--runner`は繰り返して、コンテナの中の全てのランナを渡す。
+# `--runner`は繰り返して、全てのランナを渡す。
 # `--api`はテストで偽のAPIへ向けるためのもので、本番では既定の`https://api.github.com`のまま使う。
 # 終了コードはMackerelのチェックの決まりに従い、正常なら0、異常なら2。
 # GitHubに問い合わせられない時は、ランナの状態が分からないので3(UNKNOWN)を返す。

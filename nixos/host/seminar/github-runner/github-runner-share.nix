@@ -121,7 +121,7 @@ in
       # ランナの登録トークンを発行するためのPAT。
       # リポジトリの`Administration: Read and write`を持つfine-grained PATです。
       # ホストの`registrationTokenBroker`だけが読み、
-      # ランナのコンテナには渡しません。
+      # ランナには渡しません。
       "runner-registration-pat" = {
         sopsFile = ../../../../secrets/seminar/github-runner.yaml;
         # 暗号化したファイルのキーは、PATをランナの隔離環境へ渡していた頃の名前のままです。

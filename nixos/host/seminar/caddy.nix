@@ -10,9 +10,9 @@ let
     "niks3-public.ncaq.net" = "http://[${config.machineAddresses.niks3-public.guest6}]:5751";
   };
   # コンテナとmicroVMのうち、ホスト上のCaddyへ向ける名前を持つものと、その名前。
-  # GitHub Actionsのランナのコンテナは、niks3への登録の要求を`niks3-public.ncaq.net`へ、
+  # GitHub Actionsのランナは、niks3への登録の要求を`niks3-public.ncaq.net`へ、
   # 登録するNARの本体をniks3が発行するpresigned URLの`garage.ncaq.net`へ送るので、両方を向ける。
-  # ランナのコンテナの一覧は`github-runner/github-runner-x64.nix`の定義から来る。
+  # ランナの一覧は`github-runner/github-runner-x64.nix`の定義から来る。
   machineNames = {
     niks3-public = [ "garage.ncaq.net" ];
     niks3-private = [ "garage.ncaq.net" ];
@@ -49,8 +49,8 @@ in
     # niks3-public.ncaq.netは、ホスト自身のためにはここへ向けません。
     # ホストのnix-daemonは、CIランナのジョブの分も含めてniks3-privateを優先して取得に使うので、
     # 内部の経路を持つ意味がありません。
-    # ランナのジョブがキャッシュへ登録する時は、コンテナの中から自分で繋ぎます。
-    # そのためにランナには下の`caddyMachineHosts`でコンテナの中の名前を向けます。
+    # ランナのジョブがキャッシュへ登録する時は、自分で繋ぎます。
+    # そのためにランナには下の`caddyMachineHosts`で名前を向けます。
     #
     # ここに書いた名前は、seminarをexit nodeにしている端末にも内部アドレスとして見えます。
     # exit nodeを使う端末は全てのDNSクエリをexit node側のtailscaledへ送り、
@@ -124,7 +124,7 @@ in
       # その名前を向けているvethやTAPのホスト側アドレスのみにバインドします。
       #
       # どこからも向けられていない名前の仮想ホストは作りません。
-      # ランナのコンテナの定義を全て外した時の`niks3-public.ncaq.net`がそうなります。
+      # ランナの定義を全て外した時の`niks3-public.ncaq.net`がそうなります。
       # 作ると引数の無い`bind`になり、どこで待ち受けるかがCaddyの暗黙の挙動で決まります。
       # Caddy 2.11.9はその仮想ホストを設定ごと落としますが、それには頼りません。
       virtualHosts = lib.mapAttrs (name: backend: {

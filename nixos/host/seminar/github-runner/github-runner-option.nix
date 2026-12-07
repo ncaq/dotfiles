@@ -3,7 +3,7 @@
   # GitHub Actionsのランナのコンテナについて、
   # 中のランナの名前をモジュールの外から参照できるようにします。
   # Caddy(`nixos/host/seminar/caddy.nix`)は、
-  # これを読んでランナのコンテナの中の名前をホストのCaddyへ向けます。
+  # これを読んでランナの中の名前をホストのCaddyへ向けます。
   # Mackerelのチェック(`nixos/host/seminar/mackerel.nix`)は、
   # これを読んでランナがGitHubに登録されているかを確かめます。
   # ブートテスト(`test/nixos-boot/script/github-runner-restart.nix`)は、

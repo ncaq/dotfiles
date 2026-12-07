@@ -90,7 +90,7 @@ in
       # `/mnt/noa`は`nofail`なので、マウントに失敗してもブートは進みます。
       # その時に同期が動かないことは、モジュールの側で保証しています。
       cdnRoot = "/mnt/noa/cdn.ncaq.net";
-      # cdn.ncaq.netのランナのコンテナへ渡すステージングです。
+      # cdn.ncaq.netのランナへ渡すステージングです。
       # コンテナの起動前に存在している必要があります。
       deployRoot = "/mnt/noa/cdn.ncaq.net-deploy";
       # コンテナの`github-runner`が書いたファイルは、ホストでも同じUIDの`github-runner`の所有になります。

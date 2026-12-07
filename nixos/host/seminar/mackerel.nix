@@ -69,8 +69,8 @@ let
       ]) statuses
       ++ extraArgs
     );
-  # GitHub Actionsのランナのコンテナのチェック。
-  # コンテナの中のランナが全てGitHubに登録されていてonlineであることを、GitHubのAPIで確かめます。
+  # GitHub Actionsのランナのチェック。
+  # ランナが全てGitHubに登録されていてonlineであることを、GitHubのAPIで確かめます。
   # APIはランナの一覧を読むだけのPATで読みます。
   # 登録トークンを発行するPATは書き込みの権限を持つので使い回しません。
   githubRunnerCheck =

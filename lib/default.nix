@@ -66,6 +66,7 @@ let
     niks3PrivateTailscaleUrl =
       tailnet: import ./niks3-private-tailscale-url.nix { inherit lib tailnet; };
     nixpkgsConfig = import ./nixpkgs-config.nix { inherit lib; };
+    nspawnIfname = import ./nspawn-ifname.nix { inherit lib; };
     ollamaContext = import ./ollama-context.nix;
     ollamaModelNames = import ./ollama-model-names.nix;
     ollamaTailscaleService = import ./ollama-tailscale-service.nix;

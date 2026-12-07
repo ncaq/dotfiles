@@ -69,16 +69,14 @@ let
       ]) statuses
       ++ extraArgs
     );
-  # GitHub ActionsのランナのVMのチェック。
-  # VMの中のランナが全てGitHubに登録されていてonlineであることを、GitHubのAPIで確かめます。
-  # 登録されていなくても正常として扱う条件は、コマンドの側(`pkgs/mackerel-check-github-runner`)に書いています。
-  # その条件のためにGCなどのユニットの状態も見ますが、D-Bus越しに読むだけなので、rootでなくても読めます。
+  # GitHub Actionsのランナのチェック。
+  # ランナが全てGitHubに登録されていてonlineであることを、GitHubのAPIで確かめます。
   # APIはランナの一覧を読むだけのPATで読みます。
   # 登録トークンを発行するPATは書き込みの権限を持つので使い回しません。
   githubRunnerCheck =
     { name, label }:
     let
-      vm = config.local.githubRunnerVms.${name};
+      container = config.local.githubRunnerContainers.${name};
     in
     mkCheck (
       [
@@ -88,12 +86,12 @@ let
         "--token-file"
         config.sops.secrets."github-runner-read-pat".path
         "--repository"
-        vm.repository
+        container.repository
       ]
       ++ lib.concatMap (runner: [
         "--runner"
         runner
-      ]) vm.runnerNames
+      ]) container.runnerNames
     );
 in
 {

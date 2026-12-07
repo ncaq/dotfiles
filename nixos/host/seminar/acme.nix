@@ -14,7 +14,7 @@ in
     # niks3コンテナおよびホスト自身からの内部アクセスをCaddy HTTPS経由にする。
     "garage.ncaq.net" = dns01Cert;
     # niks3-public.ncaq.netも同様に、
-    # GitHub ActionsのランナのVMからの内部アクセスをCaddy HTTPS経由にするために取得する。
+    # GitHub Actionsのランナからの内部アクセスをCaddy HTTPS経由にするために取得する。
     # `caddy.nix`参照。
     "niks3-public.ncaq.net" = dns01Cert;
   };

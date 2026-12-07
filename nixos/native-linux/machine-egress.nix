@@ -97,7 +97,7 @@ let
   inherit (localLib) parseIpv6;
 
   # 宣言を名前付きのリストにして、インタフェースのパターンごとにまとめる。
-  # `containers.<name>.local.hostInterface`のワイルドカードで複数のコンテナが同じパターンに一致する時、
+  # `interface`にワイルドカードを書いて複数のマシンが同じパターンに一致する時、
   # マシンごとにルールを並べると先のマシンのdropで後のマシンのacceptが届かなくなる。
   # 同じパターンのマシンは同じ方針でなければならない(assertionで検査する)ので、
   # パターンごとに1組だけ出す。
@@ -160,6 +160,45 @@ let
   egressRules = lib.concatMap renderGroup (lib.attrValues byInterface);
 in
 {
+  options.local.privateNetworkSets = lib.mkOption {
+    type = lib.types.lines;
+    readOnly = true;
+    default = ''
+      # `internet`で許さない範囲。
+      # RFC 1918の各範囲とtailnetのCGNAT空間とリンクローカル。
+      # 自宅LANと他のコンテナのアドレスは192.168.0.0/16に含まれる。
+      set private-networks {
+        type ipv4_addr
+        flags interval
+        elements = {
+          10.0.0.0/8,
+          172.16.0.0/12,
+          192.168.0.0/16,
+          ${tailscale.ipv4Range},
+          169.254.0.0/16
+        }
+      }
+
+      # IPv6で`internet`で許さない範囲。
+      # ULA全体(tailnetの${tailscale.ipv6Range}と他のコンテナを含む)とリンクローカル。
+      # 自宅LANのグローバルなアドレスはここには書けないので、
+      # 許可ルール側でnexthopがルータかどうかを見る。
+      set private-networks6 {
+        type ipv6_addr
+        flags interval
+        elements = {
+          fc00::/7,
+          fe80::/10
+        }
+      }
+    '';
+    description = ''
+      インターネットではない宛先の範囲を表す、nftablesの集合の定義。
+      `private-networks`と`private-networks6`の2つで、テーブルの中にそのまま書く。
+      信用しないコードの出口を絞る他のテーブルが、同じ範囲を使うために読む。
+    '';
+  };
+
   options.local.machineEgress = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule (
@@ -238,34 +277,7 @@ in
     networking.nftables.tables.machine-egress = lib.mkIf (cfg != { }) {
       family = "inet";
       content = ''
-        # `internet`で許さない範囲。
-        # RFC 1918の各範囲とtailnetのCGNAT空間とリンクローカル。
-        # 自宅LANと他のコンテナのアドレスは192.168.0.0/16に含まれる。
-        set private-networks {
-          type ipv4_addr
-          flags interval
-          elements = {
-            10.0.0.0/8,
-            172.16.0.0/12,
-            192.168.0.0/16,
-            ${tailscale.ipv4Range},
-            169.254.0.0/16
-          }
-        }
-
-        # IPv6で`internet`で許さない範囲。
-        # ULA全体(tailnetの${tailscale.ipv6Range}と他のコンテナを含む)とリンクローカル。
-        # 自宅LANのグローバルなアドレスはここには書けないので、
-        # 許可ルール側でnexthopがルータかどうかを見る。
-        set private-networks6 {
-          type ipv6_addr
-          flags interval
-          elements = {
-            fc00::/7,
-            fe80::/10
-          }
-        }
-
+        ${config.local.privateNetworkSets}
         chain forward {
           type filter hook forward priority filter - 1; policy accept;
           iifname { ${nftSet (lib.unique internalInterfaces)} } jump egress

@@ -18,16 +18,50 @@ system=$(nix eval --raw --impure --expr builtins.currentSystem)
 # ホストの構成のビルドとブートテストまで含めたものを1回で処理します。
 output=${CHECK_OUTPUT:-checks}
 
-# 評価に使うメモリの予算(MiB)。
-# 搭載メモリの半分です。
-# 残りは、評価の途中から動き出すビルドやブートテストのVMのために空けておきます。
-mem_total_kib=0
+# このプロセスが使えるメモリ(KiB)。
+# 搭載メモリと、自分のcgroupから上へ辿って見つかるメモリの上限のうち、一番小さいものです。
+#
+# cgroupの上限が効くのはセルフホステッドランナです。
+# `/proc/meminfo`にはホストの搭載メモリがそのまま見えるので、
+# ランナのサービスに掛かっている上限(`nixos/host/seminar/github-runner/github-runner-x64.nix`)を読まないと、
+# 上限より大きな予算でワーカを動かして、評価の途中でOOMで殺されます。
+# 手元とGitHubホステッドのランナには上限が無く、搭載メモリがそのまま使えるメモリになります。
+mem_limit_kib=0
 while read -r key value _; do
   if [ "$key" = MemTotal: ]; then
-    mem_total_kib=$value
+    mem_limit_kib=$value
   fi
 done </proc/meminfo
-budget_mib=$((mem_total_kib / 2 / 1024))
+cgroup=
+while IFS=: read -r hierarchy _ path; do
+  # cgroup v2の行は階層のIDが0です。
+  if [ "$hierarchy" = 0 ]; then
+    cgroup=$path
+  fi
+done </proc/self/cgroup
+cgroup_dir=/sys/fs/cgroup$cgroup
+while true; do
+  if [ -r "$cgroup_dir/memory.max" ]; then
+    read -r memory_max <"$cgroup_dir/memory.max"
+    # 上限が無い時は`max`と書かれています。
+    if [ "$memory_max" != max ] && [ "$((memory_max / 1024))" -lt "$mem_limit_kib" ]; then
+      mem_limit_kib=$((memory_max / 1024))
+    fi
+  fi
+  case "$cgroup_dir" in
+  /sys/fs/cgroup/*) cgroup_dir=${cgroup_dir%/*} ;;
+  *) break ;;
+  esac
+done
+
+# 評価に使うメモリの予算(MiB)。
+# 使えるメモリの半分です。
+# 手元とGitHubホステッドのランナでは、
+# 残りを、評価の途中から動き出すビルドやブートテストのVMのために空けておきます。
+# セルフホステッドランナでは、ビルドもブートテストのVMもホストのnix-daemonの側で上限の外で動きます。
+# 残りは、予算を越えて膨らむ評価と、ランナやキャッシュへの登録のプロセスのための余裕になります。
+# `nix-eval-jobs`の予算は次の属性を割り振るかの目安で、使用量を止める上限ではありません。
+budget_mib=$((mem_limit_kib / 2 / 1024))
 
 # 評価のワーカ数。
 # `nix-fast-build`の既定はCPUスレッド数ですが、
@@ -37,7 +71,7 @@ budget_mib=$((mem_total_kib / 2 / 1024))
 # 予算の3400MiBごとにワーカを1つにします。
 # `nix-eval-jobs`は予算に空きがある間しか次の属性を割り振らないので、
 # 予算に対してワーカを増やしても速くなりません。
-# CPUをランナのVMと同じ11スレッドに絞ったbulletで、予算を約16GiBにして`ciJobs`を評価すると、
+# CPUをランナと同じ11スレッドに絞ったbulletで、予算を約16GiBにして`ciJobs`を評価すると、
 # ワーカが4つ、6つ、8つ、11のどれでも33秒から38秒で、増やしても速くなりませんでした。
 # ピークは、ワーカが4つの時の13.0GiBから、11の時の15.6GiBへ上がりました。
 # 3400MiBを決めた時の計測は https://github.com/ncaq/dotfiles/issues/1752 にあります。
@@ -73,6 +107,21 @@ arguments=(
   --eval-max-memory-size "$max_memory_mib"
   --skip-cached
 )
+
+# キャッシュへの登録。
+# nix-daemonがランナのユーザを信頼している時は、
+# `ncaq/nix-composite-action`が設定する`post-build-hook`がビルドのたびに登録するので、ここでは何もしません。
+# セルフホステッドランナはホストのnix-daemonから信頼されていないので、`post-build-hook`を使えません。
+# その時はアクションが、明示的に登録するための宛先とトークンのファイルを、
+# `niks3`が読む環境変数で渡してきます。
+# 渡された時だけ、`nix-fast-build`にビルドしたものを登録させます。
+# `--niks3-server`は属性の出力を、
+# `--push-build-closure`は途中でビルドしたderivationの出力も、ビルドが終わるたびに登録します。
+# `post-build-hook`が登録するのと同じ範囲です。
+# `post-build-hook`と違って、登録に失敗すると`nix-fast-build`も失敗します。
+if [ -n "${NIKS3_SERVER_URL:-}" ] && [ -n "${NIKS3_AUTH_TOKEN_FILE:-}" ]; then
+  arguments+=(--niks3-server "$NIKS3_SERVER_URL" --push-build-closure)
+fi
 
 # このスクリプトへの追加の引数は、そのまま`nix-fast-build`へ渡します。
 arguments+=("$@")

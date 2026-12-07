@@ -38,7 +38,7 @@ jobs:
           # そこまで重いリポジトリでもないのでフルに要求しても問題はありません。
           fetch-depth: 0
           persist-credentials: false
-      - uses: ncaq/nix-composite-action@93d0e0421dc7cbcdb52fb779b91e4726019be222 # v4.3.0
+      - uses: ncaq/nix-composite-action@a1ae154968e9b2bbbefa6f0aabaa00b264ffcf04 # v4.3.1
         with:
           # 大きな変動があるPRでは容量が足りないことがあるため、
           # あらかじめ必要のないデータを削除して空き容量を増やします。

@@ -13,6 +13,9 @@
 # コンテナのユニットが、登録トークンを発行するサービスを連れて起動することも確認します。
 # トークンを置くディレクトリが無いと、コンテナはbind mountに失敗して起動しません。
 #
+# 設定の適用でコンテナが再起動されないことも確認します。
+# 再起動される設定に戻ると、適用のたびに実行中のジョブが殺されます。
+#
 # `nixos/host/seminar/github-runner`をimportしていないホストにはオプション自体が生えないので、
 # `or`で無いものとして扱います。
 { lib, config, ... }:
@@ -25,8 +28,14 @@ let
       runner: lib.elem "github-runner-${runner}" (rerunUnitsOf name)
     ) githubRunnerContainers.${name}.runnerNames
   ) (lib.attrNames githubRunnerContainers);
+  restartedOnSwitch = lib.filter (name: config.containers.${name}.restartIfChanged) (
+    lib.attrNames githubRunnerContainers
+  );
 in
 assert lib.assertMsg runnersRerun "GitHub Actionsのランナのサービスが起動し直す対象になっていません";
+assert lib.assertMsg (
+  restartedOnSwitch == [ ]
+) "設定の適用で再起動されるランナのコンテナがあります: ${lib.concatStringsSep ", " restartedOnSwitch}";
 lib.concatStrings (
   lib.mapAttrsToList (
     name: _: # python

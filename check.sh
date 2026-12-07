@@ -18,16 +18,44 @@ system=$(nix eval --raw --impure --expr builtins.currentSystem)
 # ホストの構成のビルドとブートテストまで含めたものを1回で処理します。
 output=${CHECK_OUTPUT:-checks}
 
-# 評価に使うメモリの予算(MiB)。
-# 搭載メモリの半分です。
-# 残りは、評価の途中から動き出すビルドやブートテストのVMのために空けておきます。
-mem_total_kib=0
+# このプロセスが使えるメモリ(KiB)。
+# 搭載メモリと、自分のcgroupから上へ辿って見つかるメモリの上限のうち、一番小さいものです。
+#
+# CIのランナはコンテナの中で動いていて、`/proc/meminfo`にはホストの搭載メモリがそのまま見えます。
+# ランナのサービスに掛かっている上限(`nixos/host/seminar/github-runner/github-runner-x64.nix`)を読まないと、
+# 上限より大きな予算でワーカを動かして、評価の途中でOOMで殺されます。
+mem_limit_kib=0
 while read -r key value _; do
   if [ "$key" = MemTotal: ]; then
-    mem_total_kib=$value
+    mem_limit_kib=$value
   fi
 done </proc/meminfo
-budget_mib=$((mem_total_kib / 2 / 1024))
+cgroup=
+while IFS=: read -r hierarchy _ path; do
+  # cgroup v2の行は階層のIDが0です。
+  if [ "$hierarchy" = 0 ]; then
+    cgroup=$path
+  fi
+done </proc/self/cgroup
+cgroup_dir=/sys/fs/cgroup$cgroup
+while true; do
+  if [ -r "$cgroup_dir/memory.max" ]; then
+    read -r memory_max <"$cgroup_dir/memory.max"
+    # 上限が無い時は`max`と書かれています。
+    if [ "$memory_max" != max ] && [ "$((memory_max / 1024))" -lt "$mem_limit_kib" ]; then
+      mem_limit_kib=$((memory_max / 1024))
+    fi
+  fi
+  case "$cgroup_dir" in
+  /sys/fs/cgroup/*) cgroup_dir=${cgroup_dir%/*} ;;
+  *) break ;;
+  esac
+done
+
+# 評価に使うメモリの予算(MiB)。
+# 使えるメモリの半分です。
+# 残りは、評価の途中から動き出すビルドやブートテストのVMのために空けておきます。
+budget_mib=$((mem_limit_kib / 2 / 1024))
 
 # 評価のワーカ数。
 # `nix-fast-build`の既定はCPUスレッド数ですが、
@@ -37,7 +65,7 @@ budget_mib=$((mem_total_kib / 2 / 1024))
 # 予算の3400MiBごとにワーカを1つにします。
 # `nix-eval-jobs`は予算に空きがある間しか次の属性を割り振らないので、
 # 予算に対してワーカを増やしても速くなりません。
-# CPUをランナのVMと同じ11スレッドに絞ったbulletで、予算を約16GiBにして`ciJobs`を評価すると、
+# CPUをランナと同じ11スレッドに絞ったbulletで、予算を約16GiBにして`ciJobs`を評価すると、
 # ワーカが4つ、6つ、8つ、11のどれでも33秒から38秒で、増やしても速くなりませんでした。
 # ピークは、ワーカが4つの時の13.0GiBから、11の時の15.6GiBへ上がりました。
 # 3400MiBを決めた時の計測は https://github.com/ncaq/dotfiles/issues/1752 にあります。

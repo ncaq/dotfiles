@@ -15,7 +15,8 @@ NEW_HOST=please-input-new-hostname
 export NIX_CONFIG="experimental-features = flakes nix-command"
 nix run 'nixpkgs#git' -- clone https://github.com/ncaq/dotfiles.git
 cd dotfiles
-sudo nix run '.#disko' -- --mode format,mount --flake ".#${NEW_HOST}"
+sudo nix --extra-experimental-features "flakes nix-command" \
+  run '.#disko' -- --mode format,mount --flake ".#${NEW_HOST}"
 
 # nixos-installのワークアラウンド
 

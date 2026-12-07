@@ -14,8 +14,14 @@
   そのUIDが出すパケットをoutputのフックで絞る。
   落とす範囲は`local.machineEgress`の`internet`と同じで、理由もそちらに書いている。
   自宅LANのグローバルなIPv6アドレスをnexthopで見分けるのも同じ。
-  加えて、ホスト自身のアドレス宛を落とす。
-  loopbackもvethのホスト側アドレスも、ホストのグローバルなアドレスもここに入る。
+  加えて、あちらでは要らなかった以下の宛先を落とす。
+  転送のフックには元々現れないが、ホスト自身が出すパケットでは届いてしまう。
+
+  - ホスト自身のアドレス。
+    loopbackもvethのホスト側アドレスも、ホストのグローバルなアドレスもここに入る
+  - ブロードキャストとマルチキャスト。
+    ルータを越えずに自宅LANのセグメントへ届くので、
+    mDNSやSSDPで自宅LANの機器へ話しかけられる
 
   systemd-resolvedのスタブだけは通す。
   fixed-output derivationのサンドボックスにはホストの`/etc/resolv.conf`が写されていて、
@@ -75,7 +81,7 @@ in
 
         chain build {
           ip daddr { ${lib.concatStringsSep ", " resolvedStubs} } meta l4proto { tcp, udp } th dport 53 accept comment "systemd-resolved stub"
-          fib daddr type local counter drop comment "host itself"
+          fib daddr type { local, broadcast, multicast } counter drop comment "host itself, broadcast and multicast"
           ip daddr @private-networks counter drop comment "private networks"
           ip6 daddr @private-networks6 counter drop comment "private networks (IPv6)"
           meta nfproto ipv6 rt ip6 nexthop != fe80::/10 counter drop comment "LAN (IPv6)"

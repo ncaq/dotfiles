@@ -9,8 +9,7 @@
     # `cachix-push-ncaq`と`niks3-push-ncaq-{public,private}`を提供します。
     nix-cache-push-ncaq
     nix-diff
-    # 既定の引数を足した`nix-fast-build`のラッパ。
-    nix-fast-build-wrapper
+    nix-fast-build
     nix-init
     nix-output-monitor # ビルドの進捗を見やすく表示します。
     nix-tree # 依存関係とクロージャのサイズを対話的に調べます。

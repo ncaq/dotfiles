@@ -186,4 +186,4 @@ jobs:
             --override-input nixpkgs "github:NixOS/nixpkgs/$STABLE" \
             --override-input nixpkgs-unstable "github:NixOS/nixpkgs/$UNSTABLE" \
             --eval-workers 1 \
-            --no-nom
+            --skip-cached

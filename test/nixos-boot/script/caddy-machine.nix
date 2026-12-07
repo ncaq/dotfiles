@@ -12,7 +12,7 @@
 # インタフェースだけの許可に戻っても名前の先へは届き続けるので、
 # CIのジョブからホストの他のアドレスの443へ届くようになったことには気付けません。
 #
-# テストVMではランナのVMもniks3のコンテナも秘密情報が無くて起動しませんが、
+# テストVMではランナのコンテナもniks3のコンテナも秘密情報が無くて起動しませんが、
 # Caddyは未割当のアドレスにも待ち受けるので、インタフェースが無くても検査できます。
 # 発火条件は守りたいもの(`local.caddyMachineHosts`を宣言しているホスト)基準にします。
 {
@@ -26,10 +26,13 @@ let
   ss = lib.getExe' pkgs.iproute2 "ss";
   machineHosts = config.local.caddyMachineHosts or { };
   # マシンのインタフェースから、そのマシンが名前を向けているアドレスのリストへの対応。
-  destinations = lib.mapAttrs' (
-    machine: hosts:
-    lib.nameValuePair config.local.machineEgress.${machine}.interface (lib.attrNames hosts)
-  ) machineHosts;
+  # 名前の長いコンテナはvethの名前が縮められて、複数のマシンが同じパターンになることがあります。
+  # GitHub Actionsのランナのコンテナがそうなので、同じパターンのマシンのアドレスはまとめます。
+  destinations = lib.zipAttrsWith (_: lib.concatLists) (
+    lib.mapAttrsToList (machine: hosts: {
+      ${config.local.machineEgress.${machine}.interface} = lib.attrNames hosts;
+    }) machineHosts
+  );
 in
 lib.optionalString (machineHosts != { }) # python
   ''

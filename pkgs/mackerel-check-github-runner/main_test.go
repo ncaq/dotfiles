@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -94,8 +93,7 @@ func TestParseOptions(t *testing.T) {
 }
 
 func TestRun(t *testing.T) {
-	// The fake API reports the runner as online only for the expected token,
-	// so the check reaches systemd never and needs no D-Bus.
+	// The fake API reports the runner as online only for the expected token.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer secret" {
 			http.Error(w, "bad credentials "+got, http.StatusUnauthorized)
@@ -154,8 +152,6 @@ func TestRun(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	// dead reports every unit as not running, so nothing keeps the VM stopped.
-	dead := func(context.Context, string) (string, error) { return "dead", nil }
 	wanted := []string{"test-0"}
 	tests := []struct {
 		name       string
@@ -186,7 +182,7 @@ func TestCheck(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := check("owner/repo", wanted, tt.finder, dead)
+			got := check("owner/repo", wanted, tt.finder)
 			if got.Status != tt.wantStatus || got.Message != tt.wantMsg {
 				t.Errorf("check() = %v %q, want %v %q", got.Status, got.Message, tt.wantStatus, tt.wantMsg)
 			}

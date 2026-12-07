@@ -1,10 +1,6 @@
 // Command mackerel-check-github-runner is a Mackerel check plugin that reports
-// whether the self-hosted GitHub Actions runners of a VM are registered on
-// GitHub and online.
-//
-// The VM is deliberately stopped while the host collects garbage or optimises
-// the store, so missing runners are treated as OK during those periods.
-// The conditions are explained in package.nix.
+// whether the self-hosted GitHub Actions runners of a container are registered
+// on GitHub and online.
 package main
 
 import (
@@ -21,12 +17,8 @@ import (
 	"github.com/mackerelio/checkers"
 )
 
-const (
-	// apiTimeout bounds all the queries to GitHub together, not each one.
-	apiTimeout = 10 * time.Second
-	// systemdTimeout bounds the queries to systemd.
-	systemdTimeout = 10 * time.Second
-)
+// apiTimeout bounds all the queries to GitHub together, not each one.
+const apiTimeout = 10 * time.Second
 
 // stringList is a flag that can be given more than once.
 type stringList []string
@@ -109,7 +101,7 @@ func run(opts options) *checkers.Checker {
 		api:   opts.api,
 		token: token,
 	}
-	return check(opts.repository, opts.runners, client, systemdSubState)
+	return check(opts.repository, opts.runners, client)
 }
 
 // readToken reads the token from the file without the surrounding spaces.
@@ -128,16 +120,12 @@ func readToken(path string) (string, error) {
 }
 
 // check asks the finder about the wanted runners and judges the result.
-func check(
-	repository string, wanted []string, finder runnerFinder, subStateOf subStateFunc,
-) *checkers.Checker {
-	apiCtx, cancelAPI := context.WithTimeout(context.Background(), apiTimeout)
-	defer cancelAPI()
-	found, err := findRunners(apiCtx, finder, repository, wanted)
+func check(repository string, wanted []string, finder runnerFinder) *checkers.Checker {
+	ctx, cancel := context.WithTimeout(context.Background(), apiTimeout)
+	defer cancel()
+	found, err := findRunners(ctx, finder, repository, wanted)
 	if err != nil {
 		return checkers.Unknown(err.Error())
 	}
-	systemdCtx, cancelSystemd := context.WithTimeout(context.Background(), systemdTimeout)
-	defer cancelSystemd()
-	return judge(systemdCtx, wanted, found, subStateOf)
+	return judge(wanted, found)
 }

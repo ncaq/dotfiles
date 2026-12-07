@@ -46,15 +46,15 @@ let
   # リポジトリの管理権限を持つPATで、
   # 1時間で切れるランナの登録トークンを発行してファイルに置きます。
   # PATはホストのrootだけが持ち、
-  # VMにはランナの登録にしか使えない登録トークンだけを渡すための仲介です。
+  # コンテナにはランナの登録にしか使えない登録トークンだけを渡すための仲介です。
   # 環境変数の意味は、
   # `pkgs/github-runner-registration-token/src/GithubRunnerRegistrationToken/Config.hs`に書いてあります。
   registrationTokenBroker = lib.getExe pkgs.github-runner-registration-token;
-  # ランナのVMとホストで統一されたユーザ値を使います。
+  # ランナのコンテナとホストで統一されたユーザ値を使います。
   user = config.serviceUser.github-runner;
   # ユーザとグループ定義。
-  # ランナのVMは共有したホストのディレクトリへ書き込むことがあります。
-  # virtiofsはUIDとGIDをそのまま通すので、
+  # ランナのコンテナは渡されたホストのディレクトリへ書き込むことがあります。
+  # idmapで渡すディレクトリはUIDとGIDがホストとコンテナで同じ数値に見えるので、
   # ホストの側の所有者と合うように明示的に定義します。
   users = {
     users.github-runner = {
@@ -64,20 +64,34 @@ let
     };
     groups.github-runner.gid = user.gid;
   };
-  # ランナのVMの中のnix-daemonに渡すCI用のnix設定。
-  # ホストの`nix.settings`をベースにしますが、
-  # キャッシュ設定などはCIの設定側で設定するべきなのと、
-  # ホスト側のビルドフックは動かないので、
-  # 必要な設定だけを抜き出します。
+  # ランナのコンテナの中のNixに渡す設定。
+  #
+  # コンテナの中にnix-daemonは無く、ジョブのNixはホストのnix-daemonへ繋ぎます。
+  # ビルドや取得のやり方を決めるのはホストのnix-daemonの設定で、
+  # コンテナの`nix.conf`に書いたものは、下に挙げるものを除いてホストのnix-daemonへ送られません。
+  # ホストのnix-daemonはジョブを信頼しないので、
+  # ジョブがコマンドラインや自分の設定ファイルで上書きしても、ほとんどは無視されます。
+  #
+  # `trusted-users`は渡しません。
+  # 信頼するかを決めるのはホストのnix-daemonで、ここに書いても信頼されません。
+  # 書くとジョブの側の道具が信頼されていると誤って判断して、
+  # 黙って無視される`post-build-hook`でキャッシュへ登録しようとします。
   ciNixSettings = {
     inherit (config.nix.settings)
+      # `flake.nix`の設定を確認無しで読みます。
+      # 信頼されないと使えない設定は、ホストのnix-daemonが無視します。
       accept-flake-config
-      auto-allocate-uids
+      # ビルドの並列度は、信頼されなくてもクライアントの値がホストのnix-daemonで使われます。
+      # `nix-fast-build`は、同時にビルドする属性の数の既定値にも`max-jobs`を使います。
       cores
-      experimental-features
-      extra-system-features
       max-jobs
-      trusted-users
+      experimental-features
+      # ジョブの側の設定がsubstituterを足すと、クライアントは足した後の一覧の全体を送ります。
+      # 信頼されないクライアントから受け取った一覧は、
+      # ホストのnix-daemonが自分も持っているものだけに絞って、その接続で使う一覧にします。
+      # コンテナの一覧が既定のcache.nixos.orgだけだと、
+      # ホストが優先して使っているniks3-privateなどを取りに行かなくなるので、ホストと同じ一覧にしておきます。
+      substituters
       ;
   };
 in
@@ -94,7 +108,7 @@ in
   };
 
   # ホストにも同じユーザを置きます。
-  # ランナのVMと共有するディレクトリの所有者として使います。
+  # ランナのコンテナへ渡すディレクトリの所有者として使います。
   # ホストのnix-daemonの`trusted-users`には入れません。
   inherit users;
 
@@ -103,7 +117,7 @@ in
       # ランナの登録トークンを発行するためのPAT。
       # リポジトリの`Administration: Read and write`を持つfine-grained PATです。
       # ホストの`registrationTokenBroker`だけが読み、
-      # ランナのVMには渡しません。
+      # ランナのコンテナには渡しません。
       "runner-registration-pat" = {
         sopsFile = ../../../../secrets/seminar/github-runner.yaml;
         # 暗号化したファイルのキーは、PATをランナの隔離環境へ渡していた頃の名前のままです。

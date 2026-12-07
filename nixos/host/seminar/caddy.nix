@@ -150,9 +150,9 @@ in
         # 今は443で待ち受けるのがアドレスを限定したCaddyだけでも、
         # 後から足したサービスがそのままCIのジョブから届くようになるので、宛先も条件にする。
         #
-        # インタフェース名は`ve-niks3-private`が15文字に収まらず縮められ、
+        # インタフェース名は、コンテナのvethは名前が長いと縮められ、
         # microVMのTAPは名前を導けないので、
-        # どちらも持っている`local.machineEgress.<name>.interface`を使う。
+        # どちらの実際の名前も持っている`local.machineEgress.<name>.interface`を使う。
         #
         # Tailscaleからは、
         # `tailscale-exit-node.nix`が経路を広告している`local.caddyInternalHosts`のアドレスの443への接続だけを許可する。

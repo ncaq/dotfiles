@@ -76,8 +76,9 @@
   完全な`ve-<コンテナ名>`を書く。
   systemd-networkdの`Name=`はaltnameにも一致するので、
   名前が15文字を超えて主名が縮められても一致する。
-  `local.hostInterface`は超えた時にワイルドカードになり、
-  同じ先頭を持つ他のコンテナのvethにも同じアドレスを付けてしまう。
+  `local.hostInterface`は縮めた後の名前を計算で求めたもので、
+  systemdが縮め方を変えると実機と合わなくなる。
+  アドレスの設定は、その計算に頼らない書き方にしておく。
 
   ここで宣言する`.network`が先に一致するので、
   systemdに同梱の`80-container-ve.network`はこれらのvethには使われない。
@@ -95,15 +96,11 @@
   元の名前のハッシュから作った4文字を足した名前に縮める。
   実機では`ve-niks3-private`が`ve-niks3-preMOW`になっている。
 
-  縮めた後の4文字はNixから再現できないので、
-  先頭11文字にワイルドカードを付けた形にする。
   元の名前はaltnameとして残っていてsystemd-networkdの`matchConfig.Name`は拾えるが、
   nftablesの`iifname`は主名しか見ないため、
-  firewallの側ではこの形でなければ何にも一致しない。
-
-  同じ11文字を共有するコンテナは同じパターンに一致する。
-  パターンでfirewallを開ける時はその全てに開くことになるので、
-  使う側はそれで良いかを確かめること。
+  firewallの側では縮めた後の名前でなければ何にも一致しない。
+  縮めた後の名前は、systemdと同じ計算をする`lib/nspawn-ifname.nix`で求める。
+  名前の長いコンテナ同士が同じ先頭を持っていても、それぞれの正確な名前になる。
 
   # `local.serviceUser`
 
@@ -149,6 +146,7 @@
   lib,
   pkgs,
   config,
+  localLib,
   ...
 }:
 let
@@ -190,21 +188,8 @@ let
   hostPrefix =
     length: address:
     lib.optional (address != null) "${lib.head (lib.splitString "/" address)}/${toString length}";
-  hostInterfaceOf =
-    name:
-    let
-      full = "ve-${name}";
-      # IFNAMSIZは終端のNULを含めて16なので、名前として使えるのは15文字まで。
-      maxLength = 15;
-      # 縮める時に残る先頭の長さ。15文字からハッシュの4文字を引いた11。
-      keptLength = maxLength - 4;
-    in
-    if lib.stringLength full <= maxLength then full else "${lib.substring 0 keptLength full}*";
+  hostInterfaceOf = name: localLib.nspawnIfname "ve-${name}";
 in
-assert hostInterfaceOf "open-webui" == "ve-open-webui";
-# ちょうど15文字の名前は縮められない。
-assert hostInterfaceOf "niks3-public" == "ve-niks3-public";
-assert hostInterfaceOf "niks3-private" == "ve-niks3-pr*";
 {
   options.containers = lib.mkOption {
     type = lib.types.attrsOf (
@@ -221,11 +206,10 @@ assert hostInterfaceOf "niks3-private" == "ve-niks3-pr*";
               type = lib.types.str;
               readOnly = true;
               default = hostInterfaceOf name;
-              defaultText = lib.literalMD "コンテナ名から導いたvethの名前。15文字に収まらない名前は先頭11文字と`*`";
+              defaultText = lib.literalMD "コンテナ名から導いたvethの名前。15文字に収まらない名前はnspawnが縮めた後の名前";
               description = ''
                 vethのホスト側のインタフェース名。
-                nftablesの`iifname`や`networking.firewall.interfaces`に渡せる形で、
-                末尾が`*`のワイルドカードになることがある。
+                nftablesの`iifname`や`networking.firewall.interfaces`に渡せる、実際に付く主名。
               '';
             };
             serviceUser = lib.mkOption {

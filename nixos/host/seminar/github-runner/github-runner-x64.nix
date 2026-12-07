@@ -252,10 +252,6 @@ in
     #
     # 自宅LAN、tailnet、他のコンテナ(forgejoの2222のようにホストでDNATされる経路も含む)に、
     # CIジョブを触らせる理由は無い。
-    #
-    # ランナのコンテナの名前は長く、vethの名前が縮められて同じパターンになる
-    # (`container-template.nix`の`local.hostInterface`)。
-    # どのランナも同じ方針なので、パターンを共有していても困らない。
     machineEgress = lib.mapAttrs (_: _: { internet = true; }) runnerContainerDefs;
   };
 

@@ -26,13 +26,10 @@ let
   ss = lib.getExe' pkgs.iproute2 "ss";
   machineHosts = config.local.caddyMachineHosts or { };
   # マシンのインタフェースから、そのマシンが名前を向けているアドレスのリストへの対応。
-  # 名前の長いコンテナはvethの名前が縮められて、複数のマシンが同じパターンになることがあります。
-  # GitHub Actionsのランナのコンテナがそうなので、同じパターンのマシンのアドレスはまとめます。
-  destinations = lib.zipAttrsWith (_: lib.concatLists) (
-    lib.mapAttrsToList (machine: hosts: {
-      ${config.local.machineEgress.${machine}.interface} = lib.attrNames hosts;
-    }) machineHosts
-  );
+  destinations = lib.mapAttrs' (
+    machine: hosts:
+    lib.nameValuePair config.local.machineEgress.${machine}.interface (lib.attrNames hosts)
+  ) machineHosts;
 in
 lib.optionalString (machineHosts != { }) # python
   ''

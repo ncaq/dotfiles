@@ -1,4 +1,4 @@
--- | 読んだ差分をPRコメントのMarkdownにする。
+-- | 差分をPRコメントのMarkdownにする。
 --
 -- 先頭に目印のコメントを置き、同じPRで次に走った時に自分のコメントを見つけて書き換える。
 -- 見出しはnvdの区分をそのまま使い、各区分は表にする。
@@ -10,6 +10,7 @@ module NvdPrDiff.Markdown
 
 import Data.Text (intercalate, isInfixOf)
 import Himari
+import NvdPrDiff.ByteSize (renderSigned)
 import NvdPrDiff.Report
 
 -- | コメントの先頭に置く目印。
@@ -48,14 +49,11 @@ renderPackage :: Package -> Text
 renderPackage package =
   "| `" <> status <> "` | `" <> package.name <> "` | " <> versions <> " |"
  where
-  status =
-    convert
-      (installStateCode package.install : foldMap (pure . selectionStateCode) package.selection)
+  status = convert [installStateCode package.install, selectionStateCode package.selection]
   versions = renderVersions package.before <> foldMap ((" -> " <>) . renderVersions) package.after
 
-renderVersions :: [Version] -> Text
-renderVersions [] = "`<no versions>`"
-renderVersions versions = "`" <> intercalate ", " (fmap renderVersion versions) <> "`"
+renderVersions :: NonEmpty Version -> Text
+renderVersions versions = "`" <> intercalate ", " (toList (fmap renderVersion versions)) <> "`"
 
 renderVersion :: Version -> Text
 renderVersion version =
@@ -75,7 +73,8 @@ renderClosure closure =
     , number closure.removed
     , " paths removed, delta "
     , signedNumber (closure.added - closure.removed)
-    , foldMap (", disk usage " <>) closure.diskUsage
+    , ", disk usage "
+    , renderSigned closure.diskUsage
     , ")."
     ]
 

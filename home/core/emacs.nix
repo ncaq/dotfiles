@@ -11,16 +11,12 @@
 let
   # NixOS環境では`osConfig.local.cpuTarget`からCPUモデルを取得します。
   cpuTarget = osConfig.local.cpuTarget or null;
-  # NixOSの構成がパッケージの最適化を有効にしていれば、
+  # CPUモデルが登録済みならば、
   # CPUモデル向けの最適化overlayを利用します。
   # 非NixOS環境ではosConfig自体が無く、
-  # 登録外CPUのホストでは`cpuOptimizedPackages`の既定値が`false`になるため、
+  # 登録外CPUのホストではcpuTargetがnullになるため、
   # いずれの場合もoverlayは適用されません。
-  # 有効なホストでも最適化なしの構成を作る時は切られます。
-  # 詳しくは`nixos/core/cpu-target.nix`に書いています。
-  extraOverlays = lib.optional (osConfig.local.cpuOptimizedPackages or false) (
-    localLib.cpuOptimizedOverlay cpuTarget
-  );
+  extraOverlays = lib.optional (cpuTarget != null) (localLib.cpuOptimizedOverlay cpuTarget);
   # `programs.emacs.enable`を使うとhome-managerが`emacsWithPackages`で二重ラップし、
   # `.emacs.d/flake.nix`の`extraEmacsPackages`でリンクしたバイナリが消えるため、
   # `.emacs.d`由来の定義を`services.emacs`や`home.packages`で参照するようにします。

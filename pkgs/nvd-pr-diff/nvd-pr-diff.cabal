@@ -1,12 +1,11 @@
 cabal-version: 3.12
 name: nvd-pr-diff
 version: 0.1.0.0
-synopsis: baseとPRのNix評価結果のnvd diffをPRコメントとして投稿する
+synopsis: baseとPRのNixOSのクロージャの差分をnvdの形でPRコメントとして投稿する
 license: Apache-2.0
 author: ncaq <ncaq@ncaq.net>
 maintainer: ncaq <ncaq@ncaq.net>
 build-type: Simple
-extra-source-files: test/fixture/*.txt
 
 source-repository head
   type: git
@@ -60,18 +59,28 @@ library
   hs-source-dirs: src
   -- cabal-gild: discover ./src
   exposed-modules:
-    NvdPrDiff.Build
+    NvdPrDiff.ByteSize
+    NvdPrDiff.Cache
     NvdPrDiff.Cli
+    NvdPrDiff.Closure
+    NvdPrDiff.Diff
+    NvdPrDiff.Eval
+    NvdPrDiff.Failure
     NvdPrDiff.GitHub
     NvdPrDiff.Markdown
+    NvdPrDiff.PackageName
     NvdPrDiff.Report
+    NvdPrDiff.Side
+    NvdPrDiff.StorePath
+    NvdPrDiff.StorePathFailure
     NvdPrDiff.Target
+    NvdPrDiff.VersionChunk
 
   build-depends:
     base >=4.20.0.0 && <4.23,
+    containers >=0.7 && <0.9,
     himari >=1.1.6 && <1.2,
     http-conduit >=2.3 && <2.4,
-    megaparsec >=9.6 && <9.9,
     text >=2.1 && <2.2,
 
 executable nvd-pr-diff
@@ -100,17 +109,25 @@ test-suite nvd-pr-diff-test
 
   -- cabal-gild: discover ./test --exclude ./test/Main.hs
   other-modules:
+    Fixture
     Spec
+    Spec.ByteSizeSpec
+    Spec.CacheSpec
+    Spec.ClosureSpec
+    Spec.DiffSpec
     Spec.GitHubSpec
     Spec.MarkdownSpec
-    Spec.ReportSpec
+    Spec.PackageNameSpec
+    Spec.StorePathSpec
     Spec.TargetSpec
+    Spec.VersionChunkSpec
 
   build-tool-depends:
     sandwich:sandwich-discover
 
   build-depends:
     base,
+    containers,
     himari,
     nvd-pr-diff,
     sandwich >=0.3.0.5,

@@ -97,6 +97,46 @@ jobs:
         env:
           CHECK_OUTPUT: ciJobs
 
+  nvd-diff:
+    name: nvd-diff
+    # baseとPRのseminarのシステムのクロージャを比べて、差分をPRのコメントとして投稿します。
+    # セルフホステッドランナの負担を減らすために、GitHubホステッドのランナで動かします。
+    #
+    # ランナでは比べるトップレベルのstoreパスを評価で求めるだけで、ビルドも取得もしません。
+    # クロージャの情報は、キャッシュのnarinfoだけを読んで集めます。
+    # seminarのクロージャはモデルのファイルを含んで100GiBを超えるので、
+    # ランナへ取得するとディスクが足りず、取得できる大きさでも数分かかります。
+    #
+    # そのため比べるトップレベルは、キャッシュへ登録済みでなければなりません。
+    # PRの側は`nix-fast-build`がビルドして登録するので、その後に動かします。
+    # baseの側は、そのブランチへのpushで動いたCIが登録します。
+    # まだ登録されていなければ、登録されるまでしばらく待ちます。
+    # 待ち方は`pkgs/nvd-pr-diff/src/NvdPrDiff/Cache.hs`に書いています。
+    #
+    # マージに必須のチェックではありません。
+    needs: nix-fast-build
+    permissions:
+      contents: read # リポジトリコンテンツの読み取り
+      id-token: write # `ncaq/nix-composite-action`内のniks3-publicとのOIDC認証に使用
+      pull-requests: write # PRコメントのupsert
+    # PRのコメントなので、PRでだけ動かします。
+    # フォークからのPRでは`nix-fast-build`が動かないので、ここも動きません。
+    # その時はトークンが読み取り専用で、どのみちコメントを投稿できません。
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60 # baseの側の登録を待つ時間を含みます。
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ncaq/nix-composite-action@a1ae154968e9b2bbbefa6f0aabaa00b264ffcf04 # v4.3.1
+      - name: Run nvd-pr-diff
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: nix run .#nvd-pr-diff
+
   build-nix-on-droid:
     name: build-nix-on-droid
     # ビルドするものはaarch64なので、

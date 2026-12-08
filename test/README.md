@@ -26,7 +26,9 @@ Nixで書いたテストのうち、
 
 - コマンドを持つものは、パッケージのテスト(`pkgs/<名前>/nixos-test.nix`)。
   コマンドとそれを動かすユニットを`pkgs/<名前>`に揃えます。
-  書き方は`pkgs/README.md`に書いています
+  書き方は`pkgs/README.md`に書いています。
+  NixOS Testに書くのは、コマンドの言語のテストの仕組みだけでは用意しにくい要素が要るものだけです。
+  その分け方も`pkgs/README.md`に書いています
 - コマンドを持たないモジュールは、モジュールの隣の`.test.nix`。
   `nixos/core/caddy.test.nix`のように、
   `{ testers, localLib }`を受け取って`testers.runNixOSTest`のderivationを返します。

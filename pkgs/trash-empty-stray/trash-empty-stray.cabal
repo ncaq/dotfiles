@@ -107,6 +107,7 @@ test-suite trash-empty-stray-test
   -- cabal-gild: discover ./test --exclude ./test/Main.hs
   other-modules:
     Fixture
+    Privilege
     Spec
     Spec.CleanSpec
     Spec.CliSpec
@@ -121,6 +122,7 @@ test-suite trash-empty-stray-test
   build-depends:
     base,
     himari,
+    optparse-applicative,
     os-string,
     path,
     sandwich >=0.3.0.5,

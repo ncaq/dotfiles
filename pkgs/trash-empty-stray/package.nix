@@ -7,6 +7,7 @@
   haskell,
   localHaskellPackages,
   makeWrapper,
+  runCommand,
   localLib,
   testers,
   trash-cli,
@@ -25,9 +26,8 @@ let
     ];
   };
   package = localHaskellPackages.callCabal2nix "trash-empty-stray" source { };
-in
-lib.pipe package [
-  (haskell.lib.compose.overrideCabal (old: {
+  # テストと実行時に呼ぶコマンドを足したもの。
+  wrapped = haskell.lib.compose.overrideCabal (old: {
     buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];
     # 期限の判定は`trash-empty`に任せるので、テストでも実物を呼ぶ。
     testToolDepends = (old.testToolDepends or [ ]) ++ [ trash-cli ];
@@ -48,14 +48,36 @@ lib.pipe package [
           ]
         }
     '';
-  }))
+  }) package;
+  # sandwichのテストの実行ファイルも入れたビルド。下の`testSuite`が中身を取り出す。
+  # 配るものにテストの実行ファイルを入れないように、別のderivationにする。
+  withTestExecutable = haskell.lib.compose.overrideCabal (old: {
+    # テストは配るもののビルドが実行するので、ここではビルドするだけにする。
+    # `doCheck`を偽にすると、テストの実行ファイルがビルドされなくなる。
+    checkPhase = ":";
+    postInstall = (old.postInstall or "") + ''
+      install -D --target-directory="$out/bin" dist/build/trash-empty-stray-test/trash-empty-stray-test
+    '';
+  }) package;
+  # sandwichのテストの実行ファイルだけを持つパッケージ。
+  # 権限を落とす場面のテストは、一般ユーザとして走る`checkPhase`では保留になる。
+  # `nixos-test.nix`がこれをコンテナの中でrootとして走らせる。
+  #
+  # テストの実行ファイルだけを取り出すのは、
+  # 上のビルドが持つ`trash-empty-stray`が、テストのマシンで配るものと名前がぶつからないようにするため。
+  # ぶつかると、テストが呼ぶ`trash-empty-stray`が配るものだとは限らなくなる。
+  testSuite = runCommand "trash-empty-stray-test-suite" { } ''
+    install -D --target-directory="$out/bin" ${withTestExecutable}/bin/trash-empty-stray-test
+  '';
+in
+lib.pipe wrapped [
   haskell.lib.compose.justStaticExecutables
-  # 権限を落とす場面はsandwichのテストでは確かめられないので、コンテナの中で実際のユニットを動かす。
   # 配るもののstoreパスに関わらないように、`checkPhase`ではなく`passthru.tests`に置く。
   (
     package:
     package.overrideAttrs (old: {
       passthru = (old.passthru or { }) // {
+        inherit testSuite;
         tests = (old.passthru.tests or { }) // {
           nixos = import ./nixos-test.nix { inherit localLib testers; };
         };

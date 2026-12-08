@@ -22,6 +22,7 @@ extend-select = [
   "ASYNC", # asyncの誤用
   "B",     # bugbear、可変デフォルト引数やループ変数の捕捉など
   "C4",    # 内包表記で書けるもの
+  "E501",  # 行長
   "EXE",   # shebangと実行ビットの不一致
   "FURB",  # 古い書き方の置き換え
   "G",     # loggingへ渡す文字列の組み立て方
@@ -68,8 +69,15 @@ ignore = [
 # その箇所の`# noqa`に理由と一緒に書く。
 # どこで外しているかは`# noqa`をgrepすれば分かる。
 
+[lint.pycodestyle]
+# `E501`の行長の上限。
+# `.editorconfig`の`max_line_length`に揃える。
+# formatterの折り返す幅の`line-length`は既定の88のままにして、
+# formatterが折り返せないコメントや文字列だけをこの上限で見る。
+# ruffは表示幅で数えるので、日本語は1文字を2として数える。
+max-line-length = 100
+
 # 以下は検討した上で採らなかったもの。
 #
 # RUF001-003: 日本語のコメントと中国語のnegative promptを、
 #             紛らわしいUnicode文字として大量に報告する。
-# E501: 行長は`.editorconfig`の100文字をeditorconfig-checkerが見ている。

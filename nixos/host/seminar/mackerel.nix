@@ -135,7 +135,20 @@ in
         cloudflared = systemdUnitCheck "cloudflared-tunnel-seminar.service";
         # `nixos/core/caddy.nix`が`::1`限定で立てているヘルスエンドポイント。
         caddy = httpCheck { url = "http://[::1]:2020/health"; };
-        samba = systemdUnitCheck "samba-smbd.service";
+        # smbdはコンテナ内で動いていて、ホストの445番はsystemdのソケットからコンテナへ中継しています(`samba.nix`)。
+        # ホストの445番へ繋いでも、ソケットはsystemdが持っているので、
+        # コンテナが止まっていても接続そのものは成功してしまいます。
+        # smbdが待ち受けていることを見るために、コンテナのアドレスへ直接繋ぎます。
+        # SMBは接続しただけではサーバから何も送ってこないので、繋がることだけを見ます。
+        samba = mkCheck [
+          (lib.getExe' pkgs.go-check-plugins "check-tcp")
+          "--hostname"
+          "[${config.machineAddresses.samba.guest6}]"
+          "--port"
+          "445"
+          "--timeout"
+          "3"
+        ];
         # サーバはコンテナ内で動いていて、`healthcheck`専用の中継のソケットへ繋ぎます(`postgresql.nix`)。
         # ソケットは`healthcheck`ユーザにだけ繋げるようになっていて、
         # エージェントはそのユーザで動いているので、そのままpeer認証で繋がります。

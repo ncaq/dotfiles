@@ -27,10 +27,11 @@ import numpy as np
 import pytest
 from av.codec.codec import UnknownCodecError
 from av.video.reformatter import ColorRange, Colorspace
+from numpy.typing import NDArray
+
 from core import chunked_video
 from core.chunked_video import Chunk, Frame
 from core.lossless_av1 import VIDEO_SUFFIX
-from numpy.typing import NDArray
 
 FRAME_RATE: Final = 24
 AUDIO_RATE: Final = 48000

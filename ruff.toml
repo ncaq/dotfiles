@@ -27,6 +27,7 @@ extend-select = [
   "G",     # loggingへ渡す文字列の組み立て方
   "INT",   # gettextの誤用
   "LOG",   # loggingの誤用
+  "N",     # pep8-naming、名前の付け方
   "PERF",  # 明らかに無駄なループ
   "PIE",   # 冗長な記述
   "PL",    # pylint、誤りや怪しい書き方
@@ -71,6 +72,4 @@ ignore = [
 #
 # RUF001-003: 日本語のコメントと中国語のnegative promptを、
 #             紛らわしいUnicode文字として大量に報告する。
-# N: `INPUT_TYPES`や`IS_CHANGED`はComfyUIが要求する名前で、
-#    ハイフン入りのディレクトリ名もComfyUIの慣習。
 # E501: 行長は`.editorconfig`の100文字をeditorconfig-checkerが見ている。

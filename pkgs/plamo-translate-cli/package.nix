@@ -101,13 +101,9 @@ python3Packages.buildPythonApplication rec {
   # ドラフトには環境変数が無いので引数で渡す。
   # `--add-flags`は利用者の引数より前に入り、
   # argparseは後に書いた方を採るので利用者の指定が勝つ。
-  # Pythonのラッパは`makeWrapperArgs`を空白で分割するので、
-  # オプション名と値を別々の`--add-flags`で渡す。
   ++ lib.optionals (draftModel != null) [
     "--add-flags"
-    "--draft-model"
-    "--add-flags"
-    draftModel
+    "--draft-model ${draftModel}"
   ];
 
   # 上流のテストはモデルの取得や推論を伴うものが多いので走らせない。

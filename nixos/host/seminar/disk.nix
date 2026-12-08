@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  restrictMountOptions,
+  ...
+}:
 let
   # `/mnt/noa`のbtrfsを構成するメンバの番号。
   # ディスクを足す時はここを増やす。
@@ -9,18 +14,6 @@ let
   # diskoはこのメンバのマッパを`/mnt/noa`のマウント元にする。
   noaFirstIndex = lib.head noaMemberIndices;
   noaMappers = map (index: "/dev/mapper/noa${toString index}") noaMemberIndices;
-  # 実行ファイルやsetuidやデバイスファイルを置く用途の無いマウントに付ける。
-  # 置かれたものが効かないようにする多層防御。
-  # `/`には付けない。
-  # 使い方を絞れずに、何が壊れるかを確かめきれないため。
-  # `/nix/store`はnixpkgsの`boot.nixStoreMountOpts`が、
-  # 起動時に`ro,nosuid,nodev`のbind mountを重ねているので、ここでは付けない。
-  # ストアは実行ファイルの置き場所なので`noexec`は付けられない。
-  restrictMountOptions = [
-    "nosuid"
-    "nodev"
-    "noexec"
-  ];
   # メンバ1台分のdiskoの定義。
   # bcacheのデバイスの上にGPTを切って、
   # 全体をLUKSにする。

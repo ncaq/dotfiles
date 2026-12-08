@@ -86,8 +86,6 @@ python3Packages.buildPythonApplication rec {
     ++ mcp.optional-dependencies.cli;
 
   # PATHに頼らず使う`llama-server`を固定する。
-  # PLaMo 3に対応した`llama-server`はb11960以降が必要なので、
-  # 呼び出し側から十分新しいllama.cppを渡す。
   makeWrapperArgs = [
     "--set-default"
     "PLAMO_TRANSLATE_CLI_LLAMA_SERVER"

@@ -44,16 +44,15 @@ let
       # 内蔵のRadeon 740Mは4CUしかなく、
       # VRAMもメインメモリと共有なのでCPUと同じ帯域を取り合う。
       # 生成の速度は帯域で決まるのでGPUへ載せても大差は無いと見て、
-      # キャッシュがありドライバの癖も無いCPU版を使う。
+      # キャッシュがありドライバの癖も無い、パッケージの既定のCPU版を使う。
       # 実測はしていない。
       # 対話的に待てる速度を優先して上流の既定の2Bのままにする。
       # ドラフトも上流の既定と同じ0.8Bにする。
       creep = {
-        inherit (pkgs) llama-cpp;
         model = plamoTranslateModel."2b-q4_k_m";
         draftModel = plamoTranslateModel."0.8b-q4_0";
       };
-      # CPUで推論するのでGPUのバックエンドは要らない。
+      # CPUで推論するのでGPUのバックエンドは要らず、パッケージの既定のCPU版を使う。
       # Ollamaの翻訳モデルと同じく、
       # CPUでも待っていられる範囲で精度を取って8Bにする。
       # Qwenのmtpと違い、0.8BのドラフトならこのホストのCPUでも速くなる。
@@ -64,7 +63,6 @@ let
       # 2Bならドラフトを足して38トークン/秒出るが、
       # 8Bでも待っていられる速さが出るので精度を優先する。
       seminar = {
-        inherit (pkgs) llama-cpp;
         model = plamoTranslateModel."8b-q4_k_m";
         draftModel = plamoTranslateModel."0.8b-q4_0";
       };

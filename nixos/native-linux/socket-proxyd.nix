@@ -5,8 +5,9 @@
   `container-socket-activation.nix`のオンデマンド起動の中継と、
   `nixos/host/seminar/samba.nix`の常に起動するコンテナへの中継で共用して、
   片方だけ直した写しが残らないようにする。
-  ExecStartの書き方は`container-socket-activation.exec-start.test.nix`が見ていて、
-  この関数を通る全ての中継を守る。
+  転送先のIPv6アドレスは角括弧で囲まずに書く必要がある。
+  関数自身が角括弧を足さないことは`container-socket-activation.exec-start.test.nix`が見ていて、
+  呼び出し側が角括弧付きのアドレスを渡さないことは関数の中の`assert`が評価の時に見る。
 
   ```nix
   systemd.services.foo-proxy.serviceConfig = socketProxyd {
@@ -24,10 +25,19 @@
   - `address`: 転送先のIPv6アドレス。角括弧で囲まない
   - `port`: 転送先のポート
 */
-{ config, hardening, ... }:
+{
+  lib,
+  config,
+  hardening,
+  ...
+}:
 {
   _module.args.socketProxyd =
     { address, port }:
+    # 角括弧付きで渡されても評価は通り、中継だけが失敗するので、ここで止める。
+    assert lib.assertMsg (
+      !lib.hasInfix "[" address
+    ) "socketProxyd: 転送先のアドレスを角括弧で囲まずに渡してください: ${address}";
     hardening.network
     // {
       # systemd-socket-proxydは`bin/`ではなく`lib/systemd/`に配置されるため、

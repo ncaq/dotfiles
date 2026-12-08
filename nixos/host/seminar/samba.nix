@@ -281,7 +281,7 @@ in
               # tdbのロックやキャッシュに触る可能性があるディレクトリは、
               # `-`プレフィックスで存在する場合のみ書き込みを許可する。
               ReadWritePaths = [
-                "/var/lib/samba"
+                stateDir
                 "-/var/cache/samba"
                 "-/var/lock/samba"
                 "-/run/samba"

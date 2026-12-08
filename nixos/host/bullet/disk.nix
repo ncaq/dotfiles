@@ -1,3 +1,4 @@
+{ restrictMountOptions, ... }:
 {
   disko.devices = {
     disk = {
@@ -18,7 +19,8 @@
                   "noatime"
                   "fmask=0077"
                   "dmask=0077"
-                ];
+                ]
+                ++ restrictMountOptions;
               };
             };
             nixos-root = {
@@ -45,21 +47,26 @@
                     mountpoint = "/swap";
                     mountOptions = [
                       "noatime"
-                    ];
+                    ]
+                    ++ restrictMountOptions;
                   };
                   "@var-log" = {
                     mountpoint = "/var/log";
                     mountOptions = [
                       "noatime"
                       "compress=zstd"
-                    ];
+                    ]
+                    ++ restrictMountOptions;
                   };
+                  # スナップショットの中の古い世代のsetuidの実行ファイルを、
+                  # ここから実行できないようにする。
                   "@snapshots" = {
                     mountpoint = "/.snapshots";
                     mountOptions = [
                       "noatime"
                       "compress=zstd"
-                    ];
+                    ]
+                    ++ restrictMountOptions;
                   };
                 };
               };

@@ -1,7 +1,10 @@
+{ restrictMountOptions, ... }:
 {
   # diskoは一つのディスクでのデュアルブートには対応していない。
   # よってプリインストールされているWindowsのパーティションを残す必要があるためdiskoは使えない。
   fileSystems = {
+    # Windowsと共有しているが、
+    # マウントオプションが効くのはLinuxから見た時だけ。
     "/efi" = {
       device = "/dev/disk/by-label/nixos-esp";
       fsType = "vfat";
@@ -9,7 +12,8 @@
         "noatime"
         "fmask=0077"
         "dmask=0077"
-      ];
+      ]
+      ++ restrictMountOptions;
     };
     "/" = {
       device = "/dev/mapper/nixos-root";
@@ -35,7 +39,8 @@
       options = [
         "noatime"
         "subvol=@swap"
-      ];
+      ]
+      ++ restrictMountOptions;
     };
     "/var/log" = {
       device = "/dev/mapper/nixos-root";
@@ -44,8 +49,11 @@
         "noatime"
         "compress=zstd"
         "subvol=@var-log"
-      ];
+      ]
+      ++ restrictMountOptions;
     };
+    # スナップショットの中の古い世代のsetuidの実行ファイルを、
+    # ここから実行できないようにする。
     "/.snapshots" = {
       device = "/dev/mapper/nixos-root";
       fsType = "btrfs";
@@ -53,7 +61,8 @@
         "noatime"
         "compress=zstd"
         "subvol=@snapshots"
-      ];
+      ]
+      ++ restrictMountOptions;
     };
   };
   swapDevices = [

@@ -58,9 +58,6 @@ in
               SSH_DOMAIN = "ssh.forgejo.ncaq.net";
               START_SSH_SERVER = true;
             };
-            session = {
-              COOKIE_SECURE = true;
-            };
             service = {
               DISABLE_REGISTRATION = true;
             };

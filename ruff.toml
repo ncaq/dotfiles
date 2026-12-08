@@ -22,13 +22,16 @@ extend-select = [
   "ASYNC", # asyncの誤用
   "B",     # bugbear、可変デフォルト引数やループ変数の捕捉など
   "C4",    # 内包表記で書けるもの
+  "E501",  # 行長
   "EXE",   # shebangと実行ビットの不一致
   "FURB",  # 古い書き方の置き換え
   "G",     # loggingへ渡す文字列の組み立て方
   "INT",   # gettextの誤用
   "LOG",   # loggingの誤用
+  "N",     # pep8-naming、名前の付け方
   "PERF",  # 明らかに無駄なループ
   "PIE",   # 冗長な記述
+  "PL",    # pylint、誤りや怪しい書き方
   "RET",   # returnの流れ
   "S",     # bandit、資格情報の直書きや脆弱なハッシュやシェル経由の起動
   "SIM",   # 単純化できる分岐や文
@@ -38,6 +41,16 @@ extend-select = [
 ]
 
 ignore = [
+  # 引数の数の上限を課す。
+  # ComfyUIのノードは入力の数だけ引数が並ぶ作りで、
+  # NixOSのテストスクリプトもノードやパスを引数で受け取るので、
+  # 引数が多いのが正常。
+  "PLR0913",
+  "PLR0917",
+  # 比較の中の数値リテラルを定数へ切り出させる。
+  # 指摘されるのはテストの期待値や許容誤差がほとんどで、
+  # その場に書いてある方が読みやすい。
+  "PLR2004",
   # `assert`の使用そのものを警告する。
   # `python -O`で消えることを問題にしているが、
   # 消えて困る検証を`assert`で書かないのは前提として共有できている。
@@ -56,12 +69,15 @@ ignore = [
 # その箇所の`# noqa`に理由と一緒に書く。
 # どこで外しているかは`# noqa`をgrepすれば分かる。
 
+[lint.pycodestyle]
+# `E501`の行長の上限。
+# `.editorconfig`の`max_line_length`に揃える。
+# formatterの折り返す幅の`line-length`は既定の88のままにして、
+# formatterが折り返せないコメントや文字列だけをこの上限で見る。
+# ruffは表示幅で数えるので、日本語は1文字を2として数える。
+max-line-length = 100
+
 # 以下は検討した上で採らなかったもの。
 #
-# PL: 引数や分岐の数の上限を課すが、
-#     ComfyUIのノードは入力の数だけ引数が並ぶ作りなので21引数などが正常。
 # RUF001-003: 日本語のコメントと中国語のnegative promptを、
 #             紛らわしいUnicode文字として大量に報告する。
-# N: `INPUT_TYPES`や`IS_CHANGED`はComfyUIが要求する名前で、
-#    ハイフン入りのディレクトリ名もComfyUIの慣習。
-# E501: 行長は`.editorconfig`の100文字をeditorconfig-checkerが見ている。

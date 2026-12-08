@@ -1,6 +1,7 @@
 """指示文のリライトの入力の組み立てと応答解析と、出力の寸法の決め方の単体テスト。
 
-PE-I2Iは思考の後に`{"rewritten_prompt": "...", "wh_ratio": "", "ratio_follow": "<image1>"}`のJSONを出すが、
+PE-I2Iは思考の後に、
+`{"rewritten_prompt": "...", "wh_ratio": "", "ratio_follow": "<image1>"}`のJSONを出すが、
 思考が上限で切れたり、思考の中に波括弧が出てきたりする。
 ここで弾いた応答は呼び出し側が翻訳へ倒すので、
 どの形を受け付けてどの形を拒否するのかが生成結果に直接効く。
@@ -9,6 +10,7 @@ PE-I2Iは思考の後に`{"rewritten_prompt": "...", "wh_ratio": "", "ratio_foll
 from typing import Final
 
 import pytest
+
 from core import rewrite
 
 

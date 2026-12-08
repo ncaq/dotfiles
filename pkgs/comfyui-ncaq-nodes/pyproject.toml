@@ -1,5 +1,5 @@
 # ComfyUIはディレクトリをそのまま読み込むので、配布物としてビルドする設定は持たない。
-# ここにあるのはテストの設定だけである。
+# ここにあるのはテストとruffの設定だけである。
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -7,3 +7,16 @@ testpaths = ["tests"]
 # `src`をパッケージとして読むと`__init__.py`が全てのノードをimportして、
 # 読み込むだけでGPUを持つ実行環境が要る。
 pythonpath = ["src"]
+
+# ルールはリポジトリのルートの`ruff.toml`を引き継ぎ、
+# ComfyUIだけの慣習による違いをここに書く。
+#
+# ruffはファイルごとに一番近い設定を使うので、ここがこのディレクトリのプロジェクトのルートになる。
+# `src`の既定値がこのディレクトリと`src/`になり、
+# `core`は自分のパッケージとしてimportの並びが決まる。
+[tool.ruff]
+extend = "../../ruff.toml"
+
+[tool.ruff.lint.pep8-naming]
+# ComfyUIがノードのクラスに要求するメソッドの名前。
+extend-ignore-names = ["INPUT_TYPES", "IS_CHANGED", "VALIDATE_INPUTS"]

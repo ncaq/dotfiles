@@ -197,9 +197,8 @@ in
             # httpsのURLを書くとアイコンを表示する時にそのサイトから読み込むことになります。
             # アイコンのパッケージに無いサイトはfaviconを`fetchurl`で固定します。
             engines = {
-              google.metadata.alias = "g";
-              wikipedia-ja.metadata.alias = "w";
-              amazon-jp.metadata.alias = "a";
+              google.metaData.alias = "g";
+              wikipedia-ja.metaData.alias = "w";
               twitter = {
                 name = "Twitter";
                 urls = [

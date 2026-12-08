@@ -1,9 +1,13 @@
 -- | ゴミ箱の探索のテスト。
+--
+-- 別のデバイスをマウントする場面は、rootとして走らせた時だけ確かめる。
+-- 保留になる条件は`Privilege`に書いてある。
 module Spec.SearchSpec (tests) where
 
 import Data.List (sort)
 import Fixture (runQuiet, withRoot)
 import Himari
+import Privilege (TestOptions, withPrivilegedRoot)
 import System.Posix.Files (createSymbolicLink)
 import Test.Sandwich
 import TrashEmptyStray.AbsDir (absDirFilePath, parseAbsDirPath)
@@ -17,7 +21,7 @@ findIn roots =
     found <- traverse parseAbsDirPath roots >>= findTrashDirs
     for found \FoundTrashDir{path} -> absDirFilePath path
 
-tests :: TopSpec
+tests :: TopSpecWithOptions' TestOptions
 tests = describe "findTrashDirs" do
   it "深い階層にあるゴミ箱を全て見つけて、パスの順に返す" do
     withRoot \root -> do
@@ -46,6 +50,18 @@ tests = describe "findTrashDirs" do
       liftIO (createSymbolicLink (root </> "outside") (root </> "inside/link"))
       liftIO (createSymbolicLink (root </> "outside/.Trash-1000") (root </> "inside/.Trash-1000"))
       findIn [root </> "inside"] >>= (`shouldBe` [])
+  -- ネットワークマウントやスナップショットのサブボリュームを辿らないための境界である。
+  it "起点と違うデバイスの中へは降りない" do
+    withPrivilegedRoot \root -> do
+      let other = root </> "other"
+      createDirectoryIfMissing True (root </> "same/.Trash-1000")
+      createDirectoryIfMissing True other
+      bracket_
+        (runProcess_ (proc "mount" ["-t", "tmpfs", "tmpfs", other]))
+        (runProcess_ (proc "umount" [other]))
+        do
+          createDirectoryIfMissing True (other </> ".Trash-1000")
+          findIn [root] >>= (`shouldBe` [root </> "same/.Trash-1000"])
   it "存在しない起点は飛ばして、残りの起点を探す" do
     withRoot \root -> do
       createDirectoryIfMissing True (root </> "exists/.Trash-1000")

@@ -1,7 +1,6 @@
 -- | ディレクトリの所有者の権限でのコマンドの実行のテスト。
 --
--- テストは一般ユーザとして走るので、他の所有者の権限へ落とす場面はここでは確かめられない。
--- そこは`nixos-test.nix`が実際のサービスで確かめる。
+-- 他の所有者の権限へ落とす場面は、`sweep`を通して`Spec.CliSpec`が確かめる。
 module Spec.OwnerSpec (tests) where
 
 import Fixture (withRoot)

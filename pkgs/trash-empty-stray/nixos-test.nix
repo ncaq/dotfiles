@@ -4,51 +4,59 @@
 # rootのまま掃除すると、ゴミ箱の中身を細工したユーザに、自分では消せないものを消させられます。
 # 所有者の権限へ落とす処理が外れても、ビルドは通り、掃除も今まで通り動いて見えます。
 #
-# sandwichのテストは一般ユーザとして走るので、権限を落とす場面を確かめられません。
-# systemd-nspawnのコンテナの中で`module.nix`の実際のユニットを、その権限の絞り込みのまま動かして、以下を見ます。
-# カーネルや起動の過程には関わらないテストなので、QEMUのVMより起動が速いコンテナを使います。
+# 何がどう掃除されるかは、パッケージのsandwichのテスト(`test/`)に書いてあります。
+# そのうち権限を落とす場面と、別のデバイスをマウントする場面は、rootでないと作れません。
+# ビルドの時のテストは一般ユーザとして走るので、そこでは保留になります。
+# ここではrootとして走れる環境だけを用意して、同じテストの実行ファイルを走らせます。
+# `--require-root`を付けるので、rootとして走れていなければ保留ではなく失敗になります。
+#
+# systemd-nspawnのコンテナを使います。
+# カーネルや起動の過程には関わらないテストなので、QEMUのVMより起動が速いコンテナにしています。
 # 実行するnix-daemonに要る設定は`nixos/core/nix-daemon.nix`に書いてあります。
 #
-# - 期限切れのエントリが消えて、空になったゴミ箱がゴミ箱ごと消える
-# - 期限切れでないエントリが残る
-# - 一般ユーザのゴミ箱にある、rootにしか消せない中身を持つ期限切れのエントリが残る。
-#   権限を落とす処理だけを確かめている。rootのまま掃除していれば消える
-# - `files`をrootしか書けない場所へのシンボリックリンクにしても、リンクの先が残る。
-#   こちらは掃除の前の確認(`info`と`files`が本物のディレクトリか)で弾かれる
-# - rootが所有するゴミ箱が掃除される。`sudo trash`でできるゴミ箱である
-# - 名前のuidと所有者が食い違うゴミ箱が、所有者の権限で掃除される
-# - ユーザの一覧に無いuidが所有するゴミ箱が掃除される。
-#   消したユーザや、他のホストから持ってきたデータの所有者が当たる。
-#   主グループを引けない時の扱いが壊れると、そのゴミ箱ごとに毎日失敗し続ける
-# - 起点と違うデバイスの中にあるゴミ箱が、期限切れでも残る。
-#   ネットワークマウントやスナップショットのサブボリュームを辿らないための境界で、
-#   マウントを作れないsandwichのテストでは確かめられない
+# sandwichのテストはコマンドを直に呼ぶので、`module.nix`のユニットの権限の絞り込みを通りません。
+# 絞り込みが強すぎてuidを変えられなくなっていないことは、実際のユニットを動かして見ます。
 #
-# 権限の絞り込みが強すぎてuidを変えられない時は、ユニットが失敗するのでここで落ちます。
+# - 一般ユーザのゴミ箱の期限切れのエントリが消える。uidを変えられなければユニットが失敗する
+# - 一般ユーザのゴミ箱にある、rootにしか消せない中身を持つ期限切れのエントリが残る。
+#   ユニットを通しても権限が落ちている
+# - 一般ユーザのディレクトリにある、rootが所有するゴミ箱が掃除される
 { localLib, testers }:
 let
   user = "alice";
+  # sandwichのテストがゴミ箱の所有者にするuid。`test/Privilege.hs`の`ordinaryUser`と揃えます。
+  # このuidのユーザが居ることで、主グループを引ける所有者の場合を確かめられます。
+  uid = 1000;
   base = "/home/${user}/trash-empty-stray-test";
-  # ユーザのホームの外にある、rootしか書けない場所。
-  victim = "/var/lib/trash-empty-stray-test-victim";
-  # どんな保持日数でも期限切れになる昔と、期限切れにならない先。
+  # どんな保持日数でも期限切れになる昔。
   expired = "2000-01-01T00:00:00";
-  fresh = "2999-01-01T00:00:00";
 in
 testers.runNixOSTest {
   name = "trash-empty-stray";
 
   node.specialArgs.hardening = localLib.hardening;
 
-  containers.machine = {
-    imports = [ ./module.nix ];
-    services.trash-empty = {
-      enable = true;
-      retentionDays = 7;
-      stray.roots = [ "/home" ];
+  containers.machine =
+    { pkgs, ... }:
+    {
+      imports = [ ./module.nix ];
+      services.trash-empty = {
+        enable = true;
+        retentionDays = 7;
+        stray.roots = [ "/home" ];
+      };
+      users.users.${user} = {
+        isNormalUser = true;
+        inherit uid;
+      };
+      # sandwichのテストが呼ぶコマンド。
+      # `setpriv`と`mount`を持つutil-linuxは、NixOSが既定で入れています。
+      environment.systemPackages = [
+        pkgs.trash-cli
+        pkgs.trash-empty-stray
+        pkgs.trash-empty-stray.testSuite
+      ];
     };
-    users.users.${user}.isNormalUser = true;
-  };
 
   testScript = # python
     ''
@@ -66,57 +74,28 @@ testers.runNixOSTest {
 
       machine.wait_for_unit("multi-user.target")
 
-      put_entry(as_user, "${base}/expired/deep/.Trash-1000", "old", "${expired}")
-      put_entry(as_user, "${base}/fresh/.Trash-1000", "new", "${fresh}")
-      put_entry(as_user, "${base}/mismatch/.Trash-0", "old", "${expired}")
-      machine.succeed(f"{as_user} mkdir -p ${base}/root-owned")
-      put_entry(as_root, "${base}/root-owned/.Trash-0", "old", "${expired}")
-      machine.succeed(
-          "mkdir -p ${victim}/sub",
-          "touch ${victim}/file ${victim}/sub/file",
-          f"{as_user} mkdir -p ${base}/attack/.Trash-1000 ${base}/attack-as-root/.Trash-0",
-          f"{as_user} ln -s ${victim} ${base}/attack/.Trash-1000/files",
-          f"{as_user} ln -s ${victim} ${base}/attack-as-root/.Trash-0/files",
-      )
+      with subtest("rootでないと確かめられないパッケージのテスト"):
+          print(machine.succeed("trash-empty-stray-test --require-root 2>&1"))
 
-      # 一般ユーザのゴミ箱の中に、rootにしか消せない中身を持つエントリを置く。
-      # `info`と`files`は一般ユーザの本物のディレクトリなので、掃除の前の確認は通る。
-      machine.succeed(
-          f"{as_user} mkdir -p ${base}/undeletable/.Trash-1000/info ${base}/undeletable/.Trash-1000/files",
-          "mkdir ${base}/undeletable/.Trash-1000/files/old",
-          "touch ${base}/undeletable/.Trash-1000/files/old/kept",
-          "printf '[Trash Info]\\nPath=old\\nDeletionDate=${expired}\\n'"
-          f" | {as_user} tee ${base}/undeletable/.Trash-1000/info/old.trashinfo",
-      )
+      with subtest("ユニットの権限の絞り込みの中でも、所有者の権限で掃除できる"):
+          put_entry(as_user, "${base}/expired/.Trash-${toString uid}", "old", "${expired}")
+          machine.succeed(f"{as_user} mkdir -p ${base}/root-owned")
+          put_entry(as_root, "${base}/root-owned/.Trash-0", "old", "${expired}")
+          # 一般ユーザのゴミ箱の中に、rootにしか消せない中身を持つエントリを置きます。
+          machine.succeed(
+              f"{as_user} mkdir -p ${base}/guarded/.Trash-${toString uid}/info ${base}/guarded/.Trash-${toString uid}/files",
+              "mkdir ${base}/guarded/.Trash-${toString uid}/files/old",
+              "touch ${base}/guarded/.Trash-${toString uid}/files/old/kept",
+              "printf '[Trash Info]\\nPath=old\\nDeletionDate=${expired}\\n'"
+              f" | {as_user} tee ${base}/guarded/.Trash-${toString uid}/info/old.trashinfo",
+          )
 
-      # ユーザの一覧に無いuidが所有するゴミ箱。
-      put_entry(as_root, "${base}/unknown-owner/.Trash-4242", "old", "${expired}")
-      machine.succeed("chown -R 4242:4242 ${base}/unknown-owner/.Trash-4242")
+          machine.succeed("systemctl start trash-empty-stray.service")
 
-      # 起点と違うデバイスの中にあるゴミ箱。
-      machine.succeed(
-          f"{as_user} mkdir -p ${base}/other-device",
-          "mount -t tmpfs tmpfs ${base}/other-device",
-          "chown ${user} ${base}/other-device",
-      )
-      put_entry(as_user, "${base}/other-device/.Trash-1000", "old", "${expired}")
-
-      machine.succeed("systemctl start trash-empty-stray.service")
-
-      machine.succeed(
-          "test ! -e ${base}/expired/deep/.Trash-1000",
-          "test -e ${base}/fresh/.Trash-1000/files/new",
-          "test -e ${base}/fresh/.Trash-1000/info/new.trashinfo",
-          "test ! -e ${base}/mismatch/.Trash-0",
-          "test ! -e ${base}/root-owned/.Trash-0",
-          "test -e ${victim}/file",
-          "test -e ${victim}/sub/file",
-          "test -e ${base}/undeletable/.Trash-1000/files/old/kept",
-          # 親はrootの所有なので、空になったゴミ箱自体は残る。エントリが消えたことだけを見る。
-          "test ! -e ${base}/unknown-owner/.Trash-4242/files/old",
-          "test ! -e ${base}/unknown-owner/.Trash-4242/info/old.trashinfo",
-          "test -e ${base}/other-device/.Trash-1000/files/old",
-          "test -e ${base}/other-device/.Trash-1000/info/old.trashinfo",
-      )
+          machine.succeed(
+              "test ! -e ${base}/expired/.Trash-${toString uid}",
+              "test ! -e ${base}/root-owned/.Trash-0",
+              "test -e ${base}/guarded/.Trash-${toString uid}/files/old/kept",
+          )
     '';
 }

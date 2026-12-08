@@ -2,6 +2,7 @@
 module Fixture
   ( Age (..)
   , putEntry
+  , putTrashInfo
   , listTree
   , runCapturingWarnings
   , runQuiet
@@ -11,6 +12,7 @@ module Fixture
 import Data.List (sort)
 import Data.Text.IO.Utf8 (writeFile)
 import Himari hiding (writeFile)
+import System.Posix.Files (setFileMode)
 
 -- | エントリを捨てた時期。
 data Age
@@ -26,6 +28,12 @@ putEntry trashDir name age = do
   createDirectoryIfMissing True (trashDir </> "info")
   createDirectoryIfMissing True (trashDir </> "files")
   liftIO (writeFile (trashDir </> "files" </> name) "content\n")
+  putTrashInfo trashDir name age
+
+-- | ゴミ箱へ、エントリを捨てた時期の記録だけを置く。
+-- `files`の中身を自分で作る時に使う。`info`は先に作っておく。
+putTrashInfo :: (MonadIO m) => FilePath -> FilePath -> Age -> m ()
+putTrashInfo trashDir name age =
   liftIO
     ( writeFile
         (trashDir </> "info" </> name <> ".trashinfo")
@@ -65,5 +73,11 @@ runCapturingWarnings action = do
   (result,) <$> readIORef logs
 
 -- | 一時ディレクトリを作って実行する。
+--
+-- 一時ディレクトリは作った者にしか入れない権限でできるので、誰でも入れるようにする。
+-- rootとして走らせるテストでは、権限を落とした先のユーザが中のゴミ箱まで辿る。
 withRoot :: (MonadUnliftIO m) => (FilePath -> m a) -> m a
-withRoot = withSystemTempDirectory "trash-empty-stray-test"
+withRoot action =
+  withSystemTempDirectory "trash-empty-stray-test" \root -> do
+    liftIO (setFileMode root 0o755)
+    action root

@@ -9,7 +9,6 @@
 -- 保留になる条件は`Privilege`に書いてある。
 module Spec.CliSpec (tests) where
 
-import Data.Text qualified as T
 import Data.Text.IO.Utf8 (readFile)
 import Fixture (Age (..), listTree, putEntry, putTrashInfo, runQuiet, withRoot)
 import Himari hiding (readFile)
@@ -154,10 +153,13 @@ tests = describe "runWith" do
           $ cleanHere
       hClose logHandle
       code `shouldBe` ExitSuccess
-      logs <- T.lines <$> liftIO (readFile logPath)
-      -- 残す理由は警告より下のレベルで出ている。これが無ければ、下の確認は何も見ていない。
-      filter ("[Info]" `T.isPrefixOf`) logs `shouldNotBe` []
-      filter (\line -> not ("[Info]" `T.isPrefixOf` line)) logs `shouldBe` []
+      -- 別のプロセスのログのレベルは、出力の文字列からしか分からない。
+      -- ロガーの書式には頼らずに、`TrashEmptyStray.Clean`の`removeIfEmpty`が、
+      -- 消せなかった理由で分けて出すメッセージのどちらが出たかで見る。
+      -- 権限が無い時のメッセージは警告にしない側で、それ以外の理由のメッセージは警告にする側である。
+      logs <- liftIO (readFile logPath)
+      logs `textShouldContain` "親に書き込めないので残します"
+      logs `textShouldNotContain` "を消せませんでした"
       listTree root >>= (`shouldBe` ["locked", "locked/.Trash-1000"])
   it "日数の指定が無ければ1で終わる" do
     try (runBuilt ["sweep", "/nonexistent"]) >>= (`shouldBe` Left (ExitFailure 1))

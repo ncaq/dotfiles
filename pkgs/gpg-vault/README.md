@@ -150,13 +150,7 @@ sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
   gpg --pinentry-mode loopback --edit-key '<ユーザID>'
 ```
 
-## 構成するファイル
-
-- `package.nix`: agentのGNUPGHOMEへ置く設定ファイル。ソケットの場所と名前もここが決める
-- `module.nix`: gpg-vaultユーザと`gpg-vault-agent.service`を定義するNixOSモジュール
-- `home-module.nix`: 通常ユーザのgpgとsshをvaultのソケットへ向けるhome-managerモジュール
-- `nixos-test.nix`: 実際のユニットを動かして、ソケットの権限と制限を確かめるテスト
-- `module.test.nix`: `module.nix`が入力に掛けている検査のテスト
+## 使っている場所
 
 有効にしているのは`nixos/core/gpg-vault.nix`と`home/core/gpg.nix`です。
 どの鍵を使うかは`key/`が持っていて、

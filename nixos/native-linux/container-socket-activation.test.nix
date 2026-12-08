@@ -7,6 +7,8 @@
 # 転送先のIPv6アドレスを角括弧で囲まずに書くのは、
 # `systemd-socket-proxyd`が角括弧付きの書き方を名前として引いて失敗するからです。
 # 直感に反するので、「直す」つもりで囲むと壊れます。
+# 囲まずに書いていること自体は、モジュールだけで決まるので、
+# `container-socket-activation.exec-start.test.nix`が見ています。
 #
 # systemd-nspawnのコンテナの中で、
 # `container-socket-activation.nix`だけを読み込んでproxyを1つ宣言したマシンを動かします。
@@ -18,8 +20,7 @@
 #
 # - socketがIPv6とIPv4のloopbackの両方で待ち受けていること。
 #   接続すると起動の引き金になって中のコンテナが起き上がろうとするので、`ss`で見ます
-# - 実際の`ExecStart`が転送先を角括弧無しで書いていること
-# - 実際の`ExecStart`をそのまま動かすと、転送先へ中継できること。
+# - proxyのユニットの`ExecStart`をそのまま動かすと、転送先へ中継できること。
 #   テストのマシンの中でさらにコンテナを起動することはできないので、
 #   転送先のアドレスをloopbackに付けて、そこへ代わりのHTTPサーバを立てます
 { testers, localLib }:
@@ -56,23 +57,19 @@ testers.runNixOSTest {
       ];
     };
 
-  testScript = # python
+  testScript =
+    { containers, ... }:
+    let
+      # proxyのユニットが動かすコマンド。
+      execStart = containers.machine.systemd.services.demo-proxy.serviceConfig.ExecStart;
+    in
+    # python
     ''
       machine.wait_for_unit("sockets.target")
 
       with subtest("両方のloopbackで待ち受ける"):
           for stream in ["[::1]:${targetPort}", "127.0.0.1:${targetPort}"]:
               machine.wait_until_succeeds(f"ss -Hltn | grep -qF ' {stream} '")
-
-      with subtest("転送先を角括弧無しで書く"):
-          exec_starts = [
-              line.split("=", 1)[1].strip()
-              for line in machine.succeed("systemctl cat demo-proxy.service").splitlines()
-              if line.startswith("ExecStart=")
-          ]
-          assert len(exec_starts) == 1, exec_starts
-          exec_start = exec_starts[0]
-          assert exec_start.endswith(" ${targetAddress}:${targetPort}"), exec_start
 
       with subtest("転送先へ中継する"):
           machine.succeed("ip -6 addr add ${targetAddress}/128 dev lo nodad")
@@ -86,7 +83,7 @@ testers.runNixOSTest {
           )
           machine.succeed(
               "systemd-run --unit=demo-check-proxy"
-              f" systemd-socket-activate --listen='[::1]:${checkPort}' {exec_start}"
+              " systemd-socket-activate --listen='[::1]:${checkPort}' ${execStart}"
           )
           relayed = machine.wait_until_succeeds(
               "curl --fail --silent --max-time 3 'http://[::1]:${checkPort}/'"

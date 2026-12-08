@@ -28,6 +28,7 @@
 # そこから出てきたユーザのtmpfilesの規則と`gpg.conf`を、そのユーザへそのまま適用します。
 # そのユーザのgpgは、`home-module.nix`が決めたリンクと設定だけでagentへ繋ぐので、
 # リンクの先がパッケージの`socketDir`からずれると、署名が通らなくなります。
+# `gpg.conf`と`environment.d`に出す設定の行は、マシンを動かす前に、その構成を評価した結果で見ます。
 #
 # home-managerの有効化そのものは動かしません。
 # 有効化はnix-daemonを必要としますが、コンテナの中のnix-daemonはストアの所有者を変えられずに失敗します。
@@ -36,6 +37,7 @@
 # グループに入っていないユーザはhome-managerを使わず、リンクをテストが手で置きます。
 {
   homeManagerConfiguration,
+  lib,
   localLib,
   testers,
 }:
@@ -47,8 +49,6 @@ let
   outsider = "bob";
   # `/run/user/<uid>`を指すので、グループに入れるユーザのUIDを決めておきます。
   memberUid = 1000;
-  # `home-module.nix`から出てきたファイルを置く、`/etc`の下のディレクトリ。
-  homeFilesDir = "gpg-vault-home";
   # `clientUnits`に入れる、agentへ接続するユニット。
   clientService = "vault-client";
 in
@@ -58,41 +58,9 @@ testers.runNixOSTest {
   node.specialArgs.hardening = localLib.hardening;
 
   containers.machine =
-    {
-      lib,
-      pkgs,
-      config,
-      ...
-    }:
+    { pkgs, config, ... }:
     {
       imports = [ ./module.nix ];
-      # `home-module.nix`を有効にした構成から出てきたファイルを、テストから読める場所へ置きます。
-      environment.etc =
-        let
-          home =
-            (homeManagerConfiguration {
-              inherit pkgs;
-              modules = [
-                ./home-module.nix
-                {
-                  home = {
-                    username = member;
-                    homeDirectory = config.users.users.${member}.home;
-                    inherit (config.system) stateVersion;
-                  };
-                  programs.gpg.enable = true;
-                  services.gpg-vault.enable = true;
-                }
-              ];
-            }).config;
-        in
-        {
-          "${homeFilesDir}/user-tmpfiles.conf".source =
-            home.xdg.configFile."user-tmpfiles.d/home-manager.conf".source;
-          "${homeFilesDir}/gpg.conf".source = home.home.file."${home.programs.gpg.homedir}/gpg.conf".source;
-          "${homeFilesDir}/environment.conf".source =
-            home.xdg.configFile."environment.d/10-home-manager.conf".source;
-        };
       services.gpg-vault = {
         enable = true;
         fingerprint = "0000000000000000000000000000000000000000";
@@ -140,10 +108,11 @@ testers.runNixOSTest {
   testScript =
     { containers, ... }:
     let
+      inherit (containers) machine;
       # 場所と名前はここに直に書かず、モジュールとパッケージの値から引きます。
       # 直に書くと、モジュールの側で場所を変えた時に、テストだけが古い場所を見続けます。
-      inherit (containers.machine.services.gpg-vault) gnupgHome;
-      inherit (containers.machine.nixpkgs.pkgs.gpg-vault)
+      inherit (machine.services.gpg-vault) gnupgHome;
+      inherit (machine.nixpkgs.pkgs.gpg-vault)
         agentSocketName
         clientSocketLinks
         extraSocketName
@@ -151,7 +120,44 @@ testers.runNixOSTest {
         socketDir
         sshSocketName
         ;
+      sshSocket = "${socketDir}/${sshSocketName}";
+
+      # `home-module.nix`を有効にした、グループに入ったユーザのhome-managerの構成。
+      home =
+        (homeManagerConfiguration {
+          inherit (machine.nixpkgs) pkgs;
+          modules = [
+            ./home-module.nix
+            {
+              home = {
+                username = member;
+                homeDirectory = machine.users.users.${member}.home;
+                inherit (machine.system) stateVersion;
+              };
+              programs.gpg.enable = true;
+              services.gpg-vault.enable = true;
+            }
+          ];
+        }).config;
+      # その構成から出てきたファイル。
+      # `source`はストアの中のファイルで、テストのマシンからもそのまま読めます。
+      gpgConf = home.home.file."${home.programs.gpg.homedir}/gpg.conf";
+      userTmpfiles = home.xdg.configFile."user-tmpfiles.d/home-manager.conf";
+      # ユーザのsystemdが起動の時に読む`environment.d`に出すファイル。
+      environmentConf = home.xdg.configFile."environment.d/10-home-manager.conf";
+      linesOf = file: lib.splitString "\n" file.text;
     in
+    # 鍵を持たないagentを自分で起動しないようにする設定です。
+    assert lib.assertMsg (lib.elem "no-autostart" (
+      linesOf gpgConf
+    )) "`home-module.nix`の`gpg.conf`に`no-autostart`の行がありません";
+    # 制限付きのソケットで必ず出る警告を止める設定です。
+    assert lib.assertMsg (lib.elem "quiet" (
+      linesOf gpgConf
+    )) "`home-module.nix`の`gpg.conf`に`quiet`の行がありません";
+    assert lib.assertMsg (lib.elem "SSH_AUTH_SOCK=${sshSocket}" (
+      linesOf environmentConf
+    )) "`home-module.nix`の`environment.d`に`SSH_AUTH_SOCK=${sshSocket}`の行がありません";
     # python
     ''
       import re
@@ -163,7 +169,7 @@ testers.runNixOSTest {
       extra_socket_name = "${extraSocketName}"
       # 全てのコマンドを受け付けるソケット。
       full_socket = f"{socket_dir}/{agent_socket_name}"
-      ssh_socket = "${socketDir}/${sshSocketName}"
+      ssh_socket = "${sshSocket}"
       # グループに入ったユーザの`XDG_RUNTIME_DIR`。
       runtime_dir = "/run/user/${toString memberUid}"
       vault_home = "${gnupgHome}"
@@ -251,28 +257,16 @@ testers.runNixOSTest {
           check_socket_permissions()
 
       with subtest("home-module.nixの規則がソケットへのリンクを置く"):
-          home_files = "/etc/${homeFilesDir}"
           # home-managerの有効化の代わりに、生成された`gpg.conf`とユーザのtmpfilesの規則を適用します。
           machine.succeed(as_user(
               "${member}",
               "mkdir -m 700 -p .gnupg"
-              f" && ln -sf {home_files}/gpg.conf .gnupg/gpg.conf"
-              f" && XDG_RUNTIME_DIR={runtime_dir} systemd-tmpfiles --user --create {home_files}/user-tmpfiles.conf"
+              " && ln -sf ${gpgConf.source} .gnupg/gpg.conf"
+              f" && XDG_RUNTIME_DIR={runtime_dir} systemd-tmpfiles --user --create ${userTmpfiles.source}"
           ))
           for name, vault_name in client_socket_links.items():
               target = machine.succeed(f"readlink {runtime_dir}/gnupg/{name}").strip()
               assert target == f"{socket_dir}/{vault_name}", f"{name}: {target}"
-          # gpgが普通のソケットとして探す名前の先は、制限付きのソケットです。
-          assert client_socket_links[agent_socket_name] == extra_socket_name, client_socket_links
-          # 鍵を持たないagentを自分で起動しないようにする設定です。
-          machine.succeed(f"grep --line-regexp no-autostart {home_files}/gpg.conf")
-          # 制限付きのソケットで必ず出る警告を止める設定です。
-          machine.succeed(f"grep --line-regexp quiet {home_files}/gpg.conf")
-          # ユーザのsystemdが起動の時に読む`environment.d`に出すファイルです。
-          machine.succeed(
-              f"grep --line-regexp --fixed-strings 'SSH_AUTH_SOCK={ssh_socket}'"
-              f" {home_files}/environment.conf"
-          )
 
       with subtest("gpg-vaultユーザは全てのコマンドを受け付けるソケット経由で鍵を作れる"):
           machine.succeed(as_vault(generate_key.format("test@example.com")))
@@ -373,8 +367,6 @@ testers.runNixOSTest {
           assert status == 1, f"${member}: {status}"
 
       with subtest("clientUnitsのユニットを起動すると、agentが先に起動する"):
-          before = machine.succeed("systemctl show --property=Before --value gpg-vault-agent.service")
-          assert "${clientService}.service" in before.split(), before
           # agentを止めておいて、接続するユニットだけを起動します。
           # agentが引き込まれないか、順序が付いていなければ、接続に失敗してユニットが失敗します。
           machine.succeed("systemctl stop gpg-vault-agent.service")

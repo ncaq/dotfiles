@@ -10,8 +10,15 @@
 # # 起動の流れ
 #
 # - GCのタイマーが起動の時には有効にならず、起動からの時間で動くタイマーに任されていること
-# - GCが負荷の検査を前処理の先頭に持ち、再試行と打ち切りの設定が入っていること
+# - GCが本体の失敗とタイムアウトを再試行から外す指定を、systemdが読み取れていること
 # - タイマーを持たない最適化のサービスが、GCから起動できるように定義されていること
+#
+# タイマーを起動の時に有効にする指定と最適化のサービスは、上流のモジュールが定義しています。
+# 上流と合成した結果で決まるので、マシンを動かす前に、マシンの構成を評価した結果で見ます。
+# マシンの中で見るのは、systemdが読み取った後でないと分からないものだけです。
+#
+# GCのユニットが負荷の検査を前処理の先頭に持ち、再試行と打ち切りの設定を持っていることは、
+# このモジュールだけで決まるので、`module.test.nix`が見ています。
 #
 # # 再試行と打ち切り
 #
@@ -100,17 +107,22 @@ testers.runNixOSTest {
       ) retryTests;
     };
 
-  testScript = # python
+  testScript =
+    { containers, ... }:
+    let
+      inherit (containers.machine) systemd;
+    in
+    # 上流のモジュールがGCのタイマーへ付ける`timers.target`を、外せていることを見ます。
+    assert lib.assertMsg (
+      systemd.timers.nix-gc.wantedBy == [ ]
+    ) "GCのタイマーが起動の時に有効になります: ${toString systemd.timers.nix-gc.wantedBy}";
+    # 最適化はタイマーを持たせないために`automatic`を偽にしています。
+    # それでもサービスが定義されていて、無効になっていないことを見ます。
+    # 無効なサービスもユニットの一覧には残るので、一覧にあるかではなく`enable`を見ます。
+    assert lib.assertMsg (systemd.services.nix-optimise.enable or false) "最適化のサービスが定義されていないか、無効になっています";
+    # python
     ''
       import datetime
-
-      def unit_lines(unit, key):
-          text = machine.succeed(f"systemctl cat {unit}")
-          return [
-              line.split("=", 1)[1].strip()
-              for line in text.splitlines()
-              if line.startswith(key + "=")
-          ]
 
       def unit_property(unit, name):
           return machine.succeed(f"systemctl show --property={name} --value {unit}").strip()
@@ -128,27 +140,16 @@ testers.runNixOSTest {
       machine.wait_for_unit("multi-user.target")
 
       with subtest("起動の流れ"):
-          gc_timer_wanted_by = unit_property("nix-gc.timer", "WantedBy")
-          assert gc_timer_wanted_by == "", gc_timer_wanted_by
           machine.succeed("systemctl is-active nix-gc-after-boot.timer")
+          # タイマーが起動する相手。systemdが読み取った後の値で見ます。
           after_boot_unit = unit_property("nix-gc-after-boot.timer", "Unit")
           assert after_boot_unit == "nix-gc.timer", after_boot_unit
 
-          gc_start_pre = unit_lines("nix-gc.service", "ExecStartPre")
-          assert gc_start_pre, gc_start_pre
-          assert "nix-store-maintenance-condition" in gc_start_pre[0], gc_start_pre
-          gc_condition = unit_lines("nix-gc.service", "ExecCondition")
-          assert len(gc_condition) == 1, gc_condition
-          assert "nix-store-maintenance-retry-limit" in gc_condition[0], gc_condition
-          assert unit_lines("nix-gc.service", "Restart") == ["on-failure"]
-          assert unit_lines("nix-gc.service", "RestartSteps") == ["3"]
           # 本体の失敗とタイムアウトを再試行から外す指定。
           # systemdが読み取った後の値で見ます。シグナルは`SIG`を除いた名前で返ります。
           gc_restart_prevent = unit_property("nix-gc.service", "RestartPreventExitStatus").split()
           for expected in ["1", "255", "TERM", "KILL"]:
               assert expected in gc_restart_prevent, (expected, gc_restart_prevent)
-
-          machine.succeed("systemctl cat nix-optimise.service")
 
       with subtest("再試行の打ち切り"):
           machine.succeed("systemctl start --no-block ${retryTests.retry.name}.service")

@@ -22,12 +22,7 @@ testers.runNixOSTest {
   node.specialArgs.hardening = localLib.hardening;
 
   containers.machine =
-    {
-      pkgs,
-      lib,
-      config,
-      ...
-    }:
+    { pkgs, lib, ... }:
     {
       imports = [ ./tailscale-serve.nix ];
       # `nixos/core/tailscale.nix`が定義するオプションのうち、リダイレクタが読むものだけを用意します。
@@ -42,18 +37,16 @@ testers.runNixOSTest {
           label = "Example";
           port = 8000;
         };
-        environment = {
-          systemPackages = [ pkgs.curl ];
-          # テストスクリプトがリダイレクタのポートを読みます。
-          etc."tailscale-serve-redirect-port".text = toString config.local.tailscaleServe.redirectPort;
-        };
+        environment.systemPackages = [ pkgs.curl ];
       };
     };
 
-  testScript = # python
+  testScript =
+    { containers, ... }:
+    # python
     ''
       machine.wait_for_unit("caddy.service")
-      redirect_port = int(machine.succeed("cat /etc/tailscale-serve-redirect-port"))
+      redirect_port = ${toString containers.machine.local.tailscaleServe.redirectPort}
       machine.wait_for_open_port(redirect_port, "::1")
 
       tailnet = "${tailnet}"

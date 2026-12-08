@@ -13,6 +13,9 @@
 #   コンテナのvethのホスト側とmicroVMのTAPはこちらで付けます
 # - microVMのTAPに実際にIPv6アドレスが付くこと
 #
+# 2つの設定ファイルの中身は実機の構成を評価した結果で決まるので、
+# テストVMの中で読まずに`assert`で確かめます。
+#
 # コンテナのvethは実際のインタフェースを見ません。
 # テストVMでは秘密情報が無いので大半のコンテナが起動に失敗して、
 # vethが作られないからです。
@@ -37,6 +40,35 @@ let
   ipv6Networks = lib.filterAttrs (
     _: n: lib.any (a: isIpv6 a.Address) n.addresses
   ) config.systemd.network.networks;
+
+  # 設定ファイルの行。前後の空白を除いて、行ごとに比べられるようにします。
+  linesOf = text: map lib.trim (lib.splitString "\n" text);
+  # 期待する行のうち、設定ファイルに無いものを`<ファイルの名前>: <行>`の形で返します。
+  missingLines =
+    file: lines: expected:
+    map (line: "${file}: ${line}") (lib.subtractLists lines expected);
+  missingContainerLines = lib.concatLists (
+    lib.mapAttrsToList (
+      name: c:
+      missingLines "${name}.conf" (linesOf config.environment.etc."nixos-containers/${name}.conf".text) [
+        "HOST_ADDRESS6=${c.hostAddress6}"
+        "LOCAL_ADDRESS6=${c.localAddress6}"
+      ]
+    ) ipv6Containers
+  );
+  missingNetworkLines = lib.concatLists (
+    lib.mapAttrsToList (
+      name: n:
+      let
+        # systemd-networkdを無効にしたホストや、無効にした設定ファイルは、書かれないものとして扱います。
+        unit = config.systemd.network.units."${name}.network" or null;
+      in
+      missingLines "${name}.network" (lib.optionals (unit != null && unit.enable) (linesOf unit.text)) (
+        map (a: "Address=${a.Address}") (lib.filter (a: isIpv6 a.Address) n.addresses)
+      )
+    ) ipv6Networks
+  );
+
   ipv6VmTaps = lib.filter (t: ipv6Networks ? "20-${t.tap}") (
     lib.concatLists (
       lib.mapAttrsToList (
@@ -49,31 +81,18 @@ let
     )
   );
 in
+assert lib.assertMsg (
+  missingContainerLines == [ ]
+) "コンテナの設定ファイルにIPv6アドレスが書かれていません: ${lib.concatStringsSep ", " missingContainerLines}";
+assert lib.assertMsg (
+  missingNetworkLines == [ ]
+) "systemd-networkdの設定ファイルにIPv6アドレスが書かれていません: ${lib.concatStringsSep ", " missingNetworkLines}";
 lib.optionalString (nat.enable && nat.enableIPv6) # python
   ''
     machine.wait_for_unit("nftables.service")
     nat6 = machine.succeed("${nft} list table ip6 nixos-nat")
     assert "masquerade" in nat6, nat6
   ''
-+ lib.concatStrings (
-  lib.mapAttrsToList (
-    name: c: # python
-    ''
-      container_conf = machine.succeed("cat /etc/nixos-containers/${name}.conf")
-      assert "HOST_ADDRESS6=${c.hostAddress6}" in container_conf, container_conf
-      assert "LOCAL_ADDRESS6=${c.localAddress6}" in container_conf, container_conf
-    '') ipv6Containers
-)
-+ lib.concatStrings (
-  lib.mapAttrsToList (
-    name: n:
-    lib.concatMapStrings (
-      a: # python
-      ''
-        machine.succeed("grep -qF 'Address=${a.Address}' /etc/systemd/network/${name}.network")
-      '') (lib.filter (a: isIpv6 a.Address) n.addresses)
-  ) ipv6Networks
-)
 + lib.concatMapStrings (
   t:
   lib.concatMapStrings (

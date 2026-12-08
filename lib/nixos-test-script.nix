@@ -144,12 +144,32 @@ let
             machine=machine,
         )
   '';
+  # ストアのパスを指す値。`lib/`は`pkgs`を受け取らないので、自分自身のファイルで確かめる。
+  storePath = ./nixos-test-script.nix;
+  # derivationと同じ形の属性集合。
+  fakeDerivation = {
+    type = "derivation";
+    outPath = "${storePath}";
+  };
+  derivationLiteral = toPython fakeDerivation;
+  # リストと属性集合の中に入れた、ストアのパスの文字列。
+  nestedLiteral = toPython {
+    commands = [ fakeDerivation.outPath ];
+  };
 in
 assert lib.assertMsg (literals == expectedLiterals) "Nixの値をPythonのリテラルにした結果が違います: ${literals}";
 assert lib.assertMsg (plainCall == expectedPlainCall) "`test`の呼び出しの形が違います: ${plainCall}";
 assert lib.assertMsg (
   subtestCall == expectedSubtestCall
 ) "`subtest`の中に入れた呼び出しの形が違います: ${subtestCall}";
+# 文字列のコンテキストを落とすと、参照したストアのパスがテストのマシンから読めなくなる。
+# 評価もビルドの時の検査も通ったまま、マシンの中で初めて落ちるので、ここで確かめる。
+assert lib.assertMsg (builtins.hasContext (toPython storePath)) "パスのリテラルが文字列のコンテキストを保っていません";
+assert lib.assertMsg (
+  derivationLiteral == builtins.toJSON fakeDerivation.outPath
+) "derivationがストアのパスの文字列になりません: ${derivationLiteral}";
+assert lib.assertMsg (builtins.hasContext derivationLiteral) "derivationのリテラルが文字列のコンテキストを保っていません";
+assert lib.assertMsg (builtins.hasContext nestedLiteral) "リストと属性集合の中の文字列が、文字列のコンテキストを保っていません";
 {
   inherit toPython call fromFile;
 }

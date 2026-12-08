@@ -145,7 +145,11 @@ let
     '';
   };
 in
-lib.concatMapStrings (
+# 対象のmicroVMが無い時はスクリプトを空のままにして、トピックごと省かせる。
+lib.optionalString (vmNames != [ ]) ''
+  import datetime
+''
++ lib.concatMapStrings (
   name: # python
   ''
     machine.wait_for_unit("microvm@${name}.service")
@@ -154,12 +158,12 @@ lib.concatMapStrings (
     )
     machine.wait_until_succeeds(
         "test \"$(systemctl show microvm@${name}.service --property=StatusErrno --value)\" = ${probeErrno}",
-        timeout=60,
+        timeout=datetime.timedelta(seconds=60),
     )
     machine.succeed("${lib.getExe killRelay} microvm@${name}.service")
     machine.wait_until_succeeds(
         "${lib.getExe sendNotify} ${notifySocket name} ERRNO=${restartErrno}"
         " && test \"$(systemctl show microvm@${name}.service --property=StatusErrno --value)\" = ${restartErrno}",
-        timeout=60,
+        timeout=datetime.timedelta(seconds=60),
     )
   '') vmNames

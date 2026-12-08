@@ -102,6 +102,8 @@ testers.runNixOSTest {
 
   testScript = # python
     ''
+      import datetime
+
       def unit_lines(unit, key):
           text = machine.succeed(f"systemctl cat {unit}")
           return [
@@ -118,10 +120,10 @@ testers.runNixOSTest {
           # 失敗で止まった時も待ち終えて、後の検査で分かりやすく落とします。
           machine.wait_until_succeeds(
               f"systemctl show --property=ActiveState --value {unit} | grep --line-regexp --extended-regexp 'inactive|failed'",
-              timeout=60,
+              timeout=datetime.timedelta(seconds=60),
           )
           # 再試行が止まっていなければ、この後も起動し直して回数が増えます。
-          machine.sleep(3)
+          machine.sleep(duration=datetime.timedelta(seconds=3))
 
       machine.wait_for_unit("multi-user.target")
 

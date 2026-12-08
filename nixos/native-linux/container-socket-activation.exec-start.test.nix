@@ -1,5 +1,7 @@
 # `container-socket-activation.nix`が作るproxyの`ExecStart`が、
 # 転送先のIPv6アドレスを角括弧で囲まずに書いていることを確かめる。
+# `ExecStart`は`socket-proxyd.nix`の関数が組み立てるので、
+# 同じ関数を使う他の中継(`nixos/host/seminar/samba.nix`)もここで守られる。
 #
 # `systemd-socket-proxyd`は、角括弧付きの書き方を名前として引いて失敗する。
 # 直感に反するので、「直す」つもりで囲むと壊れる。
@@ -71,6 +73,7 @@ let
       specialArgs = { inherit (localLib) hardening; };
       modules = [
         ./container-socket-activation.nix
+        ./socket-proxyd.nix
         stub
         {
           containers.demo = {

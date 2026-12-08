@@ -47,6 +47,7 @@
   lib,
   config,
   hardening,
+  socketProxyd,
   username,
   ...
 }:
@@ -367,22 +368,13 @@ in
       after = [ "sops-install-secrets.service" ];
     };
 
-    # 受け取ったソケットとコンテナへのTCP接続を仲介するだけなので、
-    # capabilityもファイルシステムへのアクセスも要らず、ハードニングをそのまま適用できる。
     services.samba-proxy = {
       description = "Forward SMB connections to the Samba container";
       requires = [ "container@samba.service" ];
       after = [ "container@samba.service" ];
-      serviceConfig = hardening.network // {
-        # systemd-socket-proxydは`bin/`ではなく`lib/systemd/`に配置されるため、
-        # `lib.getExe'`は使えない。
-        # PID 1と別ビルドにならないように、稼働中のsystemdと同じパッケージから取る。
-        #
-        # IPv6アドレスを角括弧で囲まずに書くのは間違いではない。
-        # systemd-socket-proxydは最後の`:`より前をそのまま名前解決に渡すので、
-        # `[::1]:80`は`[::1]`という名前として引かれて失敗し、`::1:80`なら通る。
-        ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd ${addr.guest6}:${toString smbPort}";
-        DynamicUser = true;
+      serviceConfig = socketProxyd {
+        address = addr.guest6;
+        port = smbPort;
       };
     };
     sockets.samba-proxy = {

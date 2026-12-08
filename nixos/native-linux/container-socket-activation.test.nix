@@ -39,7 +39,10 @@ testers.runNixOSTest {
   containers.machine =
     { pkgs, ... }:
     {
-      imports = [ ./container-socket-activation.nix ];
+      imports = [
+        ./container-socket-activation.nix
+        ./socket-proxyd.nix
+      ];
       containers.demo = {
         privateNetwork = true;
         hostAddress6 = "fd00::1";

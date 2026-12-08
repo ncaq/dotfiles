@@ -1,21 +1,22 @@
 /**
   pythonPyright: リポジトリ内のPythonをpyrightで型検査するためのderivation群。
 
-  型: { pkgs, comfyui } -> { typecheckDir, typecheckDirBase, check, checkBase }
+  型: { pkgs, comfyui } -> { typecheckDir, typecheckDirFull, check, checkFull }
 
   引数:
     pkgs - pyrightとlinkFarmを取るためのnixpkgs
     comfyui - `pythonRuntime`と`comfyuiSrc`と`withExtraPythonPackages`を持つcomfyui-nixのパッケージ
               実際に動かしているホストと同じ変種を渡すこと。
               違う変種を渡すと誰も実行しない環境のクロージャを別に持つことになる。
-              使うのは`typecheckDir`と`check`だけなので、
-              comfyuiをビルドできないシステムでも`typecheckDirBase`と`checkBase`は使える。
+              使うのは`typecheckDirFull`と`checkFull`だけなので、
+              comfyuiをビルドできないシステムでも`typecheckDir`と`check`は使える。
 
   戻り値:
-    typecheckDir - pyrightがimport解決に使う`env`と`src`と`test-driver`を並べたディレクトリ
-    typecheckDirBase - `typecheckDir`から、ComfyUIの環境に頼るものを除いたディレクトリ
-    check - `pyrightconfig.json`をそのまま使ってpyrightを走らせるderivation
-    checkBase - `typecheckDirBase`だけで、ComfyUIの環境に頼らないPythonを型検査するderivation
+    typecheckDir - pyrightがimport解決に使うもののうち、ComfyUIの環境に頼らないものを並べたディレクトリ
+    typecheckDirFull - `typecheckDir`に、ComfyUIのPython環境とソースを足したディレクトリ
+    check - `typecheckDir`だけで、ComfyUIの環境に頼らないPythonを型検査するderivation
+    checkFull - `typecheckDirFull`で、リポジトリ内の全てのPythonを型検査するderivation。
+                どちらも`pyrightconfig.json`をそのまま使ってpyrightを走らせる
 
   検査する対象:
     リポジトリ内の全てのPythonファイル。
@@ -64,18 +65,19 @@
     test driver自身が読み込むサードパーティは解決できないが、
     テストスクリプトが触るマシンの操作の型には関わらない。
 
-  なぜComfyUIの環境を含まない版も作るか:
+  なぜComfyUIの環境を含むものと含まないものに分けるか:
     ComfyUIのPython環境はCUDA版torchを含んで巨大なので、
     実際にComfyUIを動かしているホストでしか取得したくない。
     一方でNixOS Testのテストスクリプトは、test driverのソースがあれば型検査できる。
-    `typecheckDirBase`はその分だけを並べたもので、どのホストでもすぐに用意できる。
+    `typecheckDir`はその分だけを並べたもので、どのホストでもすぐに用意できる。
     ComfyUIのカスタムノードのimportは解決できない。
+    カスタムノードまで型検査するホストは`typecheckDirFull`を使う。
 
-    `checkBase`は、ComfyUIのカスタムノードより外のPythonが、
-    `typecheckDirBase`だけで型検査を通ることを確かめる。
+    `check`は、ComfyUIのカスタムノードより外のPythonが、
+    `typecheckDir`だけで型検査を通ることを確かめる。
     外のPythonがComfyUIの環境にしか無いモジュールを読み込むと、
-    `check`は通るのに、ComfyUIを動かしていないホストのエディタでは通らなくなる。
-    落ちた時は、読み込んだものを`typecheckDirBase`へ足すか、
+    `checkFull`は通るのに、ComfyUIを動かしていないホストのエディタでは通らなくなる。
+    落ちた時は、読み込んだものを`typecheckDir`へ足すか、
     そのPythonの置き場所を`comfyuiDependent`へ足すかを決める。
 
   なぜテスト用の`pytest`も同じ環境へ足すか:
@@ -145,7 +147,7 @@ let
   pythonFiles = lib.fileset.fileFilter (file: file.hasExt "py" || file.hasExt "pyi") ../.;
 
   # ComfyUIのPython環境が無いと型検査できないPythonの置き場所。
-  # ここより外のPythonは、`typecheckDirBase`だけで型検査できる。
+  # ここより外のPythonは、`typecheckDir`だけで型検査できる。
   comfyuiDependent = ../pkgs/comfyui-ncaq-nodes;
 
   # Pythonと設定ファイルだけに絞ることで、
@@ -161,26 +163,27 @@ let
     };
 
   # ComfyUIの環境に頼らずに用意できるもの。
-  baseEntries = {
+  commonEntries = {
     test-driver = pkgs.nixos-test-driver.src;
   };
 
   # pyrightがリポジトリルートの`.typecheck`から相対パスで辿るものをまとめる。
   # `venvPath`が`.typecheck`で`venv`が`env`、
   # `extraPaths`が`.typecheck/src`と`.typecheck/test-driver`に対応する。
-  typecheckDir = pkgs.linkFarm "typecheck" (
-    baseEntries
+  #
+  # `env`には、テストスクリプトを動かすtest driverと同じ、何も足していないPythonを置く。
+  # `env`が無いと、pyrightが起動のたびにvenvが見つからないと報告する。
+  # `src`は置かない。pyrightは存在しない`extraPaths`を黙って飛ばす。
+  typecheckDir = pkgs.linkFarm "typecheck" (commonEntries // { env = pkgs.python3; });
+
+  # ComfyUIのPython環境とソースを足した版。
+  typecheckDirFull = pkgs.linkFarm "typecheck-full" (
+    commonEntries
     // {
       env = (comfyui.withExtraPythonPackages (pythonPkgs: [ pythonPkgs.pytest ])).pythonRuntime;
       src = comfyui.comfyuiSrc;
     }
   );
-
-  # ComfyUIの環境を含まない版。
-  # `env`には、テストスクリプトを動かすtest driverと同じ、何も足していないPythonを置く。
-  # `env`が無いと、pyrightが起動のたびにvenvが見つからないと報告する。
-  # `src`は置かない。pyrightは存在しない`extraPaths`を黙って飛ばす。
-  typecheckDirBase = pkgs.linkFarm "typecheck-base" (baseEntries // { env = pkgs.python3; });
 
   mkCheck =
     name: source: typecheck:
@@ -208,11 +211,11 @@ let
       '';
 in
 {
-  inherit typecheckDir typecheckDirBase;
+  inherit typecheckDir typecheckDirFull;
 
-  check = mkCheck "pyright" (mkSource pythonFiles) typecheckDir;
-
-  checkBase = mkCheck "pyright-base" (mkSource (
+  check = mkCheck "pyright" (mkSource (
     lib.fileset.difference pythonFiles comfyuiDependent
-  )) typecheckDirBase;
+  )) typecheckDir;
+
+  checkFull = mkCheck "pyright-full" (mkSource pythonFiles) typecheckDirFull;
 }

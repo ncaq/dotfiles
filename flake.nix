@@ -452,7 +452,7 @@
           };
           # CUDA版torchを含むcomfyuiはaarch64では現実的にビルドできないため、
           # ComfyUIの環境を使う型検査はx86_64-linuxでだけ提供します。
-          # ComfyUIの環境に頼らない`typecheck-base`と`pyright-base`は、どのシステムでも提供します。
+          # ComfyUIの環境に頼らない`typecheck`と`pyright`は、どのシステムでも提供します。
           hasComfyui = system == "x86_64-linux";
         in
         {
@@ -588,12 +588,12 @@
             // {
               local-package-tests = localPackageTests;
               local-packages-name-collision = localPackagesNameCollision;
-              # ComfyUIの環境に頼らないPythonが、`typecheck-base`だけで型検査を通ることの確認。
-              pyright-base = pythonPyright.checkBase;
+              # ComfyUIの環境に頼らないPythonが、`typecheck`だけで型検査を通ることの確認。
+              pyright = pythonPyright.check;
             }
             // lib.optionalAttrs hasComfyui {
-              # リポジトリ内のPythonの型検査。
-              pyright = pythonPyright.check;
+              # ComfyUIのカスタムノードも含めた、リポジトリ内の全てのPythonの型検査。
+              pyright-full = pythonPyright.checkFull;
             };
 
           packages =
@@ -607,14 +607,14 @@
                 home-manager
                 nix-fast-build
                 ;
-              # `typecheck`から、ComfyUIの環境に頼るものを除いたディレクトリ。
-              # ComfyUIを動かしていないホストでは、`.envrc`が`typecheck`の代わりにこちらを張ります。
-              typecheck-base = pythonPyright.typecheckDirBase;
-            }
-            // lib.optionalAttrs hasComfyui {
-              # pyrightがPython環境とComfyUIのソースを辿るためのディレクトリ。
+              # pyrightがimport解決に使うもののうち、ComfyUIの環境に頼らないものを並べたディレクトリ。
               # `.envrc`が`.typecheck`という名前のout-linkを張ります。
               typecheck = pythonPyright.typecheckDir;
+            }
+            // lib.optionalAttrs hasComfyui {
+              # `typecheck`に、ComfyUIのPython環境とソースを足したディレクトリ。
+              # ComfyUIを動かしているホストでは、`.envrc`が`typecheck`の代わりにこちらを張ります。
+              typecheck-full = pythonPyright.typecheckDirFull;
             };
 
           devShells.default = pkgs.mkShell {

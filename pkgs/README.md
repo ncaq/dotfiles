@@ -62,7 +62,7 @@ home-managerのモジュールも`<名前>/home-module.nix`として隣に置い
 `home/core/gpg.nix`のように`imports`に書いて使います。
 `home-module.nix`も`nixos-test.nix`の中で確かめます。
 overlayが渡す`homeManagerConfiguration`で評価して、
-出てきたファイルをテストのマシンへ置きます。
+出てきたファイルをテストのマシンの中で適用します。
 home-managerの有効化そのものはコンテナの中で動かせないためで、
 書き方は`pkgs/gpg-vault/nixos-test.nix`の冒頭に書いています。
 

@@ -63,6 +63,12 @@ let
       socket=${socketDir}/${socketName}
     '';
 in
+# gpgが普通のソケットとして探す名前の先は、制限付きのソケットでなければならない。
+# リンクの先になるソケットは通常ユーザへ公開されるので、
+# 全てのコマンドを受け付けるソケットへ向けると、秘密鍵のエクスポートまで通常ユーザに開く。
+assert lib.assertMsg (
+  clientSocketLinks.${agentSocketName} == extraSocketName
+) "gpgが普通のソケットとして探す名前の先が、制限付きのソケットではありません: ${clientSocketLinks.${agentSocketName}}";
 symlinkJoin {
   name = "gpg-vault";
   paths = [
@@ -92,6 +98,13 @@ symlinkJoin {
       sshSocketName
       ;
     # ソケットの権限と、他のユーザから鍵が読めないことは、実際のユニットを動かさないと確かめられない。
-    tests.nixos = import ./nixos-test.nix { inherit localLib homeManagerConfiguration testers; };
+    tests.nixos = import ./nixos-test.nix {
+      inherit
+        homeManagerConfiguration
+        lib
+        localLib
+        testers
+        ;
+    };
   };
 }

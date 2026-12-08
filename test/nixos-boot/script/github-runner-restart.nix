@@ -16,33 +16,33 @@
 # 設定の適用でコンテナが再起動されないことも確認します。
 # 再起動される設定に戻ると、適用のたびに実行中のジョブが殺されます。
 #
+# どれも実機の構成を評価した結果で決まるので、`assert`で確かめます。
+# テストVMの中で確かめることは残らないので、返すPythonは空です。
+#
 # `nixos/host/seminar/github-runner`をimportしていないホストにはオプション自体が生えないので、
 # `or`で無いものとして扱います。
 { lib, config, ... }:
 let
   githubRunnerContainers = config.local.githubRunnerContainers or { };
+  containerNames = lib.attrNames githubRunnerContainers;
   rerunUnitsOf = name: config.containers.${name}.config.local.rerunWithBackoff;
   runnersRerun = lib.all (
     name:
     lib.all (
       runner: lib.elem "github-runner-${runner}" (rerunUnitsOf name)
     ) githubRunnerContainers.${name}.runnerNames
-  ) (lib.attrNames githubRunnerContainers);
-  restartedOnSwitch = lib.filter (name: config.containers.${name}.restartIfChanged) (
-    lib.attrNames githubRunnerContainers
-  );
+  ) containerNames;
+  withoutToken = lib.filter (
+    name:
+    !lib.elem "${name}-registration-token.service" config.systemd.services."container@${name}".requires
+  ) containerNames;
+  restartedOnSwitch = lib.filter (name: config.containers.${name}.restartIfChanged) containerNames;
 in
 assert lib.assertMsg runnersRerun "GitHub Actionsのランナのサービスが起動し直す対象になっていません";
 assert lib.assertMsg (
+  withoutToken == [ ]
+) "登録トークンを発行するサービスを連れて起動しないランナのコンテナがあります: ${lib.concatStringsSep ", " withoutToken}";
+assert lib.assertMsg (
   restartedOnSwitch == [ ]
 ) "設定の適用で再起動されるランナのコンテナがあります: ${lib.concatStringsSep ", " restartedOnSwitch}";
-lib.concatStrings (
-  lib.mapAttrsToList (
-    name: _: # python
-    ''
-      container_requires = machine.succeed(
-          "systemctl show container@${name}.service --property=Requires --value"
-      ).split()
-      assert "${name}-registration-token.service" in container_requires, container_requires
-    '') githubRunnerContainers
-)
+""

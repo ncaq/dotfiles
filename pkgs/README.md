@@ -66,10 +66,14 @@ overlayが渡す`homeManagerConfiguration`で評価して、
 home-managerの有効化そのものはコンテナの中で動かせないためで、
 書き方は`pkgs/gpg-vault/nixos-test.nix`の冒頭に書いています。
 
-モジュールが入力に掛けている型やassertionは、
+モジュールが入力に掛けている型やassertionや、ユニットへ入れる値のように、
+モジュールだけで決まるものは、
 `<名前>/module.test.nix`に評価のテストとして書けます。
+トピックを分ける時は`<名前>/module.<トピック>.test.nix`にします。
 `package.nix`のあるディレクトリでもパッケージとしては拾われず、
 `test/README.md`に書いている仕組みが`checks`へ集めます。
+評価のテストとNixOS Testのどちらに書くかの分け方は、
+`test/README.md`の「マシンを動かさずに確かめるもの」に書いています。
 
 テストのマシンは、`nodes`ではなく`containers`に書いて、
 QEMUのVMではなくsystemd-nspawnのコンテナで動かします。

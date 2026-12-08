@@ -9,6 +9,18 @@ let
   # diskoはこのメンバのマッパを`/mnt/noa`のマウント元にする。
   noaFirstIndex = lib.head noaMemberIndices;
   noaMappers = map (index: "/dev/mapper/noa${toString index}") noaMemberIndices;
+  # 実行ファイルやsetuidやデバイスファイルを置く用途の無いマウントに付ける。
+  # 置かれたものが効かないようにする多層防御。
+  # `/`には付けない。
+  # 使い方を絞れずに、何が壊れるかを確かめきれないため。
+  # `/nix/store`はnixpkgsの`boot.nixStoreMountOpts`が、
+  # 起動時に`ro,nosuid,nodev`のbind mountを重ねているので、ここでは付けない。
+  # ストアは実行ファイルの置き場所なので`noexec`は付けられない。
+  restrictMountOptions = [
+    "nosuid"
+    "nodev"
+    "noexec"
+  ];
   # メンバ1台分のdiskoの定義。
   # bcacheのデバイスの上にGPTを切って、
   # 全体をLUKSにする。
@@ -78,7 +90,8 @@ in
                   "noatime"
                   "fmask=0077"
                   "dmask=0077"
-                ];
+                ]
+                ++ restrictMountOptions;
               };
             };
             nixos-root = {
@@ -111,31 +124,39 @@ in
                       mountpoint = "/swap";
                       mountOptions = [
                         "noatime"
-                      ];
+                      ]
+                      ++ restrictMountOptions;
                     };
                     "@var-log" = {
                       mountpoint = "/var/log";
                       mountOptions = [
                         "noatime"
                         "compress=zstd"
-                      ];
+                      ]
+                      ++ restrictMountOptions;
                     };
                     # microVMの置き場所。
                     # 仮想マシンのイメージは置きません。
                     # 中身はどれも作り直せるので、snapperの`root`のスナップショットから外しています。
+                    # microvm.nixのユニットは`<stateDir>/<名前>/current/bin/`の下を実行するが、
+                    # `current`はストアへのシンボリックリンクなので`noexec`に掛からない。
                     "@microvms" = {
                       mountpoint = config.microvm.stateDir;
                       mountOptions = [
                         "noatime"
                         "compress=zstd"
-                      ];
+                      ]
+                      ++ restrictMountOptions;
                     };
+                    # スナップショットの中の古い世代のsetuidの実行ファイルを、
+                    # ここから実行できないようにする。
                     "@snapshots" = {
                       mountpoint = "/.snapshots";
                       mountOptions = [
                         "noatime"
                         "compress=zstd"
-                      ];
+                      ]
+                      ++ restrictMountOptions;
                     };
                   };
                 };
@@ -207,7 +228,12 @@ in
             # 残りのメンバが古くなる。
             # ディスクが欠けた時は、
             # 状況を確かめてから手で`-o degraded`を付けてマウントする。
-          ];
+          ]
+          # bind mountはフラグを引き継ぐので、
+          # コンテナへ渡しているステージングなどにも効く。
+          # snbkの転送やsnapperのスナップショットで、
+          # 保存されるファイルのモードは変わらない。
+          ++ restrictMountOptions;
           subvolumes = {
             # snapperスナップショットの転送先。
             # 独立したサブボリュームにすることで、

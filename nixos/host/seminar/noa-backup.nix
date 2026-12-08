@@ -9,6 +9,13 @@
       "noauto" # 起動時に自動マウントしない。
       "nofail" # 失敗を許容する。
       "allow_other" # 通常ユーザがアクセス出来るようにする。
+      # バックアップの置き場所なので、
+      # 中のファイルを実行することはない。
+      # `nosuid`と`nodev`はFUSEが既定で付けるが、
+      # 下の`/mnt/noa`と揃えて明示する。
+      "nosuid"
+      "nodev"
+      "noexec"
     ];
   };
   environment.systemPackages = [ pkgs.gocryptfs ];

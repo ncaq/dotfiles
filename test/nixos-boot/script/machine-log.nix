@@ -52,14 +52,11 @@ let
   # 受け手が作るファイルがそのディレクトリの既定のACLを引き継ぐからです。
   # どちらかが崩れても評価とブートは通ったまま、黙って読めなくなります。
   vmNames = lib.filter startsInTestVm (lib.attrNames microvms);
-  startedMachines =
-    map (name: {
-      inherit name;
-      unit = "microvm@${name}.service";
-    }) vmNames
-    ++ lib.optional (config.containers ? postgresql) {
-      name = "postgresql";
-      unit = "container@postgresql.service";
+  # マシンの名前から、そのユニットへの対応。
+  startedUnits =
+    lib.genAttrs vmNames (name: "microvm@${name}.service")
+    // lib.optionalAttrs (config.containers ? postgresql) {
+      postgresql = "container@postgresql.service";
     };
   wheelUser = lib.findFirst (
     name:
@@ -81,26 +78,11 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   withoutNamespace == [ ]
 ) "コンソールをjournalのnamespaceへ分けていないmicroVMがあります: ${lib.concatStringsSep ", " withoutNamespace}";
-lib.optionalString (allNames != [ ]) # python
-  ''
-    machine_log_list = machine.succeed("machine-log").splitlines()
-    assert sorted(machine_log_list) == sorted(${builtins.toJSON allNames}), machine_log_list
-  ''
-+ lib.concatMapStrings (
-  m: # python
-  ''
-    machine.wait_for_unit("${m.unit}")
-    machine.wait_until_succeeds(
-        "machine-log ${m.name} --no-pager --quiet --output=cat _PID=1 SYSLOG_IDENTIFIER=systemd"
-        " | grep -q ."
-    )
-  ''
-  +
-    lib.optionalString (wheelUser != null) # python
-      ''
-        machine.succeed(
-            "runuser -u ${wheelUser} -- machine-log ${m.name} --no-pager --quiet --output=cat _PID=1"
-            " | grep -q ."
-        )
-      ''
-) startedMachines
+if allNames == [ ] then
+  null
+else
+  {
+    all_names = allNames;
+    started_units = startedUnits;
+    wheel_user = wheelUser;
+  }

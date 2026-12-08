@@ -30,73 +30,15 @@ let
   nft = lib.getExe' pkgs.nftables "nft";
   machineEgress = config.local.machineEgress or { };
 in
-lib.optionalString (machineEgress != { }) (
-  # python
-  ''
-    machine.wait_for_unit("nftables.service")
-    egress_table = "${config.networking.nftables.tables.machine-egress.name}"
-
-    egress_forward = machine.succeed(f"${nft} list chain inet {egress_table} forward")
-    assert "jump egress" in egress_forward, egress_forward
-
-    private_networks = machine.succeed(f"${nft} list set inet {egress_table} private-networks")
-    for prefix in ["192.168.0.0/16", "${config.local.tailscale.ipv4Range}"]:
-        assert prefix in private_networks, private_networks
-
-    private_networks6 = machine.succeed(f"${nft} list set inet {egress_table} private-networks6")
-    for prefix in ["fc00::/7", "fe80::/10"]:
-        assert prefix in private_networks6, private_networks6
-
-    egress = machine.succeed(f"${nft} list chain inet {egress_table} egress")
-    # テーブルとチェインの枠を除いたルールの行だけにします。
-    egress_rules = [
-        line.strip()
-        for line in egress.splitlines()
-        if line.strip() and not line.strip().startswith(("table ", "chain ", "}"))
-    ]
-    assert "drop" in egress_rules[-1].split(), egress
-
-    import ipaddress
-
-    def ip6_daddrs(rules):
-        """ルールの行の`ip6 daddr`の直後に書かれたアドレスを値として読みます。
-
-        `ip6 daddr != @private-networks6`のようにアドレスでないものは飛ばします。
-        """
-        addresses = []
-        for rule in rules:
-            tokens = rule.split()
-            for i in range(len(tokens) - 2):
-                if tokens[i] == "ip6" and tokens[i + 1] == "daddr":
-                    try:
-                        addresses.append(ipaddress.IPv6Address(tokens[i + 2]))
-                    except ValueError:
-                        pass
-        return addresses
-  ''
-  + lib.concatMapStrings (
-    m: # python
-    ''
-      machine_rules = [r for r in egress_rules if 'iifname "${m.interface}"' in r]
-      machine_accepts = [r for r in machine_rules if "accept" in r.split()]
-      assert len(machine_accepts) == ${
-        toString (lib.length m.destinations + (if m.internet then 2 else 0))
-      }, machine_rules
-      # 集合名は空白で区切られたトークンとして照合します。
-      # 部分文字列で見ると`@private-networks`が`@private-networks6`にも一致します。
-      assert ${if m.internet then "" else "not "}any(
-          "@private-networks" in r.split() for r in machine_accepts
-      ), machine_rules
-      assert ${if m.internet then "" else "not "}any(
-          "@private-networks6" in r.split() and "nexthop fe80::/10" in r for r in machine_accepts
-      ), machine_rules
-      assert "drop" in machine_rules[-1].split(), machine_rules
-      machine_daddrs = ip6_daddrs(machine_accepts)
-    ''
-    + lib.concatMapStrings (
-      d: # python
-      ''
-        assert ipaddress.IPv6Address("${d.address}") in machine_daddrs, machine_rules
-      '') m.destinations
-  ) (lib.attrValues machineEgress)
-)
+if machineEgress == { } then
+  null
+else
+  {
+    inherit nft;
+    egress_table = config.networking.nftables.tables.machine-egress.name;
+    tailscale_ipv4_range = config.local.tailscale.ipv4Range;
+    machines = map (m: {
+      inherit (m) interface internet;
+      destinations = map (d: d.address) m.destinations;
+    }) (lib.attrValues machineEgress);
+  }

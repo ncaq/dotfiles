@@ -29,18 +29,13 @@ let
     "cdn"
     "postgresql"
   ];
+  # コンテナの名前から、`nft list table`へ渡すテーブルの指定への対応。
+  tables = lib.genAttrs startedContainers (
+    name:
+    let
+      table = config.containers.${name}.config.networking.nftables.tables.nixos-fw;
+    in
+    "${table.family} ${table.name}"
+  );
 in
-lib.concatMapStrings (
-  name:
-  let
-    table = config.containers.${name}.config.networking.nftables.tables.nixos-fw;
-  in
-  # python
-  ''
-    machine.wait_for_unit("container@${name}.service")
-    machine.wait_until_succeeds(
-        "${nsenter} --target=\"$(machinectl show ${name} --property=Leader --value)\" --net"
-        " ${nft} list table ${table.family} ${table.name}"
-    )
-  ''
-) startedContainers
+if startedContainers == [ ] then null else { inherit nft nsenter tables; }

@@ -83,6 +83,8 @@ NixOS Testで実際のユニットを動かします。
 - `<名前>/module.nix`: プログラムを動かすユニットのNixOSモジュール。
   ホストの構成に依存させず、置き場所のようなホストごとの値はオプションで受け取る
 - `<名前>/nixos-test.nix`: `module.nix`だけを読み込んだマシンで確かめるテスト
+- `<名前>/nixos-test.py`: そのテストスクリプト。
+  Nixの文字列の中には書かない。書き方は`test/README.md`に書いている
 
 ホストの側は、`nixos/core/trash.nix`のように`module.nix`を`imports`に書いて使います。
 `importDirModules`は`pkgs/`を走査しないので、ここだけは明示的に読み込みます。

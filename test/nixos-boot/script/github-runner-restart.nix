@@ -17,7 +17,7 @@
 # 再起動される設定に戻ると、適用のたびに実行中のジョブが殺されます。
 #
 # どれも実機の構成を評価した結果で決まるので、`assert`で確かめます。
-# テストVMの中で確かめることは残らないので、返すPythonは空です。
+# テストVMの中で確かめることは残らないので、`.py`は持たずに`null`を返します。
 #
 # `nixos/host/seminar/github-runner`をimportしていないホストにはオプション自体が生えないので、
 # `or`で無いものとして扱います。
@@ -45,4 +45,4 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   restartedOnSwitch == [ ]
 ) "設定の適用で再起動されるランナのコンテナがあります: ${lib.concatStringsSep ", " restartedOnSwitch}";
-""
+null

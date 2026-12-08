@@ -58,44 +58,18 @@ testers.runNixOSTest {
       ];
     };
 
-  testScript = # python
-    ''
-      def put_entry(runner, trash_dir, name, deletion_date):
-          # `trash-put`が作るのと同じ形で、ゴミ箱へエントリを1つ置きます。
-          machine.succeed(
-              f"{runner} mkdir -p {trash_dir}/info {trash_dir}/files",
-              f"{runner} touch {trash_dir}/files/{name}",
-              f"printf '[Trash Info]\\nPath={name}\\nDeletionDate={deletion_date}\\n'"
-              f" | {runner} tee {trash_dir}/info/{name}.trashinfo",
-          )
-
-      as_user = "runuser -u ${user} --"
-      as_root = ""
-
-      machine.wait_for_unit("multi-user.target")
-
-      with subtest("rootでないと確かめられないパッケージのテスト"):
-          print(machine.succeed("trash-empty-stray-test --require-root 2>&1"))
-
-      with subtest("ユニットの権限の絞り込みの中でも、所有者の権限で掃除できる"):
-          put_entry(as_user, "${base}/expired/.Trash-${toString uid}", "old", "${expired}")
-          machine.succeed(f"{as_user} mkdir -p ${base}/root-owned")
-          put_entry(as_root, "${base}/root-owned/.Trash-0", "old", "${expired}")
-          # 一般ユーザのゴミ箱の中に、rootにしか消せない中身を持つエントリを置きます。
-          machine.succeed(
-              f"{as_user} mkdir -p ${base}/guarded/.Trash-${toString uid}/info ${base}/guarded/.Trash-${toString uid}/files",
-              "mkdir ${base}/guarded/.Trash-${toString uid}/files/old",
-              "touch ${base}/guarded/.Trash-${toString uid}/files/old/kept",
-              "printf '[Trash Info]\\nPath=old\\nDeletionDate=${expired}\\n'"
-              f" | {as_user} tee ${base}/guarded/.Trash-${toString uid}/info/old.trashinfo",
-          )
-
-          machine.succeed("systemctl start trash-empty-stray.service")
-
-          machine.succeed(
-              "test ! -e ${base}/expired/.Trash-${toString uid}",
-              "test ! -e ${base}/root-owned/.Trash-0",
-              "test -e ${base}/guarded/.Trash-${toString uid}/files/old/kept",
-          )
-    '';
+  testScript = localLib.nixosTestScript.fromFile ./nixos-test.py {
+    symbols = [
+      "machine"
+      "subtest"
+    ];
+    args = {
+      inherit
+        user
+        uid
+        base
+        expired
+        ;
+    };
+  };
 }

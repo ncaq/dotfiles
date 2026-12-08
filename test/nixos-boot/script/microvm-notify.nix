@@ -145,25 +145,15 @@ let
     '';
   };
 in
-# 対象のmicroVMが無い時はスクリプトを空のままにして、トピックごと省かせる。
-lib.optionalString (vmNames != [ ]) ''
-  import datetime
-''
-+ lib.concatMapStrings (
-  name: # python
-  ''
-    machine.wait_for_unit("microvm@${name}.service")
-    machine.succeed(
-        "${lib.getExe notifyWhileFrozen} microvm@${name}.service ${notifySocket name} ERRNO=${probeErrno}"
-    )
-    machine.wait_until_succeeds(
-        "test \"$(systemctl show microvm@${name}.service --property=StatusErrno --value)\" = ${probeErrno}",
-        timeout=datetime.timedelta(seconds=60),
-    )
-    machine.succeed("${lib.getExe killRelay} microvm@${name}.service")
-    machine.wait_until_succeeds(
-        "${lib.getExe sendNotify} ${notifySocket name} ERRNO=${restartErrno}"
-        " && test \"$(systemctl show microvm@${name}.service --property=StatusErrno --value)\" = ${restartErrno}",
-        timeout=datetime.timedelta(seconds=60),
-    )
-  '') vmNames
+# 対象のmicroVMが無い時は、トピックごと省かせる。
+if vmNames == [ ] then
+  null
+else
+  {
+    notify_sockets = lib.genAttrs vmNames notifySocket;
+    notify_while_frozen = lib.getExe notifyWhileFrozen;
+    kill_relay = lib.getExe killRelay;
+    send_notify = lib.getExe sendNotify;
+    probe_errno = probeErrno;
+    restart_errno = restartErrno;
+  }

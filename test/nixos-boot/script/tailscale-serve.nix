@@ -15,11 +15,7 @@
 # テストVMの中でコンテナが起き上がってしまいます。
 # 接続せずに待ち受けだけを見たいので`ss`で確かめます。
 { lib, config, ... }:
-lib.concatMapStrings (
-  serveCfg: # python
-  ''
-    machine.wait_until_succeeds(
-        "ss -Hltn 'sport = :${toString serveCfg.port}'"
-        " | grep -qF '[::1]:${toString serveCfg.port}'"
-    )
-  '') (lib.attrValues config.local.tailscaleServe.services)
+let
+  ports = map (serveCfg: serveCfg.port) (lib.attrValues config.local.tailscaleServe.services);
+in
+if ports == [ ] then null else { inherit ports; }

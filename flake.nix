@@ -286,6 +286,7 @@
       testNixosBoot = import ./test/nixos-boot {
         inherit
           lib
+          localLib
           importPkgsStable
           importDirModules
           hostDefs
@@ -450,7 +451,8 @@
             comfyui = pkgs.comfy-ui-cuda;
           };
           # CUDA版torchを含むcomfyuiはaarch64では現実的にビルドできないため、
-          # 型検査はx86_64-linuxでだけ提供します。
+          # ComfyUIの環境を使う型検査はx86_64-linuxでだけ提供します。
+          # ComfyUIの環境に頼らない`typecheck-base`と`pyright-base`は、どのシステムでも提供します。
           hasComfyui = system == "x86_64-linux";
         in
         {
@@ -586,6 +588,8 @@
             // {
               local-package-tests = localPackageTests;
               local-packages-name-collision = localPackagesNameCollision;
+              # ComfyUIの環境に頼らないPythonが、`typecheck-base`だけで型検査を通ることの確認。
+              pyright-base = pythonPyright.checkBase;
             }
             // lib.optionalAttrs hasComfyui {
               # リポジトリ内のPythonの型検査。
@@ -603,6 +607,9 @@
                 home-manager
                 nix-fast-build
                 ;
+              # `typecheck`から、ComfyUIの環境に頼るものを除いたディレクトリ。
+              # ComfyUIを動かしていないホストでは、`.envrc`が`typecheck`の代わりにこちらを張ります。
+              typecheck-base = pythonPyright.typecheckDirBase;
             }
             // lib.optionalAttrs hasComfyui {
               # pyrightがPython環境とComfyUIのソースを辿るためのディレクトリ。

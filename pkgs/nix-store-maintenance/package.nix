@@ -7,6 +7,7 @@
 # - `nix-store-maintenance-condition`: 負荷が低いかを確かめる
 {
   lib,
+  localLib,
   haskellPackages,
   symlinkJoin,
   systemd,
@@ -117,6 +118,13 @@ symlinkJoin {
     # テストが打ち切りの回数を確かめるのに使います。
     inherit maxAttempts;
     # 再試行と打ち切りはsystemdの振る舞いとの組み合わせなので、コンテナの中で実際のユニットを動かす。
-    tests.nixos = import ./nixos-test.nix { inherit lib testers maxAttempts; };
+    tests.nixos = import ./nixos-test.nix {
+      inherit
+        lib
+        localLib
+        testers
+        maxAttempts
+        ;
+    };
   };
 }

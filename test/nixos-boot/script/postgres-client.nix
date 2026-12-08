@@ -21,25 +21,10 @@ let
   psql = lib.getExe' config.containers.postgresql.config.services.postgresql.finalPackage "psql";
   healthcheckPsql = "runuser -u healthcheck -- ${psql} -h /run/postgresql-client/healthcheck";
 in
-lib.optionalString (lib.elem "healthcheck" clients) # python
-  ''
-    machine.wait_for_unit("postgresql-ready.service")
-    for client in ${builtins.toJSON clients}:
-        socket = f"/run/postgresql-client/{client}/.s.PGSQL.5432"
-        owner = machine.succeed(f"stat -c '%U:%G:%a' {socket}").strip()
-        assert owner == f"{client}:{client}:660", (socket, owner)
-    # `postgresql-ready.service`は接続の受け付けまでしか保証せず、
-    # ロールとデータベースを作る`postgresql-setup`が終わっているとは限らないので、
-    # 繋がるまでリトライで待ちます。
-    user = machine.wait_until_succeeds(
-        "${healthcheckPsql} -d healthcheck -tAc 'SELECT current_user'"
-    ).strip()
-    assert user == "healthcheck", user
-    # 自分のソケットから他のユーザを名乗っても、中継のユーザと一致しないので断られます。
-    # 上で繋がった後なので、setupは済んでいます。
-    # 繋がらないこと自体はソケットの不備でも起きるので、断られた理由まで見ます。
-    output = machine.fail(
-        "${healthcheckPsql} -U postgres -d postgres -tAc 'SELECT 1' 2>&1"
-    )
-    assert 'Peer authentication failed for user "postgres"' in output, output
-  ''
+if !lib.elem "healthcheck" clients then
+  null
+else
+  {
+    inherit clients;
+    healthcheck_psql = healthcheckPsql;
+  }

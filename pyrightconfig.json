@@ -9,7 +9,7 @@
   "reportUnnecessaryTypeIgnoreComment": "error",
   "venvPath": ".typecheck",
   "venv": "env",
-  "extraPaths": [".typecheck/src"],
+  "extraPaths": [".typecheck/src", ".typecheck/test-driver"],
   "executionEnvironments": [
     {
       "root": "pkgs/comfyui-ncaq-nodes/tests",

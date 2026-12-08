@@ -20,35 +20,32 @@ let
   proxies = lib.filterAttrs (
     name: _: lib.hasSuffix "-proxy" name && config.systemd.services ? ${name}
   ) config.systemd.sockets;
+  # 全てのproxyのsocketが待ち受けるアドレスとポート。
+  # proxyごとの宣言の噛み合いは、ここで`assert`で確かめる。
+  listenStreams = lib.concatLists (
+    lib.mapAttrsToList (
+      name: socket:
+      let
+        execStart = config.systemd.services.${name}.serviceConfig.ExecStart;
+        # `<アドレス>:<ポート>`の最後の`:`で分けます。
+        target = lib.last (lib.splitString " " execStart);
+        targetParts = lib.splitString ":" target;
+        targetPort = lib.last targetParts;
+        targetAddress = lib.concatStringsSep ":" (lib.init targetParts);
+        # ポートはホスト側とコンテナ側で共通です。
+        container = config.containers.${lib.removeSuffix "-proxy" name};
+        expectedAddress = container.localAddress6;
+        expectedPort = lib.last (lib.splitString ":" (lib.head socket.listenStreams));
+      in
+      assert lib.assertMsg (
+        targetAddress == expectedAddress
+      ) "${name}: ExecStartから読んだ転送先のアドレス${targetAddress}がコンテナのアドレス${expectedAddress}と一致しません";
+      assert lib.assertMsg (
+        targetPort == expectedPort
+      ) "${name}: ExecStartから読んだ転送先のポート${targetPort}が待ち受けのポート${expectedPort}と一致しません";
+      assert lib.assertMsg (!container.autoStart) "${name}: socketで起動するコンテナが`autoStart`でブート時にも起動します";
+      socket.listenStreams
+    ) proxies
+  );
 in
-lib.concatStrings (
-  lib.mapAttrsToList (
-    name: socket:
-    let
-      execStart = config.systemd.services.${name}.serviceConfig.ExecStart;
-      # `<アドレス>:<ポート>`の最後の`:`で分けます。
-      target = lib.last (lib.splitString " " execStart);
-      targetParts = lib.splitString ":" target;
-      targetPort = lib.last targetParts;
-      targetAddress = lib.concatStringsSep ":" (lib.init targetParts);
-      # ポートはホスト側とコンテナ側で共通です。
-      container = config.containers.${lib.removeSuffix "-proxy" name};
-      expectedAddress = container.localAddress6;
-      expectedPort = lib.last (lib.splitString ":" (lib.head socket.listenStreams));
-    in
-    assert lib.assertMsg (
-      targetAddress == expectedAddress
-    ) "${name}: ExecStartから読んだ転送先のアドレス${targetAddress}がコンテナのアドレス${expectedAddress}と一致しません";
-    assert lib.assertMsg (
-      targetPort == expectedPort
-    ) "${name}: ExecStartから読んだ転送先のポート${targetPort}が待ち受けのポート${expectedPort}と一致しません";
-    assert lib.assertMsg (!container.autoStart) "${name}: socketで起動するコンテナが`autoStart`でブート時にも起動します";
-    lib.concatMapStrings (
-      stream: # python
-      ''
-        machine.wait_until_succeeds(
-            "ss -Hltn | grep -qF ' ${stream} '"
-        )
-      '') socket.listenStreams
-  ) proxies
-)
+if proxies == { } then null else { listen_streams = listenStreams; }

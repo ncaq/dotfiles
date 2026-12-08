@@ -117,8 +117,9 @@ testers.runNixOSTest {
       systemd.timers.nix-gc.wantedBy == [ ]
     ) "GCのタイマーが起動の時に有効になります: ${toString systemd.timers.nix-gc.wantedBy}";
     # 最適化はタイマーを持たせないために`automatic`を偽にしています。
-    # それでもサービスは定義されていることを見ます。
-    assert lib.assertMsg (systemd.units ? "nix-optimise.service") "最適化のサービスが定義されていません";
+    # それでもサービスが定義されていて、無効になっていないことを見ます。
+    # 無効なサービスもユニットの一覧には残るので、一覧にあるかではなく`enable`を見ます。
+    assert lib.assertMsg (systemd.services.nix-optimise.enable or false) "最適化のサービスが定義されていないか、無効になっています";
     # python
     ''
       import datetime

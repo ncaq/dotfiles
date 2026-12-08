@@ -11,7 +11,7 @@
 # `container-socket-activation.exec-start.test.nix`が見ています。
 #
 # systemd-nspawnのコンテナの中で、
-# `container-socket-activation.nix`だけを読み込んでproxyを1つ宣言したマシンを動かします。
+# モジュールだけを読み込んでproxyを1つ宣言したマシンを動かします。
 # proxyの形は宣言したホストの全てで同じなので、ホストをブートするテストではなくここに置いています。
 # 実機の宣言がproxyへ繋がっていることは、ホストをブートするテストで見ています。
 # 実行するnix-daemonに要る設定は`nixos/core/nix-daemon.nix`に書いてあります。

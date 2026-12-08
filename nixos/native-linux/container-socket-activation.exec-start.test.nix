@@ -10,7 +10,7 @@
 # その`ExecStart`で実際に中継できることは、
 # `container-socket-activation.test.nix`がproxyを動かして見ている。
 #
-# `container-socket-activation.nix`だけを`lib.evalModules`で読み込み、
+# モジュールだけを`lib.evalModules`で読み込み、
 # 参照している他のオプションは最小の形で用意する。
 { lib, localLib }:
 let

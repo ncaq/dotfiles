@@ -30,7 +30,7 @@ def test(
 ) -> None:
     """秘密鍵をgpg-vaultユーザへ隔離するagentを、実際のユニットを動かして確かめます。
 
-    `socket_dir`からの5つは、agentのソケットの場所と名前です。
+    ソケットの場所と名前は、パッケージとモジュールが決めた値をそのまま受け取ります。
     `client_socket_links`は、ユーザの側のソケットの名前から、vaultの側の名前への対応です。
     `vault_home`は、vaultのGNUPGHOMEです。
     `imported_user_id`は、vault側のpubringへ取り込ませた公開鍵のユーザIDです。

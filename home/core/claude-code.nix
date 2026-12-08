@@ -3,7 +3,7 @@
 # 設定を`programs.claude-code`で宣言して、
 # ユーザの`~/.claude/settings.json`として展開する。
 # `settings.json`では表せない種類の設定は、
-# home-managerが生成するラッパプログラムの引数として渡す。
+# home-managerが生成するプラグインとして`~/.claude/skills`の下に展開される。
 #
 # このリポジトリに固有の設定はリポジトリルートの`.claude/settings.json`にあり、
 # dotfilesでClaude Codeを起動している時はここの設定とマージされる。
@@ -23,20 +23,7 @@
   programs.claude-code = {
     enable = true;
     # コーディングエージェントは更新が早くサーバも最新バージョンを要求しがちなのでunstableを使います。
-    #
-    # nixpkgsはネイティブバイナリを`wrapProgram`で包んで環境変数を設定しています。
-    # home-managerはさらにその上を`--plugin-dir`を付けるシェルスクリプトで包み、
-    # `exec -a "$0"`でargv[0]を引き継ごうとしますが、
-    # exec先がシェルスクリプトだとカーネルがargv[0]をスクリプトのパスに置き換えるため、
-    # 本体に届くargv[0]は`.claude-wrapped`になってしまいます。
-    # tmuxの`pane_current_command`などはargv[0]を見るのでウィンドウ名が`.claude-wrapped`と表示されます。
-    # nixpkgs側のラッパをバイナリラッパに差し替えると、
-    # `wrapProgram`が付ける`--inherit-argv0`が実際に効いてargv[0]が本体まで届きます。
-    # home-manager masterは`--plugin-dir`ラッパ自体を廃止済みなので、
-    # そちらが安定版に降りてきたらこの差し替えは不要になります。
-    package = pkgs-unstable.claude-code.override {
-      makeShellWrapper = pkgs-unstable.makeBinaryWrapper;
-    };
+    package = pkgs-unstable.claude-code;
 
     # `CLAUDE.md`と同等です。
     context = config.prompt.codingAgent;

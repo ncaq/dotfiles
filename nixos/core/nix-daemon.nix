@@ -76,6 +76,12 @@
     extraOptions = ''
       !include ${config.sops.templates."github-nix-avoid-rate-limit-token.conf".path}
     '';
+    # `/nix/var/log/nix/drvs`のビルドログはGCでも消えず、既定では永久に溜まり続けます。
+    # 測ってみると1ホストあたり約0.5GiBで容量への効果は小さいため、
+    # `nix log`で古いログを読める期間を十分に残して、
+    # 際限なく増えないようにする程度に留めます。
+    # 判断は更新日時だけで行われ、読んでも寿命は延びません。
+    buildLogRetention = "365d";
   };
 
   # fixed-output derivationのビルド環境にHugging Faceのトークンを渡します。

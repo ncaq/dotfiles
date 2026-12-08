@@ -45,7 +45,6 @@ ASCIIに対応する全角形(Fullwidth Forms)は使用禁止。
 `{ localLib, ... }:`で受け取って`localLib.tailnet`のように使います。
 
 `lib/`にファイルを足したら`lib/default.nix`にも1行足します。
-配り先の一覧は`lib/default.nix`の冒頭に書いています。
 
 # home-manager
 

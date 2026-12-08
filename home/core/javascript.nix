@@ -12,38 +12,37 @@ let
   releaseAgeSeconds = releaseAgeMinutes * 60;
 in
 {
-  home = {
-    # グローバルにインストールするJavaScript関連ツール。
-    packages = with pkgs; [
-      deno
-      nodejs
-      npm-check-updates
-      prettier
-      typescript
-      yarn-berry
-    ];
-
-    # npm CLIの`min-release-age`(単位: 日)。
-    # home-managerには`programs.npm`がないため`home.file`で直接生成します。
-    #
-    # Denoもこのファイルでカバーされます。
-    # Denoは`$HOME`の`.npmrc`を読み、
-    # Deno 2.8.0からは`min-release-age`にも従います。
-    # [.npmrc configuration - Node and npm Compatibility](https://docs.deno.com/runtime/fundamentals/node/#.npmrc-configuration)
-    # [Release v2.8.0 - denoland/deno](https://github.com/denoland/deno/releases/tag/v2.8.0)
-    file.".npmrc".text = ''
-      min-release-age=${toString releaseAgeDays}
-    '';
-  };
+  # グローバルにインストールするJavaScript関連ツール。
+  # Node.jsは下の`programs.npm`が入れます。
+  home.packages = with pkgs; [
+    deno
+    npm-check-updates
+    prettier
+    typescript
+    yarn-berry
+  ];
 
   # pnpmの`minimumReleaseAge`(単位: 分)。
-  # home-managerには専用のモジュールがないため、
+  # home-managerの`programs.pnpm`には設定を書くオプションがないため、
   # pnpmが読む`~/.config/pnpm/config.yaml`を直接生成します。
   xdg.configFile."pnpm/config.yaml".source = (pkgs.formats.yaml { }).generate "pnpm-config.yaml" {
     minimumReleaseAge = releaseAgeMinutes;
   };
 
   programs = {
+    # npm CLIの`min-release-age`(単位: 日)。
+    # `~/.npmrc`に書き出されます。
+    #
+    # Denoもこのファイルでカバーされます。
+    # Denoは`$HOME`の`.npmrc`を読み、
+    # Deno 2.8.0からは`min-release-age`にも従います。
+    # [.npmrc configuration - Node and npm Compatibility](https://docs.deno.com/runtime/fundamentals/node/#.npmrc-configuration)
+    # [Release v2.8.0 - denoland/deno](https://github.com/denoland/deno/releases/tag/v2.8.0)
+    npm = {
+      enable = true;
+      settings.min-release-age = releaseAgeDays;
+    };
+
     # Yarn Berryの`npmMinimalAgeGate`(単位: 分)。
     yarn = {
       enable = true;

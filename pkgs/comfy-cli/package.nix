@@ -38,7 +38,6 @@ python3Packages.buildPythonApplication rec {
   pythonRelaxDeps = [
     "blake3"
     "mixpanel"
-    "posthog"
     "semver"
   ];
 

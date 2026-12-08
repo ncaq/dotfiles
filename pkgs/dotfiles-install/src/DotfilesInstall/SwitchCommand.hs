@@ -24,9 +24,7 @@ switchCommand = \case
   NixOnDroid ->
     SwitchCommand "nix-on-droid" ["switch", "--flake", "."]
   HomeManager architecture ->
-    SwitchCommand
-      "home-manager"
-      ["--flake", ".#" <> architectureSystem architecture, "-b", "hm-bak", "switch"]
+    SwitchCommand "home-manager" ["--flake", ".#" <> architectureSystem architecture, "switch"]
 
 -- | ログに出すための1行の表記。
 commandLine :: SwitchCommand -> Text

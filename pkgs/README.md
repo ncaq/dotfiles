@@ -95,4 +95,4 @@ nixpkgsと同じ名前のパッケージを置くとnixpkgsの中の依存まで
 
 `flake.nix`の`localPackages`には、
 CIで確かめる時だけの例外があります。
-`plamo-translate-cli`はCUDAをビルドしないCPU版のllama.cppとモデルの名前を渡します。
+`plamo-translate-cli`はラッパの検査の分岐を通すためにモデルの名前を渡します。

@@ -15,6 +15,10 @@ in
   home = {
     stateVersion = "26.05";
 
+    # 既存のファイルと衝突した時は、エラーで止めずにこの拡張子を付けて退避させます。
+    # NixOSやNix-on-Droidのモジュールから適用しても、`home-manager`コマンドで適用しても効きます。
+    backupFileExtension = "hm-bak";
+
     # NixOSを使っていない環境向けにも日本語ロケールを指定します。
     language.base = "ja_JP.UTF-8";
 

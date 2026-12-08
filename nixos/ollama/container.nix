@@ -113,7 +113,7 @@ in
       }
     );
     config =
-      { lib, pkgs, ... }:
+      { lib, ... }:
       {
         services = {
           ollama = {
@@ -188,12 +188,8 @@ in
           # nixpkgsのモジュールは取得するモデルが無い時はこのサービスを定義しない。
           # その時にこちらの上書きだけを入れると、`ExecStart`の無い壊れたユニットが残る。
           ollama-model-loader = lib.mkIf (config.local.ollama.loadModels != [ ]) {
-            # GNU parallelがsystem userのnologin shellを使わないようにする。
-            environment.SHELL = lib.getExe pkgs.bash;
             # OllamaのAPIへ`ollama pull`を頼むだけなので、ネットワーク通信の他は閉じる。
             # データ領域には触らないので、nixpkgsの既定のDynamicUserのまま動かす。
-            # GNU parallelはホームに`.parallel`を作ろうとするが、
-            # 作れなくても警告を出すだけでpullは進む。
             serviceConfig = hardening.network;
           };
         };

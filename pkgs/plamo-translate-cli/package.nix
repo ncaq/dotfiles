@@ -86,8 +86,6 @@ python3Packages.buildPythonApplication rec {
     ++ mcp.optional-dependencies.cli;
 
   # PATHに頼らず使う`llama-server`を固定する。
-  # PLaMo 3に対応した`llama-server`はb11960以降が必要なので、
-  # 呼び出し側から十分新しいllama.cppを渡す。
   makeWrapperArgs = [
     "--set-default"
     "PLAMO_TRANSLATE_CLI_LLAMA_SERVER"
@@ -101,13 +99,9 @@ python3Packages.buildPythonApplication rec {
   # ドラフトには環境変数が無いので引数で渡す。
   # `--add-flags`は利用者の引数より前に入り、
   # argparseは後に書いた方を採るので利用者の指定が勝つ。
-  # Pythonのラッパは`makeWrapperArgs`を空白で分割するので、
-  # オプション名と値を別々の`--add-flags`で渡す。
   ++ lib.optionals (draftModel != null) [
     "--add-flags"
-    "--draft-model"
-    "--add-flags"
-    draftModel
+    "--draft-model ${draftModel}"
   ];
 
   # 上流のテストはモデルの取得や推論を伴うものが多いので走らせない。

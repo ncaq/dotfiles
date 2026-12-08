@@ -36,9 +36,14 @@ testers.runNixOSTest {
 
   testScript = # python
     ''
+      import datetime
+
       machine.wait_for_unit("multi-user.target")
       machine.succeed("systemctl start --no-block flaky.service")
-      machine.wait_until_succeeds("test $(wc -l < /var/lib/flaky/starts) -ge 5", timeout=120)
+      machine.wait_until_succeeds(
+          "test $(wc -l < /var/lib/flaky/starts) -ge 5",
+          timeout=datetime.timedelta(seconds=120),
+      )
       starts = [float(line) for line in machine.succeed("cat /var/lib/flaky/starts").split()]
       intervals = [later - earlier for earlier, later in zip(starts, starts[1:])]
 

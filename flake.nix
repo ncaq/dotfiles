@@ -358,11 +358,9 @@
           # `pkgs/`の自作パッケージ。
           # overlayを`pkgs`に当てた結果から、overlayが生やした名前の分だけを取り出す。
           localPackages = lib.getAttrs localPackageNames pkgs // {
-            # CIでCUDAをビルドしないようCPU版のllama.cppを渡す。
             # モデルとドラフトはラッパの検査の分岐を通すためだけの値で、
             # 検査は推論しないので実在しなくてよい。
             plamo-translate-cli = pkgs.plamo-translate-cli.override {
-              inherit (pkgs) llama-cpp;
               model = "pfnet/plamo-3-translate-8b-GGUF:Q4_K_M";
               draftModel = "pfnet/plamo-3-translate-0.8b-GGUF:Q4_0";
             };

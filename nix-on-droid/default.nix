@@ -71,7 +71,6 @@ inputs.nix-on-droid.lib.nixOnDroidConfiguration {
       };
       # 今後home-managerに設定を委任。
       home-manager = {
-        backupFileExtension = "hm-bak";
         useGlobalPkgs = true;
         useUserPackages = true;
         extraSpecialArgs = {

@@ -15,17 +15,20 @@
 # - socketが宣言した全てのアドレスで実際に待ち受けていること。
 #   他のユニットとポートが衝突すると、評価は通ったまま待ち受けだけが失敗します。
 #   接続すると起動の引き金になってテストVMの中でコンテナが起き上がるので、`ss`で見ます
+#
+# 対象はユニットの名前ではなく、コンテナの`local.socketActivation`の宣言から選びます。
+# `samba.nix`のように、常に起動しているコンテナへ中継する`-proxy`のsocketもあるからです。
 { lib, config, ... }:
 let
-  proxies = lib.filterAttrs (
-    name: _: lib.hasSuffix "-proxy" name && config.systemd.services ? ${name}
-  ) config.systemd.sockets;
+  activated = lib.filterAttrs (_: c: (c.local.socketActivation or null) != null) config.containers;
   # 全てのproxyのsocketが待ち受けるアドレスとポート。
   # proxyごとの宣言の噛み合いは、ここで`assert`で確かめる。
   listenStreams = lib.concatLists (
     lib.mapAttrsToList (
-      name: socket:
+      containerName: container:
       let
+        name = "${containerName}-proxy";
+        socket = config.systemd.sockets.${name};
         execStart = config.systemd.services.${name}.serviceConfig.ExecStart;
         # `<アドレス>:<ポート>`の最後の`:`で分けます。
         target = lib.last (lib.splitString " " execStart);
@@ -33,7 +36,6 @@ let
         targetPort = lib.last targetParts;
         targetAddress = lib.concatStringsSep ":" (lib.init targetParts);
         # ポートはホスト側とコンテナ側で共通です。
-        container = config.containers.${lib.removeSuffix "-proxy" name};
         expectedAddress = container.localAddress6;
         expectedPort = lib.last (lib.splitString ":" (lib.head socket.listenStreams));
       in
@@ -45,7 +47,7 @@ let
       ) "${name}: ExecStartから読んだ転送先のポート${targetPort}が待ち受けのポート${expectedPort}と一致しません";
       assert lib.assertMsg (!container.autoStart) "${name}: socketで起動するコンテナが`autoStart`でブート時にも起動します";
       socket.listenStreams
-    ) proxies
+    ) activated
   );
 in
-if proxies == { } then null else { listen_streams = listenStreams; }
+if activated == { } then null else { listen_streams = listenStreams; }

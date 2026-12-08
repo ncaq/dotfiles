@@ -27,7 +27,7 @@
   lib,
   pkgs,
   config,
-  hardening,
+  socketProxyd,
   ...
 }:
 let
@@ -56,27 +56,21 @@ let
             ${pkgs.coreutils}/bin/sleep 1
           done
         '';
-        # 受け取ったソケットとコンテナへのTCP接続を仲介するだけなので、
-        # capabilityもファイルシステムへのアクセスも不要でハードニングをそのまま適用できる。
-        serviceConfig = hardening.network // {
-          # systemd-socket-proxydは`bin/`ではなく`lib/systemd/`に配置されるため、
-          # `lib.getExe'`は使えない。
-          # PID 1と別ビルドにならないように、稼働中のsystemdと同じパッケージから取る。
-          #
-          # IPv6アドレスを角括弧で囲まずに書くのは間違いではない。
-          # systemd-socket-proxydは最後の`:`より前をそのまま名前解決に渡すので、
-          # `[::1]:80`は`[::1]`という名前として引かれて失敗し、`::1:80`なら通る。
-          ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd ${localAddress6}:${toString port}";
-          DynamicUser = true;
-          # 初回のDB migrationや埋め込みモデル取得を許容しつつ、疎通待ちに上限を設ける。
-          TimeoutStartSec = "5min";
-          # 恒久的に起動できない状態で1秒間隔の再試行を繰り返さないよう、
-          # nixpkgsの`ollama-model-loader`と同じ指数バックオフを使う。
-          Restart = "on-failure";
-          RestartSec = "1s";
-          RestartMaxDelaySec = "2h";
-          RestartSteps = 10;
-        };
+        serviceConfig =
+          socketProxyd {
+            address = localAddress6;
+            inherit port;
+          }
+          // {
+            # 初回のDB migrationや埋め込みモデル取得を許容しつつ、疎通待ちに上限を設ける。
+            TimeoutStartSec = "5min";
+            # 恒久的に起動できない状態で1秒間隔の再試行を繰り返さないよう、
+            # nixpkgsの`ollama-model-loader`と同じ指数バックオフを使う。
+            Restart = "on-failure";
+            RestartSec = "1s";
+            RestartMaxDelaySec = "2h";
+            RestartSteps = 10;
+          };
       };
       sockets."${name}-proxy" = {
         description = "Socket for on-demand ${label} activation";

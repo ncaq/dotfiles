@@ -1,5 +1,8 @@
 # `container-socket-activation.nix`が作るproxyの`ExecStart`が、
 # 転送先のIPv6アドレスを角括弧で囲まずに書いていることを確かめる。
+# `ExecStart`は共通の`socketProxyd`が組み立てるので、
+# ここで見られるのは`socketProxyd`自身が角括弧を足していないことまで。
+# 呼び出し側が角括弧付きで渡さないことは、`socketProxyd`の`assert`が見る。
 #
 # `systemd-socket-proxyd`は、角括弧付きの書き方を名前として引いて失敗する。
 # 直感に反するので、「直す」つもりで囲むと壊れる。
@@ -8,7 +11,7 @@
 # その`ExecStart`で実際に中継できることは、
 # `container-socket-activation.test.nix`がproxyを動かして見ている。
 #
-# `container-socket-activation.nix`だけを`lib.evalModules`で読み込み、
+# モジュールだけを`lib.evalModules`で読み込み、
 # 参照している他のオプションは最小の形で用意する。
 { lib, localLib }:
 let
@@ -71,6 +74,7 @@ let
       specialArgs = { inherit (localLib) hardening; };
       modules = [
         ./container-socket-activation.nix
+        ./socket-proxyd.nix
         stub
         {
           containers.demo = {

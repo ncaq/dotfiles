@@ -28,6 +28,7 @@ buildGoModule (finalAttrs: {
   subPackages = [
     "check-http"
     "check-postgresql"
+    "check-tcp"
   ];
 
   # 上流のテストは外部のホストへ接続するものを含むので、サンドボックスの中では動かせない。

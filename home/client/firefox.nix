@@ -48,7 +48,6 @@ let
     "extensions.webextensions.restrictedDomains" = ""; # 拡張機能の制限ドメインを空に
     "permissions.default.desktop-notification" = 2; # デスクトップ通知をデフォルトで拒否
     "signon.generation.enabled" = false; # パスワード生成機能無効
-    "toolkit.legacyUserProfileCustomizations.stylesheets" = true; # userChrome.css使用を有効
     "ui.key.menuAccessKeyFocuses" = false; # メニューアクセスキーでのフォーカス移動無効
   };
 in

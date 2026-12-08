@@ -4,13 +4,24 @@
   smbdはrootで待ち受けて、接続ごとに認証したユーザへ切り替える。
   乗っ取られるとroot相当になるので、
   `container-template.nix`の既定の`pick`のユーザ名前空間を持つコンテナへ閉じ込めて、
-  コンテナの外ではどのファイルも持たない高位のUIDで動かす。
+  コンテナの外では高位のUIDで動かす。
+  下に書くbindしたディレクトリを除いて、ホストのどのファイルも持たない。
   コンテナから見えるホストのファイルは、
   共有の`/mnt/noa/chihiro`と、
   状態の`/var/lib/samba`とログの`/var/log/samba`とNix storeだけになる。
   ネットワークもホストから分けて、
   コンテナからはどこへも出られないようにする(下の`local.machineEgress`)。
   コンテナの中のsmbdは、ホストで動かしていた時と同じく`confinement`でも閉じ込める。
+
+  # bindしたディレクトリ
+
+  bindした3つのディレクトリはidmapで数値のIDをホストと同一視するので、
+  その中ではコンテナの中のrootが作ったファイルはホストのrootの持ち物になる。
+  コンテナのrootを奪われると、setuidの実行ファイルを置かれてホストで実行される恐れがある。
+  なので3つとも、ホストでは`nosuid`の付いたマウントの上に置く。
+  共有の`/mnt/noa`とログの`/var/log`は、元から`restrictMountOptions`の付いたマウントにある。
+  状態の`/var/lib/samba`は`nosuid`の無い`/`の上にあるので、
+  自分自身へのbind mountを重ねて付ける(下の`fileSystems`)。
 
   # ホストに残すもの
 
@@ -47,6 +58,7 @@
   lib,
   config,
   hardening,
+  restrictMountOptions,
   socketProxyd,
   username,
   ...
@@ -297,6 +309,17 @@ in
           };
         };
       };
+  };
+
+  # 状態のディレクトリを`nosuid`などの付いたマウントにする。
+  # 理由は冒頭の「bindしたディレクトリ」に書いた。
+  # smbdはここに実行ファイルもデバイスファイルも置かないので、`restrictMountOptions`を全て付けられる。
+  # コンテナへのidmapのbindはこのマウントを複製するので、コンテナの中でも同じフラグになる。
+  # マウントポイントが無ければsystemdが作るので、bindの元も同時に揃う。
+  fileSystems.${stateDir} = {
+    device = stateDir;
+    fsType = "none";
+    options = [ "bind" ] ++ restrictMountOptions;
   };
 
   # smbdは繋いできたクライアントへ応答するだけで、自分から外へ出る理由が無い。

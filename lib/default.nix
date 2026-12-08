@@ -6,12 +6,6 @@
   `flake.nix`が1回だけ組み立てて、`localLib`という名前で配る。
   使う側は相対パスで`import`せずに、引数で受け取って使う。
 
-  - NixOSのモジュール: `specialArgs`(`nixos/mk-nixos-system.nix`)
-  - home-managerのモジュール: `extraSpecialArgs`
-    (`nixos/mk-nixos-system.nix`と`home/mk-linux-home-manager.nix`と`nix-on-droid/default.nix`)
-  - `pkgs/`のパッケージ: `callPackage`が自動で渡す引数(`local-packages-overlay.nix`)
-  - `*.test.nix`のテスト: `test/collect-nix-tests.nix`が渡す引数
-
   NixOS Testの中のマシンは別のモジュール評価なので、`localLib`は届かない。
   `nixos/core/caddy.test.nix`のように、
   テストが受け取った`localLib`から、
@@ -65,6 +59,7 @@ let
     niks3PrivateTailscaleService = import ./niks3-private-tailscale-service.nix;
     niks3PrivateTailscaleUrl =
       tailnet: import ./niks3-private-tailscale-url.nix { inherit lib tailnet; };
+    nixosTestScript = import ./nixos-test-script.nix { inherit lib; };
     nixpkgsConfig = import ./nixpkgs-config.nix { inherit lib; };
     nspawnIfname = import ./nspawn-ifname.nix { inherit lib; };
     ollamaContext = import ./ollama-context.nix;

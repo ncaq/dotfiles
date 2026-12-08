@@ -31,30 +31,4 @@ let
     lib.nameValuePair config.local.machineEgress.${machine}.interface (lib.attrNames hosts)
   ) machineHosts;
 in
-lib.optionalString (machineHosts != { }) # python
-  ''
-    machine.wait_for_unit("nftables.service")
-    input_allow = machine.succeed("${nft} list chain inet nixos-fw input-allow")
-    https_rules = [
-        line.strip()
-        for line in input_allow.splitlines()
-        if "tcp dport 443" in line and "accept" in line.split()
-    ]
-    for interface, addresses in ${builtins.toJSON destinations}.items():
-        interface_rules = [r for r in https_rules if f'iifname "{interface}"' in r]
-        assert interface_rules, (interface, input_allow)
-        # 宛先が複数あると`ip6 daddr { a, b }`の形で並ぶので、区切りのカンマを外して比べる。
-        for address in addresses:
-            assert any(address in r.replace(",", " ").split() for r in interface_rules), (
-                address,
-                interface_rules,
-            )
-        unrestricted = [r for r in interface_rules if "daddr" not in r.split()]
-        assert not unrestricted, unrestricted
-
-    machine.wait_for_unit("caddy.service")
-    for address in ${builtins.toJSON (lib.concatLists (lib.attrValues destinations))}:
-        machine.wait_until_succeeds(
-            f"${ss} --no-header --listening --tcp --numeric 'src [{address}]:443' | grep --quiet ."
-        )
-  ''
+if machineHosts == { } then null else { inherit nft ss destinations; }

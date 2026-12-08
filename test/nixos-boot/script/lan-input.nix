@@ -23,23 +23,12 @@ let
   nft = lib.getExe' pkgs.nftables "nft";
   lan = config.local.lan or null;
 in
-lib.optionalString (lan != null) # python
-  ''
-    machine.wait_for_unit("nftables.service")
-    input_allow = machine.succeed("${nft} list chain inet nixos-fw input-allow")
-    lan_rules = [
-        line.strip()
-        for line in input_allow.splitlines()
-        if 'iifname "${lan.interface}"' in line and "dport" in line
-    ]
-    assert lan_rules, input_allow
-    unrestricted = [r for r in lan_rules if "saddr" not in r.split()]
-    assert not unrestricted, unrestricted
-    for port in ${builtins.toJSON (map toString config.local.ssh.firewallRule.allowedTCPPorts)}:
-        assert any(
-            f"tcp dport {port}" in r and "ip saddr ${lan.ipv4Subnet}" in r for r in lan_rules
-        ), lan_rules
-        assert any(
-            f"tcp dport {port}" in r and "ip6 saddr fe80::/10" in r for r in lan_rules
-        ), lan_rules
-  ''
+if lan == null then
+  null
+else
+  {
+    inherit nft;
+    lan_interface = lan.interface;
+    lan_ipv4_subnet = lan.ipv4Subnet;
+    ssh_ports = map toString config.local.ssh.firewallRule.allowedTCPPorts;
+  }

@@ -44,6 +44,7 @@
 # 回数はサービスが書き残したファイルの行数で数えます。
 {
   lib,
+  localLib,
   testers,
   maxAttempts,
 }:
@@ -120,56 +121,17 @@ testers.runNixOSTest {
     # それでもサービスが定義されていて、無効になっていないことを見ます。
     # 無効なサービスもユニットの一覧には残るので、一覧にあるかではなく`enable`を見ます。
     assert lib.assertMsg (systemd.services.nix-optimise.enable or false) "最適化のサービスが定義されていないか、無効になっています";
-    # python
-    ''
-      import datetime
-
-      def unit_property(unit, name):
-          return machine.succeed(f"systemctl show --property={name} --value {unit}").strip()
-
-      def wait_until_stopped(unit):
-          # 起動し直す合間は`activating`なので、止まったままになるのは終わった時だけです。
-          # 失敗で止まった時も待ち終えて、後の検査で分かりやすく落とします。
-          machine.wait_until_succeeds(
-              f"systemctl show --property=ActiveState --value {unit} | grep --line-regexp --extended-regexp 'inactive|failed'",
-              timeout=datetime.timedelta(seconds=60),
-          )
-          # 再試行が止まっていなければ、この後も起動し直して回数が増えます。
-          machine.sleep(duration=datetime.timedelta(seconds=3))
-
-      machine.wait_for_unit("multi-user.target")
-
-      with subtest("起動の流れ"):
-          machine.succeed("systemctl is-active nix-gc-after-boot.timer")
-          # タイマーが起動する相手。systemdが読み取った後の値で見ます。
-          after_boot_unit = unit_property("nix-gc-after-boot.timer", "Unit")
-          assert after_boot_unit == "nix-gc.timer", after_boot_unit
-
-          # 本体の失敗とタイムアウトを再試行から外す指定。
-          # systemdが読み取った後の値で見ます。シグナルは`SIG`を除いた名前で返ります。
-          gc_restart_prevent = unit_property("nix-gc.service", "RestartPreventExitStatus").split()
-          for expected in ["1", "255", "TERM", "KILL"]:
-              assert expected in gc_restart_prevent, (expected, gc_restart_prevent)
-
-      with subtest("再試行の打ち切り"):
-          machine.succeed("systemctl start --no-block ${retryTests.retry.name}.service")
-          wait_until_stopped("${retryTests.retry.name}.service")
-          retry_attempts = int(machine.succeed("wc --lines < ${attemptsOf retryTests.retry}").strip())
-          assert retry_attempts == ${toString maxAttempts}, retry_attempts
-          # 失敗で終わった時は`failed`になります。
-          retry_state = unit_property("${retryTests.retry.name}.service", "ActiveState")
-          assert retry_state == "inactive", retry_state
-
-      with subtest("本体の失敗は再試行しない"):
-          machine.succeed("systemctl start --no-block ${retryTests.mainFailure.name}.service")
-          wait_until_stopped("${retryTests.mainFailure.name}.service")
-          main_failure_attempts = int(
-              machine.succeed("wc --lines < ${attemptsOf retryTests.mainFailure}").strip()
-          )
-          assert main_failure_attempts == 1, main_failure_attempts
-          main_failure_state = unit_property("${retryTests.mainFailure.name}.service", "ActiveState")
-          assert main_failure_state == "failed", main_failure_state
-          main_failure_restarts = unit_property("${retryTests.mainFailure.name}.service", "NRestarts")
-          assert main_failure_restarts == "0", main_failure_restarts
-    '';
+    localLib.nixosTestScript.fromFile ./nixos-test.py {
+      symbols = [
+        "machine"
+        "subtest"
+      ];
+      args = {
+        retry_unit = "${retryTests.retry.name}.service";
+        retry_attempts_file = attemptsOf retryTests.retry;
+        main_failure_unit = "${retryTests.mainFailure.name}.service";
+        main_failure_attempts_file = attemptsOf retryTests.mainFailure;
+        max_attempts = maxAttempts;
+      };
+    };
 }

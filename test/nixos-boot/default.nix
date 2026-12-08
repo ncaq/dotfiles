@@ -1,17 +1,25 @@
 /**
   ホストごとにNixOSの構成をVMでブートして、実際に動くかを確かめるテスト。
 
-  型: { lib, importPkgsStable, importDirModules, hostDefs } -> AttrSet Derivation
+  型: { lib, localLib, importPkgsStable, importDirModules, hostDefs } -> AttrSet Derivation
 
   構成:
     `vm/`はテストVMで動かないものを無効化したりモックにしたりするNixOSのモジュール。
     `script/`はブートした後にテストVMの中で確かめることを、トピックごとに分けたもの。
-    `script/`の各ファイルは`{ lib, pkgs, config, startsInTestVm }`を受け取り、
-    テストドライバが実行するPythonを返す。
+    トピックは、同じ名前の`.nix`と`.py`の組で書く。
+    `.py`は、テストVMの中で確かめる`test`関数を定義する。
+    書き方は`lib/nixos-test-script.nix`に書いている。
+    `.nix`は`{ lib, pkgs, config, startsInTestVm }`を受け取り、
+    `test`へ渡す引数の属性集合を返す。
+    `machine`はここで渡すので、返すのはNixの値だけでよい。
     `config`はテストVMではなく実機の構成で、確かめる対象をそこから集める。
-    実機の構成を評価した結果だけで決まるものは、Pythonにせずに`assert`で確かめる。
-    そのホストに確かめる対象が無い時と、`assert`だけで確かめ終わる時は、空文字列を返す。
+    実機の構成を評価した結果だけで決まるものは、Pythonにせずに`.nix`の`assert`で確かめる。
+    そのホストに確かめる対象が無い時と、`assert`だけで確かめ終わる時は、`null`を返す。
+    `assert`だけのトピックは`.py`を持たない。
     どちらもファイルを足すだけで全ホストのテストに加わる。
+
+    トピックの`test`は、トピックの名前の`subtest`の中で呼ぶ。
+    ログにトピックの名前と所要時間が出る。
 
   なぜトピックごとにVMを分けないか:
     1回のテストの時間の大半はブートで、ブートした後の確認は全部で十数秒しかかからない。
@@ -20,21 +28,23 @@
 */
 {
   lib,
+  localLib,
   importPkgsStable,
   importDirModules,
   hostDefs,
 }:
 let
+  inherit (localLib) nixosTestScript;
+
   scripts = importDirModules ./script;
 
-  # トピックの確認を`subtest`のブロックへ入れるために各行を字下げする。
-  # ログにトピックの名前と所要時間が出る。
-  indent =
-    text:
-    lib.concatMapStrings (line: if line == "" then "\n" else "    ${line}\n") (
-      lib.splitString "\n" (lib.removeSuffix "\n" text)
-    );
-  renderTopic = topic: "with subtest(${builtins.toJSON topic.name}):\n" + indent topic.script;
+  renderTopic =
+    topic:
+    nixosTestScript.fromFile (./script + "/${topic.name}.py") {
+      symbols = [ "machine" ];
+      inherit (topic) args;
+      subtest = topic.name;
+    };
 in
 lib.mapAttrs
   (
@@ -50,10 +60,10 @@ lib.mapAttrs
         startsInTestVm =
           vmName: ((config.systemd.services."microvm@${vmName}" or { }).requires or [ ]) == [ ];
       };
-      topics = lib.filter (topic: topic.script != "") (
+      topics = lib.filter (topic: topic.args != null) (
         map (path: {
           name = lib.removeSuffix ".nix" (baseNameOf path);
-          script = import path args;
+          args = import path args;
         }) scripts
       );
     in
@@ -75,14 +85,9 @@ lib.mapAttrs
       nodes.machine = {
         imports = hostDef.modules ++ [ ./vm ];
       };
-      # テスト環境はネットワークに繋がっていないため、
-      # ネットワーク依存のユニットは失敗します。
-      # よって全体成功を期待することはできません。
-      # multi-user.targetに到達すればひとまず成功とみなしています。
-      testScript = ''
-        machine.wait_for_unit("multi-user.target")
-      ''
-      + lib.concatMapStrings renderTopic topics;
+      testScript = lib.concatStringsSep "\n\n" (
+        [ (nixosTestScript.fromFile ./boot.py { symbols = [ "machine" ]; }) ] ++ map renderTopic topics
+      );
     }
   )
   # WSL2のホストはVMでブートできないので外す。

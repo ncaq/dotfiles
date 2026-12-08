@@ -20,6 +20,8 @@
     こちらも`lib/`の定義を使うテストは`{ testers, localLib }`のように`localLib`も受け取れる。
     コマンドを持たないモジュールの振る舞いを、ホストをブートせずに確かめるためのもの。
     コマンドを持つものは、パッケージのテスト(`pkgs/<名前>/nixos-test.nix`)に書く。
+    テストスクリプトのPythonは、隣の`<実装の名前>.test.py`に書いて、
+    `localLib.nixosTestScript.fromFile`で読み込む。
 
     モジュールのディレクトリに置いても、
     `importDirModules`が`.test.nix`をモジュールとして読まないので混ざらない。

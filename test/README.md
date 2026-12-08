@@ -10,7 +10,8 @@ Nixで書いたテストのうち、
 - `nixos-boot/`: ホストごとにNixOSの構成をVMでブートするテスト(`testNixosBoot`)。
   `script/`はブート後に確かめるトピック、
   `vm/`はテストVMで動かないものを無効化したりモックにしたりするモジュール
-- `python-pyright.nix`: リポジトリ内のPythonをpyrightで型検査するチェック
+- `python-pyright.nix`: リポジトリ内のPythonをpyrightで型検査するチェック。
+  NixOS Testのテストスクリプトも対象に入る
 
 各言語のパッケージのテスト(`pkgs/*/test`など)は、
 その言語のツールが期待する場所に置いたままにします。
@@ -41,6 +42,34 @@ Nixで書いたテストのうち、
 - 実機のコンテナやmicroVMを実際に起動して確かめるもの
 - パッケージのテストで見た振る舞いが、実機の置き場所や名前で繋がっていること
 
+## テストスクリプトは`.py`に書く
+
+NixOS TestのテストスクリプトのPythonは、
+Nixの文字列の中には書かずに、隣の`.py`のファイルに書きます。
+Nixの文字列の中に書くと、エディタの補完も、ruffとpyrightも当たらないからです。
+
+- `nixos/core/caddy.test.nix`のテストスクリプトは`nixos/core/caddy.test.py`
+- `pkgs/<名前>/nixos-test.nix`のテストスクリプトは`pkgs/<名前>/nixos-test.py`
+- `nixos-boot/script/<トピック>.nix`のテストスクリプトは`nixos-boot/script/<トピック>.py`
+
+`.py`は`test`という関数を定義して、
+マシンもNixの値も引数として受け取ります。
+Nixの側は`localLib.nixosTestScript.fromFile`で読み込んで、渡す引数を書きます。
+書き方と、この形にしている理由は`lib/nixos-test-script.nix`に書いています。
+
+`.py`は以下の検査を受けます。
+
+- `nix fmt`のruffによるフォーマットとlint
+- `checks`の`pyright`による型検査。
+  エディタでも同じ`pyrightconfig.json`が効きます。
+  ComfyUIの環境を用意しないホストでも、`.envrc`が張る`typecheck`だけで型検査できます
+- test driverがビルドの時に行う、tyによる型検査とruffによるlint。
+  Nixの側が書いた引数の過不足と型は、ここで確かめられます
+
+テストのマシンの中で動かすPythonのプログラムも、
+`nixos-boot/script/build-egress.udp-probe.py`のように`.py`に書いて、
+Nixの側は`builtins.readFile`で読み込みます。
+
 ## マシンを動かさずに確かめるもの
 
 ユニットへ書く値や設定ファイルの中身のように、
@@ -62,9 +91,9 @@ Nixで書いたテストのうち、
   `nixos-boot/script/machine-ipv6.nix`のように、
   受け取った実機の`config`を読みます
 
-NixOS Testとブートテストでは、返すPythonの前に`assert`を並べます。
+NixOS Testとブートテストでは、`test`へ渡す引数を返す前に`assert`を並べます。
 
-テストスクリプトが使うだけの値も同じ構成から引いて、Pythonへ埋め込みます。
+テストスクリプトが使うだけの値も同じ構成から引いて、`test`の引数として渡します。
 マシンの中のファイルへ書き出してPythonで読み直すことはしません。
 
 systemdが読み取った後の値や、実際に読み込まれたルールセットのように、

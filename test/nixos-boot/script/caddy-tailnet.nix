@@ -22,19 +22,12 @@ let
   nft = lib.getExe' pkgs.nftables "nft";
   internalHosts = config.local.caddyInternalHosts or { };
 in
-lib.optionalString (internalHosts != { }) # python
-  ''
-    machine.wait_for_unit("nftables.service")
-    input_allow = machine.succeed("${nft} list chain inet nixos-fw input-allow")
-    tailnet_rules = [
-        line.strip()
-        for line in input_allow.splitlines()
-        if 'iifname "${config.services.tailscale.interfaceName}"' in line
-        and "ip6 saddr ${config.local.tailscale.ipv6Range}" in line
-        and "tcp dport 443" in line
-        and "accept" in line.split()
-    ]
-    # 宛先が複数あると`ip6 daddr { a, b }`の形で並ぶので、区切りのカンマを外して比べる。
-    for addr in ${builtins.toJSON (lib.attrNames internalHosts)}:
-        assert any(addr in r.replace(",", " ").split() for r in tailnet_rules), (addr, input_allow)
-  ''
+if internalHosts == { } then
+  null
+else
+  {
+    inherit nft;
+    tailscale_interface = config.services.tailscale.interfaceName;
+    tailscale_ipv6_range = config.local.tailscale.ipv6Range;
+    internal_hosts = lib.attrNames internalHosts;
+  }

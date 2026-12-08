@@ -41,23 +41,9 @@ let
   setpriv = lib.getExe' pkgs.util-linux "setpriv";
   uids = config.local.nixBuildUids or null;
   # UDPを1つ送って、送れたら`sent`を、失敗したらerrnoの名前を出します。
-  probe = pkgs.writers.writePython3 "udp-probe" { } ''
-    import errno
-    import socket
-    import sys
-
-    host = sys.argv[1]
-    port = int(sys.argv[2])
-    family = socket.AF_INET6 if ":" in host else socket.AF_INET
-    with socket.socket(family, socket.SOCK_DGRAM) as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        try:
-            sock.sendto(b"probe", (host, port))
-        except OSError as error:
-            print(errno.errorcode.get(error.errno, str(error.errno)))
-        else:
-            print("sent")
-  '';
+  udpProbe = pkgs.writers.writePython3 "udp-probe" { } (
+    builtins.readFile ./build-egress.udp-probe.py
+  );
   # テストVMの中で`lo`へ足す経路。確かめる宛先を含みます。
   routes = [
     "192.168.250.0/24"
@@ -85,60 +71,20 @@ let
     "internet (IPv6)" = "2001:db8:ffff::1";
   };
 in
-lib.optionalString (uids != null) # python
-  ''
-    machine.wait_for_unit("nftables.service")
-    build_table = "${config.networking.nftables.tables.nix-build-egress.name}"
-
-    def nix_setting(name):
-        # 名前を指定すると、値だけの1行を出します。
-        return int(machine.succeed(f"nix config show {name}").strip())
-
-    start_id = nix_setting("start-id")
-    id_count = nix_setting("id-count")
-    assert start_id == ${toString uids.first}, start_id
-    assert start_id + id_count - 1 == ${toString uids.last}, (start_id, id_count)
-    build_output = machine.succeed(f"${nft} list chain inet {build_table} output")
-    assert "skuid ${toString uids.first}-${toString uids.last} jump build" in build_output, build_output
-
-    for route in ${builtins.toJSON routes}:
-        machine.succeed(f"${ip} route add {route} dev lo")
-
-    # インターネット宛のIPv6は、nexthopがルータのリンクローカルアドレスになります。
-    # `dummy`のインタフェースにルータ越しの経路を足して、同じ形にします。
-    # 送信元に使えるグローバルなアドレスも要ります。
-    # ルールはoutputのフックで近隣探索より前なので、ルータが居なくても結果は変わりません。
-    # `2001:db8:1::/64`は、NixOSのテストがテストVM自身へ割り当てる範囲なので避けます。
-    machine.succeed(
-        "${ip} link add egress-probe type dummy",
-        "${ip} link set egress-probe up",
-        "${ip} -6 address add 2001:db8:fffe::1/64 dev egress-probe nodad",
-        "${ip} -6 route add 2001:db8:ffff::/64 via fe80::1 dev egress-probe",
-    )
-
-    as_build_user = "${setpriv} --reuid=${toString uids.first} --regid=${toString uids.first} --clear-groups"
-
-    def probe(prefix, address, port=9):
-        return machine.succeed(f"{prefix} ${probe} {address} {port}").strip()
-
-    def expect(prefix, address, expected, port=9):
-        result = probe(prefix, address, port)
-        if result == expected:
-            return
-        # 失敗した時に、どのルールが落としたかと、宛先への経路を読めるようにします。
-        # 経路が無い宛先では`ip route get`自体が失敗するので、
-        # 失敗しても例外を投げない`execute`で読んで、結果を必ずメッセージに出します。
-        _, rules = machine.execute(f"${nft} list chain inet {build_table} build 2>&1")
-        _, route = machine.execute(f"${ip} route get {address} 2>&1")
-        raise AssertionError((address, result, expected, rules, route))
-
-    for address in ${builtins.toJSON (lib.attrValues dropped)}:
-        expect(as_build_user, address, "EPERM")
-        expect("", address, "sent")
-
-    for address in ${builtins.toJSON (lib.attrValues accepted)}:
-        expect(as_build_user, address, "sent")
-
-    machine.wait_for_unit("systemd-resolved.service")
-    expect(as_build_user, "127.0.0.53", "sent", port=53)
-  ''
+if uids == null then
+  null
+else
+  {
+    inherit
+      nft
+      ip
+      setpriv
+      routes
+      ;
+    udp_probe = udpProbe;
+    build_table = config.networking.nftables.tables.nix-build-egress.name;
+    first_uid = uids.first;
+    last_uid = uids.last;
+    dropped = lib.attrValues dropped;
+    accepted = lib.attrValues accepted;
+  }

@@ -80,6 +80,17 @@ let
       ) (lib.filterAttrs (name: _: startsInTestVm name) (config.microvm.vms or { }))
     )
   );
+  # テストVMの中で、TAPに実際に付いていることを見るIPv6アドレス。
+  tapAddresses = lib.concatMap (
+    t:
+    map (a: {
+      vm = t.name;
+      inherit (t) tap;
+      address = a.Address;
+    }) (lib.filter (a: isIpv6 a.Address) ipv6Networks."20-${t.tap}".addresses)
+  ) ipv6VmTaps;
+  # ホストがIPv6のNATをする構成かどうか。
+  masquerade = nat.enable && nat.enableIPv6;
 in
 assert lib.assertMsg (
   missingContainerLines == [ ]
@@ -87,18 +98,10 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   missingNetworkLines == [ ]
 ) "systemd-networkdの設定ファイルにIPv6アドレスが書かれていません: ${lib.concatStringsSep ", " missingNetworkLines}";
-lib.optionalString (nat.enable && nat.enableIPv6) # python
-  ''
-    machine.wait_for_unit("nftables.service")
-    nat6 = machine.succeed("${nft} list table ip6 nixos-nat")
-    assert "masquerade" in nat6, nat6
-  ''
-+ lib.concatMapStrings (
-  t:
-  lib.concatMapStrings (
-    a: # python
-    ''
-      machine.wait_for_unit("microvm@${t.name}.service")
-      machine.wait_until_succeeds("ip -6 addr show dev ${t.tap} | grep -qF '${a.Address}'")
-    '') (lib.filter (a: isIpv6 a.Address) ipv6Networks."20-${t.tap}".addresses)
-) ipv6VmTaps
+if !masquerade && tapAddresses == [ ] then
+  null
+else
+  {
+    inherit nft masquerade;
+    tap_addresses = tapAddresses;
+  }

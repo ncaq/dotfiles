@@ -18,25 +18,10 @@ let
   postgresExtensions = config.postgresExtension or { };
   psql = lib.getExe' config.containers.postgresql.config.services.postgresql.finalPackage "psql";
 in
-lib.optionalString (postgresExtensions != { }) (
-  # python
-  ''
-    machine.wait_for_unit("postgresql-ready.service")
-  ''
-  + lib.concatStrings (
-    lib.mapAttrsToList (
-      db:
-      lib.concatMapStrings (
-        ext: # python
-        ''
-          machine.wait_until_succeeds(
-              "nixos-container run postgresql -- runuser -u postgres --"
-              " ${psql} -h /run/postgresql -d '${db}'"
-              " -tAc \"SELECT 1 FROM pg_extension WHERE extname='${ext}'\""
-              " | grep -q 1"
-          )
-        ''
-      )
-    ) postgresExtensions
-  )
-)
+if postgresExtensions == { } then
+  null
+else
+  {
+    inherit psql;
+    extensions = postgresExtensions;
+  }

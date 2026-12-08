@@ -20,19 +20,12 @@ let
   origin = config.services.cloudflared.tunnels.seminar.ingress."cdn.ncaq.net";
   curl = lib.getExe pkgs.curl;
 in
-lib.optionalString (cdnSync != null && cdnSync.enable) # python
-  ''
-    machine.wait_for_unit("cdn-ncaq-net-sync.path")
-    machine.succeed(
-        "runuser -u ${cdnSync.stagingUser} -- sh -c '"
-        "mkdir -p ${cdnSync.deployPublic}/sub"
-        " && echo nested > ${cdnSync.deployPublic}/sub/b.txt"
-        " && touch ${cdnSync.deployStamp}"
-        "'"
-    )
-    # 同期が写して、コンテナの中のCaddyが待ち受けを始めるまで待ちます。
-    served_body = machine.wait_until_succeeds(
-        "${curl} --fail --silent --show-error --max-time 3 ${origin}/sub/b.txt"
-    )
-    assert served_body == "nested\n", served_body
-  ''
+if cdnSync == null || !cdnSync.enable then
+  null
+else
+  {
+    staging_user = cdnSync.stagingUser;
+    deploy_public = cdnSync.deployPublic;
+    deploy_stamp = cdnSync.deployStamp;
+    inherit curl origin;
+  }

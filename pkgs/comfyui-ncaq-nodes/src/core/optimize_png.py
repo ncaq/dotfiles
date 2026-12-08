@@ -91,7 +91,11 @@ def optimize_png(path: Path) -> None:
         # 成功時に出る統計は自前のログと重複するので捨てる。
         # `--quiet`だと失敗の理由まで消えてしまうため、
         # 黙らせるのではなく出力を受け取っておく。
-        subprocess.run(
+        #
+        # `S603`はsubprocessの呼び出しそのものを警告する。
+        # oxipngの起動はこのモジュールの目的そのものなので、ここでだけ許可する。
+        # 全体で落とすと、新しくプロセスを起動するコードを書いた時に何も言われなくなる。
+        subprocess.run(  # noqa: S603
             oxipng_command(path, partial),
             check=True,
             stdout=subprocess.DEVNULL,

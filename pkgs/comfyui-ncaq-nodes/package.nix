@@ -11,7 +11,7 @@
 # CUDA版torchを含む環境は巨大だからである。
 # バイトコンパイルとテストだけならインタプリタと少しのライブラリで足りる。
 # ComfyUI本体やtorchに触れる部分の誤りは、
-# ComfyUIの環境を見る`checks.pyright`が型検査で拾う。
+# ComfyUIの環境を見る`checks.pyright-full`が型検査で拾う。
 {
   lib,
   stdenvNoCC,

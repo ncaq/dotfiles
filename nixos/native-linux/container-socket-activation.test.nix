@@ -59,35 +59,17 @@ testers.runNixOSTest {
 
   testScript =
     { containers, ... }:
-    let
-      # proxyのユニットが動かすコマンド。
-      execStart = containers.machine.systemd.services.demo-proxy.serviceConfig.ExecStart;
-    in
-    # python
-    ''
-      machine.wait_for_unit("sockets.target")
-
-      with subtest("両方のloopbackで待ち受ける"):
-          for stream in ["[::1]:${targetPort}", "127.0.0.1:${targetPort}"]:
-              machine.wait_until_succeeds(f"ss -Hltn | grep -qF ' {stream} '")
-
-      with subtest("転送先へ中継する"):
-          machine.succeed("ip -6 addr add ${targetAddress}/128 dev lo nodad")
-          machine.succeed("mkdir -p /tmp/demo && echo ok > /tmp/demo/index.html")
-          machine.succeed(
-              "systemd-run --unit=demo-check-target"
-              " python3 -m http.server --bind ${targetAddress} --directory /tmp/demo ${targetPort}"
-          )
-          machine.wait_until_succeeds(
-              "curl --fail --silent --max-time 3 'http://[${targetAddress}]:${targetPort}/'"
-          )
-          machine.succeed(
-              "systemd-run --unit=demo-check-proxy"
-              " systemd-socket-activate --listen='[::1]:${checkPort}' ${execStart}"
-          )
-          relayed = machine.wait_until_succeeds(
-              "curl --fail --silent --max-time 3 'http://[::1]:${checkPort}/'"
-          )
-          assert relayed.strip() == "ok", relayed
-    '';
+    localLib.nixosTestScript.fromFile ./container-socket-activation.test.py {
+      symbols = [
+        "machine"
+        "subtest"
+      ];
+      args = {
+        target_address = targetAddress;
+        target_port = targetPort;
+        check_port = checkPort;
+        # proxyのユニットが動かすコマンド。
+        exec_start = containers.machine.systemd.services.demo-proxy.serviceConfig.ExecStart;
+      };
+    };
 }

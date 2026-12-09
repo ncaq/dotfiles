@@ -1,6 +1,6 @@
--- | `niks3-push-ncaq`が起動時に受け取る設定。環境変数から受け取る。
+-- | `niks3-push-ncaq`と`niks3-run-ncaq`が起動時に受け取る設定。環境変数から受け取る。
 --
--- 最初の2つは`package.nix`の作る`niks3-push-ncaq-{public,private}`が既定の値を設定する。
+-- 最初の2つは`package.nix`の作る`niks3-{push,run}-ncaq-{public,private}`が既定の値を設定する。
 --
 -- * `NIKS3_PUSH_NCAQ_SECRETS_FILE`: sopsで暗号化されたシークレットファイル。
 -- * `NIKS3_PUSH_NCAQ_SERVER_URL`: niks3サーバのURL。

@@ -9,7 +9,7 @@ module NixCachePushNcaq.Cachix.Command
 import Himari
 import NixCachePushNcaq.AuthToken (AuthToken (..))
 import NixCachePushNcaq.Cachix.CacheName (CacheName (..))
-import NixCachePushNcaq.Process (runWithVariable)
+import NixCachePushNcaq.Process (runWithVariables)
 
 newtype Cachix m = Cachix
   { push :: AuthToken -> CacheName -> [String] -> m ExitCode
@@ -23,8 +23,7 @@ systemCachix :: (MonadIO m) => Cachix m
 systemCachix =
   Cachix
     { push = \(AuthToken token) (CacheName cache) args ->
-        runWithVariable
-          "CACHIX_AUTH_TOKEN"
-          (convert token)
+        runWithVariables
+          [("CACHIX_AUTH_TOKEN", convert token)]
           (proc "cachix" (["push", convert cache] <> args))
     }

@@ -52,13 +52,14 @@ lib.mapAttrs
     let
       pkgs = importPkgsStable hostDef.system;
       inherit (hostDef.nixosSystem) config;
+      # 秘密情報が無いと起動できないユニット。
+      # テストVMの構成ではなく実機の構成から集めるので、
+      # テストVMの構成がこの結果に依存しても評価は循環しない。
+      secretDependents = import ./secret-dependents.nix { inherit lib config; };
       args = {
         inherit lib pkgs config;
         # テストVMでも起動するmicroVMかどうか。
-        # ホスト側のユニットが他のユニットを`requires`しているmicroVMは、
-        # 秘密情報から作るものを待っていてテストVMでは起動しない。
-        startsInTestVm =
-          vmName: ((config.systemd.services."microvm@${vmName}" or { }).requires or [ ]) == [ ];
+        startsInTestVm = vmName: !lib.elem "microvm@${vmName}.service" secretDependents.unstartable;
       };
       topics = lib.filter (topic: topic.args != null) (
         map (path: {
@@ -84,6 +85,14 @@ lib.mapAttrs
       };
       nodes.machine = {
         imports = hostDef.modules ++ [ ./vm ];
+        # テストVMには秘密情報が無いので、それを読むユニットを無効化する。
+        # 残しても同じ理由で失敗するだけで、何も確かめられない。
+        # 無効化したユニットを必要とするユニットは、systemdが起動の対象から外す。
+        # 対象の集め方は`secret-dependents.nix`に書いている。
+        # ユニットの種類を問わずに無効化できるように、`systemd.services`などではなく`systemd.units`へ書く。
+        systemd.units = lib.genAttrs secretDependents.disabled (_: {
+          enable = lib.mkForce false;
+        });
       };
       testScript = lib.concatStringsSep "\n\n" (
         [ (nixosTestScript.fromFile ./boot.py { symbols = [ "machine" ]; }) ] ++ map renderTopic topics

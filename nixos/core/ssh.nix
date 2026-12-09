@@ -62,9 +62,9 @@
       # 鍵交換と暗号とMACはnixpkgsの推奨に任せて、上流の更新に追従する。
       # 自分で一覧を書くと、書き損じがそのまま穴になりやすい。
       enableRecommendedAlgorithms = true;
-      # 安全性を左右する設定は、既定値と同じものや他の設定で既に塞がっているものも明示して、
-      # このファイルだけで何が許されているかを読めるようにする。
-      # 複数の値を取る設定は、拒否するものではなく許すものを列挙する。
+      # 安全性を左右する拒否設定は、
+      # 既定値と同じものや他の設定で既に塞がっているものも明示する。
+      # 複数の値を取る設定は拒否するものではなく許すものを列挙する。
       settings = {
         AllowUsers = [ username ];
         PermitRootLogin = "no";
@@ -90,13 +90,18 @@
         AllowAgentForwarding = false;
         # 主な用途のgpg-agentのソケットの転送は、gpg-vaultがあるので要らない。
         AllowStreamLocalForwarding = "no";
-        # TCPの転送は使うので、`AllowTcpForwarding`は上流の既定の許可に任せる。
-        # 上流が既定を止めたら、それに従って止まってよい。
+        # `AllowTcpForwarding`は上流の既定の許可に任せる。
+        # 使うことも稀にあるため。
+        # 明示的に`yes`を入れないのは、
+        # 上流が何かしらのポリシーで止めても使うほどの情熱は持っていないため。
+        # 別に`yes`になっていても転送全般の事情と同じで現状セキュリティ上の問題は無い。
+        #
         # tailnetのfirewallはssh/mosh以外を閉じているので、
         # 他のホストのloopbackにだけ開いている開発サーバは`ssh -L`で中継して見る。
         # 止めるとそのたびにfirewallを開けることになり、かえって届く範囲が広がる。
         # 転送の接続はログインしたユーザの権限で張られ、firewallからはシェルの接続と同じに見える。
         # `-R`で開かせるポートは、他のホストに晒さずloopbackにだけ開く。
+        # 上流が`AllowTcpForwarding`を不許可にしたらこういった使い方もやめる。
         GatewayPorts = "no";
         PermitTunnel = "no";
 

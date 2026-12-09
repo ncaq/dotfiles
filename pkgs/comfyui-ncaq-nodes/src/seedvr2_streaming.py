@@ -99,7 +99,8 @@ def resize(
     # 結果を入れる場所を先に確保して、少しずつ埋める。
     # まとまりごとの結果を並べてから連結すると、連結する時に全体の複製が要る。
     resized = torch.empty((len(frames), height, width, 3), dtype=torch.float32)
-    for index, batch in enumerate(batched(frames, RESIZE_BATCH_FRAMES)):
+    # フレーム数は割り切れるとは限らないので、最後のまとまりが短くなるのを許す。
+    for index, batch in enumerate(batched(frames, RESIZE_BATCH_FRAMES, strict=False)):
         start = index * RESIZE_BATCH_FRAMES
         scaled = torch.nn.functional.interpolate(
             torch.from_numpy(np.stack(batch)).to(device).movedim(-1, 1),

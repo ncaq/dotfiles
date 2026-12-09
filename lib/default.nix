@@ -69,6 +69,7 @@ let
     parseIpv6 = import ./parse-ipv6.nix { inherit lib; };
     plamoTranslateModel = pkgs: import ./plamo-translate-model.nix { inherit pkgs; };
     publicDns = import ./public-dns.nix;
+    pythonRequirements = import ./python-requirements.nix { inherit lib; };
     tailnet = import ./tailnet.nix;
   };
 in

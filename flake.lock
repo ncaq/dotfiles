@@ -480,7 +480,6 @@
         "nixpkgs-unstable": "nixpkgs-unstable",
         "sops-nix": "sops-nix",
         "treefmt-nix": "treefmt-nix",
-        "utensils-comfyui-nix": "utensils-comfyui-nix",
         "www-ncaq-net": "www-ncaq-net",
         "xremap-flake": "xremap-flake"
       }
@@ -522,29 +521,6 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
-        "type": "github"
-      }
-    },
-    "utensils-comfyui-nix": {
-      "inputs": {
-        "flake-parts": [
-          "flake-parts"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794454243,
-        "narHash": "sha256-nyGSx6sm2c3PTU463RbvmToIcrB0dxNi3xvB7gbls8c=",
-        "owner": "utensils",
-        "repo": "comfyui-nix",
-        "rev": "b4d4ed4c047e739db42b9a486a87fb1511f5d476",
-        "type": "github"
-      },
-      "original": {
-        "owner": "utensils",
-        "repo": "comfyui-nix",
         "type": "github"
       }
     },

@@ -91,14 +91,6 @@
       };
     };
 
-    utensils-comfyui-nix = {
-      url = "github:utensils/comfyui-nix";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        flake-parts.follows = "flake-parts";
-      };
-    };
-
     # stableのnixpkgsに入っている版はbrokenなので、上流のソースから組む。
     himari-src = {
       url = "github:ncaq/himari";
@@ -203,7 +195,6 @@
       # 全環境で共通のoverlays。
       overlays = [
         localPackagesOverlay
-        inputs.utensils-comfyui-nix.overlays.default
         inputs.firge-nix.overlays.default
       ];
       # system固有のpkgsを生成する関数。
@@ -438,17 +429,17 @@
           };
           # リポジトリ内のPythonをpyrightで型検査するためのderivation群。
           #
-          # 取るのはCUDA版の`comfy-ui-cuda`にする。
-          # bulletの`services.comfyui.gpuSupport = "cuda"`がこれを選ぶので、
+          # 取るのはCUDAを有効にした`pkgsCuda`の`comfyui`にする。
+          # bulletの`services.comfyui.package`がこれを選ぶので、
           # 型検査が要求するtorchなどの依存のクロージャが、
           # 実際に動かしている環境のものと共有される。
-          # overlayの`comfyui`はCPUビルドで、
+          # 素の`comfyui`はCPUビルドで、
           # そちらを取ると誰も実行しない環境のクロージャを新たに取得することになる。
           # 型検査用の環境は検査専用の依存を足すので、
           # bulletが使う環境そのものにはならない。
           pythonPyright = import ./test/python-pyright.nix {
             inherit pkgs;
-            comfyui = pkgs.comfy-ui-cuda;
+            inherit (pkgs.pkgsCuda) comfyui;
           };
           # CUDA版torchを含むcomfyuiはaarch64では現実的にビルドできないため、
           # ComfyUIの環境を使う型検査はx86_64-linuxでだけ提供します。

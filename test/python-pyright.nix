@@ -5,7 +5,8 @@
 
   引数:
     pkgs - pyrightとlinkFarmを取るためのnixpkgs
-    comfyui - `pythonRuntime`と`comfyuiSrc`と`withExtraPythonPackages`を持つcomfyui-nixのパッケージ
+    comfyui - nixpkgsのComfyUIのパッケージ。
+              `pythonEnv`と`src`を持ち、`extraPackages`を`override`できるもの。
               実際に動かしているホストと同じ変種を渡すこと。
               違う変種を渡すと誰も実行しない環境のクロージャを別に持つことになる。
               使うのは`typecheckDirFull`と`checkFull`だけなので、
@@ -51,8 +52,9 @@
   import解決に何が要るか:
     `comfy`や`nodes`や`folder_paths`はPyPIには無く、
     ComfyUI本体のソースツリーの直下に置かれた素のモジュールなので、
-    `comfyuiSrc`を`extraPaths`へ入れて解決させる。
-    `torch`や`av`などのサードパーティは`pythonRuntime`が持っている。
+    `src`を`extraPaths`へ入れて解決させる。
+    nixpkgsがパッケージに当てるパッチは既定のディレクトリを変えるだけで、型には関わらない。
+    `torch`や`av`などのサードパーティは`pythonEnv`が持っている。
     Nixのpython envは`bin/python`と`lib/pythonX.Y/site-packages`を備えていて、
     pyrightの`venvPath`と`venv`がそのまま使える形をしているため、
     venvを別に作る必要はない。
@@ -82,7 +84,7 @@
 
   なぜテスト用の`pytest`も同じ環境へ足すか:
     テストは`pytest`を使うが、ComfyUIの環境が持っているとは限らない。
-    `withExtraPythonPackages`で足せば環境を分けずに済む。
+    `extraPackages`で足せば環境を分けずに済む。
     環境が1つなら`venvPath`と`venv`が1組で済み、
     Pythonのバージョン文字列をコミットするファイルへ書かずに済む。
 
@@ -180,8 +182,12 @@ let
   typecheckDirFull = pkgs.linkFarm "typecheck-full" (
     commonEntries
     // {
-      env = (comfyui.withExtraPythonPackages (pythonPkgs: [ pythonPkgs.pytest ])).pythonRuntime;
-      src = comfyui.comfyuiSrc;
+      # 渡されたパッケージが既に持っている`extraPackages`は残して、`pytest`だけを足す。
+      env =
+        (comfyui.override (old: {
+          extraPackages = pythonPkgs: (old.extraPackages or (_: [ ])) pythonPkgs ++ [ pythonPkgs.pytest ];
+        })).pythonEnv;
+      inherit (comfyui) src;
     }
   );
 

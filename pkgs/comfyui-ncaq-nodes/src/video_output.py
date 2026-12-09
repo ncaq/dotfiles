@@ -38,7 +38,7 @@ def reserve_video_output(filename_prefix: str, width: int, height: int) -> Video
 
 
 @contextmanager
-def writing(output: VideoOutput) -> Generator[Path, None, None]:
+def writing(output: VideoOutput) -> Generator[Path]:
     """書き込み先の仮のパスを貸し出し、`with`を正常に抜けたら本来の名前へ差し替える。
 
     例外で抜けた時は、書きかけのファイルを消す。

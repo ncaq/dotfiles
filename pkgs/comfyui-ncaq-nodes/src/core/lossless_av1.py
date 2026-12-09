@@ -7,8 +7,8 @@
 # タグを書かずに変換をエンコーダへ任せるとBT.601の係数で変換され、
 # タグの無いHDの動画をBT.709とみなす再生ソフトで色がずれる。
 #
-# PyAVの`add_stream`のスタブが共用体を返すので、
-# 呼ぶだけでstrictのUnknown系が出る箇所がある。
+# PyAVの`add_stream`のスタブは追加のキーワード引数に型を付けていないので、
+# 呼ぶだけでstrictのUnknown系が出る。
 # 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
@@ -18,6 +18,7 @@ from typing import Final
 import av
 import numpy as np
 from av.container import OutputContainer
+from av.rational import AVRational
 from av.video.reformatter import ColorPrimaries, ColorRange, Colorspace, ColorTrc
 from numpy.typing import NDArray
 
@@ -54,10 +55,6 @@ def add_video_stream(
 ) -> av.VideoStream:
     """`container`へSVT-AV1の10-bitロスレスの映像ストリームを足す。"""
     stream = container.add_stream("libsvtav1", rate=frame_rate, time_base=time_base)
-    # PyAVの型スタブはコーデック名のLiteral一覧にlibsvtav1を持たないため、
-    # 音声や字幕のストリームも含む共用体が返る扱いになる。
-    if not isinstance(stream, av.VideoStream):
-        raise TypeError(f"libsvtav1 stream is not a video stream: {type(stream)}")
     stream.width = width
     stream.height = height
     stream.pix_fmt = YUV_FORMAT
@@ -71,7 +68,7 @@ def add_video_stream(
 
 
 def to_video_frame(
-    rgb: NDArray[np.float32], pts: int, time_base: Fraction | None
+    rgb: NDArray[np.float32], pts: int, time_base: AVRational | Fraction
 ) -> av.VideoFrame:
     """0から1の`(高さ, 幅, 3)`のRGBを、エンコーダへ渡すYUVのフレームにする。"""
     frame = av.VideoFrame.from_ndarray(

@@ -59,8 +59,8 @@ in
           "--output-directory"
           outputDir
         ];
-        # comfyui-nixモジュールは`ProtectSystem=strict`で、
-        # `ReadWritePaths`にdataDirしか含めないため出力先を追加する。
+        # nixpkgsのモジュールは`ProtectSystem=strict`で、
+        # 書き込めるのがStateDirectoryのdataDirだけなので出力先を追加する。
         systemd.services.comfyui.serviceConfig.ReadWritePaths = [ outputDir ];
       };
       # 誰でも書けるモードのマウントなのでidmapは不要。

@@ -40,6 +40,7 @@ from typing import Final
 import av
 import numpy as np
 from av.container import OutputContainer
+from av.rational import AVRational
 from av.stream import Stream
 from av.video.reformatter import Colorspace
 from numpy.typing import NDArray
@@ -89,15 +90,29 @@ class Frame:
 type Chunk = tuple[Frame, ...]
 
 
+def to_fraction(value: AVRational) -> Fraction | None:
+    """PyAVの有理数を`Fraction`にする。値が設定されていない時は`None`にする。
+
+    PyAVは設定されていない時間基準やフレームレートを、
+    `None`ではなく0や分母が0の`AVRational`で返す。どちらも偽になる。
+    `AVRational`同士の演算は結果を32-bitへ丸めるので、
+    こちらで計算に使う値は誤差の出ない`Fraction`にしておく。
+    """
+    return Fraction(value.numerator, value.denominator) if value else None
+
+
 def probe(path: str) -> SourceInfo:
     with av.open(path) as container:
         stream = container.streams.video[0]
-        if stream.time_base is None:
+        time_base = to_fraction(stream.time_base)
+        if time_base is None:
             raise ValueError(f"video stream has no time base: {path}")
-        frame_rate = stream.average_rate or stream.guessed_rate
+        frame_rate = to_fraction(stream.average_rate) or to_fraction(
+            stream.guessed_rate
+        )
         if frame_rate is None:
             raise ValueError(f"video stream has no frame rate: {path}")
-        return SourceInfo(time_base=stream.time_base, frame_rate=frame_rate)
+        return SourceInfo(time_base=time_base, frame_rate=frame_rate)
 
 
 def to_rgb(frame: av.VideoFrame) -> NDArray[np.float32]:
@@ -188,8 +203,10 @@ def decode_frames(path: str) -> Iterator[Frame]:
     with av.open(path) as container:
         stream = container.streams.video[0]
         stream.thread_type = "AUTO"
-        time_base = stream.time_base
-        frame_rate = stream.average_rate or stream.guessed_rate
+        time_base = to_fraction(stream.time_base)
+        frame_rate = to_fraction(stream.average_rate) or to_fraction(
+            stream.guessed_rate
+        )
         for index, frame in enumerate(container.decode(stream)):
             yield Frame(to_rgb(frame), frame_pts(frame, index, time_base, frame_rate))
 
@@ -321,7 +338,7 @@ def audio_feeder(
     output: OutputContainer,
     routes: Mapping[int, AudioRoute],
     packets: Iterable[av.Packet[Stream]],
-) -> Generator[None, float, None]:
+) -> Generator[None, float]:
     """`send`で受け取った秒数までの音声を、その都度出力へ入れるコルーチン。
 
     受け取った秒数より後のパケットは、次の`send`まで手元に持つ。
@@ -345,7 +362,7 @@ def lossless_av1_writer(
     width: int,
     height: int,
     preset: int,
-) -> Generator[Callable[[Chunk], None], None, None]:
+) -> Generator[Callable[[Chunk], None]]:
     """フレームをSVT-AV1の10-bitロスレスで逐次書き出す関数を貸し出す。
 
     元動画の音声ストリームも全て引き継ぐ。

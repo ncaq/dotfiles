@@ -17,8 +17,8 @@ let
     # 版を上げた時は、
     # `nixos/host/bullet/comfyui/workflow/lib/standard.nix`が書いているFaceDetailerのwidgets_valuesが、
     # 新しい版の定義と合っているかを確かめる。
-    tag = "8.28";
-    hash = "sha256-V/gMPqo9Xx21+KpG5LPzP5bML9nGlHHMyVGoV+YgFWE=";
+    tag = "9.3.1";
+    hash = "sha256-RcfjoTEk6rJ0a9Hm/HC6sPP2mfPlfLh1zPOUwyo9qxQ=";
   };
   # 手書きのリストにしない理由は`lib/python-requirements.nix`に書いている。
   pythonDependencies = localLib.pythonRequirements {

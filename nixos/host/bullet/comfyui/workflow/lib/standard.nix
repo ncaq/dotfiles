@@ -7,7 +7,7 @@
 # 最終出力は生成解像度の1.5倍になる。
 #
 # FaceDetailerの`widgets_values`の並びは、
-# ComfyUI-Impact-Pack 8.28の定義に合わせている。
+# ComfyUI-Impact-Pack 9.3.1の定義に合わせている。
 #
 # `promptNodes`が使うノード1から5と16、
 # リンク1から8と28/29は避けて番号を振る必要がある。

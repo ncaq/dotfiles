@@ -27,10 +27,13 @@
   PyPIの名前を小文字にして、`_`と`.`を`-`へ置き換えたものを、nixpkgsの属性名とみなす。
   バージョンの制約は無視して、nixpkgsの版をそのまま使う。
 
-  `git+https://github.com/facebookresearch/sam2`のようにURLだけを書いた行は、
-  末尾のパスの要素を名前とみなす。
-
   コメントの行と空行と、`-r`のようなオプションの行は読み飛ばす。
+
+  `git+https://github.com/facebookresearch/sam2`のようにURLだけを書いた行は扱わずに、
+  評価を止める。
+  黙って読み飛ばすと依存が欠けて、実行時のImportErrorになるまで気付けない。
+  `.git`や`@<ref>`や`#egg=`が付く形まで名前を正しく取り出すのは込み入っていて、
+  今はURLを書いている`requirements.txt`も無い。
 
   `requirements.txt`の中の並び替えだけで環境が作り直されないように、
   名前の順に並べて重複を除く。
@@ -44,11 +47,10 @@ let
   requirementName =
     line:
     let
-      url = builtins.match "${scheme}[^[:space:]]*/(${identifier})[[:space:]]*" line;
       plain = builtins.match "[[:space:]]*(${identifier}).*" line;
     in
     if builtins.match "${scheme}.*" line != null then
-      if url != null then lib.head url else throw "pythonRequirements: URLの行から依存の名前を取り出せません: ${line}"
+      throw "pythonRequirements: URLだけを書いた行は扱えません: ${line}"
     else if plain != null then
       lib.head plain
     else
@@ -80,16 +82,28 @@ let
     ruamel.yaml[jinja2]==0.18
 
     -r other.txt
-    git+https://github.com/facebookresearch/sam2
     pillow
   '';
   expectedNames = [
     "pillow"
     "ruamel-yaml"
-    "sam2"
     "typing-extensions"
     "ultralytics"
   ];
+  # URLだけを書いた行は、付いているものに関わらず評価が止まる。
+  urlLines = [
+    "git+https://github.com/facebookresearch/sam2"
+    "git+https://github.com/facebookresearch/sam2.git"
+    "git+https://github.com/facebookresearch/sam2@main"
+    "  https://example.com/archive/foo.zip#egg=foo"
+  ];
+  acceptedUrlLines = lib.filter (
+    line:
+    let
+      result = requirementNames line;
+    in
+    (builtins.tryEval (builtins.deepSeq result result)).success
+  ) urlLines;
   resolved =
     pythonRequirements
       {
@@ -110,6 +124,9 @@ in
 assert lib.assertMsg (
   names == expectedNames
 ) "requirements.txtから取り出した名前が違います: ${builtins.toJSON names}";
+assert lib.assertMsg (
+  acceptedUrlLines == [ ]
+) "URLだけを書いた行で評価が止まりません: ${builtins.toJSON acceptedUrlLines}";
 assert lib.assertMsg (
   resolved == expectedResolved
 ) "パッケージセットと`overrides`から選んだものが違います: ${builtins.toJSON resolved}";

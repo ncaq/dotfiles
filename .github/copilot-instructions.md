@@ -218,10 +218,16 @@ Claudeの応答完了時にStopフックで`nix fmt`が自動実行されます�
 構成のビルドとホストのブートテストまで含めて実行してください。
 
 ```console
-CHECK_OUTPUT=ciJobs ./check.sh
+./check.sh --ci-jobs
 ```
 
-直接実行してはいけない理由と引数の意味は`check.sh`のコメントに書いています。
+処理の本体は`pkgs/dotfiles-check`です。
+チェックの振る舞いを変える時は`check.sh`ではなく`pkgs/dotfiles-check`を編集してください。
+`nix-fast-build`へ追加の引数を渡す時は、
+`./check.sh -- --no-nom`のように`--`の後ろに書きます。
+
+直接実行してはいけない理由は`check.sh`のコメントに、
+引数の意味は`pkgs/dotfiles-check`の各モジュールのコメントに書いています。
 
 ## 設定の適用は`./install.sh`を使う
 

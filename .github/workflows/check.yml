@@ -93,9 +93,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ncaq/nix-composite-action@a1ae154968e9b2bbbefa6f0aabaa00b264ffcf04 # v4.3.1
-      - run: ./check.sh
-        env:
-          CHECK_OUTPUT: ciJobs
+      - run: ./check.sh --ci-jobs
 
   nvd-diff:
     name: nvd-diff
@@ -159,7 +157,4 @@ jobs:
           persist-credentials: false
       - uses: ncaq/nix-composite-action@a1ae154968e9b2bbbefa6f0aabaa00b264ffcf04 # v4.3.1
       # 何をビルドするかはflakeの`nixOnDroidJobs`に書いています。
-      # Nix-on-Droidの構成の評価には`--impure`が要ります。
-      - run: ./check.sh --impure
-        env:
-          CHECK_OUTPUT: nixOnDroidJobs
+      - run: ./check.sh --nix-on-droid-jobs

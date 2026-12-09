@@ -17,6 +17,8 @@ data ConfigFailure
     NoTmpfsDirectory [FilePath]
   | -- | マウントの一覧を読めなかった。パーサの理由を持つ。
     UnparsableMountInfo Text
+  | -- | 実行するコマンドが引数に無い。
+    MissingCommand
   deriving stock (Eq, Show)
 
 instance Exception ConfigFailure where
@@ -27,6 +29,7 @@ instance Exception ConfigFailure where
         <> "候補のどれも、存在するtmpfsの上のディレクトリではありません: "
         <> intercalate ", " candidates
     UnparsableMountInfo reason -> "マウントの一覧を読めませんでした: " <> convert reason
+    MissingCommand -> "実行するコマンドを引数に指定してください"
 
 -- | シークレットから認証トークンを得られない理由。
 data SecretsFailure

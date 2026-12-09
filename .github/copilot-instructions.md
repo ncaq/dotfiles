@@ -221,6 +221,15 @@ Claudeの応答完了時にStopフックで`nix fmt`が自動実行されます�
 ./check.sh --ci-jobs
 ```
 
+`--push-public`を足すと、
+ビルドしたものと既に手元のストアにあるものをniks3-publicへ登録します。
+手元では簡単にビルドできるものを、
+CIやサーバのために載せておく時に使います。
+
+```console
+./check.sh --ci-jobs --push-public
+```
+
 処理の本体は`pkgs/dotfiles-check`です。
 チェックの振る舞いを変える時は`check.sh`ではなく`pkgs/dotfiles-check`を編集してください。
 `nix-fast-build`へ追加の引数を渡す時は、

@@ -7,6 +7,7 @@
   haskell,
   localHaskellPackages,
   makeWrapper,
+  nix-cache-push-ncaq,
   nix-fast-build,
 }:
 let
@@ -27,9 +28,15 @@ lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {
     buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];
     # `nix-fast-build`は、利用者の環境のものではなくflake.lockで固定したものを使うので、前へ足す。
+    # `nix-cache-push-ncaq`は、`--push-public`が呼ぶ`niks3-run-ncaq-public`を提供する。
     postInstall = (old.postInstall or "") + ''
       wrapProgram "$out/bin/dotfiles-check" \
-        --prefix PATH : ${lib.makeBinPath [ nix-fast-build ]}
+        --prefix PATH : ${
+          lib.makeBinPath [
+            nix-cache-push-ncaq
+            nix-fast-build
+          ]
+        }
     '';
   }))
   haskell.lib.compose.justStaticExecutables

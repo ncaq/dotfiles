@@ -3,6 +3,7 @@
 -- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
 module DotfilesCheck.Cli
   ( Options (..)
+  , optionsArguments
   , parserInfo
   , run
   ) where
@@ -22,10 +23,40 @@ import Options.Applicative
 data Options = Options
   { outputs :: [Output]
   -- ^ 処理する出力。重複は無く、1つ以上ある。
+  , pushPublic :: Bool
+  -- ^ ビルドしたものを、手元のシークレットで公開のniks3サーバへ登録するか。
   , extraArguments :: [Text]
   -- ^ `--`より後ろの、`nix-fast-build`へそのまま渡す引数。
   }
   deriving stock (Eq, Show)
+
+-- | 引数を解釈して、チェックを実行する。
+--
+-- 引数が誤っている時は、使い方を標準エラー出力へ出して`ExitFailure 1`にする。
+run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [String] -> m ()
+run args = do
+  options <- liftIO . handleParseResult $ execParserPure defaultPrefs parserInfo args
+  if options.pushPublic then checkWithPublicToken options else check options
+
+-- | 公開のniks3サーバの認証トークンを用意して、同じチェックを登録付きで実行し直す。
+--
+-- CIでは`ncaq/nix-composite-action`が、登録の宛先とトークンのファイルを環境変数で渡してくる。
+-- 手元では`niks3-run-ncaq-public`が、sopsで復号したトークンで同じ環境変数を用意する。
+-- その下でこのプログラムを起動し直すので、登録の経路は`check`の中でCIと同じものになる。
+-- 出力をいくつ処理しても、復号は1回で済む。
+--
+-- 失敗した時は、説明は起動したプログラムが既に出しているので、その終了コードをそのまま伝える。
+checkWithPublicToken :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Options -> m ()
+checkWithPublicToken options = do
+  self <- getExecutablePath
+  logInfoN "niks3-publicの認証トークンを復号して、ビルドしたものを登録しながらチェックを実行します"
+  code <-
+    runProcess
+      ( proc
+          "niks3-run-ncaq-public"
+          (self : (convert <$> optionsArguments options{pushPublic = False}))
+      )
+  unless (code == ExitSuccess) (throwM code)
 
 -- | 今のマシンを調べて、作業ディレクトリのflakeの出力を`nix-fast-build`で評価してビルドする。
 --
@@ -33,10 +64,8 @@ data Options = Options
 -- 失敗した時は、説明は`nix-fast-build`自身が既に出しているので、
 -- 残りの出力を処理せずに、その終了コードをそのまま伝える。
 -- それ以外の想定している失敗は理由をログに出して`ExitFailure 1`にする。
--- 引数が誤っている時は、使い方を標準エラー出力へ出して`ExitFailure 1`にする。
-run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [String] -> m ()
-run args = do
-  options <- liftIO . handleParseResult $ execParserPure defaultPrefs parserInfo args
+check :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Options -> m ()
+check options = do
   (plan, niks3) <- handle report do
     plan <- planEvaluation <$> readMemoryLimit <*> (fromIntegral <$> liftIO getNumProcessors)
     niks3 <- niks3Server <$> lookupEnv "NIKS3_SERVER_URL" <*> lookupEnv "NIKS3_AUTH_TOKEN_FILE"
@@ -60,6 +89,19 @@ run args = do
     logErrorN (convert (displayException failure))
     throwM (ExitFailure 1)
 
+-- | 解釈すると同じ`Options`になるコマンドライン引数。
+--
+-- このプログラムを起動し直す時に、解釈した結果を渡すために使う。
+optionsArguments :: Options -> [Text]
+optionsArguments options =
+  (("--" <>) . outputFlag <$> options.outputs)
+    <> ["--" <> pushPublicFlag | options.pushPublic]
+    <> (if null options.extraArguments then [] else "--" : options.extraArguments)
+
+-- | `pushPublic`を有効にするコマンドライン引数の名前。先頭の`--`は含まない。
+pushPublicFlag :: Text
+pushPublicFlag = "push-public"
+
 parserInfo :: ParserInfo Options
 parserInfo =
   info
@@ -70,6 +112,13 @@ optionsParser :: Parser Options
 optionsParser =
   Options . selectOutputs
     <$> many (asum (outputParser <$> [minBound .. maxBound]))
+    <*> switch
+      ( long (convert pushPublicFlag)
+          <> help
+            ( "Push what is built, or already in the local store, to niks3-public"
+                <> " with the API token decrypted from the sops secret"
+            )
+      )
     <*> many
       ( strArgument
           ( metavar "NIX_FAST_BUILD_ARGUMENTS..."

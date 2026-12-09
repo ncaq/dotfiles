@@ -69,6 +69,7 @@ library
     NixCachePushNcaq.Niks3.Cli
     NixCachePushNcaq.Niks3.Command
     NixCachePushNcaq.Niks3.Config
+    NixCachePushNcaq.Niks3.Run
     NixCachePushNcaq.Niks3.ServerUrl
     NixCachePushNcaq.Niks3.StorePaths
     NixCachePushNcaq.Niks3.TokenFile
@@ -116,6 +117,20 @@ executable niks3-push-ncaq
     himari,
     nix-cache-push-ncaq,
 
+executable niks3-run-ncaq
+  import: basic
+  hs-source-dirs: app/niks3-run-ncaq
+  main-is: Main.hs
+  ghc-options:
+    -threaded
+    -rtsopts
+    -with-rtsopts=-N
+
+  build-depends:
+    base,
+    himari,
+    nix-cache-push-ncaq,
+
 test-suite nix-cache-push-ncaq-test
   import: basic
   type: exitcode-stdio-1.0
@@ -136,6 +151,7 @@ test-suite nix-cache-push-ncaq-test
     Spec.MountInfoSpec
     Spec.Niks3.CliSpec
     Spec.Niks3.ConfigSpec
+    Spec.Niks3.RunSpec
     Spec.Niks3.StorePathsSpec
     Spec.Niks3.TokenFileSpec
     Spec.SignalSpec

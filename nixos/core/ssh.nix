@@ -101,6 +101,7 @@
         # 止めるとそのたびにfirewallを開けることになり、かえって届く範囲が広がる。
         # 転送の接続はログインしたユーザの権限で張られ、firewallからはシェルの接続と同じに見える。
         # `-R`で開かせるポートは、他のホストに晒さずloopbackにだけ開く。
+        # 上流が`AllowTcpForwarding`を不許可にしたらこういった使い方もやめる。
         GatewayPorts = "no";
         PermitTunnel = "no";
 

@@ -522,7 +522,7 @@
           };
 
           # CIのセルフホステッドランナが1回の`nix-fast-build`でまとめて処理するもの。
-          # `CHECK_OUTPUT=ciJobs ./check.sh`で実行する。
+          # `./check.sh --ci-jobs`で実行する。
           #
           # `checks`との違いは、ホストとhome-managerの構成を評価するだけでなく実際にビルドして、
           # ホストのブートテストも走らせること。
@@ -549,8 +549,9 @@
             );
 
           # Nix-on-Droidの実機で使うものを、CIがビルドしてキャッシュへ載せておくためのもの。
-          # `CHECK_OUTPUT=nixOnDroidJobs ./check.sh --impure`で実行する。
-          # Nix-on-Droidの構成の評価は`builtins.storePath`を使うので`--impure`が要る。
+          # `./check.sh --nix-on-droid-jobs`で実行する。
+          # Nix-on-Droidの構成の評価は`builtins.storePath`を使うので`--impure`が要り、
+          # `pkgs/dotfiles-check`がこの出力を評価する時に足している。
           #
           # `install.sh`が呼ぶ`dotfiles-install`も含める。
           # 実機ではソースを展開できずビルドできないので、キャッシュから取れるようにしておく。

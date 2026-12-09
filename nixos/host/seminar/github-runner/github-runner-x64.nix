@@ -99,7 +99,7 @@ let
       url = "https://github.com/ncaq/dotfiles";
       cpuThreads = config.local.cpuBudgetThreads;
       # `./check.sh`が評価のワーカを4つにする大きさにしています。
-      # `check.sh`はこの上限の半分を評価の予算にして、ワーカ1つあたりの3400MiBで割ります。
+      # 本体の`pkgs/dotfiles-check`はこの上限の半分を評価の予算にして、ワーカ1つあたりの3400MiBで割ります。
       # 残りの半分は、予算を越えて膨らむ評価と、ランナやキャッシュへの登録のプロセスのための余裕です。
       # ワーカ4つで`ciJobs`を処理したジョブのピークは、コンテナ全体の実測で16.3GiBでした。
       # ホストのメモリを確保しておくわけではありません。

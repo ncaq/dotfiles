@@ -10,14 +10,16 @@
 
   テストVMで無効化するユニット。以下を集める。
 
-  - `sops-install-secrets.service`。秘密情報を展開するユニットそのもの
-  - 文面に秘密情報のパスが現れるユニット。
-    `EnvironmentFile=`や`LoadCredential=`や、コマンドの引数や環境変数に書いたパスが当たる
-  - 設定ファイルに秘密情報のパスが現れるコンテナの`container@<名前>.service`。
-    コンテナへ渡す`--load-credential`やbind mountは、
-    ユニットではなく`/etc/nixos-containers/<名前>.conf`に書かれる
-  - 以上のユニットを起動するtimerとsocketとpath。
-    起動する相手が無効化されていると、systemdはこれらの起動を拒んで失敗にする
+  - 秘密情報を読むユニット
+    - `sops-install-secrets.service`。秘密情報を展開するユニットそのもの
+    - 文面に秘密情報のパスが現れるユニット。
+      `EnvironmentFile=`や`LoadCredential=`や、コマンドの引数や環境変数に書いたパスが当たる
+    - 設定ファイルに秘密情報のパスが現れるコンテナの`container@<名前>.service`。
+      コンテナへ渡す`--load-credential`やbind mountは、
+      ユニットではなく`/etc/nixos-containers/<名前>.conf`に書かれる
+  - 秘密情報を読むユニットを起動するsocket。
+    起動する相手が無効化されていると、systemdはsocketの起動を拒んで失敗にする
+  - `unstartable`のユニットを起動するtimerとpath
 
   パスの直前に`-`が付いているものは数えない。
   systemdの`EnvironmentFile=-<パス>`のように、ファイルが無くても構わないという指定だからである。
@@ -25,15 +27,23 @@
   # `unstartable`
 
   テストVMで起動できないユニット。
-  `disabled`と、それを`Requires=`か`BindsTo=`で必要とするユニットを、逆向きに辿って全て集めたもの。
-  `requiredBy`で逆から宣言したものも同じに扱う。
-  `Wants=`は相手が無くても起動するので辿らない。
+  `disabled`から、以下を逆向きに辿って全て集めたもの。
+
+  - `Requires=`か`BindsTo=`で必要とするユニット。
+    `requiredBy`で逆から宣言したものも同じに扱う。
+    `Wants=`は相手が無くても起動するので辿らない
+  - 起動するtimerとpath
 
   `disabled`の他は無効化しない。
   無効化されたユニットを必要とするユニットは、
   systemdがブートの時に起動の対象から外すので、失敗にならずに止まったままになる。
-  無効化まですると、それを起動するsocketも起動できなくなり、
-  待ち受けだけなら確かめられるsocketを見られなくなる。
+
+  timerとpathを無効化するのは、ブートの後に発火するからである。
+  起動できないユニットを起動しようとして、その時に失敗する。
+
+  socketは、起動する相手が`unstartable`なだけなら残す。
+  繋がれるまでは相手を起動せず、待ち受けているかどうかは確かめられる。
+  相手を無効化するとsocketも起動できなくなるので、`disabled`の他を無効化しない理由でもある。
 
   # ここで見付けられないもの
 
@@ -99,12 +109,17 @@ let
       explicit
     else
       [ "${lib.head match}.service" ];
-  triggers = lib.filter (name: lib.any (unit: lib.elem unit consumers) (triggeredBy name)) (
-    lib.attrNames config.systemd.units
-  );
-  disabled = consumers ++ triggers;
+  isSocket = lib.hasSuffix ".socket";
+  isTimerOrPath = name: lib.hasSuffix ".timer" name || lib.hasSuffix ".path" name;
+  unitNames = lib.attrNames config.systemd.units;
 
-  # 必要とされるユニットから、必要とするユニットへの対応。
+  consumerSockets = lib.filter (
+    name: isSocket name && lib.any (unit: lib.elem unit consumers) (triggeredBy name)
+  ) unitNames;
+
+  # 起動できなくなるユニットから、それに連れて起動できなくなるユニットへの対応。
+  # 必要とされるユニットから必要とするユニットへの対応と、
+  # 起動されるユニットから起動するtimerとpathへの対応を合わせる。
   dependentsOf = lib.zipAttrsWith (_: lib.concatLists) (
     lib.concatLists (
       lib.mapAttrsToList (
@@ -114,6 +129,7 @@ let
             "Requires="
             "BindsTo="
           ] name
+          ++ lib.optionals (isTimerOrPath name) (triggeredBy name)
         )
         ++ [ { ${name} = unit.requiredBy; } ]
       ) config.systemd.units
@@ -121,10 +137,11 @@ let
   );
   unstartable = map (item: item.key) (
     builtins.genericClosure {
-      startSet = map (key: { inherit key; }) disabled;
+      startSet = map (key: { inherit key; }) (consumers ++ consumerSockets);
       operator = item: map (key: { inherit key; }) (dependentsOf.${item.key} or [ ]);
     }
   );
+  disabled = lib.unique (consumers ++ consumerSockets ++ lib.filter isTimerOrPath unstartable);
 in
 {
   disabled = lib.naturalSort disabled;

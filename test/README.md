@@ -61,8 +61,7 @@ Nixの側は`localLib.nixosTestScript.fromFile`で読み込んで、渡す引数
 
 - `nix fmt`のruffによるフォーマットとlint
 - `checks`の`pyright`による型検査。
-  エディタでも同じ`pyrightconfig.json`が効きます。
-  ComfyUIの環境を用意しないホストでも、`.envrc`が張る`typecheck`だけで型検査できます
+  エディタでも、`.envrc`が張る`typecheck`と同じ`pyrightconfig.json`が効きます
 - test driverがビルドの時に行う、tyによる型検査とruffによるlint。
   Nixの側が書いた引数の過不足と型は、ここで確かめられます
 

@@ -3,7 +3,6 @@
   lib,
   pkgs,
   config,
-  inputs,
   ...
 }:
 let
@@ -26,7 +25,7 @@ in
   machineAddresses.comfyui = {
     host6 = "fdf2:a855:5a3f:100::10";
     guest6 = "fdf2:a855:5a3f:100::11";
-    # カスタムノードの取得元のgithub.comなど(下の`local.machineEgress`を参照)。
+    # Hugging Faceのモデルの配信元など(下の`local.machineEgress`を参照)。
     # 導いた先はLANの192.168.10.0/24と重複しない範囲になる。
     ipv4 = true;
   };
@@ -72,20 +71,23 @@ in
         };
       };
     config = {
-      imports = [ inputs.utensils-comfyui-nix.nixosModules.default ];
       services = {
         comfyui = {
           enable = true;
-          gpuSupport = "cuda";
-          enableManager = true;
+          # nixpkgsの`comfyui`は既定ではCPU版のtorchで組まれるので、
+          # CUDAを有効にしたパッケージセットのものを使う。
+          # torchを含む依存は、NixOSのCUDAチームのキャッシュ(`nixos/core/nix-daemon.nix`)から取れる。
+          #
+          # torchだけをビルド済みの`torch-bin`へ差し替える方法は採らない。
+          # torchに依存するパッケージがどのキャッシュにも無いものへ変わり、
+          # comfy-kitchenもCUDAなしで組まれて、下の`--use-ck-attention`が使えなくなる。
+          package = pkgs.pkgsCuda.comfyui;
           inherit port;
           # ホストからvethを通してIPv6でアクセスするので全インタフェースでlistenする。
           # privateNetworkなのでLANには露出しない。
           # ComfyUIはaiohttpでlistenするので、`::`はIPv6だけを受ける。
-          listenAddress = "::";
+          listen = [ "::" ];
           inherit dataDir;
-          # コンテナ内のfirewallを開ける。到達できるのはvethを持つホストのみ。
-          openFirewall = true;
           extraArgs = [
             # モデルの重みをpinned memoryへコピーせず、
             # mmapしたディスク上の重みからGPUへ転送する。
@@ -141,43 +143,37 @@ in
           ];
         };
       };
+      # コンテナ内のfirewallを開ける。到達できるのはvethを持つホストのみ。
+      networking.firewall.allowedTCPPorts = [ port ];
       systemd.services.comfyui = {
         path = with pkgs; [
           ffmpeg-headless
           oxipng
         ];
-        # comfyui-nixのモジュールは`dataDir`をStateDirectoryにしている。
+        # nixpkgsのモジュールは`dataDir`をStateDirectoryにして、モードを`0700`にしている。
         # StateDirectoryのモードは起動ごとにsystemdが強制するため、
-        # tmpfilesで宣言するだけでは既定の0755へ戻されてしまう。
-        serviceConfig.StateDirectoryMode = "0750";
+        # `local.persist`がホスト側に用意する`0750`と揃えないと、
+        # ブート直後とサービスの起動後でモードが変わってしまう。
+        serviceConfig.StateDirectoryMode = lib.mkForce "0750";
       };
     };
   };
   # ComfyUIの出口はインターネットだけ。
-  # モデルやカスタムノードの取得に要る。
+  # カスタムノードがモデルやタグの辞書を取得するのに要る。
   # 利用者はTailscale Serviceからホストの中継を経て繋ぎに来る側なので、
   # 自宅LANやtailnetや他のコンテナへ出る理由は無い。
   # カスタムノードは任意のPythonコードなので、出口を絞る価値はCIランナと変わらない。
   #
-  # カスタムノードの取得元のgithub.comや、
   # Hugging Faceのモデルの配信元のcas-bridge.xethub.hf.coはIPv4にしか無いので、
   # IPv4も持たせている。
   local.machineEgress.comfyui.internet = true;
-  # CUDA版のComfyUIはbitsandbytesなどをnvccでビルドしていて、どのキャッシュにも無いので、
-  # 定期的にビルドしてキャッシュへ載せる。
-  # 登録するのはサービスが起動するパッケージで、
-  # `extraPythonPackages`を足したものになる。
-  # comfyui-nixのモジュールはこれを`effectivePackage`として内部でだけ組み立てているので、
-  # 同じ式で組み立て直す。
+  # サービスが起動するパッケージを、定期的にビルドしてキャッシュへ載せる。
+  # カスタムノードの依存を`extraPackages`で足したPython環境はここにしか無いので、
+  # どのキャッシュにも無い。
+  # torchなどのCUDAを使う依存は、普段はNixOSのCUDAチームのキャッシュから取るだけで済む。
+  # そちらがnixpkgsの更新に追い付いていない間は、ランナがソースからビルドすることになる。
   # モデルはこのパッケージのクロージャに入らないので、ランナで落としてくることはない。
-  local.hotCacheJobs.comfyui =
-    let
-      cfg = config.containers.comfyui.config.services.comfyui;
-    in
-    if cfg.extraPythonPackages == null then
-      cfg.package
-    else
-      cfg.package.withExtraPythonPackages cfg.extraPythonPackages;
+  local.hotCacheJobs.comfyui = config.containers.comfyui.config.services.comfyui.finalPackage;
   systemd = {
     services."container@comfyui".serviceConfig = {
       # OSや他の処理のための分を残したCPU予算を使う。

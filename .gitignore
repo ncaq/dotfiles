@@ -8,9 +8,8 @@ result*
 
 # Python
 
-# `.envrc`が`typecheck`か`typecheck-full`をビルドして張るout-link。
-# pyrightはここ経由で、Python環境とNixOSのtest driverのソースを相対パスで辿ります。
-# `typecheck-full`の場合はComfyUIのソースも辿ります。
+# `.envrc`が`typecheck`をビルドして張るout-link。
+# pyrightはここ経由で、Python環境とComfyUIとNixOSのtest driverのソースを相対パスで辿ります。
 /.typecheck
 
 # グローバルのgitignoreで無視していてもNixのflakeソースには入ってしまい、

@@ -1,22 +1,15 @@
 /**
   pythonPyright: リポジトリ内のPythonをpyrightで型検査するためのderivation群。
 
-  型: { pkgs, comfyui } -> { typecheckDir, typecheckDirFull, check, checkFull }
+  型: { pkgs } -> { typecheckDir, check }
 
   引数:
-    pkgs - pyrightとlinkFarmを取るためのnixpkgs
-    comfyui - `pythonRuntime`と`comfyuiSrc`と`withExtraPythonPackages`を持つcomfyui-nixのパッケージ
-              実際に動かしているホストと同じ変種を渡すこと。
-              違う変種を渡すと誰も実行しない環境のクロージャを別に持つことになる。
-              使うのは`typecheckDirFull`と`checkFull`だけなので、
-              comfyuiをビルドできないシステムでも`typecheckDir`と`check`は使える。
+    pkgs - pyrightとlinkFarmとComfyUIを取るためのnixpkgs
 
   戻り値:
-    typecheckDir - pyrightがimport解決に使うもののうち、ComfyUIの環境に頼らないものを並べたディレクトリ
-    typecheckDirFull - `typecheckDir`に、ComfyUIのPython環境とソースを足したディレクトリ
-    check - `typecheckDir`だけで、ComfyUIの環境に頼らないPythonを型検査するderivation
-    checkFull - `typecheckDirFull`で、リポジトリ内の全てのPythonを型検査するderivation。
-                どちらも`pyrightconfig.json`をそのまま使ってpyrightを走らせる
+    typecheckDir - pyrightがimport解決に使うPython環境とソースを並べたディレクトリ
+    check - `typecheckDir`で、リポジトリ内の全てのPythonを型検査するderivation。
+            `pyrightconfig.json`をそのまま使ってpyrightを走らせる
 
   検査する対象:
     リポジトリ内の全てのPythonファイル。
@@ -51,8 +44,9 @@
   import解決に何が要るか:
     `comfy`や`nodes`や`folder_paths`はPyPIには無く、
     ComfyUI本体のソースツリーの直下に置かれた素のモジュールなので、
-    `comfyuiSrc`を`extraPaths`へ入れて解決させる。
-    `torch`や`av`などのサードパーティは`pythonRuntime`が持っている。
+    `src`を`extraPaths`へ入れて解決させる。
+    nixpkgsがパッケージに当てるパッチは既定のディレクトリを変えるだけで、型には関わらない。
+    `torch`や`av`などのサードパーティは`pythonEnv`が持っている。
     Nixのpython envは`bin/python`と`lib/pythonX.Y/site-packages`を備えていて、
     pyrightの`venvPath`と`venv`がそのまま使える形をしているため、
     venvを別に作る必要はない。
@@ -65,24 +59,22 @@
     test driver自身が読み込むサードパーティは解決できないが、
     テストスクリプトが触るマシンの操作の型には関わらない。
 
-  なぜComfyUIの環境を含むものと含まないものに分けるか:
-    ComfyUIのPython環境はCUDA版torchを含んで巨大なので、
-    実際にComfyUIを動かしているホストでしか取得したくない。
-    一方でNixOS Testのテストスクリプトは、test driverのソースがあれば型検査できる。
-    `typecheckDir`はその分だけを並べたもので、どのホストでもすぐに用意できる。
-    ComfyUIのカスタムノードのimportは解決できない。
-    カスタムノードまで型検査するホストは`typecheckDirFull`を使う。
+  なぜCUDAを使わないComfyUIの環境を使うか:
+    実際にComfyUIを動かすbulletは、CUDAを有効にした`pkgsCuda`の`comfyui`を使う。
+    型はCUDAの有無で変わらないので、型検査にはCUDAを使わない素の`comfyui`の環境を使う。
+    依存が公式のキャッシュに揃っていて、aarch64-linuxでも取得できる。
+    クロージャもCUDAを使う方の半分以下で済む。
 
-    `check`は、ComfyUIのカスタムノードより外のPythonが、
-    `typecheckDir`だけで型検査を通ることを確かめる。
-    外のPythonがComfyUIの環境にしか無いモジュールを読み込むと、
-    `checkFull`は通るのに、ComfyUIを動かしていないホストのエディタでは通らなくなる。
-    落ちた時は、読み込んだものを`typecheckDir`へ足すか、
-    そのPythonの置き場所を`comfyuiDependent`へ足すかを決める。
+    そのため環境をホストやシステムで分けずに、どこでも同じ1つを使う。
+    分けていた頃は、ComfyUIを動かしていないホストのエディタで、
+    カスタムノードのimportを解決できなかった。
+
+    引き換えに、編集するだけのホストも、direnvに入るとクロージャが数GiBあるこの環境を取得する。
+    bulletは、動かしているCUDAを使う方とtorchを共有できない分を余分に持つ。
 
   なぜテスト用の`pytest`も同じ環境へ足すか:
     テストは`pytest`を使うが、ComfyUIの環境が持っているとは限らない。
-    `withExtraPythonPackages`で足せば環境を分けずに済む。
+    `extraPackages`で足せば環境を分けずに済む。
     環境が1つなら`venvPath`と`venv`が1組で済み、
     Pythonのバージョン文字列をコミットするファイルへ書かずに済む。
 
@@ -132,9 +124,9 @@
     リポジトリと同じ相対パスの並びを再現して同じ設定を読ませれば、
     このcheckが通ることがそのままエディタでも通ることを意味する。
 */
-{ pkgs, comfyui }:
+{ pkgs }:
 let
-  inherit (pkgs) lib;
+  inherit (pkgs) lib comfyui;
 
   # 検査対象はリポジトリ内の全Pythonファイル。
   # `pyrightconfig.json`の`include`が`.`なので、
@@ -146,48 +138,27 @@ let
   # ここに挙がっていない種類のファイルを置く時はこのfilesetにも足すこと。
   pythonFiles = lib.fileset.fileFilter (file: file.hasExt "py" || file.hasExt "pyi") ../.;
 
-  # ComfyUIのPython環境が無いと型検査できないPythonの置き場所。
-  # ここより外のPythonは、`typecheckDir`だけで型検査できる。
-  comfyuiDependent = ../pkgs/comfyui-ncaq-nodes;
-
   # Pythonと設定ファイルだけに絞ることで、
   # 無関係なファイルの変更でcheckが作り直されないようにする。
-  mkSource =
-    fileset:
-    lib.fileset.toSource {
-      root = ../.;
-      fileset = lib.fileset.unions [
-        ../pyrightconfig.json
-        fileset
-      ];
-    };
-
-  # ComfyUIの環境に頼らずに用意できるもの。
-  commonEntries = {
-    test-driver = pkgs.nixos-test-driver.src;
+  source = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../pyrightconfig.json
+      pythonFiles
+    ];
   };
 
   # pyrightがリポジトリルートの`.typecheck`から相対パスで辿るものをまとめる。
   # `venvPath`が`.typecheck`で`venv`が`env`、
   # `extraPaths`が`.typecheck/src`と`.typecheck/test-driver`に対応する。
-  #
-  # `env`には、テストスクリプトを動かすtest driverと同じ、何も足していないPythonを置く。
-  # `env`が無いと、pyrightが起動のたびにvenvが見つからないと報告する。
-  # `src`は置かない。pyrightは存在しない`extraPaths`を黙って飛ばす。
-  typecheckDir = pkgs.linkFarm "typecheck" (commonEntries // { env = pkgs.python3; });
+  typecheckDir = pkgs.linkFarm "typecheck" {
+    env = (comfyui.override { extraPackages = pythonPkgs: [ pythonPkgs.pytest ]; }).pythonEnv;
+    inherit (comfyui) src;
+    test-driver = pkgs.nixos-test-driver.src;
+  };
 
-  # ComfyUIのPython環境とソースを足した版。
-  typecheckDirFull = pkgs.linkFarm "typecheck-full" (
-    commonEntries
-    // {
-      env = (comfyui.withExtraPythonPackages (pythonPkgs: [ pythonPkgs.pytest ])).pythonRuntime;
-      src = comfyui.comfyuiSrc;
-    }
-  );
-
-  mkCheck =
-    name: source: typecheck:
-    pkgs.runCommand name
+  check =
+    pkgs.runCommand "pyright"
       {
         nativeBuildInputs = [ pkgs.pyright ];
       }
@@ -200,7 +171,7 @@ let
         # そのまま解決できる必要がある。
         cp -r ${source} work
         chmod -R u+w work
-        ln -s ${typecheck} work/.typecheck
+        ln -s ${typecheckDir} work/.typecheck
 
         cd work
         # ファイル引数を渡すと`pyrightconfig.json`のincludeが上書きされるので引数なしで起動する。
@@ -211,11 +182,5 @@ let
       '';
 in
 {
-  inherit typecheckDir typecheckDirFull;
-
-  check = mkCheck "pyright" (mkSource (
-    lib.fileset.difference pythonFiles comfyuiDependent
-  )) typecheckDir;
-
-  checkFull = mkCheck "pyright-full" (mkSource pythonFiles) typecheckDirFull;
+  inherit typecheckDir check;
 }

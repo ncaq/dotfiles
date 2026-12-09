@@ -346,7 +346,7 @@ let
       # https://huggingface.co/Kim2091/2x-AnimeSharpV4
       #
       # RCAN PixelUnshuffleの読み込みにはspandrel 0.4.1以降が必要。
-      # spandrelはutensils-comfyui-nix経由の推移的依存でこちらでは固定しておらず、
+      # spandrelはnixpkgsのComfyUI経由の推移的依存でこちらでは固定しておらず、
       # アーキテクチャの判定は評価時ではなくUpscaleModelLoaderの実行時に起きる。
       # 4x-AnimeSharpはESRGAN系で古いspandrelでも読めたため、これは新しく生じた制約になる。
       "2x-AnimeSharpV4_Fast_RCAN_PU.safetensors" = fetchHuggingFace {

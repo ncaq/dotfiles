@@ -26,6 +26,7 @@ import av
 import numpy as np
 import pytest
 from av.codec.codec import UnknownCodecError
+from av.rational import AVRational
 from av.video.reformatter import ColorRange, Colorspace
 from numpy.typing import NDArray
 
@@ -82,8 +83,6 @@ def make_source(
     frames = source_frames(count)
     with av.open(str(path), mode="w", format="matroska") as container:
         video = container.add_stream("ffv1", rate=FRAME_RATE)
-        if not isinstance(video, av.VideoStream):
-            raise TypeError(type(video))
         video.width = frames.shape[2]
         video.height = frames.shape[1]
         video.pix_fmt = pix_fmt
@@ -120,6 +119,20 @@ def has_libsvtav1() -> bool:
 
 def pts_of(chunk: Chunk) -> list[int]:
     return [frame.pts for frame in chunk]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (AVRational(1001, 30000), Fraction(1001, 30000)),
+        # 設定されていない値は、0か、分母が0の値として返ってくる。
+        (AVRational(0, 1), None),
+        (AVRational(0, 0), None),
+        (AVRational(1, 0), None),
+    ],
+)
+def test_to_fraction(value: AVRational, expected: Fraction | None) -> None:
+    assert chunked_video.to_fraction(value) == expected
 
 
 @pytest.mark.parametrize(
@@ -269,7 +282,8 @@ def decoded_video(path: Path) -> tuple[list[float], NDArray[np.float32]]:
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
         time_base = stream.time_base
-        assert time_base is not None
+        # PyAVは設定されていない時間基準を、`None`ではなく偽になる値で返す。
+        assert time_base
         times: list[float] = []
         frames: list[NDArray[np.float32]] = []
         for frame in container.decode(stream):
@@ -297,7 +311,7 @@ def audio_span(path: Path) -> tuple[float, float]:
         end = 0.0
         for frame in container.decode(stream):
             assert frame.pts is not None
-            assert frame.time_base is not None
+            assert frame.time_base
             time = float(frame.pts * frame.time_base)
             start = time if start is None else start
             end = time + frame.samples / frame.sample_rate
@@ -333,8 +347,6 @@ def test_to_rgb_reads_untagged_hd_video_as_bt709(tmp_path: Path) -> None:
     expected[...] = (0.8, 0.2, 0.3)
     with av.open(str(source), mode="w", format="matroska") as container:
         video = container.add_stream("ffv1", rate=FRAME_RATE)
-        if not isinstance(video, av.VideoStream):
-            raise TypeError(type(video))
         video.width = width
         video.height = height
         video.pix_fmt = "yuv444p10le"

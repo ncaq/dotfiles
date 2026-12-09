@@ -2,7 +2,7 @@
 # LoRA、1.5倍のhires fix、FaceDetailerを一つのパイプラインで適用する。
 # 高品質と一貫性を優先してAesthetic v1.1をデフォルトにする。
 # Baseは多様性とLoRA利用向けにモデル一覧から切り替えられる。
-# FaceDetailerのwidgets_valuesはComfyUI-Impact-Pack 8.28の定義に合わせている。
+# FaceDetailerのwidgets_valuesはComfyUI-Impact-Pack 9.3.1の定義に合わせている。
 { lib, ... }:
 let
   name = "anima-standard";

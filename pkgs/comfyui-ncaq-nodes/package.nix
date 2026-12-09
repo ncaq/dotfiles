@@ -1,7 +1,7 @@
 # ComfyUIの自作カスタムノードをまとめたもの。
 #
 # 出力はそのまま`custom_nodes/`配下の1ディレクトリになる形をしていて、
-# `nixos/host/bullet/comfyui/custom-node.nix`が`services.comfyui.customNodes`へ渡す。
+# `nixos/host/bullet/comfyui/custom-node.nix`が配置する。
 # どのノードがあるかは`src/__init__.py`に並んでいる。
 #
 # Pythonで書いているのは、ComfyUIがノードをPythonのモジュールとして読み込むからである。
@@ -11,25 +11,23 @@
 # CUDA版torchを含む環境は巨大だからである。
 # バイトコンパイルとテストだけならインタプリタと少しのライブラリで足りる。
 # ComfyUI本体やtorchに触れる部分の誤りは、
-# ComfyUIの環境を見る`checks.pyright-full`が型検査で拾う。
+# ComfyUIの環境を見る`checks.pyright`が型検査で拾う。
 {
   lib,
   stdenvNoCC,
   runCommand,
   fetchFromGitHub,
-  # comfyui-nixのoverlayが生やすCPU版のComfyUI。
-  # 全てのシステムにある。
-  # 今はCUDA版と同じ版のPythonを使っているが、揃っていることは検査していない。
-  comfy-ui,
+  # nixpkgsのComfyUI。
+  # 実際にノードを読み込むのはCUDAを有効にした`pkgsCuda`の方だが、
+  # 借りるのはインタプリタだけで、インタプリタはCUDAの有無で変わらないので、
+  # 全てのシステムにあるこちらから取る。
+  comfyui,
 }:
 let
-  # comfyui-nixが使うPythonでバイトコンパイルしてテストする。
-  # 版を手で書くと、comfyui-nixがPythonを上げた時に追従し忘れて、
+  # ComfyUIが使うPythonでバイトコンパイルしてテストする。
+  # 版を手で書くと、nixpkgsがComfyUIのPythonを変えた時に追従し忘れて、
   # ComfyUIのPythonに無い構文に依存してもテストで気付けなくなる。
-  #
-  # 実際にノードを読み込むCUDA版と版がずれても、動作は変わらない。
-  # 配ったバイトコードが使われず、起動のたびにコンパイルし直されるだけである。
-  inherit (comfy-ui.pythonRuntime) python;
+  inherit (comfyui) python;
   # ComfyUI本体やtorchに触れないモジュールのpytest。
   # 動画の読み書きのテストのためにPyAVとnumpyを足す。
   #

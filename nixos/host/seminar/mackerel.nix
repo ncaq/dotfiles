@@ -232,6 +232,12 @@ in
     };
   };
   systemd.services.mackerel-agent = {
+    # APIキーの設定ファイルは秘密情報から作ります。
+    # エージェントは`/etc`の設定ファイル越しに読むので、
+    # ユニットの文面には秘密情報のパスが現れません。
+    # 秘密情報が要ることを依存として宣言します。
+    requires = [ "sops-install-secrets.service" ];
+    after = [ "sops-install-secrets.service" ];
     # チェックコマンドのストアパスが設定に入るので、
     # nixpkgsを更新するとほぼ毎回このユニットは変更扱いになります。
     # 既定では設定の適用の最初に止めて最後に起動するので、

@@ -13,6 +13,9 @@
 # リポジトリの更新でハッシュがずれないように、
 # リビジョンは`main`ではなくcommit hashで固定する。
 #
+# ライセンスは各モデルの直前のコメントに書く。
+# 同じモデルの部品が並ぶ時は拡散モデル本体の所に書いて、他からはそれを指す。
+#
 # 新しいモデルを探す時は、キーワードで検索する前に以下の2つを見ると漏れが少ない。
 #
 # - Hugging FaceのComfy-Orgの新着。
@@ -41,6 +44,8 @@ let
     checkpoints = {
       # Illustrious-XLベースの人気マージモデル。日常使いの定番。
       # Civitaiオリジナルの非公式ミラーなので消失リスクがある。
+      # ライセンスはミラーの表記ではCDLA-Permissive-2.0だが、
+      # 元のIllustrious-XLはFair AI Public License 1.0-SD。
       "waiIllustriousSDXL_v170.safetensors" = fetchHuggingFace {
         owner = "LyliaEngine";
         repo = "waiIllustriousSDXL_v170";
@@ -50,6 +55,7 @@ let
       };
       # SDXLをアニメ画像で再学習したモデル。
       # 通常版より人体、色、出力安定性を改善した公式Opt版を使う。
+      # ライセンスはCreativeML Open RAIL++-M。
       "animagine-xl-4.0-opt.safetensors" = fetchHuggingFace {
         owner = "cagliostrolab";
         repo = "animagine-xl-4.0";
@@ -172,6 +178,7 @@ let
       };
       # 強い復元や輪郭の明瞭化が必要な素材向けの公式sharp版。
       # 過剰なディテールを生成する場合があるため通常版も残す。
+      # ライセンスは通常版の所に書いたApache 2.0。
       "seedvr2_7b_sharp_int8_convrot.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "SeedVR2";
@@ -201,6 +208,7 @@ let
     };
     text_encoders = {
       # Animaが使うQwen3 0.6Bベースのテキストエンコーダ。
+      # ライセンスは拡散モデル本体の所に書いたAnimaのもの。
       "qwen_3_06b_base.safetensors" = fetchHuggingFace {
         owner = "circlestone-labs";
         repo = "Anima";
@@ -264,6 +272,7 @@ let
     vae = {
       # Qwen-Image系のVAE。
       # Qwen-Image-2.1とは互換性が無く、Animaが使う。
+      # ライセンスはApache 2.0。
       "qwen_image_vae.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "Qwen-Image";
@@ -293,6 +302,7 @@ let
         hash = "sha256-fB8TFJLn7drKrJBpphuBvdOd5cyWVh5nfF6rHNzl5SI=";
       };
       # MiniMax H3の音声のVAE。配布されているのはFP32だけである。
+      # ライセンスは拡散モデル本体の所に書いたMiniMax H3 Community License。
       "minimax_h3_audio_vae_fp32.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "MiniMax-H3";
@@ -313,6 +323,7 @@ let
     controlnet = {
       # SDXL系全般で使えるControlNet統合モデル(ProMax版)。
       # openpose/lineart/tileなど複数のコントロールをこれ1つで扱える。
+      # ライセンスはApache 2.0。
       "controlnet-union-sdxl-promax.safetensors" = fetchHuggingFace {
         owner = "xinsir";
         repo = "controlnet-union-sdxl-1.0";
@@ -325,6 +336,8 @@ let
     "ultralytics/bbox" = {
       # FaceDetailerでの顔検出に使うYOLOモデル。
       # 同じ学習データのYOLOv8mよりmAPが高いYOLOv9cを使う。
+      # ライセンスはリポジトリの表記ではApache 2.0だが、
+      # 学習に使ったUltralyticsはAGPL-3.0。
       "face_yolov9c.pt" = fetchHuggingFace {
         owner = "Bingsu";
         repo = "adetailer";

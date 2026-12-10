@@ -5,13 +5,17 @@
 # 実行順(`order`)の重複や依存への逆行はUIで開くまで気付きにくく、
 # ノードを追加するたびに手動検証が漏れて何度も再発したため、
 # NixOSのassertionsで機械的に検出する。
+# ノードの配置の決まりのうち、
+# 処理の流れの向きや全体の大きさのように機械的に判定できるものもここで検証する。
 # `local.comfyui.workflows`を横断して検証するので、
 # ワークフローを追加するだけで自動的に検証対象になる。
 #
 # 検証に使う`lib/`の関数自体のテストは、それぞれのファイルの末尾の`assert`にある。
 { config, lib, ... }:
 let
+  compact = import ./lib/compact.nix { inherit lib; };
   duplicate = import ./lib/duplicate.nix { inherit lib; };
+  flow = import ./lib/flow.nix { inherit lib; };
   link = import ./lib/link.nix { inherit lib; };
   order = import ./lib/order.nix { inherit lib; };
   overlap = import ./lib/overlap.nix { inherit lib; };
@@ -43,6 +47,8 @@ in
         linkErrors = link.invalidReferences workflow;
         orderErrors = order.orderErrors workflow;
         overlappingNodePairs = overlap.overlappingNodePairs workflow.nodes;
+        flowErrors = flow.flowErrors workflow;
+        compactErrors = compact.compactErrors workflow;
         appInputWidgetErrors = widget.appInputWidgetErrors workflow;
         nodeIds = map (node: node.id) workflow.nodes;
         appInputs = workflow.extra.linearData.inputs or [ ];
@@ -84,8 +90,22 @@ in
         {
           assertion = overlappingNodePairs == [ ];
           message = ''
-            ComfyUIワークフロー${name}で以下のノードが重なっています(余白${toString overlap.margin}px未満を含む):
+            ComfyUIワークフロー${name}で以下のノードが重なっています(余白${toString overlap.margin}px未満と、プレビューなどで下へ伸びる分を含む):
             ${lib.concatMapStringsSep "\n" describeOverlap overlappingNodePairs}
+          '';
+        }
+        {
+          assertion = flowErrors == [ ];
+          message = ''
+            ComfyUIワークフロー${name}で処理が左から右へ流れていません:
+            ${lib.concatStringsSep "\n" flowErrors}
+          '';
+        }
+        {
+          assertion = compactErrors == [ ];
+          message = ''
+            ComfyUIワークフロー${name}にノードの無い${toString compact.maxGap}pxより広い帯があり、全体を詰められます:
+            ${lib.concatStringsSep "\n" compactErrors}
           '';
         }
         {

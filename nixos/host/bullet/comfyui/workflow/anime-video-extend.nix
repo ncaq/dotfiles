@@ -211,7 +211,7 @@ in
         widgets = [ "minimax_h3_audio_vae_fp32.safetensors" ];
       })
       # 動画を読み込むとプレビューがここより下へ展開されて伸びる。
-      # その分の場所は`lib/overlap.nix`の`growHeights`が見込んで空けさせている。
+      # その分の場所は`lib/overlap.nix`の`previewHeight`が見込んで空けさせている。
       (mkNode {
         id = 9;
         type = "LoadVideo";

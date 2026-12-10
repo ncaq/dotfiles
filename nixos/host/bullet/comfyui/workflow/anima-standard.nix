@@ -64,8 +64,8 @@ in
         id = 1;
         type = "UNETLoader";
         pos = [
-          (-40)
-          20
+          440
+          324
         ];
         size = [
           385
@@ -82,8 +82,8 @@ in
         id = 2;
         type = "CLIPLoader";
         pos = [
-          (-40)
-          180
+          440
+          40
         ];
         size = [
           385
@@ -107,8 +107,8 @@ in
         id = 3;
         type = "VAELoader";
         pos = [
-          (-40)
-          360
+          440
+          206
         ];
         size = [
           385
@@ -131,8 +131,8 @@ in
         id = 10;
         title = "Anima LoRA (MODEL only)";
         pos = [
-          (-40)
-          500
+          440
+          466
         ];
         order = 3;
         modelLink = 10;
@@ -150,8 +150,8 @@ in
         type = "TranslateTextToEnglish";
         title = "Positive Description";
         pos = [
-          (-520)
-          260
+          (-40)
+          280
         ];
         size = [
           420
@@ -172,8 +172,8 @@ in
         type = "JoinTagsAndSentences";
         title = "Positive Prompt";
         pos = [
-          (-520)
-          20
+          (-40)
+          40
         ];
         size = [
           420
@@ -196,8 +196,8 @@ in
         type = "PreviewAny";
         title = "最終プロンプト";
         pos = [
-          (-520)
-          520
+          (-40)
+          540
         ];
         size = [
           420
@@ -210,8 +210,8 @@ in
         id = 4;
         type = "CLIPTextEncode";
         pos = [
-          420
-          20
+          885
+          40
         ];
         size = [
           420
@@ -236,7 +236,7 @@ in
         type = "CLIPTextEncode";
         title = "Negative Prompt";
         pos = [
-          420
+          885
           280
         ];
         size = [
@@ -260,8 +260,8 @@ in
         id = 6;
         type = "EmptyLatentImage";
         pos = [
-          820
-          550
+          885
+          520
         ];
         size = [
           315
@@ -279,8 +279,8 @@ in
         id = 9;
         type = "UpscaleModelLoader";
         pos = [
-          1290
-          20
+          1365
+          40
         ];
         size = [
           315
@@ -294,8 +294,8 @@ in
         id = 16;
         type = "UltralyticsDetectorProvider";
         pos = [
-          2310
-          20
+          1740
+          40
         ];
         size = [
           315
@@ -312,8 +312,8 @@ in
         id = 7;
         type = "KSampler";
         pos = [
-          920
-          180
+          885
+          686
         ];
         size = [
           315
@@ -339,8 +339,8 @@ in
         id = 8;
         type = "VAEDecode";
         pos = [
-          1290
-          180
+          885
+          1008
         ];
         size = [
           210
@@ -357,8 +357,8 @@ in
         id = 11;
         type = "ImageUpscaleWithModel";
         pos = [
-          1560
-          180
+          1365
+          158
         ];
         size = [
           240
@@ -377,8 +377,8 @@ in
         id = 12;
         type = "ImageScaleBy";
         pos = [
-          1560
-          280
+          1365
+          264
         ];
         size = [
           315
@@ -396,8 +396,8 @@ in
         id = 13;
         type = "VAEEncode";
         pos = [
-          1560
-          420
+          1365
+          406
         ];
         size = [
           210
@@ -415,8 +415,8 @@ in
         type = "KSampler";
         title = "Hires Fix";
         pos = [
-          1940
-          180
+          1365
+          512
         ];
         size = [
           315
@@ -445,8 +445,8 @@ in
         id = 15;
         type = "VAEDecode";
         pos = [
-          2310
-          180
+          1365
+          834
         ];
         size = [
           210
@@ -463,8 +463,8 @@ in
         id = 17;
         type = "FaceDetailer";
         pos = [
-          2580
-          180
+          1740
+          178
         ];
         size = [
           400
@@ -525,8 +525,8 @@ in
         id = 18;
         type = "SaveImage";
         pos = [
-          3040
-          180
+          2200
+          40
         ];
         size = [
           420

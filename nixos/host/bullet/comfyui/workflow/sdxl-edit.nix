@@ -57,8 +57,8 @@ in
           id = 4;
           type = "LoadImage";
           pos = [
-            (-40)
-            700
+            (-440)
+            40
           ];
           size = [
             340
@@ -78,8 +78,8 @@ in
           id = 8;
           type = "VAEEncode";
           pos = [
-            420
-            500
+            405
+            540
           ];
           size = [
             210
@@ -96,8 +96,8 @@ in
           id = 6;
           type = "VAEDecode";
           pos = [
-            1290
-            200
+            405
+            1040
           ];
           size = [
             210
@@ -114,8 +114,8 @@ in
           id = 7;
           type = "SaveImage";
           pos = [
-            1560
-            200
+            885
+            40
           ];
           size = [
             420

@@ -50,14 +50,14 @@ in
     };
     nodes = [
       # 動画を読み込むとプレビューがここより下へ展開されて伸びる。
-      # その分の場所は`lib/overlap.nix`の`growHeights`が見込んで空けさせている。
+      # その分の場所は`lib/overlap.nix`の`previewHeight`が見込んで空けさせている。
       (mkNode {
         id = 1;
         type = "LoadVideo";
         title = "アップスケールする動画";
         pos = [
           (-40)
-          190
+          206
         ];
         size = [
           340
@@ -81,7 +81,7 @@ in
         title = "元動画の解像度";
         pos = [
           360
-          700
+          350
         ];
         size = [
           240
@@ -125,7 +125,7 @@ in
         title = "SeedVR2 VAE";
         pos = [
           360
-          190
+          210
         ];
         size = [
           390
@@ -140,7 +140,7 @@ in
         type = "SeedVR2StreamingVideoUpscaler";
         title = "時間的一貫性を保ってアップスケールして保存";
         pos = [
-          780
+          1185
           40
         ];
         size = [
@@ -213,7 +213,7 @@ in
         title = "出力幅を自動計算";
         pos = [
           360
-          840
+          510
         ];
         size = [
           315
@@ -247,7 +247,7 @@ in
         title = "出力高さを自動計算";
         pos = [
           360
-          1060
+          750
         ];
         size = [
           315
@@ -282,8 +282,8 @@ in
         type = "PreviewAny";
         title = "自動計算された出力幅";
         pos = [
-          1020
-          840
+          810
+          510
         ];
         size = [
           315
@@ -298,8 +298,8 @@ in
         type = "PreviewAny";
         title = "自動計算された出力高さ";
         pos = [
-          1020
-          1060
+          810
+          750
         ];
         size = [
           315
@@ -313,8 +313,8 @@ in
         id = 10;
         type = "Note";
         pos = [
-          780
-          610
+          360
+          990
         ];
         size = [
           555

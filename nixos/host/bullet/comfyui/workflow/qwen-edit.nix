@@ -89,8 +89,8 @@ in
         type = "CLIPLoader";
         title = "指示文リライトモデル(PE-I2I)";
         pos = [
-          (-40)
-          (-200)
+          1100
+          40
         ];
         size = [
           385
@@ -108,8 +108,8 @@ in
         id = 1;
         type = "UNETLoader";
         pos = [
-          (-40)
-          60
+          1100
+          786
         ];
         size = [
           385
@@ -127,8 +127,8 @@ in
       (mkLoraLoader {
         id = 16;
         pos = [
-          (-40)
-          200
+          1100
+          928
         ];
         order = 2;
         modelLink = 1;
@@ -141,8 +141,8 @@ in
         id = 2;
         type = "CLIPLoader";
         pos = [
-          (-40)
-          700
+          1580
+          40
         ];
         size = [
           385
@@ -160,8 +160,8 @@ in
         id = 3;
         type = "VAELoader";
         pos = [
-          (-40)
-          860
+          1580
+          206
         ];
         size = [
           385
@@ -182,7 +182,7 @@ in
         title = "編集する画像";
         pos = [
           (-40)
-          980
+          40
         ];
         size = [
           340
@@ -215,8 +215,8 @@ in
         type = "LoadImageOptional";
         title = "参照画像2(任意)";
         pos = [
-          (-40)
-          1340
+          330
+          40
         ];
         size = [
           340
@@ -240,8 +240,8 @@ in
         type = "LoadImageOptional";
         title = "参照画像3(任意)";
         pos = [
-          (-40)
-          1700
+          700
+          40
         ];
         size = [
           340
@@ -278,8 +278,8 @@ in
         type = "RewriteEditPrompt";
         title = "編集指示(日本語でも英語でも可)";
         pos = [
-          420
-          (-260)
+          1100
+          206
         ];
         size = [
           420
@@ -314,8 +314,8 @@ in
         type = "PreviewAny";
         title = "書き換え後の英文";
         pos = [
-          880
-          (-200)
+          1100
+          526
         ];
         size = [
           340
@@ -336,8 +336,8 @@ in
         type = "TextEncodeQwenImage21";
         title = "編集指示のエンコード";
         pos = [
-          420
-          60
+          1580
+          324
         ];
         size = [
           420
@@ -381,8 +381,8 @@ in
         id = 20;
         type = "EmptyLatentImage";
         pos = [
-          920
-          400
+          1580
+          744
         ];
         size = [
           315
@@ -418,8 +418,8 @@ in
         id = 11;
         type = "KSampler";
         pos = [
-          920
-          60
+          1580
+          910
         ];
         size = [
           315
@@ -445,8 +445,8 @@ in
         id = 12;
         type = "VAEDecode";
         pos = [
-          1290
-          60
+          1580
+          1232
         ];
         size = [
           210
@@ -463,8 +463,8 @@ in
         id = 13;
         type = "SaveImage";
         pos = [
-          1560
-          60
+          2060
+          40
         ];
         size = [
           420

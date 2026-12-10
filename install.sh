@@ -70,13 +70,6 @@ if ! command -v nix >/dev/null 2>&1; then
   . "$nix_profile_script"
 fi
 
-# 他のインストーラで入れたNixではflakesが有効とは限らないので、
-# このスクリプトとdotfiles-installが起動するnixで有効にします。
-# `extra-`の設定なので元の設定は消さず、
-# 既に`NIX_CONFIG`があればその後ろへ足します。
-NIX_CONFIG=$(printf '%s\n%s' "${NIX_CONFIG:-}" 'extra-experimental-features = nix-command flakes')
-export NIX_CONFIG
-
 # gitが入っているか。
 if command -v git >/dev/null 2>&1; then
   # gitが入っている場合はそのまま実行します。

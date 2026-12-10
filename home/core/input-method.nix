@@ -1,4 +1,9 @@
-{ pkgs, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 {
   i18n.inputMethod = {
     enable = true;
@@ -9,6 +14,27 @@
       qt6Packages.fcitx5-configtool
     ];
   };
+
+  # XDG Autostartのアプリはsystemdのユニットとして起動されるので、
+  # シェルの初期化で設定される環境変数を受け取れません。
+  # 以下の2つが揃わないとGTKアプリがfcitx5の入力モジュールを使わず、
+  # 自動起動したClaude Desktopで日本語入力ができませんでした。
+
+  # home-managerは入力メソッドの環境変数を`home.sessionVariables`にだけ設定します。
+  # home-managerが決めた値をそのまま`environment.d`にも書き出します。
+  systemd.user.sessionVariables = lib.getAttrs [
+    "GTK_IM_MODULE"
+    "QT_IM_MODULE"
+    "XMODIFIERS"
+    "SDL_IM_MODULE"
+    "GLFW_IM_MODULE"
+  ] config.home.sessionVariables;
+
+  # nixpkgsのGTKは入力モジュールの一覧`immodules.cache`を、
+  # `NIX_PROFILES`に並ぶプロファイルの`etc/gtk-3.0`から探すように変更されています。
+  # `NIX_PROFILES`はNixOSがシェルの初期化で設定するので、
+  # Xセッションの開始時にsystemdユーザマネージャへ取り込みます。
+  xsession.importedVariables = [ "NIX_PROFILES" ];
 
   xdg.configFile = {
     # fcitx5はhome-managerのsystemdユーザサービス`fcitx5-daemon`で起動します。

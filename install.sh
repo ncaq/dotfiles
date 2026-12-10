@@ -20,7 +20,8 @@ install_nix() {
   if [[ ! -d /run/systemd/system ]]; then
     # systemdが無いとインストーラは既定の計画を立てられずに止まるので、
     # デーモンを使わない構成にします。
-    # この構成ではrootとrootになれるユーザしかNixを使えません。
+    # この構成ではrootしかNixを使えないので、
+    # sudoできる一般ユーザで実行しても、Nixを入れた後の適用で失敗します。
     planner_args=(linux --init none)
   fi
   # READMEの推奨の形に加えて、リダイレクト先も含めてHTTPS以外の通信を禁止します。

@@ -108,8 +108,8 @@ in
         id = 1;
         type = "UNETLoader";
         pos = [
-          2060
-          40
+          1100
+          786
         ];
         size = [
           385
@@ -127,8 +127,8 @@ in
       (mkLoraLoader {
         id = 16;
         pos = [
-          2060
-          182
+          1100
+          928
         ];
         order = 2;
         modelLink = 1;
@@ -418,8 +418,8 @@ in
         id = 11;
         type = "KSampler";
         pos = [
-          2060
-          692
+          1580
+          910
         ];
         size = [
           315
@@ -445,8 +445,8 @@ in
         id = 12;
         type = "VAEDecode";
         pos = [
-          2060
-          1014
+          1580
+          1232
         ];
         size = [
           210
@@ -463,7 +463,7 @@ in
         id = 13;
         type = "SaveImage";
         pos = [
-          2505
+          2060
           40
         ];
         size = [

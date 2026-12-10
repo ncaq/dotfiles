@@ -304,8 +304,8 @@ in
         id = 9;
         type = "KSamplerAdvanced";
         pos = [
-          1765
-          40
+          1285
+          626
         ];
         size = [
           315
@@ -337,8 +337,8 @@ in
         id = 11;
         type = "VAEDecode";
         pos = [
-          1765
-          434
+          1285
+          1020
         ];
         size = [
           210
@@ -355,7 +355,7 @@ in
         id = 12;
         type = "SaveImage";
         pos = [
-          2140
+          1765
           40
         ];
         size = [

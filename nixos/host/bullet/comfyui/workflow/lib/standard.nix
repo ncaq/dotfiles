@@ -87,8 +87,8 @@ mkWorkflow {
         id = 6;
         type = "VAEDecode";
         pos = [
-          885
-          362
+          405
+          968
         ];
         size = [
           210
@@ -105,7 +105,7 @@ mkWorkflow {
         id = 7;
         type = "UpscaleModelLoader";
         pos = [
-          1260
+          885
           40
         ];
         size = [
@@ -120,7 +120,7 @@ mkWorkflow {
         id = 8;
         type = "ImageUpscaleWithModel";
         pos = [
-          1260
+          885
           158
         ];
         size = [
@@ -141,7 +141,7 @@ mkWorkflow {
         id = 9;
         type = "ImageScaleBy";
         pos = [
-          1260
+          885
           264
         ];
         size = [
@@ -160,7 +160,7 @@ mkWorkflow {
         id = 10;
         type = "VAEEncode";
         pos = [
-          1260
+          885
           406
         ];
         size = [
@@ -180,7 +180,7 @@ mkWorkflow {
         id = 11;
         type = "KSampler";
         pos = [
-          1260
+          885
           512
         ];
         size = [
@@ -207,7 +207,7 @@ mkWorkflow {
         id = 12;
         type = "VAEDecode";
         pos = [
-          1260
+          885
           834
         ];
         size = [
@@ -225,7 +225,7 @@ mkWorkflow {
         id = 13;
         type = "UltralyticsDetectorProvider";
         pos = [
-          1635
+          1260
           40
         ];
         size = [
@@ -243,7 +243,7 @@ mkWorkflow {
         id = 14;
         type = "FaceDetailer";
         pos = [
-          1635
+          1260
           178
         ];
         size = [
@@ -305,7 +305,7 @@ mkWorkflow {
         id = 15;
         type = "SaveImage";
         pos = [
-          2095
+          1720
           40
         ];
         size = [

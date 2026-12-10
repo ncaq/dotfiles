@@ -381,8 +381,8 @@ let
             id = 5;
             type = if denoise < 1 then "KSamplerAdvanced" else "KSampler";
             pos = [
-              885
-              40
+              405
+              646
             ];
             # KSamplerAdvancedはウィジェットが3つ多い分だけ背が高い。
             size = [
@@ -819,8 +819,8 @@ let
               id = 6;
               type = "VAEDecode";
               pos = [
-                885
-                362
+                405
+                968
               ];
               size = [
                 210

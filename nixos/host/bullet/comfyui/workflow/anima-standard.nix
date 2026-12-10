@@ -279,7 +279,7 @@ in
         id = 9;
         type = "UpscaleModelLoader";
         pos = [
-          1740
+          1365
           40
         ];
         size = [
@@ -294,7 +294,7 @@ in
         id = 16;
         type = "UltralyticsDetectorProvider";
         pos = [
-          2115
+          1740
           40
         ];
         size = [
@@ -312,8 +312,8 @@ in
         id = 7;
         type = "KSampler";
         pos = [
-          1365
-          40
+          885
+          686
         ];
         size = [
           315
@@ -339,8 +339,8 @@ in
         id = 8;
         type = "VAEDecode";
         pos = [
-          1365
-          362
+          885
+          1008
         ];
         size = [
           210
@@ -357,7 +357,7 @@ in
         id = 11;
         type = "ImageUpscaleWithModel";
         pos = [
-          1740
+          1365
           158
         ];
         size = [
@@ -377,7 +377,7 @@ in
         id = 12;
         type = "ImageScaleBy";
         pos = [
-          1740
+          1365
           264
         ];
         size = [
@@ -396,7 +396,7 @@ in
         id = 13;
         type = "VAEEncode";
         pos = [
-          1740
+          1365
           406
         ];
         size = [
@@ -415,7 +415,7 @@ in
         type = "KSampler";
         title = "Hires Fix";
         pos = [
-          1740
+          1365
           512
         ];
         size = [
@@ -445,7 +445,7 @@ in
         id = 15;
         type = "VAEDecode";
         pos = [
-          1740
+          1365
           834
         ];
         size = [
@@ -463,7 +463,7 @@ in
         id = 17;
         type = "FaceDetailer";
         pos = [
-          2115
+          1740
           178
         ];
         size = [
@@ -525,7 +525,7 @@ in
         id = 18;
         type = "SaveImage";
         pos = [
-          2575
+          2200
           40
         ];
         size = [

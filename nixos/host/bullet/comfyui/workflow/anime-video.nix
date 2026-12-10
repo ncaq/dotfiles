@@ -85,8 +85,8 @@ in
         type = "UNETLoader";
         title = "MiniMax H3モデル";
         pos = [
-          1590
-          40
+          1130
+          324
         ];
         size = [
           385
@@ -105,8 +105,8 @@ in
         type = "LoraLoaderModelOnly";
         title = "8ステップ蒸留LoRA";
         pos = [
-          1590
-          182
+          1130
+          466
         ];
         size = [
           385
@@ -126,8 +126,8 @@ in
         id = 31;
         title = "LoRA";
         pos = [
-          1590
-          324
+          1130
+          608
         ];
         order = 2;
         modelLink = 2;
@@ -139,8 +139,8 @@ in
         type = "MiniMaxH3SigmaShift";
         title = "shift";
         pos = [
-          1590
-          834
+          1130
+          1118
         ];
         size = [
           315
@@ -204,8 +204,8 @@ in
         type = "VAELoader";
         title = "音声のVAE";
         pos = [
-          2035
-          844
+          1575
+          1204
         ];
         size = [
           385
@@ -480,8 +480,8 @@ in
         id = 12;
         type = "MiniMaxH3ImageToVideo";
         pos = [
-          1130
-          324
+          1575
+          40
         ];
         size = [
           400
@@ -513,8 +513,8 @@ in
         id = 13;
         type = "RandomNoise";
         pos = [
-          2035
-          40
+          1575
+          400
         ];
         size = [
           315
@@ -528,8 +528,8 @@ in
         id = 35;
         type = "KSamplerSelect";
         pos = [
-          2035
-          182
+          1575
+          542
         ];
         size = [
           315
@@ -544,8 +544,8 @@ in
         id = 36;
         type = "BasicScheduler";
         pos = [
-          2035
-          300
+          1575
+          660
         ];
         size = [
           315
@@ -564,8 +564,8 @@ in
         id = 37;
         type = "BasicGuider";
         pos = [
-          2035
-          466
+          1575
+          826
         ];
         size = [
           240
@@ -582,8 +582,8 @@ in
         id = 14;
         type = "SamplerCustomAdvanced";
         pos = [
-          2035
-          572
+          1575
+          932
         ];
         size = [
           355
@@ -609,8 +609,8 @@ in
         id = 15;
         type = "VAEDecode";
         pos = [
-          2035
-          738
+          1575
+          1098
         ];
         size = [
           210
@@ -627,8 +627,8 @@ in
         id = 38;
         type = "VAEDecodeAudio";
         pos = [
-          2035
-          962
+          1575
+          1322
         ];
         size = [
           210
@@ -646,7 +646,7 @@ in
         id = 17;
         type = "SaveSvtAv1";
         pos = [
-          2480
+          2035
           40
         ];
         size = [

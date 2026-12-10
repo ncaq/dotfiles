@@ -80,7 +80,7 @@ in
         type = "UNETLoader";
         title = "MiniMax H3モデル";
         pos = [
-          1280
+          1590
           40
         ];
         size = [
@@ -100,7 +100,7 @@ in
         type = "LoraLoaderModelOnly";
         title = "8ステップ蒸留LoRA";
         pos = [
-          1280
+          1590
           190
         ];
         size = [
@@ -121,8 +121,8 @@ in
         id = 30;
         title = "LoRA";
         pos = [
-          1280
-          340
+          1590
+          330
         ];
         order = 2;
         modelLink = 2;
@@ -134,8 +134,8 @@ in
         type = "MiniMaxH3SigmaShift";
         title = "shift";
         pos = [
-          1280
-          870
+          1590
+          840
         ];
         size = [
           315
@@ -158,7 +158,7 @@ in
         id = 3;
         type = "CLIPLoader";
         pos = [
-          820
+          1130
           40
         ];
         size = [
@@ -178,8 +178,8 @@ in
         type = "VAELoader";
         title = "映像のVAE";
         pos = [
-          820
-          220
+          1130
+          210
         ];
         size = [
           385
@@ -199,8 +199,8 @@ in
         type = "VAELoader";
         title = "音声のVAE";
         pos = [
-          820
-          350
+          1130
+          330
         ];
         size = [
           385
@@ -218,7 +218,7 @@ in
         title = "延長する動画";
         pos = [
           (-40)
-          650
+          300
         ];
         size = [
           340
@@ -236,8 +236,8 @@ in
         type = "LoadImageOptional";
         title = "終了ポーズの画像(任意)";
         pos = [
-          (-40)
-          280
+          330
+          300
         ];
         size = [
           340
@@ -257,8 +257,8 @@ in
         id = 23;
         type = "GetVideoComponents";
         pos = [
-          440
-          560
+          730
+          490
         ];
         size = [
           240
@@ -283,8 +283,8 @@ in
         type = "ImageFromBatch";
         title = "最終フレームを取り出す";
         pos = [
-          440
           730
+          660
         ];
         size = [
           315
@@ -306,8 +306,8 @@ in
         type = "ImageScaleToTotalPixels";
         title = "生成解像度へスケール";
         pos = [
-          820
-          480
+          730
+          830
         ];
         size = [
           315
@@ -332,8 +332,8 @@ in
         id = 22;
         type = "GetImageSize";
         pos = [
-          820
-          680
+          730
+          1020
         ];
         size = [
           240
@@ -375,7 +375,7 @@ in
         type = "StringConcatenate";
         title = "アニメスタイル指定の前置";
         pos = [
-          440
+          730
           40
         ];
         size = [
@@ -403,8 +403,8 @@ in
         type = "PreviewAny";
         title = "最終プロンプト";
         pos = [
-          440
-          240
+          730
+          230
         ];
         size = [
           340
@@ -423,8 +423,8 @@ in
         id = 12;
         type = "MiniMaxH3ImageToVideo";
         pos = [
-          820
-          840
+          1130
+          450
         ];
         size = [
           400
@@ -455,7 +455,7 @@ in
         id = 13;
         type = "RandomNoise";
         pos = [
-          1740
+          2040
           40
         ];
         size = [
@@ -470,7 +470,7 @@ in
         id = 32;
         type = "KSamplerSelect";
         pos = [
-          1740
+          2040
           190
         ];
         size = [
@@ -486,8 +486,8 @@ in
         id = 33;
         type = "BasicScheduler";
         pos = [
-          1740
-          320
+          2040
+          310
         ];
         size = [
           315
@@ -506,8 +506,8 @@ in
         id = 34;
         type = "BasicGuider";
         pos = [
-          1740
-          500
+          2040
+          480
         ];
         size = [
           240
@@ -524,8 +524,8 @@ in
         id = 14;
         type = "SamplerCustomAdvanced";
         pos = [
-          1740
-          620
+          2040
+          590
         ];
         size = [
           355
@@ -551,7 +551,7 @@ in
         id = 15;
         type = "VAEDecode";
         pos = [
-          2160
+          2460
           40
         ];
         size = [
@@ -569,8 +569,8 @@ in
         id = 35;
         type = "VAEDecodeAudio";
         pos = [
-          2160
-          160
+          2460
+          150
         ];
         size = [
           210
@@ -589,8 +589,8 @@ in
         type = "BatchImagesNode";
         title = "元動画と連結";
         pos = [
-          2160
-          280
+          2460
+          260
         ];
         size = [
           240
@@ -609,8 +609,8 @@ in
         type = "AudioConcat";
         title = "元動画の音声と連結";
         pos = [
-          2160
-          430
+          2460
+          400
         ];
         size = [
           315
@@ -630,7 +630,7 @@ in
         type = "SaveSvtAv1";
         title = "連結済み動画を保存";
         pos = [
-          2540
+          2840
           40
         ];
         size = [

@@ -287,7 +287,7 @@ let
             type = "CheckpointLoaderSimple";
             pos = [
               (-40)
-              20
+              40
             ];
             size = [
               385
@@ -306,7 +306,7 @@ let
             id = 16;
             pos = [
               (-40)
-              200
+              198
             ];
             order = 1;
             modelLink = 28;
@@ -327,8 +327,8 @@ let
             # ここが無いと`--node2-text`のようなフラグになる。
             title = "Positive Prompt";
             pos = [
-              420
-              60
+              405
+              40
             ];
             size = [
               420
@@ -344,8 +344,8 @@ let
             type = "CLIPTextEncode";
             title = "Negative Prompt";
             pos = [
-              420
-              280
+              405
+              260
             ];
             size = [
               420
@@ -361,8 +361,8 @@ let
           id = 4;
           type = "EmptyLatentImage";
           pos = [
-            420
-            500
+            405
+            480
           ];
           size = [
             315
@@ -381,8 +381,8 @@ let
             id = 5;
             type = if denoise < 1 then "KSamplerAdvanced" else "KSampler";
             pos = [
-              920
-              200
+              885
+              40
             ];
             # KSamplerAdvancedはウィジェットが3つ多い分だけ背が高い。
             size = [
@@ -819,8 +819,8 @@ let
               id = 6;
               type = "VAEDecode";
               pos = [
-                1290
-                200
+                885
+                362
               ];
               size = [
                 210

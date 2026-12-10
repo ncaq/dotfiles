@@ -108,8 +108,8 @@ in
         id = 1;
         type = "UNETLoader";
         pos = [
-          1100
-          210
+          2060
+          40
         ];
         size = [
           385
@@ -127,8 +127,8 @@ in
       (mkLoraLoader {
         id = 16;
         pos = [
-          1100
-          350
+          2060
+          182
         ];
         order = 2;
         modelLink = 1;
@@ -141,8 +141,8 @@ in
         id = 2;
         type = "CLIPLoader";
         pos = [
-          1100
-          860
+          1580
+          40
         ];
         size = [
           385
@@ -160,8 +160,8 @@ in
         id = 3;
         type = "VAELoader";
         pos = [
-          1100
-          1030
+          1580
+          206
         ];
         size = [
           385
@@ -278,8 +278,8 @@ in
         type = "RewriteEditPrompt";
         title = "編集指示(日本語でも英語でも可)";
         pos = [
-          1550
-          40
+          1100
+          206
         ];
         size = [
           420
@@ -314,8 +314,8 @@ in
         type = "PreviewAny";
         title = "書き換え後の英文";
         pos = [
-          1550
-          360
+          1100
+          526
         ];
         size = [
           340
@@ -336,8 +336,8 @@ in
         type = "TextEncodeQwenImage21";
         title = "編集指示のエンコード";
         pos = [
-          1550
-          620
+          1580
+          324
         ];
         size = [
           420
@@ -381,8 +381,8 @@ in
         id = 20;
         type = "EmptyLatentImage";
         pos = [
-          2030
-          40
+          1580
+          744
         ];
         size = [
           315
@@ -418,8 +418,8 @@ in
         id = 11;
         type = "KSampler";
         pos = [
-          2030
-          210
+          2060
+          692
         ];
         size = [
           315
@@ -445,8 +445,8 @@ in
         id = 12;
         type = "VAEDecode";
         pos = [
-          2030
-          530
+          2060
+          1014
         ];
         size = [
           210
@@ -463,7 +463,7 @@ in
         id = 13;
         type = "SaveImage";
         pos = [
-          2410
+          2505
           40
         ];
         size = [

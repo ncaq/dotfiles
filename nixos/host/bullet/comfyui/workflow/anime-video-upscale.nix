@@ -57,7 +57,7 @@ in
         title = "アップスケールする動画";
         pos = [
           (-40)
-          210
+          206
         ];
         size = [
           340
@@ -140,7 +140,7 @@ in
         type = "SeedVR2StreamingVideoUpscaler";
         title = "時間的一貫性を保ってアップスケールして保存";
         pos = [
-          1190
+          1185
           40
         ];
         size = [

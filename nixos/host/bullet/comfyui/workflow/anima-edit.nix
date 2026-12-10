@@ -64,8 +64,8 @@ in
         id = 1;
         type = "UNETLoader";
         pos = [
-          (-40)
-          20
+          840
+          324
         ];
         size = [
           385
@@ -82,8 +82,8 @@ in
         id = 2;
         type = "CLIPLoader";
         pos = [
-          (-40)
-          180
+          840
+          40
         ];
         size = [
           385
@@ -106,8 +106,8 @@ in
         id = 3;
         type = "VAELoader";
         pos = [
-          (-40)
-          360
+          840
+          206
         ];
         size = [
           385
@@ -128,8 +128,8 @@ in
         id = 10;
         title = "Anima LoRA (MODEL only)";
         pos = [
-          (-40)
-          500
+          840
+          466
         ];
         order = 3;
         modelLink = 1;
@@ -143,8 +143,8 @@ in
         type = "TranslateTextToEnglish";
         title = "Positive Description";
         pos = [
-          (-520)
-          260
+          360
+          280
         ];
         size = [
           420
@@ -165,8 +165,8 @@ in
         type = "JoinTagsAndSentences";
         title = "Positive Prompt";
         pos = [
-          (-520)
-          20
+          360
+          40
         ];
         size = [
           420
@@ -189,8 +189,8 @@ in
         type = "PreviewAny";
         title = "最終プロンプト";
         pos = [
-          (-520)
-          520
+          360
+          540
         ];
         size = [
           420
@@ -203,8 +203,8 @@ in
         id = 4;
         type = "CLIPTextEncode";
         pos = [
-          420
-          20
+          1285
+          40
         ];
         size = [
           420
@@ -223,7 +223,7 @@ in
         type = "CLIPTextEncode";
         title = "Negative Prompt";
         pos = [
-          420
+          1285
           280
         ];
         size = [
@@ -242,8 +242,8 @@ in
         type = "LoadImage";
         title = "編集する画像";
         pos = [
-          420
-          550
+          (-40)
+          40
         ];
         size = [
           340
@@ -266,8 +266,8 @@ in
         type = "ImageScaleToTotalPixels";
         title = "Anima生成解像度へスケール";
         pos = [
-          820
-          550
+          (-40)
+          924
         ];
         size = [
           315
@@ -286,8 +286,8 @@ in
         id = 8;
         type = "VAEEncode";
         pos = [
-          1190
-          550
+          1285
+          520
         ];
         size = [
           210
@@ -304,8 +304,8 @@ in
         id = 9;
         type = "KSamplerAdvanced";
         pos = [
-          1460
-          180
+          1765
+          40
         ];
         size = [
           315
@@ -337,8 +337,8 @@ in
         id = 11;
         type = "VAEDecode";
         pos = [
-          1830
-          180
+          1765
+          434
         ];
         size = [
           210
@@ -355,8 +355,8 @@ in
         id = 12;
         type = "SaveImage";
         pos = [
-          2100
-          180
+          2140
+          40
         ];
         size = [
           420

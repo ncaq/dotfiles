@@ -87,8 +87,8 @@ mkWorkflow {
         id = 6;
         type = "VAEDecode";
         pos = [
-          1290
-          200
+          885
+          362
         ];
         size = [
           210
@@ -105,8 +105,8 @@ mkWorkflow {
         id = 7;
         type = "UpscaleModelLoader";
         pos = [
-          1290
-          60
+          1260
+          40
         ];
         size = [
           315
@@ -120,8 +120,8 @@ mkWorkflow {
         id = 8;
         type = "ImageUpscaleWithModel";
         pos = [
-          1560
-          200
+          1260
+          158
         ];
         size = [
           240
@@ -141,8 +141,8 @@ mkWorkflow {
         id = 9;
         type = "ImageScaleBy";
         pos = [
-          1560
-          300
+          1260
+          264
         ];
         size = [
           315
@@ -160,8 +160,8 @@ mkWorkflow {
         id = 10;
         type = "VAEEncode";
         pos = [
-          1560
-          440
+          1260
+          406
         ];
         size = [
           210
@@ -180,8 +180,8 @@ mkWorkflow {
         id = 11;
         type = "KSampler";
         pos = [
-          1940
-          200
+          1260
+          512
         ];
         size = [
           315
@@ -207,8 +207,8 @@ mkWorkflow {
         id = 12;
         type = "VAEDecode";
         pos = [
-          2310
-          200
+          1260
+          834
         ];
         size = [
           210
@@ -225,8 +225,8 @@ mkWorkflow {
         id = 13;
         type = "UltralyticsDetectorProvider";
         pos = [
-          2310
-          60
+          1635
+          40
         ];
         size = [
           315
@@ -243,8 +243,8 @@ mkWorkflow {
         id = 14;
         type = "FaceDetailer";
         pos = [
-          2580
-          200
+          1635
+          178
         ];
         size = [
           400
@@ -305,8 +305,8 @@ mkWorkflow {
         id = 15;
         type = "SaveImage";
         pos = [
-          3040
-          200
+          2095
+          40
         ];
         size = [
           420

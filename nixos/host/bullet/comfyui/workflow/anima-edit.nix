@@ -186,7 +186,7 @@ in
             16
           ])
         ];
-        widgets = [ "masterpiece, best quality, solo, 1girl" ];
+        widgets = [ "masterpiece, best quality" ];
       })
       # 実行時に最終的なプロンプトを表示する。
       # 意図と違う訳になっていないか確認する用。

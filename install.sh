@@ -77,25 +77,16 @@ fi
 NIX_CONFIG=$(printf '%s\n%s' "${NIX_CONFIG:-}" 'extra-experimental-features = nix-command flakes')
 export NIX_CONFIG
 
-# Nixがgitリポジトリのflakeを読むのに`git`コマンドを要らない版か。
-# 2.20からはlibgit2で読むので要りません。
-# `nix --version`は`nix (Nix) 2.36.0`のように最後の欄が版です。
-nix_reads_git_without_command() {
-  local version major minor
-  version=$(nix --version)
-  IFS=. read -r major minor _ <<<"${version##* }"
-  ((major > 2 || (major == 2 && minor >= 20)))
-}
-
-# gitが入っているか、gitを要らないNixか。
-if command -v git >/dev/null 2>&1 || nix_reads_git_without_command; then
-  # そのまま実行します。
+# gitが入っているか。
+if command -v git >/dev/null 2>&1; then
+  # gitが入っている場合はそのまま実行します。
   exec nix run '.#dotfiles-install' -- "$@"
 else
-  # Nix-on-Droidの初期環境にはgitが無く、
-  # そこのNix 2.18.4はgitリポジトリのflakeを読むのに`git`コマンドを呼びます。
+  # Nixを入れたばかりの環境やNix-on-Droidの初期環境にはgitがありません。
+  # Nix-on-Droidの初期環境のNix 2.18.4のように、
+  # gitリポジトリのflakeを読むのに`git`コマンドを呼ぶNixがあります。
+  # どのNixが呼ぶかを見分けるより、gitを足す方が簡単でオーバーヘッドも小さいです。
   # 本体をビルドする前の話なので本体の依存関係ではなくここでgitを足します。
   # flakeを読めればよいので最小構成のgitにします。
-  # 上流が初期環境のNixを2.20以降に上げたら、この分岐は消せます。
   exec nix shell 'nixpkgs#gitMinimal' --command nix run '.#dotfiles-install' -- "$@"
 fi

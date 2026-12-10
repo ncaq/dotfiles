@@ -61,7 +61,8 @@ ASCIIだけの英語ならそのまま通ります。
 
 ## img2imgの強さ
 
-元画像を残す強さはdenoiseではなく、
+入力画像を元に描き直すワークフローでは、
+元画像を残す強さをdenoiseではなく、
 KSamplerAdvancedの`start_at_step`で指定します。
 全ステップのどこから流すかという指定なので、
 大きいほど元画像が残り、
@@ -70,6 +71,10 @@ KSamplerAdvancedの`start_at_step`で指定します。
 強さを変えてもステップ数を付け替えずに済みます。
 
 denoiseから値を求める時は`workflow/lib/builder.nix`の`startStepForDenoise`を使います。
+
+hires fixやFaceDetailerのように、
+決まった強さで流し直すだけの処理は対象外です。
+`KSampler`のdenoiseと`stepsForDenoise`のままにします。
 
 ## 動画の出力
 

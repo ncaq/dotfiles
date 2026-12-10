@@ -408,7 +408,7 @@ in
         inputs = [ (mkInput "source" "*" 19) ];
       })
       # 動きの指示をここに書く。
-      # 日本語で書けば英語へ翻訳され、英語で書けばほぼそのまま通る。
+      # 日本語で書けば英語へ翻訳され、ASCIIだけの英語で書けば翻訳せずにそのまま通る。
       (mkNode {
         id = 19;
         type = "TranslateTextToEnglish";

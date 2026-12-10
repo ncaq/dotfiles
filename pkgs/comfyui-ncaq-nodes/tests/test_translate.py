@@ -212,6 +212,43 @@ def test_returns_empty_instruction_without_server(healthy_server: StubServer) ->
     assert healthy_server.received == []
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The camera slowly zooms in.",
+        "1girl, twintails, (smile:1.2), <lora:example:0.8>",
+        "jitome, ahoge",
+    ],
+)
+def test_passes_ascii_text_without_server(
+    healthy_server: StubServer, text: str
+) -> None:
+    """ASCIIだけの文は英語とみなし、サーバへ投げずに前後の空白だけ落として返す。
+
+    タグを並べたプロンプトは、重みやLoRAの書き方も含めて書いたまま返す。
+    """
+    assert translate.translate_to_english(f" {text}\n", Context.VIDEO) == text
+    assert translate.translate_instruction(text, "video") == text
+    assert healthy_server.received == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1girl, twintails, 笑顔",
+        # 英語でもASCIIの外の文字を含めば、英語かどうかを判定せずに翻訳へ回す。
+        "A girl waits at a café.",
+    ],
+)
+def test_translates_text_with_non_ascii(healthy_server: StubServer, text: str) -> None:
+    """ASCIIの外の文字を1つでも含めば、翻訳サーバへ投げる。
+
+    日本語の混ざったタグの並びを素通しすると、その部分が訳されないまま生成が進む。
+    """
+    assert translate.translate_to_english(text, Context.VIDEO) == "A girl smiles."
+    assert len(healthy_server.received) == 1
+
+
 @pytest.mark.parametrize("context", list(Context))
 def test_every_context_has_english_reference(context: Context) -> None:
     """どの用途にも、他と区別できる英文の参照文脈がある。"""

@@ -7,7 +7,7 @@ let
   self =
     let
       checkpoint = "waiIllustriousSDXL_v170.safetensors";
-      positivePrompt = "best quality, amazing quality, masterpiece, 1girl";
+      positivePrompt = "best quality, amazing quality, masterpiece";
       negativePrompt = "bad quality, worst quality, worst detail, sketch, censored, watermark, signature";
       # Illustrious系モデルの定番サンプリング設定。
       samplerName = "euler_ancestral";

@@ -47,15 +47,35 @@ if ! command -v nix >/dev/null 2>&1; then
   # インストールした直後のこのシェルや、
   # 設定を読まない非対話のシェルではまだ読み込まれていないので、
   # ここで読み込んで`nix`をPATHへ足します。
-  nix_profile_script=/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
-  if [[ ! -e $nix_profile_script ]]; then
-    # スクリプトが環境に入っていないならNixをインストールします。
+  # 他のインストーラで入れたNixも、負担にならない範囲で使います。
+  nix_profile_scripts=(
+    # Rust製のインストーラと、従来のインストーラのマルチユーザのものです。
+    /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+    # 従来のインストーラのシングルユーザのものです。
+    "${HOME:-}/.nix-profile/etc/profile.d/nix.sh"
+  )
+  nix_profile_script=
+  for candidate in "${nix_profile_scripts[@]}"; do
+    if [[ -e $candidate ]]; then
+      nix_profile_script=$candidate
+      break
+    fi
+  done
+  if [[ -z $nix_profile_script ]]; then
+    # どれも無いならNixが入っていないのでインストールします。
     install_nix
+    nix_profile_script=${nix_profile_scripts[0]}
   fi
-  # nixコマンドがPATHにないだけならスクリプトを読み込んでPATHへ足します。
   # shellcheck source=/dev/null
   . "$nix_profile_script"
 fi
+
+# 他のインストーラで入れたNixではflakesが有効とは限らないので、
+# このスクリプトとdotfiles-installが起動するnixで有効にします。
+# `extra-`の設定なので元の設定は消さず、
+# 既に`NIX_CONFIG`があればその後ろへ足します。
+NIX_CONFIG=$(printf '%s\n%s' "${NIX_CONFIG:-}" 'extra-experimental-features = nix-command flakes')
+export NIX_CONFIG
 
 # gitが入っているか。
 if command -v git >/dev/null 2>&1; then

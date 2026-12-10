@@ -43,7 +43,7 @@ Nix-on-Droidのターミナルで以下のコマンドを実行します。
 
 ```bash
 cd ~
-nix run 'nixpkgs#git' -- clone https://github.com/ncaq/dotfiles.git
+nix run 'nixpkgs#gitMinimal' -- clone https://github.com/ncaq/dotfiles.git
 cd dotfiles
 ./install.sh
 ```

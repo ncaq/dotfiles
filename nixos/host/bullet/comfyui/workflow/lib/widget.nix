@@ -58,6 +58,9 @@ let
       "end_at_step"
       "return_with_leftover_noise"
     ];
+    # 自作ノード。`pkgs/comfyui-ncaq-nodes/src/join_prompt.py`。
+    # 文の`sentences`はソケットでしか繋げないので含めない。
+    JoinTagsAndSentences = [ "text" ];
     LoadImage = [ "image" ];
     # 自作ノード。`pkgs/comfyui-ncaq-nodes/src/load_image_optional.py`。
     LoadImageOptional = [ "image" ];

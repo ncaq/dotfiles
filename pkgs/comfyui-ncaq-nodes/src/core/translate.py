@@ -31,6 +31,8 @@ class Context(StrEnum):
     GENERIC = "generic"
     VIDEO = "video"
     IMAGE_EDIT = "image-edit"
+    ANIMA = "anima"
+    ANIMA_EDIT = "anima-edit"
 
 
 def reference(context: Context) -> str:
@@ -56,6 +58,25 @@ def reference(context: Context) -> str:
             return (
                 "This is an instruction for an AI image editing model "
                 "that edits an anime-style illustration of characters."
+            )
+        # Animaのプロンプトはタグの後ろに文をつなぐ形で、訳すのは文の部分だけである。
+        # 文はタグで書きにくい位置関係や動作を補う。
+        case Context.ANIMA:
+            return (
+                "This is part of a prompt for Anima, an AI model "
+                "that generates anime-style illustrations. "
+                "It describes the scene in natural language, "
+                "such as the positions and actions of characters and objects."
+            )
+        # `anima-edit`は指示した箇所だけを変える編集ではなく、
+        # 元の画像を下敷きに画像全体を描き直す。
+        # 文は変更の指示ではなく、描き直した後の画像の姿を書く。
+        case Context.ANIMA_EDIT:
+            return (
+                "This is part of a prompt for Anima, an AI model "
+                "that redraws an existing anime-style illustration. "
+                "It describes in natural language how the whole image "
+                "should look after being redrawn."
             )
 
 

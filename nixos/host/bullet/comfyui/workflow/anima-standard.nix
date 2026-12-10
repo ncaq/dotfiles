@@ -3,12 +3,22 @@
 # 高品質と一貫性を優先してAesthetic v1.1をデフォルトにする。
 # Baseは多様性とLoRA利用向けにモデル一覧から切り替えられる。
 # FaceDetailerのwidgets_valuesはComfyUI-Impact-Pack 9.3.1の定義に合わせている。
+#
+# ポジティブはタグの欄と文の欄に分ける。
+# Animaは文も受け付けるが、テキストエンコーダへの入口のT5のトークナイザが、
+# 日本語の文を丸ごと`<unk>`1つに潰すので、文は英語で渡す必要がある。
+# 文の欄だけを翻訳し、
+# `@`付きのアーティスト名や`score_7`のように変わると困るタグは翻訳に通さない。
+#
+# ネガティブは翻訳しない。
+# 公式が勧めるネガティブはタグだけで、文が効くかどうかの根拠も無いからである。
 { lib, ... }:
 let
   name = "anima-standard";
   inherit (import ./lib/builder.nix { inherit lib; })
     mkNode
     mkInput
+    mkWidgetInput
     mkOutput
     mkLoraLoader
     mkAppInput
@@ -27,9 +37,13 @@ in
     app = {
       inputs = [
         (mkAppInput 1 "unet_name")
-        (mkAppInputWith 4 "text" {
+        (mkAppInputWith 20 "text" {
           height = 180;
-          description = "生成する画像の内容";
+          description = "生成する画像の内容。英語のタグで書き、翻訳しない";
+        })
+        (mkAppInputWith 19 "text" {
+          height = 120;
+          description = "任意。位置関係や動作などタグで書きにくい内容を文で書く。日本語でも英語でも入力可能";
         })
         (mkAppInputWith 5 "text" {
           height = 140;
@@ -128,10 +142,73 @@ in
           21
         ];
       })
+      # 情景や位置関係や動作を文で書く欄。
+      # 日本語で書けば英語へ翻訳され、ASCIIだけの英語で書けば翻訳せずにそのまま通る。
+      # 空なら翻訳サーバへは何も送らない。
+      (mkNode {
+        id = 19;
+        type = "TranslateTextToEnglish";
+        title = "Positive Description";
+        pos = [
+          (-520)
+          260
+        ];
+        size = [
+          420
+          200
+        ];
+        order = 4;
+        outputs = [ (mkOutput "english_text" "STRING" [ 29 ]) ];
+        widgets = [
+          ""
+          # 翻訳モデルへ伝える用途。Animaで生成する画像の情景の説明。
+          "anima"
+        ];
+      })
+      # タグの欄は翻訳せずにそのまま使い、後ろへ翻訳した文をつなぐ。
+      # 文が空ならタグの欄をそのまま返す。
+      (mkNode {
+        id = 20;
+        type = "JoinTagsAndSentences";
+        title = "Positive Prompt";
+        pos = [
+          (-520)
+          20
+        ];
+        size = [
+          420
+          180
+        ];
+        order = 5;
+        inputs = [ (mkInput "sentences" "STRING" 29) ];
+        outputs = [
+          (mkOutput "prompt" "STRING" [
+            30
+            31
+          ])
+        ];
+        widgets = [ "masterpiece, best quality, solo, 1girl" ];
+      })
+      # 実行時に最終的なプロンプトを表示する。
+      # 意図と違う訳になっていないか確認する用。
+      (mkNode {
+        id = 21;
+        type = "PreviewAny";
+        title = "最終プロンプト";
+        pos = [
+          (-520)
+          520
+        ];
+        size = [
+          420
+          200
+        ];
+        order = 20;
+        inputs = [ (mkInput "source" "*" 31) ];
+      })
       (mkNode {
         id = 4;
         type = "CLIPTextEncode";
-        title = "Positive Prompt";
         pos = [
           420
           20
@@ -140,8 +217,11 @@ in
           420
           180
         ];
-        order = 4;
-        inputs = [ (mkInput "clip" "CLIP" 2) ];
+        order = 6;
+        inputs = [
+          (mkInput "clip" "CLIP" 2)
+          (mkWidgetInput "text" "STRING" 30)
+        ];
         outputs = [
           (mkOutput "CONDITIONING" "CONDITIONING" [
             4
@@ -149,7 +229,7 @@ in
             24
           ])
         ];
-        widgets = [ "masterpiece, best quality, solo, 1girl" ];
+        widgets = [ "" ]; # text(ソケットから上書きされる)
       })
       (mkNode {
         id = 5;
@@ -163,7 +243,7 @@ in
           420
           180
         ];
-        order = 5;
+        order = 7;
         inputs = [ (mkInput "clip" "CLIP" 3) ];
         outputs = [
           (mkOutput "CONDITIONING" "CONDITIONING" [
@@ -187,7 +267,7 @@ in
           315
           106
         ];
-        order = 6;
+        order = 8;
         outputs = [ (mkOutput "LATENT" "LATENT" [ 6 ]) ];
         widgets = [
           1024
@@ -206,7 +286,7 @@ in
           315
           58
         ];
-        order = 7;
+        order = 9;
         outputs = [ (mkOutput "UPSCALE_MODEL" "UPSCALE_MODEL" [ 9 ]) ];
         widgets = [ "2x-AnimeSharpV4_Fast_RCAN_PU.safetensors" ];
       })
@@ -221,7 +301,7 @@ in
           315
           78
         ];
-        order = 8;
+        order = 10;
         outputs = [
           (mkOutput "BBOX_DETECTOR" "BBOX_DETECTOR" [ 26 ])
           (mkOutput "SEGM_DETECTOR" "SEGM_DETECTOR" [ ])
@@ -239,7 +319,7 @@ in
           315
           262
         ];
-        order = 9;
+        order = 11;
         inputs = [
           (mkInput "model" "MODEL" 1)
           (mkInput "positive" "CONDITIONING" 4)
@@ -266,7 +346,7 @@ in
           210
           46
         ];
-        order = 10;
+        order = 12;
         inputs = [
           (mkInput "samples" "LATENT" 7)
           (mkInput "vae" "VAE" 8)
@@ -284,7 +364,7 @@ in
           240
           46
         ];
-        order = 11;
+        order = 13;
         inputs = [
           (mkInput "upscale_model" "UPSCALE_MODEL" 9)
           (mkInput "image" "IMAGE" 11)
@@ -304,7 +384,7 @@ in
           315
           82
         ];
-        order = 12;
+        order = 14;
         inputs = [ (mkInput "image" "IMAGE" 12) ];
         outputs = [ (mkOutput "IMAGE" "IMAGE" [ 13 ]) ];
         widgets = [
@@ -323,7 +403,7 @@ in
           210
           46
         ];
-        order = 13;
+        order = 15;
         inputs = [
           (mkInput "pixels" "IMAGE" 13)
           (mkInput "vae" "VAE" 28)
@@ -342,7 +422,7 @@ in
           315
           262
         ];
-        order = 14;
+        order = 16;
         inputs = [
           (mkInput "model" "MODEL" 14)
           (mkInput "positive" "CONDITIONING" 15)
@@ -372,7 +452,7 @@ in
           210
           46
         ];
-        order = 15;
+        order = 17;
         inputs = [
           (mkInput "samples" "LATENT" 18)
           (mkInput "vae" "VAE" 19)
@@ -390,7 +470,7 @@ in
           400
           800
         ];
-        order = 16;
+        order = 18;
         inputs = [
           (mkInput "image" "IMAGE" 20)
           (mkInput "model" "MODEL" 21)
@@ -452,7 +532,7 @@ in
           420
           470
         ];
-        order = 17;
+        order = 19;
         inputs = [ (mkInput "images" "IMAGE" 27) ];
         widgets = [ (mkFilenamePrefix name) ];
       })
@@ -681,6 +761,30 @@ in
         18
         0
         "IMAGE"
+      ]
+      [
+        29
+        19
+        0
+        20
+        0
+        "STRING"
+      ]
+      [
+        30
+        20
+        0
+        4
+        1
+        "STRING"
+      ]
+      [
+        31
+        20
+        0
+        21
+        0
+        "STRING"
       ]
     ];
   };

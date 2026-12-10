@@ -15,12 +15,16 @@
 # 20から24で色や線を維持した微調整(denoise 0.2から0.35相当)、
 # 14から20で一般的な描き直し(denoise 0.35から0.55相当)、
 # 8から14で大幅なスタイルや内容の変更(denoise 0.55から0.75相当)。
+#
+# ポジティブをタグの欄と文の欄に分けて文の欄だけを翻訳する理由は、
+# `anima-standard.nix`の冒頭に書いている。
 { lib, ... }:
 let
   name = "anima-edit";
   inherit (import ./lib/builder.nix { inherit lib; })
     mkNode
     mkInput
+    mkWidgetInput
     mkOutput
     mkLoraLoader
     mkAppInput
@@ -41,9 +45,13 @@ in
       inputs = [
         (mkAppInput 6 "image")
         (mkAppInput 1 "unet_name")
-        (mkAppInputWith 4 "text" {
+        (mkAppInputWith 14 "text" {
           height = 180;
-          description = "画像をどのように描き直すか";
+          description = "画像をどのように描き直すか。英語のタグで書き、翻訳しない";
+        })
+        (mkAppInputWith 13 "text" {
+          height = 120;
+          description = "任意。位置関係や動作などタグで書きにくい内容を文で書く。日本語でも英語でも入力可能";
         })
         (mkAppInputWith 5 "text" {
           height = 140;
@@ -133,10 +141,73 @@ in
         modelLink = 1;
         modelLinks = [ 4 ];
       })
+      # 描き直す内容を文で書く欄。
+      # 日本語で書けば英語へ翻訳され、ASCIIだけの英語で書けば翻訳せずにそのまま通る。
+      # 空なら翻訳サーバへは何も送らない。
+      (mkNode {
+        id = 13;
+        type = "TranslateTextToEnglish";
+        title = "Positive Description";
+        pos = [
+          (-520)
+          260
+        ];
+        size = [
+          420
+          200
+        ];
+        order = 4;
+        outputs = [ (mkOutput "english_text" "STRING" [ 14 ]) ];
+        widgets = [
+          ""
+          # 翻訳モデルへ伝える用途。Animaで描き直した後の画像の説明。
+          "anima-edit"
+        ];
+      })
+      # タグの欄は翻訳せずにそのまま使い、後ろへ翻訳した文をつなぐ。
+      # 文が空ならタグの欄をそのまま返す。
+      (mkNode {
+        id = 14;
+        type = "JoinTagsAndSentences";
+        title = "Positive Prompt";
+        pos = [
+          (-520)
+          20
+        ];
+        size = [
+          420
+          180
+        ];
+        order = 5;
+        inputs = [ (mkInput "sentences" "STRING" 14) ];
+        outputs = [
+          (mkOutput "prompt" "STRING" [
+            15
+            16
+          ])
+        ];
+        widgets = [ "masterpiece, best quality, solo, 1girl" ];
+      })
+      # 実行時に最終的なプロンプトを表示する。
+      # 意図と違う訳になっていないか確認する用。
+      (mkNode {
+        id = 15;
+        type = "PreviewAny";
+        title = "最終プロンプト";
+        pos = [
+          (-520)
+          520
+        ];
+        size = [
+          420
+          200
+        ];
+        order = 14;
+        inputs = [ (mkInput "source" "*" 16) ];
+      })
       (mkNode {
         id = 4;
         type = "CLIPTextEncode";
-        title = "Positive Prompt";
         pos = [
           420
           20
@@ -145,10 +216,13 @@ in
           420
           180
         ];
-        order = 4;
-        inputs = [ (mkInput "clip" "CLIP" 2) ];
+        order = 6;
+        inputs = [
+          (mkInput "clip" "CLIP" 2)
+          (mkWidgetInput "text" "STRING" 15)
+        ];
         outputs = [ (mkOutput "CONDITIONING" "CONDITIONING" [ 5 ]) ];
-        widgets = [ "masterpiece, best quality, solo, 1girl" ];
+        widgets = [ "" ]; # text(ソケットから上書きされる)
       })
       (mkNode {
         id = 5;
@@ -162,7 +236,7 @@ in
           420
           180
         ];
-        order = 5;
+        order = 7;
         inputs = [ (mkInput "clip" "CLIP" 3) ];
         outputs = [ (mkOutput "CONDITIONING" "CONDITIONING" [ 6 ]) ];
         widgets = [
@@ -181,7 +255,7 @@ in
           340
           314
         ];
-        order = 6;
+        order = 8;
         outputs = [
           (mkOutput "IMAGE" "IMAGE" [ 7 ])
           (mkOutput "MASK" "MASK" [ ])
@@ -205,7 +279,7 @@ in
           315
           130
         ];
-        order = 7;
+        order = 9;
         inputs = [ (mkInput "image" "IMAGE" 7) ];
         outputs = [ (mkOutput "IMAGE" "IMAGE" [ 10 ]) ];
         widgets = [
@@ -225,7 +299,7 @@ in
           210
           46
         ];
-        order = 8;
+        order = 10;
         inputs = [
           (mkInput "pixels" "IMAGE" 10)
           (mkInput "vae" "VAE" 8)
@@ -243,7 +317,7 @@ in
           315
           334
         ];
-        order = 9;
+        order = 11;
         inputs = [
           (mkInput "model" "MODEL" 4)
           (mkInput "positive" "CONDITIONING" 5)
@@ -276,7 +350,7 @@ in
           210
           46
         ];
-        order = 10;
+        order = 12;
         inputs = [
           (mkInput "samples" "LATENT" 12)
           (mkInput "vae" "VAE" 9)
@@ -294,7 +368,7 @@ in
           420
           470
         ];
-        order = 11;
+        order = 13;
         inputs = [ (mkInput "images" "IMAGE" 13) ];
         widgets = [ (mkFilenamePrefix name) ];
       })
@@ -403,6 +477,30 @@ in
         12
         0
         "IMAGE"
+      ]
+      [
+        14
+        13
+        0
+        14
+        0
+        "STRING"
+      ]
+      [
+        15
+        14
+        0
+        4
+        1
+        "STRING"
+      ]
+      [
+        16
+        14
+        0
+        15
+        0
+        "STRING"
       ]
     ];
   };

@@ -14,6 +14,7 @@
 from typing import Final
 
 from . import (
+    join_prompt,
     load_image_optional,
     rewrite_edit_prompt,
     save_svt_av1,
@@ -25,6 +26,7 @@ from . import (
 from . import optimize_saved_png as optimize_saved_png
 
 NODE_CLASS_MAPPINGS: Final[dict[str, type]] = {
+    **join_prompt.NODE_CLASS_MAPPINGS,
     **load_image_optional.NODE_CLASS_MAPPINGS,
     **rewrite_edit_prompt.NODE_CLASS_MAPPINGS,
     **save_svt_av1.NODE_CLASS_MAPPINGS,
@@ -32,6 +34,7 @@ NODE_CLASS_MAPPINGS: Final[dict[str, type]] = {
     **translate_text.NODE_CLASS_MAPPINGS,
 }
 NODE_DISPLAY_NAME_MAPPINGS: Final[dict[str, str]] = {
+    **join_prompt.NODE_DISPLAY_NAME_MAPPINGS,
     **load_image_optional.NODE_DISPLAY_NAME_MAPPINGS,
     **rewrite_edit_prompt.NODE_DISPLAY_NAME_MAPPINGS,
     **save_svt_av1.NODE_DISPLAY_NAME_MAPPINGS,

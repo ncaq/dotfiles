@@ -49,7 +49,6 @@ tests = describe "Parameter" do
       let params = parameters (workflow [textNode "4" Nothing] [input "4" "text"]) [textSlot "4"]
       flagsOf params `shouldBe` Right ["text"]
     it "衝突したウィジェットはノードのタイトルを使う" do
-      -- `anima-standard`のポジティブとネガティブがこの形になる。
       let params =
             parameters
               ( workflow

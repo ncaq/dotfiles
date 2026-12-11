@@ -174,6 +174,21 @@ in
       withExternalGnupg = true;
       # ポリシーで登録したカレンダーはhome-managerが知らないので、IDをそのまま並べます。
       calendarAccountsOrder = map (entry: entry.id) googleCalendars ++ [ "Thundermail" ];
+      # `userChrome.css`を読み込ませます。
+      # `toolkit.`で始まるprefはポリシーの`Preferences`では書けないので、`user.js`に書きます。
+      settings."toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+      userChrome = ''
+        /* 3列のレイアウトで、メールの一覧と本文の幅を半分ずつにします。
+         * 本文の幅の既定値は固定の54emで、広い画面では一覧ばかりが広くなるためです。
+         * ペインの幅は`xulstore.json`に保存される状態で、宣言する手段が無いので、
+         * 既定値の方をCSSで変えます。
+         * ユーザのスタイルシートはアプリのスタイルシートに負けるので、`!important`を付けます。
+         * 仕切りを動かすとThunderbirdが`body`のstyle属性に幅を書くので、
+         * 書かれていない時だけ効かせて、動かした後の幅はThunderbirdに任せます。 */
+        body.layout-vertical:not([style*="--messagePaneSplitter-width"]) {
+          --messagePaneSplitter-width: calc((100vw - var(--folderPaneSplitter-width)) / 2) !important;
+        }
+      '';
     };
   };
 

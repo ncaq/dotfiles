@@ -53,8 +53,11 @@ let
   # 実体はinputsの中に無い。
   # あちらはgit-lfsで管理されていて、
   # flakeが取得するのはoidとサイズだけを書いたポインタである。
+  # あちらのLFSの実体は`.lfsconfig`で指定したforgejoにあり、GitHubには無い。
   # `git+https`の`lfs=1`はNixが持っている機能だが、
-  # GitHubのbatch APIが422を返すため今のところ使えない。
+  # Nixは`.lfsconfig`を読まずにGitHubへ問い合わせるので取得に失敗する。
+  # [libfetchers: find the LFS endpoint as git-lfs does by karaolidis · Pull Request #16943 · NixOS/nix](https://github.com/NixOS/nix/pull/16943)
+  # 直ったとしても、faviconのためにサイトの全てのLFSのファイルを取ることになる。
   #
   # そこで本番のサイトから取る。
   # ハッシュはポインタに書かれたoidをそのまま使えるので、

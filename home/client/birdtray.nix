@@ -3,9 +3,9 @@
 # LinuxのThunderbirdはシステムトレイに常駐できないので、
 # Birdtrayでトレイにアイコンを出して、受信トレイの未読の数を表示します。
 #
-# Birdtrayが設定ファイルを書き換えるのは、設定画面で変更を確定した時だけです。
-# 書き換えるとhome-managerのリンクが普通のファイルに置き換わるので、
-# 次の適用で、ここに書いた内容で上書きします。
+# 設定はこのファイルで変えます。
+# 設定ファイルは読み込み専用の`/nix/store`へのリンクなので、
+# Birdtrayの画面から設定を変えても、保存に失敗してエラーのダイアログが出ます。
 {
   pkgs,
   lib,
@@ -72,6 +72,7 @@ in
     autostart.entries = [ "${pkgs.birdtray}/share/applications/com.ulduzsoft.Birdtray.desktop" ];
     configFile."birdtray-config.json" = {
       text = builtins.toJSON settings;
+      # 手で作った設定ファイルが残っているホストでも、衝突で止まらずに置き換えます。
       force = true;
     };
   };

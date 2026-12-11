@@ -1,6 +1,10 @@
 [files]
 extend-exclude = ["key/", "mozc/", "secrets/"]
 
+[default.extend-identifiers]
+# Thunderbirdの設定に書くGoogleのToDoリストのID。単語に分割すると"OT"をtypoと判定する。
+MDAyMDk1OTgzMzg4OTIxODM2Njc6MDow = "MDAyMDk1OTgzMzg4OTIxODM2Njc6MDow"
+
 [default.extend-words]
 # Part of "RGBa" (Pillow's pre-multiplied alpha RGB mode)
 Ba = "Ba"

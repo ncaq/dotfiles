@@ -5,6 +5,7 @@
   ...
 }:
 let
+  inherit (import ../../key) primaryKeyId;
   inherit (config.services.pass-secret-service) storePath;
   storeRel = lib.removePrefix "${config.home.homeDirectory}/" storePath;
   inherit (config.programs.password-store.settings)
@@ -49,7 +50,7 @@ in
       # XDGデータディレクトリ以下にストアを置くため明示的に指定します。
       PASSWORD_STORE_DIR = "${config.xdg.dataHome}/password-store";
       # 暗号化先のGPG鍵を宣言的に指定します。
-      PASSWORD_STORE_KEY = "42248C7D0FB73D57";
+      PASSWORD_STORE_KEY = primaryKeyId;
     };
   };
   services.pass-secret-service.enable = true;

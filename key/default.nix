@@ -1,6 +1,10 @@
-{
+rec {
   # 公開鍵のフィンガープリント。
   fingerprint = "7DDE3BC405DC58D94BF661D342248C7D0FB73D57";
+
+  # 主鍵の鍵ID。
+  # OpenPGP v4の鍵IDはフィンガープリントの下位64ビットなので、末尾の16桁を切り出します。
+  primaryKeyId = builtins.substring 24 16 fingerprint;
 
   # 署名と認証機能のある副鍵の鍵ID。
   identityKey = "ACA66AB679E75544";

@@ -1,25 +1,175 @@
-{ pkgs, ... }:
+# Thunderbirdの設定です。
+#
+# アカウントのうちクライアントに依らない部分は`../core/accounts.nix`に書いて、
+# ここではThunderbirdで使うことだけを宣言します。
+# home-managerがアカウントの設定を`user.js`に書くので、
+# 画面でアカウントの設定を変えても再起動で戻ります。
+#
+# アプリ全体の設定はポリシーに書きます。
+#
+# 以下は宣言できないので、プロファイルを作り直した時に手で行います。
+#
+# - Thundermailへのサインイン
+# - Googleへのサインイン
+# - 自分の公開鍵を鍵マネージャへ取り込むこと。
+#   秘密鍵はGnuPGが持ちますが、
+#   Thunderbirdは署名する副鍵を自分の鍵束の公開鍵から選ぶので取り込まないと署名できません
+{ pkgs, lib, ... }:
+let
+  # 画面から変えた値が優先されるように、固定せずに既定値として書きます。
+  # 整数は種類を明示しないと、0と1が真偽値として書かれることがあります。
+  defaultPref =
+    value:
+    {
+      Value = value;
+      Status = "default";
+    }
+    // lib.optionalAttrs (builtins.isInt value) { Type = "number"; };
+
+  generalPrefs = {
+    "accessibility.typeaheadfind.manual" = false;
+    "browser.aboutConfig.showWarning" = false;
+    "calendar.timezone.local" = "Asia/Tokyo";
+    "calendar.week.start" = 1; # 月曜始まり
+    # 返信は引用の上に書きます。
+    # 画面でアカウントを作るとThunderbirdが1を入れますが、
+    # `user.js`で作ったアカウントにはprefの既定値の0が効くので、明示します。
+    "mail.identity.default.reply_on_top" = 1;
+    "mail.shell.checkDefaultClient" = false; # 既定のクライアント確認は宣言的に設定している
+    "mail.showCondensedAddresses" = false; # 完全なアドレス表示
+    "mail.uidensity" = 0; # コンパクト表示
+    "mailnews.default_news_sort_order" = 1;
+    "mailnews.default_sort_order" = 1; # 昇順ソート
+    "mailnews.message_display.disable_remote_image" = false; # リモート画像表示
+  };
+
+  # Provider for Google CalendarがサインインするGoogleアカウントです。
+  googleAccount = "ncaq@ncaq.net";
+
+  # Provider for Google Calendarで読むカレンダーとToDoリストです。表示する順に並べます。
+  googleCalendars = [
+    {
+      id = "google_holiday_ja";
+      name = "日本の祝日";
+      color = "#42d692";
+      calendar = "ja.japanese#holiday@group.v.calendar.google.com";
+    }
+    {
+      id = "google_primary";
+      name = "Googleカレンダー";
+      color = "#9fc6e7";
+      calendar = googleAccount;
+    }
+    {
+      id = "google_semakan";
+      name = "Semakan";
+      color = "#cd74e6";
+      calendar = "b25ecf0c8abbbebd95288b6a9ccfdcffeaad57698c827eaccf56bf733df466ae@group.calendar.google.com";
+    }
+    {
+      id = "google_plus_zero_personal";
+      name = "haneda.junya@plus-zero.co.jp";
+      color = "#cca6ac";
+      calendar = "haneda.junya@plus-zero.co.jp";
+    }
+    {
+      id = "google_plus_zero_shared";
+      name = "calendar@plus-zero.co.jp";
+      color = "#f691b2";
+      calendar = "calendar@plus-zero.co.jp";
+    }
+    {
+      id = "google_connpass";
+      name = "connpass参加イベント";
+      color = "#a47ae2";
+      calendar = "00mnshn38olmf8q7eojoo75cdisdblbh@import.calendar.google.com";
+    }
+    {
+      id = "google_doorkeeper";
+      name = "Doorkeeper イベント";
+      color = "#b99aff";
+      calendar = "39f51uo9jqb9uhious3mk7e1jp1ba7uo@import.calendar.google.com";
+    }
+    {
+      id = "google_bluearchive";
+      name = "「ブルーアーカイブ」イベントカレンダー";
+      color = "#b99aff";
+      calendar = "c_s21vfhecppph095g7b3n63iu00@group.calendar.google.com";
+    }
+    {
+      id = "google_tasks_default";
+      name = "デフォルト リスト";
+      color = "#FF6666";
+      tasks = "MDAyMDk1OTgzMzg4OTIxODM2Njc6MDow";
+    }
+    {
+      id = "google_tasks_routine";
+      name = "定期 リスト";
+      color = "#FFFFCC";
+      tasks = "TlkzdVY5WXhwRjRWdWozTg";
+    }
+  ];
+
+  # カレンダーの登録はprefなので、ポリシーから既定値として書けます。
+  # 画面からカレンダーを消しても、再起動するとここに書いたものは戻ります。
+  # `gdata`はアドオンの128系が登録する種類の名前です。
+  # 作り直された次の系列では種類の名前が変わるので、その時は書き直す必要があります。
+  googleCalendarPrefs = lib.mergeAttrsList (
+    map (
+      entry:
+      let
+        branch = "calendar.registry.${entry.id}";
+        query =
+          if entry ? tasks then
+            "tasks=${lib.escapeURL entry.tasks}"
+          else
+            "calendar=${lib.escapeURL entry.calendar}";
+      in
+      {
+        "${branch}.type" = "gdata";
+        "${branch}.uri" = "googleapi://${googleAccount}/?${query}";
+        "${branch}.name" = entry.name;
+        "${branch}.color" = entry.color;
+        "${branch}.calendar-main-in-composite" = true;
+      }
+    ) googleCalendars
+  );
+in
 {
+  accounts = {
+    email.accounts."ncaq@ncaq.net".thunderbird.enable = true;
+    calendar.accounts.Thundermail.thunderbird = {
+      enable = true;
+      color = "#996633";
+    };
+    contact.accounts.Thundermail.thunderbird.enable = true;
+  };
+
   programs.thunderbird = {
     enable = true;
+    languagePacks = [ "ja" ];
+    policies = {
+      # [policy-templates](https://thunderbird.github.io/policy-templates/)
+      ExtensionSettings = {
+        # Provider for Google Calendar
+        # GoogleのToDoリストはCalDAVでは読めないので、このアドオンを使います。
+        # managed storageに対応していないので、アドオン自体の設定はポリシーでは書けません。
+        "{a62ef8ec-5fdc-40c2-873c-223b8a6925cc}" = {
+          installation_mode = "normal_installed";
+          install_url = "https://addons.thunderbird.net/thunderbird/downloads/latest/provider-for-google-calendar/latest.xpi";
+        };
+      };
+      Preferences = lib.mapAttrs (_: defaultPref) (generalPrefs // googleCalendarPrefs);
+    };
     profiles.default = {
       isDefault = true;
-      settings = {
-        "accessibility.typeaheadfind.manual" = false;
-        "browser.aboutConfig.showWarning" = false;
-        "calendar.timezone.local" = "Asia/Tokyo";
-        "calendar.ui.version" = 3;
-        "calendar.week.start" = 1; # 月曜始まり
-        "mail.shell.checkDefaultClient" = false; # 既定のクライアント確認は宣言的に設定している
-        "mail.showCondensedAddresses" = false; # 完全なアドレス表示
-        "mail.startup.enabledMailCheckOnce" = true;
-        "mail.uidensity" = 0; # コンパクト表示
-        "mailnews.default_news_sort_order" = 1;
-        "mailnews.default_sort_order" = 1; # 昇順ソート
-        "mailnews.message_display.disable_remote_image" = false; # リモート画像表示
-      };
+      # 秘密鍵をプロファイルに入れずに、GnuPGが持つ鍵で署名と復号をします。
+      withExternalGnupg = true;
+      # ポリシーで登録したカレンダーはhome-managerが知らないので、IDをそのまま並べます。
+      calendarAccountsOrder = map (entry: entry.id) googleCalendars ++ [ "Thundermail" ];
     };
   };
+
   xdg.autostart.entries = [ "${pkgs.birdtray}/share/applications/com.ulduzsoft.Birdtray.desktop" ];
   home.packages = [ pkgs.birdtray ];
 }

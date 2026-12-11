@@ -2,6 +2,10 @@
   description = "dotfiles, NixOS and home-manager.";
 
   inputs = {
+    # コミットから取り出す時もGit LFSのファイルを実体にして、作業ツリーから読んだ時とnarHashを揃える。
+    # [Clean git working tree and its HEAD rev give different narHashes when .gitattributes converts files on checkout · Issue #16802 · NixOS/nix](https://github.com/NixOS/nix/issues/16802)
+    self.lfs = true;
+
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
 

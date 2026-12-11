@@ -14,6 +14,8 @@
 # - 自分の公開鍵を鍵マネージャへ取り込むこと。
 #   秘密鍵はGnuPGが持ちますが、
 #   Thunderbirdは署名する副鍵を自分の鍵束の公開鍵から選ぶので取り込まないと署名できません
+# - カレンダータブの表示を多週に切り替えること。
+#   最初の表示は週に決まっていて、選んだ表示は`xulstore.json`に保存される状態です
 { pkgs, lib, ... }:
 let
   # 整数は種類を明示しないと、0と1が真偽値として書かれることがあります。
@@ -97,6 +99,8 @@ let
       name = "「ブルーアーカイブ」イベントカレンダー";
       color = "#b99aff";
       calendar = "c_s21vfhecppph095g7b3n63iu00@group.calendar.google.com";
+      # 複数日にまたがる予定が多く、月と多週の表示では他の予定が埋もれます。
+      hideInMonthView = true;
     }
     {
       id = "google_tasks_default";
@@ -136,6 +140,37 @@ let
       }
     ) googleCalendars
   );
+
+  # Thunderbirdがカレンダーの色のCSS変数の名前を作る時のIDの変換です。
+  # 小文字にして、英数字以外の文字を、空白は`_`に、他は`-ux<文字コードの16進数>-`に置き換えます。
+  calendarCssId =
+    id:
+    lib.concatMapStrings (
+      char:
+      if builtins.match "[a-z0-9]" char != null then
+        char
+      else if char == " " then
+        "_"
+      else
+        "-ux${lib.toLower (lib.toHexString (lib.strings.charToInt char))}-"
+    ) (lib.stringToCharacters (lib.toLower id));
+
+  # `hideInMonthView`を付けたカレンダーの予定を、カレンダータブの月と多週の表示からだけ隠すCSSです。
+  # 多週の表示は月の表示と同じ要素で作られるので、同じセレクタで両方に効きます。
+  # メール画面の「予定」の一覧には残します。
+  # カレンダーを表示するかどうかの設定は両方で共通の1つしか無いので、CSSで分けます。
+  # 月の表示の予定の要素は、style属性でカレンダーごとの色のCSS変数を参照するので、
+  # その名前を目印にして、要素を包むリストの項目ごと隠します。
+  # 「予定」の一覧は別の要素で作られるので、このセレクタには当たりません。
+  # 画面からは切り替えられません。
+  # 週と日の表示は対象にしません。
+  # 時間指定の予定の位置と幅は重なりからJavaScriptが計算していて、
+  # 隠しても幅が詰まらず、残った予定が細い列に押し込められたままになるためです。
+  hiddenCalendarCss = lib.concatMapStrings (entry: ''
+    li:has(> calendar-month-day-box-item[style*="--calendar-${calendarCssId entry.id}-backcolor"]) {
+      display: none !important;
+    }
+  '') (lib.filter (entry: entry.hideInMonthView or false) googleCalendars);
 in
 {
   accounts = {
@@ -189,7 +224,8 @@ in
         body.layout-vertical:not([style*="--messagePaneSplitter-width"]) {
           --messagePaneSplitter-width: calc((100vw - var(--folderPaneSplitter-width)) / 2) !important;
         }
-      '';
+      ''
+      + hiddenCalendarCss;
     };
   };
 

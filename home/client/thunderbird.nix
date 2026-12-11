@@ -16,21 +16,22 @@
 #   Thunderbirdは署名する副鍵を自分の鍵束の公開鍵から選ぶので取り込まないと署名できません
 { pkgs, lib, ... }:
 let
-  # 画面から変えた値が優先されるように、固定せずに既定値として書きます。
   # 整数は種類を明示しないと、0と1が真偽値として書かれることがあります。
-  defaultPref =
-    value:
+  policyPref =
+    status: value:
     {
       Value = value;
-      Status = "default";
+      Status = status;
     }
     // lib.optionalAttrs (builtins.isInt value) { Type = "number"; };
+
+  # 画面から変えた値が優先されるように、固定せずに既定値として書きます。
+  defaultPref = policyPref "default";
 
   generalPrefs = {
     "accessibility.typeaheadfind.manual" = false;
     "browser.aboutConfig.showWarning" = false;
     "calendar.timezone.local" = "Asia/Tokyo";
-    "calendar.week.start" = 1; # 月曜始まり
     # 返信は引用の上に書きます。
     # 画面でアカウントを作るとThunderbirdが1を入れますが、
     # `user.js`で作ったアカウントにはprefの既定値の0が効くので、明示します。
@@ -159,7 +160,13 @@ in
           install_url = "https://addons.thunderbird.net/thunderbird/downloads/latest/provider-for-google-calendar/latest.xpi";
         };
       };
-      Preferences = lib.mapAttrs (_: defaultPref) (generalPrefs // googleCalendarPrefs);
+      Preferences = lib.mapAttrs (_: defaultPref) (generalPrefs // googleCalendarPrefs) // {
+        # 週を月曜始まりにします。
+        # カレンダーは起動時に、ロケールの週の開始日で既定値を上書きします。
+        # 既定値として書いても日本語では日曜に戻されるので、ユーザの値として書きます。
+        # 起動のたびに書かれるので、画面から変えても再起動で戻ります。
+        "calendar.week.start" = policyPref "user" 1;
+      };
     };
     profiles.default = {
       isDefault = true;

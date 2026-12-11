@@ -16,7 +16,7 @@
 #   Thunderbirdは署名する副鍵を自分の鍵束の公開鍵から選ぶので取り込まないと署名できません
 # - カレンダータブの表示を多週に切り替えること。
 #   最初の表示は週に決まっていて、選んだ表示は`xulstore.json`に保存される状態です
-{ pkgs, lib, ... }:
+{ lib, ... }:
 let
   # 整数は種類を明示しないと、0と1が真偽値として書かれることがあります。
   policyPref =
@@ -228,7 +228,4 @@ in
       + hiddenCalendarCss;
     };
   };
-
-  xdg.autostart.entries = [ "${pkgs.birdtray}/share/applications/com.ulduzsoft.Birdtray.desktop" ];
-  home.packages = [ pkgs.birdtray ];
 }

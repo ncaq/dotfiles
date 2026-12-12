@@ -20,8 +20,6 @@
   ];
   local = {
     cpuTarget = "AMD Ryzen 9 9950X3D 16-Core Processor";
-    # RTX 5090のアーキテクチャ。
-    ollama.cudaArches = [ "sm_120" ];
   };
   hardware.nvidia.open = true;
 }

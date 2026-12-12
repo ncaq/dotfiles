@@ -6,7 +6,6 @@
 # パスで渡すと上流は既定のドラフトを自動では付けないので、
 # 使うドラフトも明示する。
 {
-  lib,
   pkgs,
   osConfig ? null,
   localLib,
@@ -23,15 +22,11 @@ let
       # RTX 5090で速度を優先するのでCUDA版にする。
       # Vulkan版でもNVIDIAのGPUで動くが、
       # 行列積のカーネルはCUDA版の方が最適化されている。
-      # CUDA版はどのキャッシュにも無く手元でビルドすることになるので、
-      # nvccに渡すアーキテクチャをこのGPUのsm_120だけに絞ってビルド時間を抑える。
+      # アーキテクチャを絞らずnixpkgsのものそのままにして、
+      # CUDAチームのキャッシュ(`nixos/core/nix-daemon.nix`)から取る。
       # VRAMに余裕があるので最も精度の高い31Bを使う。
       bullet = {
-        llama-cpp = pkgs.llama-cpp-cuda.overrideAttrs (old: {
-          cmakeFlags =
-            lib.filter (flag: builtins.match ".*CMAKE_CUDA_ARCHITECTURES.*" flag == null) old.cmakeFlags
-            ++ [ (lib.cmakeFeature "CMAKE_CUDA_ARCHITECTURES" "120") ];
-        });
+        llama-cpp = pkgs.llama-cpp-cuda;
         model = plamoTranslateModel."31b-q4_k_m";
         # 上流が既定のモデルに付けているのと同じ0.8Bのドラフト。
         # bulletでの実測(英文93トークンを日本語の96トークンへ訳す)では、
@@ -76,10 +71,4 @@ let
 in
 {
   home.packages = [ plamo-translate-cli ];
-
-  # bulletのCUDA版はどのキャッシュにも無いので、定期的にビルドしてキャッシュへ載せる。
-  # 他のホストのものはnixpkgsのものそのままで公式のキャッシュにある。
-  local.hotCacheJobs = lib.optionalAttrs (hostName == "bullet") {
-    inherit (setting) llama-cpp;
-  };
 }

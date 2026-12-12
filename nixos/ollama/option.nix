@@ -59,20 +59,6 @@ in
       '';
     };
 
-    cudaArches = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      example = [ "sm_120" ];
-      description = ''
-        CUDA版のOllamaがCUDAのコードをコンパイルするGPUのアーキテクチャ。
-        `enableCuda`のホストでは設定が必須。
-
-        nixpkgsの既定はCUDAが対応する全てのアーキテクチャで、
-        今は10個分をコンパイルするのでビルドに時間がかかる。
-        どのキャッシュにも無く手元とCIでビルドすることになるので、
-        ホストのGPUのものだけに絞る。
-      '';
-    };
-
     contextLength = lib.mkOption {
       type = lib.types.attrsOf lib.types.int;
       readOnly = true;

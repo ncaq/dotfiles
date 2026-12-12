@@ -14,11 +14,9 @@ let
   # Qwen4-35B-A3Bを動かすには0.40.21以上が要る。
   # registryの`qwen4`のconfigが`requires`に0.40.21を宣言している。
   # stableはまだ0.40.17なので、stableより先に新しい版が届くunstableのOllamaを使う。
-  package =
-    if enableCuda then
-      pkgs-unstable.ollama-cuda.override { inherit (config.local.ollama) cudaArches; }
-    else
-      pkgs-unstable.ollama-cpu;
+  # CUDA版はアーキテクチャを絞らずnixpkgsのものそのままにして、
+  # CUDAチームのキャッシュ(`nixos/core/nix-daemon.nix`)から取る。
+  package = if enableCuda then pkgs-unstable.ollama-cuda else pkgs-unstable.ollama-cpu;
   # 推論に必要な最小限だけを渡す。
   # NVIDIAのcharデバイスはioctl経由の攻撃面が広く、
   # このコンテナは認証のないHTTP APIをtailnetへ公開しているため、
@@ -187,9 +185,4 @@ in
   # 手で`ollama pull hf.co/...`する時のHugging Faceの配信元(cas-bridge.xethub.hf.co)はIPv4にしか無い。
   # そのためにIPv4も持たせている。
   local.machineEgress.ollama.internet = true;
-
-  # CUDA版はアーキテクチャの指定でnixpkgsのものと変わっていてどのキャッシュにも無いので、
-  # 定期的にビルドしてキャッシュへ載せる。
-  # CPU版はnixpkgsのものそのままで公式のキャッシュにある。
-  local.hotCacheJobs = lib.optionalAttrs enableCuda { ollama = package; };
 }

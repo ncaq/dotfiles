@@ -34,9 +34,29 @@ let
   # できるセットは互いに別の不動点なので、
   # himariとその依存のderivationをパッケージの数だけ評価し直すことになる。
   localHaskellPackages = final.haskellPackages.extend (
-    hself: _hsuper: {
-      # himariはstableのnixpkgsではbrokenなので、上流のソースから組む。
-      himari = hself.callCabal2nix "himari" inputs.himari-src { };
+    _hself: hsuper: {
+      # himariはstableのnixpkgsではbrokenに指定されている。
+      # テストの依存のsydtestの版がcabalファイルの上限を超えているだけなので、
+      # 一時的にbrokenの指定とsydtestの版の上限だけを外して組む。
+      # nixpkgs側で直ったら消す。
+      # `doJailbreak`は他の依存の上限まで外してしまうので使わない。
+      # sydtestの上限が外れた版に上がると`--replace-fail`でビルドが失敗するので、
+      # その時に消せば良い。
+      # broken指定が外れたことは`markUnbroken`だけでは分からないので、評価時に警告する。
+      himari =
+        lib.warnIf (!(hsuper.himari.meta.broken or false))
+          "nixpkgsのhimariのbroken指定が外れたので、lib/local-packages-overlay.nixの上書きを消してください。"
+          (
+            lib.pipe hsuper.himari [
+              final.haskell.lib.compose.markUnbroken
+              (final.haskell.lib.compose.overrideCabal (drv: {
+                postPatch = (drv.postPatch or "") + ''
+                  substituteInPlace himari.cabal \
+                    --replace-fail "sydtest >=0.18.0.0 && <0.28" "sydtest >=0.18.0.0"
+                '';
+              }))
+            ]
+          );
     }
   );
   packages = lib.packagesFromDirectoryRecursive {

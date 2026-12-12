@@ -42,15 +42,21 @@ let
       # `doJailbreak`は他の依存の上限まで外してしまうので使わない。
       # sydtestの上限が外れた版に上がると`--replace-fail`でビルドが失敗するので、
       # その時に消せば良い。
-      himari = lib.pipe hsuper.himari [
-        final.haskell.lib.compose.markUnbroken
-        (final.haskell.lib.compose.overrideCabal (drv: {
-          postPatch = (drv.postPatch or "") + ''
-            substituteInPlace himari.cabal \
-              --replace-fail "sydtest >=0.18.0.0 && <0.28" "sydtest >=0.18.0.0"
-          '';
-        }))
-      ];
+      # broken指定が外れたことは`markUnbroken`だけでは分からないので、評価時に警告する。
+      himari =
+        lib.warnIf (!(hsuper.himari.meta.broken or false))
+          "nixpkgsのhimariのbroken指定が外れたので、lib/local-packages-overlay.nixの上書きを消してください。"
+          (
+            lib.pipe hsuper.himari [
+              final.haskell.lib.compose.markUnbroken
+              (final.haskell.lib.compose.overrideCabal (drv: {
+                postPatch = (drv.postPatch or "") + ''
+                  substituteInPlace himari.cabal \
+                    --replace-fail "sydtest >=0.18.0.0 && <0.28" "sydtest >=0.18.0.0"
+                '';
+              }))
+            ]
+          );
     }
   );
   packages = lib.packagesFromDirectoryRecursive {

@@ -2,6 +2,7 @@
 module Spec.CallSpec (tests) where
 
 import GarageSetup.Call
+import GarageSetup.KeyName (keyNameOf)
 import Himari
 import Test.Sandwich
 
@@ -13,13 +14,29 @@ tests = do
         `shouldBe` Call{method = Get, path = "/v2/GetClusterHealth", query = [], body = Nothing}
   describe "createKey" do
     it "名前と、秒までのUTCの期限を送る" do
-      createKey "niks3-public" (posixSecondsToUTCTime 1700000000.987)
+      createKey (keyNameOf "niks3-public") (posixSecondsToUTCTime 1700000000.987)
         `shouldBe` Call
           { method = Post
           , path = "/v2/CreateKey"
           , query = []
           , body =
-              Just [aesonQQ|{"name": "niks3-public", "expiration": "2023-11-14T22:13:20Z"}|]
+              Just
+                [aesonQQ|{
+                  "name": "garage-setup/niks3-public",
+                  "expiration": "2023-11-14T22:13:20Z"
+                }|]
+          }
+  describe "listKeys" do
+    it "キーの一覧を取る" do
+      listKeys `shouldBe` Call{method = Get, path = "/v2/ListKeys", query = [], body = Nothing}
+  describe "deleteKey" do
+    it "キーのIDをクエリで送る" do
+      deleteKey "GKtest"
+        `shouldBe` Call
+          { method = Post
+          , path = "/v2/DeleteKey"
+          , query = [("id", "GKtest")]
+          , body = Nothing
           }
   describe "bucketInfo" do
     it "グローバルエイリアスをクエリで送る" do

@@ -3,6 +3,7 @@
 -- Garageのバケットを使うサービスが起動する前に走る。
 -- 起動のたびに新しいキーを作ってファイルへ書き出し、
 -- バケットを無ければ作って、キーへ読み書きを許可する。
+-- 最後に、そのサービスの古いキーを消す。
 -- 何度走らせても同じ状態へ収束する。
 module GarageSetup.Setup
   ( Environment (..)
@@ -21,8 +22,12 @@ import GarageSetup.Call
   , clusterHealth
   , createBucket
   , createKey
+  , deleteKey
+  , listKeys
   )
 import GarageSetup.Failure (ApiFailure (..))
+import GarageSetup.KeyName (KeyName, keyNameOf)
+import GarageSetup.Retention (KeySummary, staleKeys)
 import GarageSetup.Transport (Transport)
 import Himari
 
@@ -39,6 +44,9 @@ data Environment m = Environment
 --
 -- サービスは再起動のたびに新しいキーを受け取るので、
 -- これより長く動き続けるサービスがあると期限切れになる。
+--
+-- 古いキーは起動のたびに消すので、期限は消し損ねたキーと、
+-- 使われなくなったサービスのキーを片付けるための最後の安全網である。
 keyLifetime :: NominalDiffTime
 keyLifetime = 90 * nominalDay
 
@@ -55,7 +63,8 @@ setup
 setup environment name = do
   void (recoverAll environment.healthRetry (const (environment.transport clusterHealth)))
   expiresAt <- addUTCTime keyLifetime <$> liftIO getCurrentTime
-  key :: AccessKey <- environment.transport (createKey name expiresAt) >>= decoded "/v2/CreateKey"
+  key :: AccessKey <-
+    environment.transport (createKey keyName expiresAt) >>= decoded "/v2/CreateKey"
   let AccessKeyId accessKeyId = key.accessKeyId
       SecretAccessKey secretAccessKey = key.secretAccessKey
   environment.writeKeyFile "s3-access-key" accessKeyId
@@ -64,7 +73,19 @@ setup environment name = do
   void (environment.transport (allowBucketKey bucket key.accessKeyId))
   void (environment.transport (abortIncompleteUploads bucket))
   logInfoN ("バケットとキーを用意しました。キーのIDは" <> accessKeyId <> "です")
+  -- 古いキーを消すのは、新しいキーを使える状態にし終えてからにする。
+  -- 途中で失敗しても、使えるキーが無くならないようにするためである。
+  --
+  -- 消せなくてもサービスの起動は止めない。
+  -- このサービスが失敗するとバケットを使うコンテナが起動しなくなるが、
+  -- 古いキーが残るだけなら期限切れで片付くからである。
+  tryAny (pruneKeys environment keyName key.accessKeyId) >>= \case
+    Left exception ->
+      logWarnN
+        ("古いキーを消せませんでした。期限切れで消えるのを待ちます: " <> convert (displayException exception))
+    Right () -> pure ()
  where
+  keyName = keyNameOf name
   -- 既にあるバケットのIDを取る。
   --
   -- 無いバケットを引くとGarageは成功ではない状態コードを返すので、それを無いものとして扱う。
@@ -78,6 +99,17 @@ setup environment name = do
     failure@(UnexpectedStatus _ _) -> Just failure
     _ -> Nothing
   bucketIdOf path response = (.bucketId) <$> decoded @Bucket path response
+
+-- | 同じサービスの古いキーを消す。
+--
+-- どれを消すかは`GarageSetup.Retention`が決める。
+pruneKeys
+  :: (MonadLogger m, MonadThrow m) => Environment m -> KeyName -> AccessKeyId -> m ()
+pruneKeys environment keyName current = do
+  keys <- environment.transport listKeys >>= decoded @[KeySummary] "/v2/ListKeys"
+  for_ (staleKeys keyName current keys) \stale@(AccessKeyId staleId) -> do
+    void (environment.transport (deleteKey stale))
+    logInfoN ("古いキーを消しました。キーのIDは" <> staleId <> "です")
 
 -- | バケットを返す応答のうち、使う部分。
 newtype Bucket = Bucket

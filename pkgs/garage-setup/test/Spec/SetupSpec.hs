@@ -43,15 +43,22 @@ data Behavior = Behavior
   -- ^ 状態の問い合わせが、最初に何回失敗するか。
   , bucketLookup :: BucketLookup
   , keyResponse :: Value
+  , keyListing :: Maybe Value
+  -- ^ キーの一覧の問い合わせへ返すもの。`Nothing`なら成功ではない状態コードを返す。
   }
 
--- | すぐに応答して、バケットは既にある。
+-- | すぐに応答して、バケットは既にあり、古いキーは無い。
 healthy :: Behavior
 healthy =
   Behavior
     { healthFailures = 0
     , bucketLookup = Found
     , keyResponse = [aesonQQ|{"accessKeyId": "GKtest", "secretAccessKey": "secret"}|]
+    , keyListing =
+        Just
+          [aesonQQ|[
+            {"id": "GKtest", "name": "garage-setup/niks3-public", "created": "2026-12-12T00:00:03Z"}
+          ]|]
     }
 
 -- | 用意して、結果と、送った呼び出しの宛先と、書き出したキーファイルを返す。
@@ -81,6 +88,7 @@ prepared behavior = do
             Garbled -> throwM (UndecodableBody call.path "not json")
             WithoutId -> pure [aesonQQ|{"message": "ok"}|]
           "/v2/CreateBucket" -> pure [aesonQQ|{"id": "new-bucket"}|]
+          "/v2/ListKeys" -> maybe (throwM (UnexpectedStatus call.path 500)) pure behavior.keyListing
           _ -> pure Null
       environment =
         Environment
@@ -108,6 +116,9 @@ createKey = (Post, "/v2/CreateKey", [])
 bucketInfo :: (Method, Text, [(Text, Text)])
 bucketInfo = (Get, "/v2/GetBucketInfo", [("globalAlias", "niks3-public")])
 
+listKeys :: (Method, Text, [(Text, Text)])
+listKeys = (Get, "/v2/ListKeys", [])
+
 keyFiles :: [(FilePath, Text)]
 keyFiles = [("s3-access-key", "GKtest"), ("s3-secret-key", "secret")]
 
@@ -123,10 +134,58 @@ tests = describe "setup" do
                 , bucketInfo
                 , (Post, "/v2/AllowBucketKey", [])
                 , (Post, "/v2/UpdateBucket", [("id", "existing-bucket")])
+                , listKeys
                 ]
               , keyFiles
               )
           )
+  it "全て用意してから、今のキーと1つ前のキーを残して同じサービスの古いキーを消す" do
+    (result, calls, files) <-
+      prepared
+        healthy
+          { keyListing =
+              Just
+                [aesonQQ|[
+                  {
+                    "id": "GKolder",
+                    "name": "garage-setup/niks3-public",
+                    "created": "2026-12-12T00:00:00Z"
+                  },
+                  {
+                    "id": "GKold",
+                    "name": "garage-setup/niks3-public",
+                    "created": "2026-12-12T00:00:01Z"
+                  },
+                  {
+                    "id": "GKprevious",
+                    "name": "garage-setup/niks3-public",
+                    "created": "2026-12-12T00:00:02Z"
+                  },
+                  {
+                    "id": "GKtest",
+                    "name": "garage-setup/niks3-public",
+                    "created": "2026-12-12T00:00:03Z"
+                  },
+                  {
+                    "id": "GKother",
+                    "name": "garage-setup/forgejo",
+                    "created": "2026-12-12T00:00:00Z"
+                  }
+                ]|]
+          }
+    result `shouldBe` Done
+    files `shouldBe` keyFiles
+    drop 5 calls
+      `shouldBe` [ listKeys
+                 , (Post, "/v2/DeleteKey", [("id", "GKold")])
+                 , (Post, "/v2/DeleteKey", [("id", "GKolder")])
+                 ]
+  it "キーの一覧を取れなくても、キーを消さずに成功する" do
+    -- 古いキーは期限切れで片付くので、バケットを使うサービスの起動を止めない。
+    (result, calls, files) <- prepared healthy{keyListing = Nothing}
+    result `shouldBe` Done
+    files `shouldBe` keyFiles
+    drop 5 calls `shouldBe` [listKeys]
   it "バケットが無ければ作って、そのバケットへ設定する" do
     prepared healthy{bucketLookup = NotFound}
       >>= ( `shouldBe`
@@ -138,6 +197,7 @@ tests = describe "setup" do
                 , (Post, "/v2/CreateBucket", [])
                 , (Post, "/v2/AllowBucketKey", [])
                 , (Post, "/v2/UpdateBucket", [("id", "new-bucket")])
+                , listKeys
                 ]
               , keyFiles
               )

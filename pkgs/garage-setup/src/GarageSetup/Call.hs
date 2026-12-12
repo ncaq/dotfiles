@@ -7,15 +7,18 @@ module GarageSetup.Call
   , Method (..)
   , clusterHealth
   , createKey
+  , listKeys
+  , deleteKey
   , bucketInfo
   , createBucket
   , allowBucketKey
   , abortIncompleteUploads
   ) where
 
-import GarageSetup.AccessKey (AccessKeyId)
+import GarageSetup.AccessKey (AccessKeyId (..))
 import GarageSetup.BucketId (BucketId (..))
 import GarageSetup.BucketName (BucketName (..))
+import GarageSetup.KeyName (KeyName)
 import Himari
 
 data Method
@@ -36,7 +39,7 @@ clusterHealth :: Call
 clusterHealth = Call{method = Get, path = "/v2/GetClusterHealth", query = [], body = Nothing}
 
 data CreateKeyRequest = CreateKeyRequest
-  { name :: BucketName
+  { name :: KeyName
   , expiration :: Text
   }
   deriving stock (Generic)
@@ -45,8 +48,9 @@ data CreateKeyRequest = CreateKeyRequest
 -- | 期限付きのキーを作る。
 --
 -- キーは使い捨てで、起動のたびに新しく作る。
--- 古いキーは触らずに期限切れを待つ。
-createKey :: BucketName -> UTCTime -> Call
+-- 古いキーを消すのは`GarageSetup.Retention`が決める。
+-- 期限は消し損ねたキーと、使われなくなったサービスのキーを片付ける最後の安全網である。
+createKey :: KeyName -> UTCTime -> Call
 createKey name expiresAt =
   Call
     { method = Post
@@ -61,6 +65,20 @@ createKey name expiresAt =
                 }
           )
     }
+
+-- | キーの一覧を取る。
+--
+-- 一度に返る件数の既定の上限はGarageのソースで10000件に固定されている。
+-- 期限切れでも消されていないキーは一覧に含まれる。
+-- サービスごとに数個しか残さないので、上限に届くほどキーが溜まることは想定しない。
+-- 届いて読み落としたキーがあっても、期限切れで片付く。
+listKeys :: Call
+listKeys = Call{method = Get, path = "/v2/ListKeys", query = [], body = Nothing}
+
+-- | キーを消す。キーへのバケットの許可も一緒に消える。
+deleteKey :: AccessKeyId -> Call
+deleteKey (AccessKeyId accessKeyId) =
+  Call{method = Post, path = "/v2/DeleteKey", query = [("id", accessKeyId)], body = Nothing}
 
 -- | グローバルエイリアスからバケットの情報を取る。
 bucketInfo :: BucketName -> Call

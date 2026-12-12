@@ -55,6 +55,13 @@
 */
 { lib, config }:
 let
+  inherit (import ./unit-graph.nix { inherit lib config; })
+    textOf
+    isTimerOrPath
+    socketsTriggering
+    dependentsClosure
+    ;
+
   secretPaths = map (secret: secret.path) (
     lib.attrValues config.sops.secrets ++ lib.attrValues config.sops.templates
   );
@@ -66,19 +73,6 @@ let
       withoutOptional = lib.replaceStrings (map (path: "-${path}") secretPaths) blanks text;
     in
     lib.replaceStrings secretPaths blanks withoutOptional != withoutOptional;
-
-  textOf = unit: if unit.text == null then "" else builtins.unsafeDiscardStringContext unit.text;
-  unitLines = lib.mapAttrs (_: unit: lib.splitString "\n" (textOf unit)) config.systemd.units;
-  # ユニットの文面から、`keys`のどれかで始まる行の値を全て取り出す。
-  # 値は空白で区切ったユニットの名前の並び。
-  valuesOf =
-    keys: name:
-    lib.concatMap (
-      line:
-      lib.concatMap (
-        key: lib.optionals (lib.hasPrefix key line) (lib.splitString " " (lib.removePrefix key line))
-      ) keys
-    ) unitLines.${name};
 
   secretUnits = lib.attrNames (
     lib.filterAttrs (_: unit: readsSecret (textOf unit)) config.systemd.units
@@ -92,55 +86,15 @@ let
     ++ map (name: "container@${name}.service") secretContainers
   );
 
-  # timerとsocketとpathが起動するユニット。
-  # 相手を書いていなければ、同じ名前のserviceになる。
-  triggeredBy =
-    name:
-    let
-      match = builtins.match "(.*)\\.(timer|socket|path)" name;
-      explicit = valuesOf [
-        "Unit="
-        "Service="
-      ] name;
-    in
-    if match == null then
-      [ ]
-    else if explicit != [ ] then
-      explicit
-    else
-      [ "${lib.head match}.service" ];
-  isSocket = lib.hasSuffix ".socket";
-  isTimerOrPath = name: lib.hasSuffix ".timer" name || lib.hasSuffix ".path" name;
-  unitNames = lib.attrNames config.systemd.units;
+  consumerSockets = socketsTriggering consumers;
 
-  consumerSockets = lib.filter (
-    name: isSocket name && lib.any (unit: lib.elem unit consumers) (triggeredBy name)
-  ) unitNames;
-
-  # 起動できなくなるユニットから、それに連れて起動できなくなるユニットへの対応。
-  # 必要とされるユニットから必要とするユニットへの対応と、
-  # 起動されるユニットから起動するtimerとpathへの対応を合わせる。
-  dependentsOf = lib.zipAttrsWith (_: lib.concatLists) (
-    lib.concatLists (
-      lib.mapAttrsToList (
-        name: unit:
-        map (requirement: { ${requirement} = [ name ]; }) (
-          valuesOf [
-            "Requires="
-            "BindsTo="
-          ] name
-          ++ lib.optionals (isTimerOrPath name) (triggeredBy name)
-        )
-        ++ [ { ${name} = unit.requiredBy; } ]
-      ) config.systemd.units
-    )
-  );
-  unstartable = map (item: item.key) (
-    builtins.genericClosure {
-      startSet = map (key: { inherit key; }) (consumers ++ consumerSockets);
-      operator = item: map (key: { inherit key; }) (dependentsOf.${item.key} or [ ]);
-    }
-  );
+  unstartable = dependentsClosure {
+    roots = consumers ++ consumerSockets;
+    keys = [
+      "Requires="
+      "BindsTo="
+    ];
+  };
   disabled = lib.unique (consumers ++ consumerSockets ++ lib.filter isTimerOrPath unstartable);
 in
 {

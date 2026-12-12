@@ -37,11 +37,19 @@ let
     _hself: hsuper: {
       # himariはstableのnixpkgsではbrokenに指定されている。
       # テストの依存のsydtestの版がcabalファイルの上限を超えているだけなので、
-      # 一時的にbrokenの指定と版の上限を外して組む。
+      # 一時的にbrokenの指定とsydtestの版の上限だけを外して組む。
       # nixpkgs側で直ったら消す。
+      # `doJailbreak`は他の依存の上限まで外してしまうので使わない。
+      # sydtestの上限が外れた版に上がると`--replace-fail`でビルドが失敗するので、
+      # その時に消せば良い。
       himari = lib.pipe hsuper.himari [
         final.haskell.lib.compose.markUnbroken
-        final.haskell.lib.compose.doJailbreak
+        (final.haskell.lib.compose.overrideCabal (drv: {
+          postPatch = (drv.postPatch or "") + ''
+            substituteInPlace himari.cabal \
+              --replace-fail "sydtest >=0.18.0.0 && <0.28" "sydtest >=0.18.0.0"
+          '';
+        }))
       ];
     }
   );

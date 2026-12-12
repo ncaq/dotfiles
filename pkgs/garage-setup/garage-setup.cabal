@@ -68,6 +68,8 @@ library
     GarageSetup.Config
     GarageSetup.Failure
     GarageSetup.KeyFile
+    GarageSetup.KeyName
+    GarageSetup.Retention
     GarageSetup.Setup
     GarageSetup.Transport
 
@@ -111,6 +113,7 @@ test-suite garage-setup-test
     Spec.CallSpec
     Spec.ConfigSpec
     Spec.KeyFileSpec
+    Spec.RetentionSpec
     Spec.SetupSpec
     Spec.TransportSpec
 

@@ -11,44 +11,14 @@ let
   port = 11434;
   dataDir = config.local.ollama.dataDir;
   enableCuda = config.local.ollama.enableCuda;
-  # unstableのOllamaの版を上げる。
-  # nixpkgsはmasterでもまだ0.40.19なので、
-  # 0.40.21以上がnixos-unstableに届いたらこの上書きは消す。
-  # その時は末尾の`local.hotCacheJobs`も見直す。
-  bumpVersion =
-    drv:
-    drv.overrideAttrs (
-      finalAttrs: old: {
-        # Qwen4-35B-A3Bを動かすには0.40.21以上が要る。
-        # registryの`qwen4`のconfigが`requires`に0.40.21を宣言している。
-        version = "0.40.21";
-        src = pkgs-unstable.fetchFromGitHub {
-          owner = "ollama";
-          repo = "ollama";
-          tag = "v${finalAttrs.version}";
-          hash = "sha256-Xz5NVnrMuJIWb5iMhsDB/66d2V4rzuiRJUI7nxVaznk=";
-        };
-        vendorHash = "sha256-uve9hwFUf+AJC05tu8R5jii6llDGyEe3ZCxnnvede78=";
-        passthru = old.passthru // {
-          # 0.40.21が同梱するQwen4に対応したllama.cpp。
-          # Ollamaのソースの`LLAMA_CPP_VERSION`と一致しないとビルドが止まる。
-          llamaCppVersion = "b12973";
-          llamaCppSrc = pkgs-unstable.fetchFromGitHub {
-            owner = "ggml-org";
-            repo = "llama.cpp";
-            tag = finalAttrs.passthru.llamaCppVersion;
-            hash = "sha256-sgTY3x8G5wCiMdUd33k+OYpYAS4Z6Z3jnHBx0GTHZrc=";
-          };
-        };
-      }
-    );
-  # 0.40.21以上が要るので、stableより先に新しい版が届くunstableのOllamaを使う。
-  package = bumpVersion (
+  # Qwen4-35B-A3Bを動かすには0.40.21以上が要る。
+  # registryの`qwen4`のconfigが`requires`に0.40.21を宣言している。
+  # stableはまだ0.40.17なので、stableより先に新しい版が届くunstableのOllamaを使う。
+  package =
     if enableCuda then
       pkgs-unstable.ollama-cuda.override { inherit (config.local.ollama) cudaArches; }
     else
-      pkgs-unstable.ollama-cpu
-  );
+      pkgs-unstable.ollama-cpu;
   # 推論に必要な最小限だけを渡す。
   # NVIDIAのcharデバイスはioctl経由の攻撃面が広く、
   # このコンテナは認証のないHTTP APIをtailnetへ公開しているため、
@@ -218,9 +188,8 @@ in
   # そのためにIPv4も持たせている。
   local.machineEgress.ollama.internet = true;
 
-  # CUDA版もCPU版も`bumpVersion`で版を上げているのでどのキャッシュにも無く、
+  # CUDA版はアーキテクチャの指定でnixpkgsのものと変わっていてどのキャッシュにも無いので、
   # 定期的にビルドしてキャッシュへ載せる。
-  # CUDA版はアーキテクチャの指定でもnixpkgsのものと変わっている。
-  # 版の上書きを消せばCPU版は公式のキャッシュに戻るので、その時はCPU版を外す。
-  local.hotCacheJobs.ollama = package;
+  # CPU版はnixpkgsのものそのままで公式のキャッシュにある。
+  local.hotCacheJobs = lib.optionalAttrs enableCuda { ollama = package; };
 }

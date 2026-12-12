@@ -56,10 +56,18 @@ lib.mapAttrs
       # テストVMの構成ではなく実機の構成から集めるので、
       # テストVMの構成がこの結果に依存しても評価は循環しない。
       secretDependents = import ./secret-dependents.nix { inherit lib config; };
+      # tailnetに繋がらないと意味の無いユニット。
+      # 集め方は秘密情報と同じく実機の構成からで、`tailscale-dependents.nix`に書いている。
+      tailscaleDependents = import ./tailscale-dependents.nix { inherit lib config; };
+      disabledUnits = lib.unique (secretDependents.disabled ++ tailscaleDependents.disabled);
       args = {
         inherit lib pkgs config;
         # テストVMでも起動するmicroVMかどうか。
-        startsInTestVm = vmName: !lib.elem "microvm@${vmName}.service" secretDependents.unstartable;
+        startsInTestVm =
+          vmName:
+          !lib.elem "microvm@${vmName}.service" (
+            secretDependents.unstartable ++ tailscaleDependents.unstartable
+          );
       };
       topics = lib.filter (topic: topic.args != null) (
         map (path: {
@@ -85,12 +93,13 @@ lib.mapAttrs
       };
       nodes.machine = {
         imports = hostDef.modules ++ [ ./vm ];
-        # テストVMには秘密情報が無いので、それを読むユニットを無効化する。
-        # 残しても同じ理由で失敗するだけで、何も確かめられない。
+        # テストVMには秘密情報が無く、tailnetの認証もできないので、
+        # 秘密情報を読むユニットと、Tailscaleに推移的に依存するユニットを無効化する。
+        # 残しても同じ理由で失敗するか待ち続けるだけで、何も確かめられない。
         # 無効化したユニットを必要とするユニットは、systemdが起動の対象から外す。
-        # 対象の集め方は`secret-dependents.nix`に書いている。
+        # 対象の集め方は`secret-dependents.nix`と`tailscale-dependents.nix`に書いている。
         # ユニットの種類を問わずに無効化できるように、`systemd.services`などではなく`systemd.units`へ書く。
-        systemd.units = lib.genAttrs secretDependents.disabled (_: {
+        systemd.units = lib.genAttrs disabledUnits (_: {
           enable = lib.mkForce false;
         });
       };

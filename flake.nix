@@ -95,12 +95,6 @@
       };
     };
 
-    # stableのnixpkgsに入っている版はbrokenなので、上流のソースから組む。
-    himari-src = {
-      url = "github:ncaq/himari";
-      flake = false;
-    };
-
     git-hooks = {
       url = "github:ncaq/git-hooks";
       inputs = {

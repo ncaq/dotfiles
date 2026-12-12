@@ -19,7 +19,7 @@ nixpkgsにあってもinputと版を揃えたいものも同じように足し�
 
 Haskellのパッケージは、
 overlayが渡す`localHaskellPackages`の`callCabal2nix`で組みます。
-nixpkgsの`haskellPackages`にhimariを足したパッケージセットで、
+nixpkgsの`haskellPackages`のhimariを組めるように直したパッケージセットで、
 全ての自作パッケージが同じものを共有します。
 パッケージごとに`haskellPackages.extend`すると、
 himariとその依存をパッケージの数だけ評価し直すことになります。

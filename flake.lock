@@ -246,22 +246,6 @@
         "type": "github"
       }
     },
-    "himari-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796731912,
-        "narHash": "sha256-zMPOOs020aqySs4aYWRk69FpjvemQTgGls/h9BXLjfw=",
-        "owner": "ncaq",
-        "repo": "himari",
-        "rev": "3bf55354da3ba0f5772cffd98c2c2aa5b1a23078",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ncaq",
-        "repo": "himari",
-        "type": "github"
-      }
-    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -468,7 +452,6 @@
         "firge-nix": "firge-nix",
         "flake-parts": "flake-parts",
         "git-hooks": "git-hooks",
-        "himari-src": "himari-src",
         "home-manager": "home-manager",
         "konoka": "konoka",
         "microvm": "microvm",

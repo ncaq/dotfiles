@@ -34,9 +34,15 @@ let
   # できるセットは互いに別の不動点なので、
   # himariとその依存のderivationをパッケージの数だけ評価し直すことになる。
   localHaskellPackages = final.haskellPackages.extend (
-    hself: _hsuper: {
-      # himariはstableのnixpkgsではbrokenなので、上流のソースから組む。
-      himari = hself.callCabal2nix "himari" inputs.himari-src { };
+    _hself: hsuper: {
+      # himariはstableのnixpkgsではbrokenに指定されている。
+      # テストの依存のsydtestの版がcabalファイルの上限を超えているだけなので、
+      # 一時的にbrokenの指定と版の上限を外して組む。
+      # nixpkgs側で直ったら消す。
+      himari = lib.pipe hsuper.himari [
+        final.haskell.lib.compose.markUnbroken
+        final.haskell.lib.compose.doJailbreak
+      ];
     }
   );
   packages = lib.packagesFromDirectoryRecursive {

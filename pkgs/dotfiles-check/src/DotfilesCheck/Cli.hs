@@ -132,7 +132,8 @@ optionsParser =
       ( long (convert pushPublicFlag)
           <> help
             ( "Push what is built, or already in the local store, to niks3-public"
-                <> " with the API token decrypted from the sops secret"
+                <> " with the API token decrypted from the sops secret."
+                <> " Cached outputs missing from niks3-public are fetched from substituters first"
             )
       )
     <*> many

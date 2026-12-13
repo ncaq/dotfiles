@@ -617,6 +617,8 @@
       "https://niks3-public.ncaq.net/"
       "https://ncaq.cachix.org/"
       "https://nix-community.cachix.org/"
+      # このリポジトリはCUDAを使うパッケージをビルドするので有効にします。
+      # NixOSでは全体の既定に入れずに`trusted-substituters`に置いています。
       "https://cache.nixos-cuda.org/"
     ];
     extra-trusted-public-keys = [

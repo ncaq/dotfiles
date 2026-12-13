@@ -3,7 +3,6 @@ module Spec.MemorySpec (tests) where
 
 import AndroidFetchHardware.Memory (Meminfo (..), meminfo, nominalMemoryGb)
 import AndroidFetchHardware.Parser (parsePrefix)
-import AndroidFetchHardware.Size (formatKib)
 import Himari
 import Test.Sandwich
 
@@ -31,8 +30,3 @@ tests = do
       nominalMemoryGb 16000000 `shouldBe` Just 16
     it "知っている最大の容量を超えたら求めない" do
       nominalMemoryGb (65 * 1024 * 1024) `shouldBe` Nothing
-  describe "formatKib" do
-    it "GiBで書く" do
-      formatKib 15453036 `shouldBe` "14.74 GiB"
-    it "1024 GiB以上はTiBで書く" do
-      formatKib (2 * 1024 * 1024 * 1024) `shouldBe` "2.00 TiB"

@@ -112,6 +112,7 @@ test-suite android-fetch-hardware-test
     Spec.GpuSpec
     Spec.MemorySpec
     Spec.OsSpec
+    Spec.SizeSpec
 
   build-tool-depends:
     sandwich:sandwich-discover

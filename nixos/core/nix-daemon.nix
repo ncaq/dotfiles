@@ -37,6 +37,8 @@
       # flakeの`nixConfig`などで有効にした時だけ使うsubstituterです。
       # ここに載せておくと信頼されないクライアントからも有効にできるので、
       # GitHub Actionsのランナのジョブでも使えます。
+      # `./check.sh`の子のnixのプロセスはflakeの`nixConfig`を読まないので、
+      # `pkgs/dotfiles-check`が`NIX_CONFIG`で渡しています。
       trusted-substituters = [
         # NixOSのCUDAチームのキャッシュ。
         # unfreeなのでcache.nixos.orgに無いCUDAのパッケージを、

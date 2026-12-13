@@ -4,6 +4,7 @@
 # 評価するflakeの出力の選択や、メモリに合わせたワーカ数の計算のような処理は全てこちらに置く。
 {
   lib,
+  flakeNixConfig,
   haskell,
   localHaskellPackages,
   makeWrapper,
@@ -23,14 +24,24 @@ let
     ];
   };
   package = localHaskellPackages.callCabal2nix "dotfiles-check" source { };
+  # flakeの`nixConfig`のsubstituterと公開鍵を、`nix.conf`の書式の行にしたもの。
+  # `check.sh`の`nix run`は`nixConfig`を自分のプロセスにだけ適用するので、
+  # 子の`nix-fast-build`と、それが起動する`nix-eval-jobs`と`nix build`には届かない。
+  # どれも環境変数`NIX_CONFIG`を読むので、これで同じsubstituterを使わせる。
+  nixConfig = lib.concatMapStringsSep "\n" (name: "${name} = ${toString flakeNixConfig.${name}}") [
+    "extra-substituters"
+    "extra-trusted-public-keys"
+  ];
 in
 lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {
     buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];
     # `nix-fast-build`は、利用者の環境のものではなくflake.lockで固定したものを使うので、前へ足す。
     # `nix-cache-push-ncaq`は、`--push-public`が呼ぶ`niks3-run-ncaq-public`を提供する。
+    # `NIX_CONFIG`は前へ足すので、利用者が設定した値があれば後ろに残ってそちらが優先される。
     postInstall = (old.postInstall or "") + ''
       wrapProgram "$out/bin/dotfiles-check" \
+        --prefix NIX_CONFIG $'\n' ${lib.escapeShellArg nixConfig} \
         --prefix PATH : ${
           lib.makeBinPath [
             nix-cache-push-ncaq

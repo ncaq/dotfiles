@@ -86,5 +86,8 @@ niks3Server serverUrl authTokenFile = do
   pure (convert url)
 
 -- | `nix-fast-build`へそのまま渡す追加の引数で、評価だけを行うか。
+--
+-- 評価だけの時は何もビルドも取得もしないので、
+-- キャッシュ済みの出力を取得して登録する後処理も行わない。
 evaluatesOnly :: [Text] -> Bool
-evaluatesOnly = const False
+evaluatesOnly = elem "--dry-run"

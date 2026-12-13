@@ -9,7 +9,7 @@ module DotfilesCheck.Cli
   ) where
 
 import Data.Text qualified as T
-import DotfilesCheck.Arguments (Invocation (..), fastBuildArguments, niks3Server)
+import DotfilesCheck.Arguments (Invocation (..), evaluatesOnly, fastBuildArguments, niks3Server)
 import DotfilesCheck.CachedOutput (pushCachedOutputs)
 import DotfilesCheck.Failure (CachedOutputFailure, MemoryFailure)
 import DotfilesCheck.Memory (readMemoryLimit)
@@ -67,6 +67,7 @@ checkWithPublicToken options = do
 --
 -- 登録先がある時は、`nix-fast-build`がキャッシュ済みとして飛ばした属性も、
 -- 終わった後に`pushCachedOutputs`で登録する。
+-- `--dry-run`で評価だけを行う時は、この登録も行わない。
 -- それ以外の想定している失敗は理由をログに出して`ExitFailure 1`にする。
 check :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Options -> m ()
 check options = do
@@ -91,6 +92,9 @@ check options = do
           unless (code == ExitSuccess) (throwM code)
     case niks3 of
       Nothing -> fastBuild Nothing
+      Just _ | evaluatesOnly options.extraArguments -> do
+        logInfoN "評価だけを行うので、キャッシュ済みの出力の登録は行いません"
+        fastBuild Nothing
       Just server -> withSystemTempDirectory "dotfiles-check" \directory -> do
         let resultFile = directory </> "result.json"
         fastBuild (Just resultFile)

@@ -501,13 +501,18 @@
                       nixfmt
                     ];
                     text = ''
+                      # 同じ実行の中でnixfmtが別のファイルとして`cabal2nix.nix`を読むことがあるので、
+                      # 一時ファイルに書き終えてから置き換え、空や書きかけの内容を見せないようにします。
                       for cabal in "$@"; do
                         dir=$(dirname "$cabal")
+                        tmp=$(mktemp "$dir/cabal2nix.nix.XXXXXX")
                         {
                           echo "# cabal2nixが\`$(basename "$cabal")\`から生成する式。"
                           echo "# 手で書き換えずに\`nix fmt\`で生成し直す。"
                           (cd "$dir" && cabal2nix .)
-                        } | nixfmt > "$dir/cabal2nix.nix"
+                        } | nixfmt > "$tmp"
+                        chmod 644 "$tmp"
+                        mv "$tmp" "$dir/cabal2nix.nix"
                       done
                     '';
                   }

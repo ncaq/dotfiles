@@ -8,12 +8,12 @@ module AndroidFetchHardware.Cpu
 
 import AndroidFetchHardware.Parser (Parser)
 import Data.Char (isSpace)
-import Data.List qualified as L
+import Data.List (sortOn)
 import Data.Text qualified as T
 import Himari
 import Text.Megaparsec (eof, takeWhileP)
 import Text.Megaparsec.Char (hspace1)
-import Text.Megaparsec.Char.Lexer qualified as Lexer
+import Text.Megaparsec.Char.Lexer qualified as L
 import Text.Printf (printf)
 
 -- | cpufreqのpolicy1つ分のコアのまとまり。
@@ -33,8 +33,8 @@ clusters = some cluster <* eof
  where
   cluster =
     Cluster
-      <$> Lexer.decimal
-      <*> (length <$> some (hspace1 *> (Lexer.decimal :: Parser Int)))
+      <$> L.decimal
+      <*> (length <$> some (hspace1 *> (L.decimal :: Parser Int)))
       <* takeWhileP Nothing isSpace
 
 -- | `(8) 2x 4.47 GHz + 6x 3.53 GHz`のように、速いコアから並べる。
@@ -43,7 +43,7 @@ formatClusters found =
   "("
     <> T.show (sum ((.cores) <$> found))
     <> ") "
-    <> T.intercalate " + " (formatCluster <$> L.sortOn (Down . (.maxFrequencyKhz)) found)
+    <> T.intercalate " + " (formatCluster <$> sortOn (Down . (.maxFrequencyKhz)) found)
  where
   formatCluster c =
     T.show c.cores

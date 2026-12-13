@@ -175,7 +175,7 @@ USBデバッグを許可した端末をPCに繋いで以下のコマンドを実
 adbを通してほぼ同じ最新の情報を取得できます。
 
 ```console
-"$HOME/dotfiles/prompt/environment/android-fetch-hardware.hs"
+android-fetch-hardware
 ```
 
 `Memory`の`nominal`は、

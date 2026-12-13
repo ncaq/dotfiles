@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = with pkgs; [
+    android-fetch-hardware
     android-tools
     ddcutil
     efibootmgr

@@ -7,8 +7,7 @@
   },
   "metadata": {
     "description": "Personal Claude plugins of ncaq, kept next to the dotfiles they describe",
-    "version": "1.0.0",
-    "pluginRoot": "./plugins"
+    "version": "1.0.0"
   },
   "plugins": [
     {

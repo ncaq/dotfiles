@@ -270,6 +270,7 @@ NixOSではブートエントリのラベルに使う最新コミットの情報
 - `nixos/README.md`: NixOSのシステム設定
 - `nixos/host/seminar/README.md`: 自宅サーバのseminarの概要
 - `pkgs/README.md`: 自作のパッケージ。置くだけで拾われる仕組みと、その制約
+- `plugins/README.md`: 個人的な情報のClaudeプラグイン。このリポジトリをmarketplaceとして公開している
 - `test/README.md`: Nixのテストの書き方と置き場所
 
 個々のファイルの役割や理由は、

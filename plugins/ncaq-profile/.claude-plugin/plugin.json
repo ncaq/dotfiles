@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "ncaq-profile",
+  "version": "1.0.0",
+  "description": "Personal information about ncaq, such as machines, software, GPG keys and where to read about ncaq, provided as skills loaded only when needed.",
+  "author": {
+    "name": "ncaq",
+    "email": "ncaq@ncaq.net",
+    "url": "https://github.com/ncaq"
+  },
+  "homepage": "https://github.com/ncaq/dotfiles/tree/master/plugins/ncaq-profile",
+  "repository": "https://github.com/ncaq/dotfiles",
+  "license": "Apache-2.0",
+  "keywords": ["profile", "personal", "environment"]
+}

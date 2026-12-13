@@ -1,3 +1,9 @@
+---
+name: hardware
+description: Hardware specs of ncaq's machines, mapping hostnames (bullet, creep, seminar, paint, lacquer and others) to CPU, GPU, memory, disk, displays and input devices. Use when the answer depends on which machine is meant, its performance or capacity, or what devices are attached.
+user-invocable: false
+---
+
 # ハードウェア情報
 
 簡単なハードウェアの情報を記載します。
@@ -8,12 +14,6 @@
 過信はしてはいけません。
 
 ## PC
-
-以下のコマンドでほぼ同じ最新の情報を取得できます。
-
-```console
-nix run "$HOME/dotfiles#fastfetch" -- --config "$HOME/dotfiles/prompt/environment/fastfetch-hardware.json"|perl -pe 's/^/- /'
-```
 
 fastfetchはメモリなどの容量をGiB単位で表示します。
 GB単位と混同しないでください。
@@ -170,13 +170,6 @@ FIDO認証としてディスクの復号化やパスキーなどに使ってい�
 - Input
 
 ## スマートデバイス
-
-USBデバッグを許可した端末をPCに繋いで以下のコマンドを実行すると、
-adbを通してほぼ同じ最新の情報を取得できます。
-
-```console
-android-fetch-hardware
-```
 
 `Memory`の`nominal`は、
 見えているメモリの量から推定した製品としての公称の容量です。

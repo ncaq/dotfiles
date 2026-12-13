@@ -1,5 +1,5 @@
 # adbで繋いだAndroid端末のハードウェア情報を、
-# `prompt/environment/hardware.md`へそのまま貼れるMarkdownのリストとして出すコマンド。
+# `plugins/ncaq-profile/skills/hardware/SKILL.md`へそのまま貼れるMarkdownのリストとして出すコマンド。
 #
 # `home/core/hardware.nix`でPATHへ入れていて、端末を繋いで引数無しで実行する。
 # 何をどこから読むかは`src/AndroidFetchHardware/Describe.hs`に書いてある。

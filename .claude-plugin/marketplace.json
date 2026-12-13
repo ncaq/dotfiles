@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "ncaq-dotfiles",
+  "owner": {
+    "name": "ncaq",
+    "email": "ncaq@ncaq.net"
+  },
+  "metadata": {
+    "description": "Personal Claude plugins of ncaq, kept next to the dotfiles they describe",
+    "version": "1.0.0",
+    "pluginRoot": "./plugins"
+  },
+  "plugins": [
+    {
+      "name": "ncaq-profile",
+      "source": "./plugins/ncaq-profile"
+    }
+  ]
+}

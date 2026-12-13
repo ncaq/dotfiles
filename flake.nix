@@ -506,6 +506,9 @@
                       for cabal in "$@"; do
                         dir=$(dirname "$cabal")
                         tmp=$(mktemp "$dir/cabal2nix.nix.XXXXXX")
+                        # cabal2nixやnixfmtが失敗して途中で終わっても一時ファイルを残しません。
+                        # 置き換え終えた後は一時ファイルが無いので、消すものはありません。
+                        trap 'rm -f "$tmp"' EXIT
                         {
                           echo "# cabal2nixが\`$(basename "$cabal")\`から生成する式。"
                           echo "# 手で書き換えずに\`nix fmt\`で生成し直す。"

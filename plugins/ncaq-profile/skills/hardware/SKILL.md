@@ -40,15 +40,15 @@ fastfetchの機能でGB単位系で表示させようとすると管理領域な
 
 - ncaq@bullet
 - Core Software
-- OS: NixOS 26.05 (Yarara) x86_64
-- Kernel: Linux 6.18.64-xanmod1
+- OS: NixOS 26.11 (Zokor) x86_64
+- Kernel: Linux 6.18.67-xanmod1
 - BIOS (UEFI): 1.A92 (5.41)
-- Bootmgr: Limine - BOOTX64.EFI
-- Init System: systemd 260.5
-- LM: lightdm-autologin 1.32.0 (X11)
-- Shell: zsh 5.9.1
-- WM: hm-xsession (X11)
-- Terminal: tmux 3.7b
+- Boot Manager: Limine - BOOTX64.EFI
+- Init System: systemd 262.2
+- Login Manager: lightdm-autologin 1.33.1
+- Shell: zsh 5.9.2
+- Window Manager: hm-xsession (X11)
+- Terminal: tmux 3.8
 - Locale: ja_JP.UTF-8
 - Core Hardware
 - Host: MS-7E51 (1.0)
@@ -57,12 +57,12 @@ fastfetchの機能でGB単位系で表示させようとすると管理領域な
 - Computing
 - CPU: AMD Ryzen 9 9950X3D (32) @ 5.76 GHz
 - GPU: NVIDIA GeForce RTX 5090 [Discrete]
-- Vulkan: 1.4.329 - NVIDIA [595.112.07]
-- OpenGL: 4.6.0 NVIDIA 595.112.07
-- OpenCL: 3.0 CUDA 13.2.88
-- Memory: 93.71 GiB
+- Vulkan: 1.4.357 - NVIDIA [620.73.04]
+- OpenGL: 4.6.0 NVIDIA 620.73.04
+- OpenCL: 3.0 CUDA 13.5.49
+- Memory: 93.70 GiB
 - Swap: 48.00 GiB
-- Disk (/): 1.31 TiB / 1.82 TiB (72%) - btrfs
+- Disk (/): 1.40 TiB / 1.82 TiB (77%) - btrfs
 - Output
 - Display (AW2725Q): 3840x2160 @ 1.5x in 27", 144 Hz [External] \*
 - Display (LG HDR 4K): 3840x2160 @ 1.5x in 27", 60 Hz [External]
@@ -72,10 +72,10 @@ fastfetchの機能でGB単位系で表示させようとすると管理領域な
 - Input
 - Keyboard 1: Topre REALFORCE 87 US
 - Keyboard 2: Topre REALFORCE 87 US Keyboard
-- Keyboard 3: Yubico YubiKey OTP+FIDO+CCID
-- Keyboard 4: Logitech MX Ergo
-- Mouse 1: xremap
-- Mouse 2: Logitech MX Ergo
+- Keyboard 3: Logitech MX Ergo
+- Keyboard 4: Yubico YubiKey OTP+FIDO+CCID
+- Mouse 1: Logitech MX Ergo
+- Mouse 2: xremap
 - Camera: HD Pro Webcam C920 - sRGB (640x480 px)
 
 ### ラップトップ
@@ -92,15 +92,15 @@ FIDO認証としてディスクの復号化やパスキーなどに使ってい�
 
 - ncaq@creep
 - Core Software
-- OS: NixOS 26.05 (Yarara) x86_64
-- Kernel: Linux 6.18.64-xanmod1
+- OS: NixOS 26.11 (Zokor) x86_64
+- Kernel: Linux 6.18.67-xanmod1
 - BIOS (UEFI): R2FET69W (1.49 ) (1.49)
-- Bootmgr: Limine - BOOTX64.EFI
-- Init System: systemd 260.5
-- LM: lightdm-autologin 1.32.0 (X11)
-- Shell: zsh 5.9.1
-- WM: hm-xsession (X11)
-- Terminal: tmux 3.7b
+- Boot Manager: Limine - BOOTX64.EFI
+- Init System: systemd 262.2
+- Login Manager: lightdm-autologin 1.33.1
+- Shell: zsh 5.9.2
+- Window Manager: hm-xsession (X11)
+- Terminal: tmux 3.8
 - Locale: ja_JP.UTF-8
 - Core Hardware
 - Host: 21K9CTO1WW (ThinkPad P16s Gen 2)
@@ -109,11 +109,11 @@ FIDO認証としてディスクの復号化やパスキーなどに使ってい�
 - Computing
 - CPU: AMD Ryzen 5 PRO 7540U (12) @ 4.98 GHz
 - GPU: AMD Radeon 740M Graphics [Integrated]
-- Vulkan: 1.4.354 - radv [Mesa 26.1.8]
-- OpenGL: 4.6 (Compatibility Profile) Mesa 26.1.8
-- Memory: 27.11 GiB
+- Vulkan: 1.4.363 - radv [Mesa 26.3.2]
+- OpenGL: 4.6 (Compatibility Profile) Mesa 26.3.2
+- Memory: 27.10 GiB
 - Swap: 37.42 GiB
-- Disk (/): 308.99 GiB / 691.91 GiB (45%) - btrfs
+- Disk (/): 333.58 GiB / 691.91 GiB (48%) - btrfs
 - Output
 - Display (LEN41B5): 1920x1200 in 16", 60 Hz [Built-in]
 - Brightness (LEN41B5): 100% [Built-in]
@@ -144,14 +144,14 @@ FIDO認証としてディスクの復号化やパスキーなどに使ってい�
 
 - ncaq@seminar
 - Core Software
-- OS: NixOS 26.05 (Yarara) x86_64
-- Kernel: Linux 6.18.64-xanmod1
+- OS: NixOS 26.11 (Zokor) x86_64
+- Kernel: Linux 6.18.67-xanmod1
 - BIOS (UEFI): 4.21 (5.41)
-- Bootmgr: Limine - BOOTX64.EFI
-- Init System: systemd 260.5
-- LM: sshd 10.6p2 (TTY)
-- Shell: zsh 5.9.1
-- Terminal: tmux 3.7b
+- Boot Manager: Limine - BOOTX64.EFI
+- Init System: systemd 262.2
+- Login Manager: sshd 10.6p2
+- Shell: zsh 5.9.2
+- Terminal: tmux 3.8
 - Locale: ja_JP.UTF-8
 - Core Hardware
 - Host: A620M-HDV/M.2+
@@ -159,14 +159,15 @@ FIDO認証としてディスクの復号化やパスキーなどに使ってい�
 - TPM: TPM 2.0 Device
 - Computing
 - CPU: AMD Ryzen 5 7600 (12) @ 5.17 GHz
-- GPU: AMD Raphael [Integrated]
-- Vulkan: 1.4.354 - radv [Mesa 26.1.8]
-- OpenGL: 4.6 (Compatibility Profile) Mesa 26.1.8
+- GPU: AMD Radeon 610M [Integrated]
+- Vulkan: 1.4.363 - radv [Mesa 26.3.2]
+- OpenGL: 4.6 (Compatibility Profile) Mesa 26.3.2
 - Memory: 61.89 GiB
 - Swap: 76.38 GiB
-- Disk (/): 949.70 GiB / 1.82 TiB (51%) - btrfs
-- Disk (/mnt/noa): 4.72 TiB / 16.37 TiB (29%) - btrfs
+- Disk (/): 759.05 GiB / 1.82 TiB (41%) - btrfs
+- Disk (/mnt/noa): 5.40 TiB / 10.92 TiB (49%) - btrfs
 - Output
+- Sound: HD-Audio Generic
 - Input
 
 ## スマートデバイス

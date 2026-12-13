@@ -60,6 +60,7 @@ library
   -- cabal-gild: discover ./src
   exposed-modules:
     DotfilesCheck.Arguments
+    DotfilesCheck.CachedOutput
     DotfilesCheck.Cli
     DotfilesCheck.Failure
     DotfilesCheck.Memory
@@ -69,7 +70,10 @@ library
 
   build-depends:
     base >=4.20.0.0 && <4.23,
+    bytestring >=0.12 && <0.13,
+    containers >=0.7 && <0.9,
     himari >=1.1.6 && <1.2,
+    http-conduit >=2.3 && <2.4,
     megaparsec >=9.6 && <9.9,
     optparse-applicative >=0.18 && <0.20,
     text >=2.1 && <2.2,
@@ -102,6 +106,7 @@ test-suite dotfiles-check-test
   other-modules:
     Spec
     Spec.ArgumentsSpec
+    Spec.CachedOutputSpec
     Spec.CliSpec
     Spec.MemorySpec
     Spec.PlanSpec

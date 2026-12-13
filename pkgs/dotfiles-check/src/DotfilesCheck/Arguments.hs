@@ -16,6 +16,8 @@ data Invocation = Invocation
   , plan :: Plan
   , niks3 :: Maybe Text
   -- ^ ビルドしたものを登録するniks3のサーバのURL。登録しない時は`Nothing`。
+  , resultFile :: Maybe FilePath
+  -- ^ `nix-fast-build`に結果を書き出させるファイル。書き出させない時は`Nothing`。
   , extraArguments :: [Text]
   -- ^ `nix-fast-build`へそのまま渡す追加の引数。
   }
@@ -49,6 +51,8 @@ data Invocation = Invocation
 -- `--push-build-closure`は途中でビルドしたderivationの出力も、ビルドが終わるたびに登録する。
 -- `post-build-hook`が登録するのと同じ範囲である。
 -- `post-build-hook`と違って、登録に失敗すると`nix-fast-build`も失敗する。
+-- `--skip-cached`で飛ばした属性は登録されないので、
+-- `--result-file`に書き出させた結果から`DotfilesCheck.CachedOutput`が後で登録する。
 --
 -- その後ろに、出力ごとに必ず要る引数と、利用者が渡した追加の引数を続ける。
 fastBuildArguments :: Invocation -> [Text]
@@ -62,6 +66,7 @@ fastBuildArguments invocation =
   , "--skip-cached"
   ]
     <> foldMap (\server -> ["--niks3-server", server, "--push-build-closure"]) invocation.niks3
+    <> foldMap (\file -> ["--result-file", convert file]) invocation.resultFile
     <> outputArguments invocation.output
     <> invocation.extraArguments
 

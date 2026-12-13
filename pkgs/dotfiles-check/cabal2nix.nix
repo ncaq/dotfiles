@@ -3,7 +3,10 @@
 {
   mkDerivation,
   base,
+  bytestring,
+  containers,
   himari,
+  http-conduit,
   lib,
   megaparsec,
   optparse-applicative,
@@ -18,7 +21,10 @@ mkDerivation {
   isExecutable = true;
   libraryHaskellDepends = [
     base
+    bytestring
+    containers
     himari
+    http-conduit
     megaparsec
     optparse-applicative
     text

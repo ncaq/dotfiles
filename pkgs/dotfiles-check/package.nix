@@ -10,6 +10,7 @@
   makeWrapper,
   nix-cache-push-ncaq,
   nix-fast-build,
+  niks3,
 }:
 let
   # 動かすものだけをstoreへ入れる。
@@ -40,12 +41,14 @@ lib.pipe package [
     buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];
     # `nix-fast-build`は、利用者の環境のものではなくflake.lockで固定したものを使うので、前へ足す。
     # `nix-cache-push-ncaq`は、`--push-public`が呼ぶ`niks3-run-ncaq-public`を提供する。
+    # `niks3`は、キャッシュ済みとして飛ばした属性の出力を登録するのに使う。
     # `NIX_CONFIG`は前へ足すので、利用者が設定した値があれば後ろに残ってそちらが優先される。
     postInstall = (old.postInstall or "") + ''
       wrapProgram "$out/bin/dotfiles-check" \
         --prefix NIX_CONFIG $'\n' ${lib.escapeShellArg nixConfig} \
         --prefix PATH : ${
           lib.makeBinPath [
+            niks3
             nix-cache-push-ncaq
             nix-fast-build
           ]

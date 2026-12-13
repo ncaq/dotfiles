@@ -31,7 +31,7 @@ Android環境でもFirefox for Androidを使っています。
 
 メールクライアントにはThunderbirdを使っています。
 
-Android環境でもThunderbird for Android(現状の中身はK-9 Mailと同じだけど)を使っています。
+Android環境でもThunderbird for Androidを使っています。
 
 メールの電子署名にはPGPを使っています。
 
@@ -56,11 +56,6 @@ GnuPGで管理している鍵をThunderbirdのOpenPGP機能でPCでもAndroid環
 ## ターミナルエミュレータ
 
 ネイティブNixOS環境ではAlacrittyを使っています。
-
-Windows上のWSL2環境ではWindows Terminalを使っています。
-本当はこちらもAlacrittyに移行したいのですが、
-Claude Code上の日本語変換のウィンドウ表示が崩れてしまうため、
-Windows Terminalをまだ使い続けています。
 
 ## ウィンドウマネージャ
 
@@ -101,10 +96,6 @@ Markdownで書いて、
 既にそこにあるドキュメントではGoogle WorkspaceのGoogle DocsやGoogle Sheetsを使うことがあります。
 
 Microsoft Officeは自分は契約していないので基本的には使いません。
-
-## 画像編集
-
-GIMPかInkscapeを使っています。
 
 ## コマンドラインファイルアーカイバ
 

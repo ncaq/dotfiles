@@ -90,8 +90,6 @@ in
       ++ [
         # 簡単な自己紹介。
         (builtins.readFile "${inputs.www-ncaq-net}/site/about.md")
-        # 現在の自分の決済方法。
-        (builtins.readFile "${inputs.www-ncaq-net}/site/entry/2025-12-28-14-43-14.md")
       ]
     );
     # ミニ版は文字数制限の厳しいサービスに貼り付けるためのものなので、

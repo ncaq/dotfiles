@@ -25,7 +25,8 @@ data Invocation = Invocation
 --
 -- 評価するのは今のマシンのシステムの分だけにする。
 -- `nix-fast-build`は既定では出力の全システムを評価するが、
--- `callCabal2nix`のようなIFDは評価するだけで対象のシステムのderivationをビルドするので、
+-- flakeのinputの`dot-xmonad`が使う`callCabal2nix`のようなIFDは、
+-- 評価するだけで対象のシステムのderivationをビルドするので、
 -- そのシステムを実行できないマシンでは評価が失敗する。
 -- ビルドされるのは元から今のシステムの分だけなので、評価も同じ範囲に揃える。
 --

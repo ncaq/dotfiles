@@ -23,7 +23,9 @@ let
       ./test
     ];
   };
-  package = localHaskellPackages.callCabal2nix "dotfiles-check" source { };
+  package = haskell.lib.compose.overrideCabal { src = source; } (
+    localHaskellPackages.callPackage ./cabal2nix.nix { }
+  );
   # flakeの`nixConfig`のsubstituterと公開鍵を、`nix.conf`の書式の行にしたもの。
   # `check.sh`の`nix run`は`nixConfig`を自分のプロセスにだけ適用するので、
   # 子の`nix-fast-build`と、それが起動する`nix-eval-jobs`と`nix build`には届かない。

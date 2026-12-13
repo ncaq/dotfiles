@@ -27,7 +27,8 @@ let
     ];
   };
   mainProgram = "comfyui-idle-free-memory";
-  executable = lib.pipe (localHaskellPackages.callCabal2nix mainProgram source { }) [
+  executable = lib.pipe (localHaskellPackages.callPackage ./cabal2nix.nix { }) [
+    (haskell.lib.compose.overrideCabal { src = source; })
     # コンテナのクロージャへGHCを持ち込まない。
     haskell.lib.compose.justStaticExecutables
   ];

@@ -25,7 +25,9 @@ let
       ./test
     ];
   };
-  package = localHaskellPackages.callCabal2nix "comfy-workflow" source { };
+  package = haskell.lib.compose.overrideCabal { src = source; } (
+    localHaskellPackages.callPackage ./cabal2nix.nix { }
+  );
   comfyWorkflow = lib.pipe package [
     (haskell.lib.compose.overrideCabal (old: {
       buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];

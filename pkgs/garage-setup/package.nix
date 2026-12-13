@@ -22,7 +22,9 @@ let
       ./test
     ];
   };
-  package = localHaskellPackages.callCabal2nix "garage-setup" source { };
+  package = haskell.lib.compose.overrideCabal { src = source; } (
+    localHaskellPackages.callPackage ./cabal2nix.nix { }
+  );
 in
 lib.pipe package [
   # seminarのクロージャへGHCを持ち込まない。

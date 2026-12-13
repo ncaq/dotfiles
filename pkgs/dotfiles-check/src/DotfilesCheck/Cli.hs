@@ -9,8 +9,9 @@ module DotfilesCheck.Cli
   ) where
 
 import Data.Text qualified as T
-import DotfilesCheck.Arguments (Invocation (..), fastBuildArguments, niks3Server)
-import DotfilesCheck.Failure (MemoryFailure)
+import DotfilesCheck.Arguments (Invocation (..), evaluatesOnly, fastBuildArguments, niks3Server)
+import DotfilesCheck.CachedOutput (pushCachedOutputs)
+import DotfilesCheck.Failure (CachedOutputFailure, MemoryFailure)
 import DotfilesCheck.Memory (readMemoryLimit)
 import DotfilesCheck.Output (Output (..), outputFlag, outputName, selectOutputs)
 import DotfilesCheck.Plan (planEvaluation)
@@ -63,28 +64,43 @@ checkWithPublicToken options = do
 -- `nix-fast-build`は1回に1つの出力しか受け取らないので、出力ごとに順に起動する。
 -- 失敗した時は、説明は`nix-fast-build`自身が既に出しているので、
 -- 残りの出力を処理せずに、その終了コードをそのまま伝える。
+--
+-- 登録先がある時は、`nix-fast-build`がキャッシュ済みとして飛ばした属性も、
+-- 終わった後に`pushCachedOutputs`で登録する。
+-- `--dry-run`で評価だけを行う時は、この登録も行わない。
 -- それ以外の想定している失敗は理由をログに出して`ExitFailure 1`にする。
 check :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Options -> m ()
 check options = do
-  (plan, niks3) <- handle report do
+  (plan, niks3) <- handle (report @MemoryFailure) do
     plan <- planEvaluation <$> readMemoryLimit <*> (fromIntegral <$> liftIO getNumProcessors)
     niks3 <- niks3Server <$> lookupEnv "NIKS3_SERVER_URL" <*> lookupEnv "NIKS3_AUTH_TOKEN_FILE"
     pure (plan, niks3)
   for_ options.outputs \output -> do
-    let arguments =
-          fastBuildArguments
-            Invocation
-              { output
-              , system = currentSystem
-              , plan
-              , niks3
-              , extraArguments = options.extraArguments
-              }
-    logInfoN ("チェックを実行します: " <> T.unwords ("nix-fast-build" : arguments))
-    code <- runProcess (proc "nix-fast-build" (convert <$> arguments))
-    unless (code == ExitSuccess) (throwM code)
+    let fastBuild resultFile = do
+          let arguments =
+                fastBuildArguments
+                  Invocation
+                    { output
+                    , system = currentSystem
+                    , plan
+                    , niks3
+                    , resultFile
+                    , extraArguments = options.extraArguments
+                    }
+          logInfoN ("チェックを実行します: " <> T.unwords ("nix-fast-build" : arguments))
+          code <- runProcess (proc "nix-fast-build" (convert <$> arguments))
+          unless (code == ExitSuccess) (throwM code)
+    case niks3 of
+      Nothing -> fastBuild Nothing
+      Just _ | evaluatesOnly options.extraArguments -> do
+        logInfoN "評価だけを行うので、キャッシュ済みの出力の登録は行いません"
+        fastBuild Nothing
+      Just server -> withSystemTempDirectory "dotfiles-check" \directory -> do
+        let resultFile = directory </> "result.json"
+        fastBuild (Just resultFile)
+        handle (report @CachedOutputFailure) (pushCachedOutputs server resultFile)
  where
-  report :: (MonadLogger m, MonadThrow m) => MemoryFailure -> m a
+  report :: (Exception e, MonadLogger m, MonadThrow m) => e -> m a
   report failure = do
     logErrorN (convert (displayException failure))
     throwM (ExitFailure 1)
@@ -116,7 +132,8 @@ optionsParser =
       ( long (convert pushPublicFlag)
           <> help
             ( "Push what is built, or already in the local store, to niks3-public"
-                <> " with the API token decrypted from the sops secret"
+                <> " with the API token decrypted from the sops secret."
+                <> " Cached outputs missing from niks3-public are fetched from substituters first"
             )
       )
     <*> many

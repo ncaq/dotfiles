@@ -15,6 +15,7 @@ plain =
     , system = "x86_64-linux"
     , plan = Plan{workers = 4, maxMemoryMib = 4096}
     , niks3 = Nothing
+    , resultFile = Nothing
     , extraArguments = []
     }
 
@@ -50,6 +51,9 @@ tests = do
         `shouldBe` ( fastBuildArguments plain
                        <> ["--niks3-server", "https://niks3.example.com/", "--push-build-closure"]
                    )
+    it "結果のファイルがある時は、結果を書き出させる" do
+      fastBuildArguments plain{resultFile = Just "/tmp/result.json"}
+        `shouldBe` (fastBuildArguments plain <> ["--result-file", "/tmp/result.json"])
     it "追加の引数は最後にそのまま渡す" do
       fastBuildArguments
         plain{niks3 = Just "https://niks3.example.com/", extraArguments = ["--no-nom"]}
@@ -67,3 +71,9 @@ tests = do
     it "空の値は無いものとして扱う" do
       niks3Server (Just "") (Just "/run/token") `shouldBe` Nothing
       niks3Server (Just "https://niks3.example.com/") (Just "") `shouldBe` Nothing
+  describe "evaluatesOnly" do
+    it "--dry-runがあれば評価だけになる" do
+      evaluatesOnly ["--no-nom", "--dry-run"] `shouldBe` True
+    it "--dry-runが無ければビルドもする" do
+      evaluatesOnly [] `shouldBe` False
+      evaluatesOnly ["--no-nom"] `shouldBe` False

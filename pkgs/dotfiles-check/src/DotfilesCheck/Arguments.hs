@@ -3,6 +3,7 @@ module DotfilesCheck.Arguments
   ( Invocation (..)
   , fastBuildArguments
   , niks3Server
+  , evaluatesOnly
   ) where
 
 import DotfilesCheck.Output (Output, outputArguments, outputName)
@@ -16,6 +17,8 @@ data Invocation = Invocation
   , plan :: Plan
   , niks3 :: Maybe Text
   -- ^ ビルドしたものを登録するniks3のサーバのURL。登録しない時は`Nothing`。
+  , resultFile :: Maybe FilePath
+  -- ^ `nix-fast-build`に結果を書き出させるファイル。書き出させない時は`Nothing`。
   , extraArguments :: [Text]
   -- ^ `nix-fast-build`へそのまま渡す追加の引数。
   }
@@ -25,7 +28,8 @@ data Invocation = Invocation
 --
 -- 評価するのは今のマシンのシステムの分だけにする。
 -- `nix-fast-build`は既定では出力の全システムを評価するが、
--- `callCabal2nix`のようなIFDは評価するだけで対象のシステムのderivationをビルドするので、
+-- flakeのinputの`dot-xmonad`が使う`callCabal2nix`のようなIFDは、
+-- 評価するだけで対象のシステムのderivationをビルドするので、
 -- そのシステムを実行できないマシンでは評価が失敗する。
 -- ビルドされるのは元から今のシステムの分だけなので、評価も同じ範囲に揃える。
 --
@@ -48,6 +52,8 @@ data Invocation = Invocation
 -- `--push-build-closure`は途中でビルドしたderivationの出力も、ビルドが終わるたびに登録する。
 -- `post-build-hook`が登録するのと同じ範囲である。
 -- `post-build-hook`と違って、登録に失敗すると`nix-fast-build`も失敗する。
+-- `--skip-cached`で飛ばした属性は登録されないので、
+-- `--result-file`に書き出させた結果から`DotfilesCheck.CachedOutput`が後で登録する。
 --
 -- その後ろに、出力ごとに必ず要る引数と、利用者が渡した追加の引数を続ける。
 fastBuildArguments :: Invocation -> [Text]
@@ -61,6 +67,7 @@ fastBuildArguments invocation =
   , "--skip-cached"
   ]
     <> foldMap (\server -> ["--niks3-server", server, "--push-build-closure"]) invocation.niks3
+    <> foldMap (\file -> ["--result-file", convert file]) invocation.resultFile
     <> outputArguments invocation.output
     <> invocation.extraArguments
 
@@ -77,3 +84,11 @@ niks3Server serverUrl authTokenFile = do
   url <- mfilter (not . null) serverUrl
   _ <- mfilter (not . null) authTokenFile
   pure (convert url)
+
+-- | `nix-fast-build`へそのまま渡す追加の引数で、評価だけを行うか。
+--
+-- 評価だけの時も、評価の途中のIFDはビルドや取得をするが、
+-- 属性の出力はビルドも取得もしない。
+-- なので属性の出力を取得して登録する後処理は行わない。
+evaluatesOnly :: [Text] -> Bool
+evaluatesOnly = elem "--dry-run"

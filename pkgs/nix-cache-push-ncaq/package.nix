@@ -34,7 +34,9 @@ let
       ./test
     ];
   };
-  package = localHaskellPackages.callCabal2nix "nix-cache-push-ncaq" source { };
+  package = haskell.lib.compose.overrideCabal { src = source; } (
+    localHaskellPackages.callPackage ./cabal2nix.nix { }
+  );
   # 接続先ごとに包む実行ファイル。
   niks3Programs = [
     "niks3-push-ncaq"

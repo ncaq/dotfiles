@@ -18,11 +18,18 @@ nixpkgsにあってもinputと版を揃えたいものも同じように足し�
 パッケージではなくテストがhome-managerのモジュールを評価するための関数も足しています。
 
 Haskellのパッケージは、
-overlayが渡す`localHaskellPackages`の`callCabal2nix`で組みます。
-nixpkgsの`haskellPackages`のhimariを組めるように直したパッケージセットで、
+overlayが渡す`localHaskellPackages`の`callPackage`で、
+cabalファイルの隣の`cabal2nix.nix`を読んで組みます。
+`localHaskellPackages`はnixpkgsの`haskellPackages`のhimariを組めるように直したパッケージセットで、
 全ての自作パッケージが同じものを共有します。
 パッケージごとに`haskellPackages.extend`すると、
 himariとその依存をパッケージの数だけ評価し直すことになります。
+
+`cabal2nix.nix`は`nix fmt`がcabalファイルから生成するので、手で書き換えません。
+`callCabal2nix`を使わないのは、
+評価の時にIFDでcabal2nixを走らせることになり、
+キャッシュに無い環境では評価のためだけにGHCを取得してしまうからです。
+生成の仕組みは`flake.nix`のtreefmtの設定に書いています。
 
 プログラムをderivationの中から呼んで別のderivationを作る関数は、
 `<名前>/builder.nix`として隣に置いて、

@@ -25,7 +25,9 @@ let
       ./test
     ];
   };
-  package = localHaskellPackages.callCabal2nix "removable-crypt" source { };
+  package = haskell.lib.compose.overrideCabal { src = source; } (
+    localHaskellPackages.callPackage ./cabal2nix.nix { }
+  );
 in
 lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {

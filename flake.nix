@@ -362,8 +362,7 @@
           #
           # テストごとに`checks`の属性にしないのは、
           # 属性の名前を決めるのに全てのパッケージの`tests`を見ることになるから。
-          # `checks`の属性名を数えるだけで全てのパッケージが評価されて、
-          # `callCabal2nix`のIFDまで走ってしまう。
+          # `checks`の属性名を数えるだけで全てのパッケージが評価されてしまう。
           # `nix-eval-jobs`のワーカは起動するたびに属性名を数えるので、その度に同じ評価を繰り返す。
           # 束ねておけば、パッケージを評価するのはこの属性を評価する時だけになる。
           localPackageTests = pkgs.linkFarm "local-package-tests" (
@@ -485,6 +484,45 @@
                   "*.hsig"
                   "*.lhsig"
                 ];
+              };
+              # 自作のHaskellパッケージのcabalファイルから、
+              # `callPackage`で読む式を`cabal2nix.nix`として隣に生成します。
+              # `callCabal2nix`は評価の時にIFDでcabal2nixを走らせるので、
+              # キャッシュから取れない環境では評価のためだけにGHCとcabal2nixを取得してしまいます。
+              # 生成した式をコミットしておけば評価にビルドは要りません。
+              # treefmtのチェックが生成し直した結果との差分を見るので、
+              # cabalファイルだけを書き換えて生成し忘れても検出できます。
+              cabal2nix = {
+                command = lib.getExe (
+                  pkgs.writeShellApplication {
+                    name = "cabal2nix-generate";
+                    runtimeInputs = with pkgs; [
+                      cabal2nix-unwrapped
+                      nixfmt
+                    ];
+                    text = ''
+                      # 同じ実行の中でnixfmtが別のファイルとして`cabal2nix.nix`を読むことがあるので、
+                      # 一時ファイルに書き終えてから置き換え、空や書きかけの内容を見せないようにします。
+                      for cabal in "$@"; do
+                        dir=$(dirname "$cabal")
+                        tmp=$(mktemp "$dir/cabal2nix.nix.XXXXXX")
+                        # cabal2nixやnixfmtが失敗して途中で終わっても一時ファイルを残しません。
+                        # 置き換え終えた後は一時ファイルが無いので、消すものはありません。
+                        trap 'rm -f "$tmp"' EXIT
+                        {
+                          echo "# cabal2nixが\`$(basename "$cabal")\`から生成する式。"
+                          echo "# 手で書き換えずに\`nix fmt\`で生成し直す。"
+                          (cd "$dir" && cabal2nix .)
+                        } | nixfmt > "$tmp"
+                        chmod 644 "$tmp"
+                        mv "$tmp" "$dir/cabal2nix.nix"
+                      done
+                    '';
+                  }
+                );
+                includes = [ "pkgs/*/*.cabal" ];
+                # cabal-gildが整えた後のcabalファイルから生成します。
+                priority = 1;
               };
               editorconfig-checker = {
                 command = pkgs.editorconfig-checker;

@@ -137,7 +137,7 @@ jobs:
 
   cache-eval-builds:
     name: cache-eval-builds
-    # `ciJobs`の評価の途中でビルドされるものを、niks3-publicへ載せます。
+    # 構成の評価の途中でビルドされるものを、niks3-publicへ載せます。
     # flakeのinputの`dot-xmonad`が`callCabal2nix`で生成する式のようなIFDの出力です。
     #
     # セルフホステッドランナの`nix-fast-build`は、
@@ -149,6 +149,10 @@ jobs:
     # IFDがどこにあるかを知らなくても拾えます。
     #
     # `--dry-run`で評価だけを行い、属性のビルドはセルフホステッドランナに任せます。
+    # 評価するのは`ciJobs`ではなく`checks`です。
+    # `checks`もホストとhome-managerの構成を評価するので、IFDは同じだけ起きます。
+    # `ciJobs`のブートテストは、このランナのメモリでは評価しきれません。
+    # その評価はホストの構成に足すだけで、ブートテストに固有のIFDはありません。
     # aarch64-linuxは`build-nix-on-droid`がGitHubホステッドのランナで評価するので、そちらで載ります。
     #
     # セルフホステッドランナを使わないので`is-trusted`の結果は待ちません。
@@ -163,7 +167,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ncaq/nix-composite-action@a1ae154968e9b2bbbefa6f0aabaa00b264ffcf04 # v4.3.1
-      - run: ./check.sh --ci-jobs -- --dry-run
+      - run: ./check.sh -- --dry-run
 
   build-nix-on-droid:
     name: build-nix-on-droid

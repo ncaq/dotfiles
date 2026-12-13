@@ -40,7 +40,20 @@ let
   ];
   # 必要な時だけ読み込ませる個人的な情報は、
   # リポジトリの`plugins/ncaq-profile`にスキルとして置いています。
-  profileSkillsDir = ../plugins/ncaq-profile/skills;
+  profilePlugin = ../plugins/ncaq-profile;
+  # スキル名からスキルのディレクトリへの属性集合です。
+  # `SKILL.md`を持つディレクトリだけをスキルとみなします。
+  # コーディングエージェントへ渡すスキルと連結するスキルが食い違わないように、
+  # 列挙はここだけで行います。
+  profileSkills =
+    let
+      dir = profilePlugin + "/skills";
+    in
+    lib.mapAttrs (name: _type: dir + "/${name}") (
+      lib.filterAttrs (
+        name: type: type == "directory" && builtins.pathExists (dir + "/${name}/SKILL.md")
+      ) (builtins.readDir dir)
+    );
   # スキルの機構を持たないサービス向けに、
   # 各スキルの本文をfrontmatterを取り除いて読み込みます。
   # frontmatterはスキルの呼び出しのための情報なので、
@@ -50,11 +63,8 @@ let
   # 黙って通すと、
   # そのスキルの本文が丸ごと消えたりfrontmatterが混ざったりしても気付けないためです。
   readSkillBodies =
-    dir:
+    skills:
     let
-      skillNames = lib.attrNames (
-        lib.filterAttrs (_name: type: type == "directory") (builtins.readDir dir)
-      );
       stripFrontmatter =
         name: text:
         let
@@ -67,9 +77,9 @@ let
         else
           lib.removePrefix "\n" (lib.concatStringsSep "\n---\n" (lib.tail afterOpen));
     in
-    map (
-      name: stripFrontmatter name (builtins.readFile (lib.path.append dir "${name}/SKILL.md"))
-    ) skillNames;
+    lib.mapAttrsToList (
+      name: path: stripFrontmatter name (builtins.readFile (path + "/SKILL.md"))
+    ) skills;
   # 文字数の上限を検査した上でテキストをファイルにします。
   # 上限を超えている場合はビルドを失敗させます。
   #
@@ -111,14 +121,25 @@ in
       readOnly = true;
       description = "コーディングエージェント向けのカスタムプロンプトを連結したテキスト";
     };
+    profilePlugin = lib.mkOption {
+      type = lib.types.path;
+      readOnly = true;
+      description = "個人的な情報をスキルとして持つClaudeプラグインのディレクトリ";
+    };
+    profileSkills = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      readOnly = true;
+      description = "`profilePlugin`のスキル名からスキルのディレクトリへの属性集合";
+    };
   };
 
   config.prompt = {
+    inherit profilePlugin profileSkills;
     # Grokなどスキルの機構を持たないサービスは、
     # 必要な時に情報を読み込みに行けないので全部を渡します。
     chatAssistant = lib.concatStringsSep promptSeparator (
       chatBase
-      ++ readSkillBodies profileSkillsDir
+      ++ readSkillBodies profileSkills
       ++ [
         # 簡単な自己紹介。
         # スキルにはURLだけを載せていますが、

@@ -3,6 +3,7 @@ module DotfilesCheck.Arguments
   ( Invocation (..)
   , fastBuildArguments
   , niks3Server
+  , evaluatesOnly
   ) where
 
 import DotfilesCheck.Output (Output, outputArguments, outputName)
@@ -83,3 +84,7 @@ niks3Server serverUrl authTokenFile = do
   url <- mfilter (not . null) serverUrl
   _ <- mfilter (not . null) authTokenFile
   pure (convert url)
+
+-- | `nix-fast-build`へそのまま渡す追加の引数で、評価だけを行うか。
+evaluatesOnly :: [Text] -> Bool
+evaluatesOnly = const False

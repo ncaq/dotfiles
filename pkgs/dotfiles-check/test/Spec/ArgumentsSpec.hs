@@ -71,3 +71,9 @@ tests = do
     it "空の値は無いものとして扱う" do
       niks3Server (Just "") (Just "/run/token") `shouldBe` Nothing
       niks3Server (Just "https://niks3.example.com/") (Just "") `shouldBe` Nothing
+  describe "evaluatesOnly" do
+    it "--dry-runがあれば評価だけになる" do
+      evaluatesOnly ["--no-nom", "--dry-run"] `shouldBe` True
+    it "--dry-runが無ければビルドもする" do
+      evaluatesOnly [] `shouldBe` False
+      evaluatesOnly ["--no-nom"] `shouldBe` False

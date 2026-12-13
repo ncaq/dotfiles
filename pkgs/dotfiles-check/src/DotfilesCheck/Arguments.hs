@@ -87,7 +87,8 @@ niks3Server serverUrl authTokenFile = do
 
 -- | `nix-fast-build`へそのまま渡す追加の引数で、評価だけを行うか。
 --
--- 評価だけの時は何もビルドも取得もしないので、
--- キャッシュ済みの出力を取得して登録する後処理も行わない。
+-- 評価だけの時も、評価の途中のIFDはビルドや取得をするが、
+-- 属性の出力はビルドも取得もしない。
+-- なので属性の出力を取得して登録する後処理は行わない。
 evaluatesOnly :: [Text] -> Bool
 evaluatesOnly = elem "--dry-run"

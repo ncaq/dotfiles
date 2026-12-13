@@ -45,6 +45,10 @@ let
   # 各スキルの本文をfrontmatterを取り除いて読み込みます。
   # frontmatterはスキルの呼び出しのための情報なので、
   # 連結したプロンプトには不要です。
+  # SKILL.mdはfrontmatterを必ず持つので、
+  # 開きか閉じの`---`が無い場合は書き損じとしてビルドを失敗させます。
+  # 黙って通すと、
+  # そのスキルの本文が丸ごと消えたりfrontmatterが混ざったりしても気付けないためです。
   readSkillBodies =
     dir:
     let
@@ -52,18 +56,19 @@ let
         lib.filterAttrs (_name: type: type == "directory") (builtins.readDir dir)
       );
       stripFrontmatter =
-        text:
-        if lib.hasPrefix "---\n" text then
-          lib.removePrefix "\n" (
-            lib.concatStringsSep "\n---\n" (
-              lib.tail (lib.splitString "\n---\n" (lib.removePrefix "---\n" text))
-            )
-          )
+        name: text:
+        let
+          afterOpen = lib.splitString "\n---\n" (lib.removePrefix "---\n" text);
+        in
+        if !lib.hasPrefix "---\n" text then
+          throw "${name}/SKILL.md: frontmatterの開きの`---`がありません"
+        else if lib.length afterOpen < 2 then
+          throw "${name}/SKILL.md: frontmatterの閉じの`---`がありません"
         else
-          text;
+          lib.removePrefix "\n" (lib.concatStringsSep "\n---\n" (lib.tail afterOpen));
     in
     map (
-      name: stripFrontmatter (builtins.readFile (lib.path.append dir "${name}/SKILL.md"))
+      name: stripFrontmatter name (builtins.readFile (lib.path.append dir "${name}/SKILL.md"))
     ) skillNames;
   # 文字数の上限を検査した上でテキストをファイルにします。
   # 上限を超えている場合はビルドを失敗させます。

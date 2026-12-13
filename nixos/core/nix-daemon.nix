@@ -32,10 +32,19 @@
         (localLib.niks3PrivateTailscaleUrl config.local.tailscale.tailnet)
         "https://ncaq.cachix.org/"
         "https://nix-community.cachix.org/"
+      ];
+      # 既定では問い合わせず、
+      # flakeの`nixConfig`などで有効にした時だけ使うsubstituterです。
+      # ここに載せておくと信頼されないクライアントからも有効にできるので、
+      # GitHub Actionsのランナのジョブでも使えます。
+      trusted-substituters = [
         # NixOSのCUDAチームのキャッシュ。
         # unfreeなのでcache.nixos.orgに無いCUDAのパッケージを、
         # `cudaCapabilities`を既定のままにしたものでビルドして載せています。
         # GPUのアーキテクチャを絞ったパッケージはstoreパスが変わるので当たりません。
+        # CUDAを使うリポジトリだけが使うものなので、
+        # 全てのビルドで問い合わせ先を増やさないように既定には入れず、
+        # 使うリポジトリの`nixConfig`で有効にします。
         "https://cache.nixos-cuda.org/"
       ];
       trusted-public-keys = [
@@ -44,6 +53,9 @@
         "niks3-private.ncaq.net-1:YWkzGum1FwpNpWndvuWOrTFCFtDRAYLWFCeH9h78/u0="
         "ncaq.cachix.org-1:XF346GXI2n77SB5Yzqwhdfo7r0nFcZBaHsiiMOEljiE="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+        # 信頼されないクライアントが足した公開鍵は無視されるので、
+        # `trusted-substituters`のものもここに載せます。
+        # 鍵を載せるだけでは問い合わせ先は増えません。
         "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
       ];
       # 一部のキャッシュサーバが落ちていてもビルドが極端に遅くならないようにします。

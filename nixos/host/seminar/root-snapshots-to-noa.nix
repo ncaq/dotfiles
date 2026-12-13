@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, hardening, ... }:
 let
   # 転送元のrootに残す世代の上限。
   # 古い世代はnoaに残るので、SSDの上では他のホストより少なくする。
@@ -12,33 +12,22 @@ let
     monthly = 2;
     yearly = 2;
   };
-  # snapper.nixの`lowPriority`と同じ意図で、btrfs send/receiveの転送を低優先度にする。
-  # snapper-backup.serviceは`systemd.units`の生テキストで定義しているため、
-  # `serviceConfig`では上書きできない。
-  # 代わりに`[Service]`セクションを追記する。
-  # 同一ファイル内の重複セクションはsystemdがマージする。
-  lowPriority = ''
-
-    [Service]
-    Nice=19
-    CPUSchedulingPolicy=idle
-    IOSchedulingClass=idle
-    IOWeight=10
-  '';
-  # 転送の最中に設定を適用してユニットが変更扱いになっても、
-  # 途中で止められてやり直しにならないようにする。
-  # タイマーで起動するので、次の回は新しい定義で動く。
-  # `lowPriority`と同じ理由で、
-  # `restartIfChanged = false`が生成するものと同じ指定を追記する。
-  keepRunningOnSwitch = ''
-
-    [Service]
-    X-RestartIfChanged=false
+  # snapperに同梱されているユニットのうち、snbkのものだけ。
+  # `systemd.packages`へsnapperを丸ごと渡すと、
+  # NixOSのsnapperのモジュールが自分で定義している`snapper-timeline`などまで、
+  # 同梱のユニットへのdrop-inに変わってしまう。
+  #
+  # 同梱のユニットをNixの評価の中で`builtins.readFile`して書き足すと、
+  # 評価のためだけにsnapperを取得するIFDになるので、
+  # ユニットはそのまま置いて、変えたいところはNixOSが生成するdrop-inで足す。
+  backupUnits = pkgs.runCommand "snapper-backup-units" { } ''
+    mkdir -p "$out/lib/systemd/system"
+    cp ${pkgs.snapper}/lib/systemd/system/snapper-backup.{service,timer} "$out/lib/systemd/system/"
   '';
   # 上流のユニットはcapabilityなどを既に選んで絞っているので、そこは変えずに足りない分を足す。
   # 転送先は`target-mode = "local"`でネットワークを使わず、
   # snapperdとはD-Busで話すので、UNIXソケット以外を閉じる。
-  # 内容は`lib/systemd-hardening.nix`の`unixSocket`から以下を除いたもの。
+  # `lib/systemd-hardening.nix`の`unixSocket`から以下を除く。
   #
   # - `ProtectSystem`:
   #   転送先を`ReadWritePaths`で開けるとマウントが増えて、
@@ -49,23 +38,18 @@ let
   #   スナップショットの中のデバイスファイルやsetuidされたファイルを復元できなくなる
   #
   # `ProtectHome`は上流が`WorkingDirectory=/root`にしているので読み取り専用に留める。
-  # `lowPriority`と同じ理由で`[Service]`セクションを追記する。
-  hardeningText = ''
-
-    [Service]
-    MemoryDenyWriteExecute=true
-    PrivateNetwork=true
-    PrivateTmp=true
-    ProtectClock=true
-    ProtectControlGroups=true
-    ProtectHome=read-only
-    ProtectKernelLogs=true
-    ProtectKernelTunables=true
-    RestrictAddressFamilies=AF_UNIX
-    RestrictNamespaces=true
-    SystemCallArchitectures=native
-    SystemCallFilter=@system-service
-  '';
+  backupHardening =
+    removeAttrs hardening.unixSocket [
+      "ProtectSystem"
+      "CapabilityBoundingSet"
+      "NoNewPrivileges"
+      "PrivateDevices"
+      "RestrictSUIDSGID"
+      "ProtectKernelModules"
+    ]
+    // {
+      ProtectHome = "read-only";
+    };
   # 転送先は`/mnt/noa/backup-snapshots/<hostname>/<config>`で名前空間を切る。
   # snbkが転送先に作る`<番号>/info.xml`と`<番号>/snapshot`は、
   # snapperの`.snapshots`の中身と同じ形をしている。
@@ -78,39 +62,11 @@ let
   # `transfer-and-delete`だと転送先は転送元の鏡にしかならない。
   # 転送先はHDDで広いので、転送元より古い世代まで残したい。
   # 転送だけを行わせて、消すのは下の`noa-backup-seminar-root`のconfigに任せる。
-  # `lowPriority`と同じ理由で`[Service]`セクションを追記する。
   # 空の代入で上流の`ExecStart`を消してから指定する。
-  transferOnly = ''
-
-    [Service]
-    ExecStart=
-    ExecStart=${pkgs.snapper}/sbin/snbk --verbose --automatic transfer
-  '';
-  # 上流のtimerは1時間ごとに転送する。
-  # 新しい世代は転送元のSSDにも残っていて、
-  # 転送先に欲しいのは古い世代なので、1日に1回で足りる。
-  # 0時ちょうどはその日の最初のスナップショットを作っている最中なので、少しずらす。
-  # 空の代入で上流の`OnCalendar`を消してから指定する。
-  dailyTimer = ''
-
-    [Timer]
-    OnCalendar=
-    OnCalendar=*-*-* 00:30:00
-  '';
-  # `/mnt/noa`は`nofail`なので、
-  # マウントに失敗してもブートは進みます。
-  # マウントされていない時に転送すると、
-  # ルートのSSDの上の空のディレクトリへrootのスナップショットを丸ごと書き込むので、
-  # マウントを必須にします。
-  # 転送先のサブボリュームは`noa-tmpfiles.service`がマウントの後に作るので、
-  # それより後に順序付けます。
-  # `lowPriority`と同じ理由で`[Unit]`セクションを追記します。
-  requireMount = ''
-
-    [Unit]
-    RequiresMountsFor=${targetPath}
-    After=noa-tmpfiles.service
-  '';
+  transferOnly = [
+    ""
+    "${pkgs.snapper}/sbin/snbk --verbose --automatic transfer"
+  ];
 in
 {
   # snapperが取得済みのrootスナップショットを、
@@ -126,19 +82,42 @@ in
   };
 
   systemd = {
-    # snapper同梱のbackup unitを流用して、実行するコマンドと頻度だけを変える。
-    units = {
-      "snapper-backup.service".text =
-        builtins.readFile "${pkgs.snapper}/lib/systemd/system/snapper-backup.service"
-        + transferOnly
-        + lowPriority
-        + keepRunningOnSwitch
-        + hardeningText
-        + requireMount;
-      "snapper-backup.timer" = {
-        text = builtins.readFile "${pkgs.snapper}/lib/systemd/system/snapper-backup.timer" + dailyTimer;
-        wantedBy = [ "timers.target" ];
+    # snapper同梱のbackup unitを流用して、実行するコマンドと頻度などを変える。
+    packages = [ backupUnits ];
+    services.snapper-backup = {
+      # 転送の最中に設定を適用してユニットが変更扱いになっても、
+      # 途中で止められてやり直しにならないようにする。
+      # タイマーで起動するので、次の回は新しい定義で動く。
+      restartIfChanged = false;
+      # `/mnt/noa`は`nofail`なので、
+      # マウントに失敗してもブートは進む。
+      # マウントされていない時に転送すると、
+      # ルートのSSDの上の空のディレクトリへrootのスナップショットを丸ごと書き込むので、
+      # マウントを必須にする。
+      unitConfig.RequiresMountsFor = targetPath;
+      # 転送先のサブボリュームは`noa-tmpfiles.service`がマウントの後に作るので、
+      # それより後に順序付ける。
+      after = [ "noa-tmpfiles.service" ];
+      serviceConfig = backupHardening // {
+        ExecStart = transferOnly;
+        # snapper.nixの`lowPriority`と同じ意図で、btrfs send/receiveの転送を低優先度にする。
+        Nice = 19;
+        CPUSchedulingPolicy = "idle";
+        IOSchedulingClass = "idle";
+        IOWeight = 10;
       };
+    };
+    timers.snapper-backup = {
+      wantedBy = [ "timers.target" ];
+      # 上流のtimerは1時間ごとに転送する。
+      # 新しい世代は転送元のSSDにも残っていて、
+      # 転送先に欲しいのは古い世代なので、1日に1回で足りる。
+      # 0時ちょうどはその日の最初のスナップショットを作っている最中なので、少しずらす。
+      # 空の代入で上流の`OnCalendar`を消してから指定する。
+      timerConfig.OnCalendar = [
+        ""
+        "*-*-* 00:30:00"
+      ];
     };
     # snapperは`SUBVOLUME`と、その中の`.snapshots`の両方がbtrfsのサブボリュームであることを求める。
     # `v`はbtrfsの上ならサブボリュームを作る。

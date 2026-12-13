@@ -1,3 +1,9 @@
+---
+name: gpg
+description: ncaq's GPG usage and public key information, including key IDs, fingerprint, subkeys and how the primary key is stored. Use when dealing with signing mail or Git commits, encrypting files, sops secrets, or verifying ncaq's key.
+user-invocable: false
+---
+
 # 電子署名と暗号
 
 ## GPGを主に以下の用途で使用しています

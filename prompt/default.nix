@@ -31,12 +31,55 @@ let
   # 全ての用途で同じ区切りを使うため、
   # 変更が一箇所で済むように束縛します。
   promptSeparator = "\n---\n\n";
-  # AIの振る舞いそのものを決める部分で、
+  # AIの振る舞いとユーザの方針を決める部分で、
   # チャット向けのプロンプトはフル版もミニ版もこれを土台にします。
-  assistantAndOutput = readMdFiles [
+  chatBase = readMdFiles [
     ./assistant
     ./output
+    ./user
   ];
+  # 必要な時だけ読み込ませる個人的な情報は、
+  # リポジトリの`plugins/ncaq-profile`にスキルとして置いています。
+  profilePlugin = ../plugins/ncaq-profile;
+  # スキル名からスキルのディレクトリへの属性集合です。
+  # `SKILL.md`を持つディレクトリだけをスキルとみなします。
+  # コーディングエージェントへ渡すスキルと連結するスキルが食い違わないように、
+  # 列挙はここだけで行います。
+  profileSkills =
+    let
+      dir = profilePlugin + "/skills";
+    in
+    lib.mapAttrs (name: _type: dir + "/${name}") (
+      lib.filterAttrs (
+        name: type: type == "directory" && builtins.pathExists (dir + "/${name}/SKILL.md")
+      ) (builtins.readDir dir)
+    );
+  # スキルの機構を持たないサービス向けに、
+  # 各スキルの本文をfrontmatterを取り除いて読み込みます。
+  # frontmatterはスキルの呼び出しのための情報なので、
+  # 連結したプロンプトには不要です。
+  # SKILL.mdはfrontmatterを必ず持つので、
+  # 開きか閉じの`---`が無い場合は書き損じとしてビルドを失敗させます。
+  # 黙って通すと、
+  # そのスキルの本文が丸ごと消えたりfrontmatterが混ざったりしても気付けないためです。
+  readSkillBodies =
+    skills:
+    let
+      stripFrontmatter =
+        name: text:
+        let
+          afterOpen = lib.splitString "\n---\n" (lib.removePrefix "---\n" text);
+        in
+        if !lib.hasPrefix "---\n" text then
+          throw "${name}/SKILL.md: frontmatterの開きの`---`がありません"
+        else if lib.length afterOpen < 2 then
+          throw "${name}/SKILL.md: frontmatterの閉じの`---`がありません"
+        else
+          lib.removePrefix "\n" (lib.concatStringsSep "\n---\n" (lib.tail afterOpen));
+    in
+    lib.mapAttrsToList (
+      name: path: stripFrontmatter name (builtins.readFile (path + "/SKILL.md"))
+    ) skills;
   # 文字数の上限を検査した上でテキストをファイルにします。
   # 上限を超えている場合はビルドを失敗させます。
   #
@@ -66,47 +109,61 @@ in
     chatAssistant = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      description = "通常のチャット向けのカスタムプロンプトを連結したテキスト";
+      description = "スキルの機構を持たないチャット向けに、個人的な情報まで全て連結したテキスト";
     };
     chatAssistantMini = lib.mkOption {
       type = lib.types.package;
       readOnly = true;
-      description = "カスタム指示の入力欄に文字数制限があるサービス向けの、上限を検査済みのプロンプトファイル";
+      description = "スキルで個人的な情報を補えるClaudeや、カスタム指示の入力欄に文字数制限があるサービス向けの、上限を検査済みのプロンプトファイル";
     };
     codingAgent = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
       description = "コーディングエージェント向けのカスタムプロンプトを連結したテキスト";
     };
+    profilePlugin = lib.mkOption {
+      type = lib.types.path;
+      readOnly = true;
+      description = "個人的な情報をスキルとして持つClaudeプラグインのディレクトリ";
+    };
+    profileSkills = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      readOnly = true;
+      description = "`profilePlugin`のスキル名からスキルのディレクトリへの属性集合";
+    };
   };
 
   config.prompt = {
+    inherit profilePlugin profileSkills;
+    # Grokなどスキルの機構を持たないサービスは、
+    # 必要な時に情報を読み込みに行けないので全部を渡します。
     chatAssistant = lib.concatStringsSep promptSeparator (
-      assistantAndOutput
-      ++ readMdFiles [
-        ./environment
-        ./user
-      ]
+      chatBase
+      ++ readSkillBodies profileSkills
       ++ [
         # 簡単な自己紹介。
+        # スキルにはURLだけを載せていますが、
+        # webを読めるとは限らないので本文を渡します。
         (builtins.readFile "${inputs.www-ncaq-net}/site/about.md")
       ]
     );
-    # ミニ版は文字数制限の厳しいサービスに貼り付けるためのものなので、
+    # ミニ版は個人的な情報をスキルで補えるClaudeのチャットと、
+    # 文字数制限の厳しいサービスの両方に貼り付けるためのものです。
     # 上限を超えていないことをビルド時に保証します。
     # Grokのカスタム指示自体は12000文字入りますが、
     # Custom Agentsの指示欄は1つあたり4000文字であり、
     # 過去には全体の上限が一時的に4000文字へ縮小されたこともあるため、
     # 安全側に倒して4000文字を基準にします。
     chatAssistantMini = writeTextWithMaxChars "chat-assistant-mini.md" 4000 (
-      lib.concatStringsSep promptSeparator assistantAndOutput
+      lib.concatStringsSep promptSeparator chatBase
     );
     # codingAgentのcontextは貴重なので、
-    # chatAssistantより厳選して少なめにします。
-    # プログラミングに直接関係ない情報は省きます。
+    # 全ての作業に関わるものだけを常に読ませます。
+    # 個人的な情報は`plugins/ncaq-profile`のスキルとして必要な時だけ読ませます。
+    # `assistant`はチャット向けの役割の決まりなので含めません。
     codingAgent = lib.concatStringsSep promptSeparator (readMdFiles [
       ./output
-      ./environment
+      ./user
       ./coding-agent
     ]);
   };

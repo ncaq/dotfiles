@@ -1,3 +1,9 @@
+---
+name: software
+description: Software that ncaq uses daily, including OS, web browser, mail client, text editor, shell, terminal, window manager, password manager, office suite and archiver. Use when the answer depends on which application ncaq uses or where its configuration lives, or when extracting an archive without `unzip`.
+user-invocable: false
+---
+
 # よく使うソフトウェア
 
 ## オペレーティングシステム

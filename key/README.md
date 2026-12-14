@@ -28,6 +28,8 @@ gpg-vaultユーザとして行います。
 モジュールからは`holder-module.nix`の`local.keyHolder`オプションで読みます。
 `holders.nix`はそのオプションの中身を組み立てるもので、モジュールから直接は読みません。
 副鍵を配ったり失効させたりした時は`holders.json`も更新してください。
+sshを受け入れるholderは`nixos/core/ssh.nix`の`acceptedHolders`で名前を並べているので、
+新しいholderからsshを受け入れる時はそちらにも足してください。
 
 ### 全副鍵を共通にしている理由
 

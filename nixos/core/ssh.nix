@@ -117,7 +117,8 @@
     networking.firewall.interfaces.${config.services.tailscale.interfaceName} =
       config.local.ssh.firewallRule;
     # 下に並べたholderが持っている、認証の能力のある鍵を受け入れる(`key/holder-module.nix`)。
-    # holderに鍵を発行しても、`key/holders.json`に書けば全てのホストへ行き渡る。
+    # 既に並べたholderに鍵を発行した時は、`key/holders.json`に書けば全てのホストへ行き渡る。
+    # 新しいholderからsshを受け入れるには、`key/holders.json`に加えて`acceptedHolders`にも名前を足す。
     #
     # 受け入れるholderはここで名前で選ぶ。
     # 鍵の能力だけで選ぶと、AIエージェント向けの環境などに認証の能力の付いた鍵を誤って配った時に、

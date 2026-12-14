@@ -27,6 +27,7 @@
           "authenticate": false
         },
         "ssh": null,
+        "authorizedKey": null,
         "keyData": [
           {
             "index": 0,
@@ -170,6 +171,7 @@
             "authenticate": false
           },
           "ssh": null,
+          "authorizedKey": null,
           "keyData": [
             {
               "index": 0,
@@ -241,6 +243,7 @@
             "authenticate": true
           },
           "ssh": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYLEhh/AfM0TcAn15SgUcXZGtS3DxE/7xQmuxApawWg openpgp:0x79E75544",
+          "authorizedKey": "expiry-time=\"20310104070923Z\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYLEhh/AfM0TcAn15SgUcXZGtS3DxE/7xQmuxApawWg openpgp:0x79E75544",
           "keyData": [
             {
               "index": 0,
@@ -307,6 +310,7 @@
             "authenticate": false
           },
           "ssh": null,
+          "authorizedKey": null,
           "keyData": [
             {
               "index": 0,
@@ -404,6 +408,7 @@
             "authenticate": false
           },
           "ssh": null,
+          "authorizedKey": null,
           "keyData": [
             {
               "index": 0,
@@ -501,6 +506,7 @@
             "authenticate": false
           },
           "ssh": null,
+          "authorizedKey": null,
           "keyData": [
             {
               "index": 0,
@@ -598,6 +604,7 @@
             "authenticate": false
           },
           "ssh": null,
+          "authorizedKey": null,
           "keyData": [
             {
               "index": 0,

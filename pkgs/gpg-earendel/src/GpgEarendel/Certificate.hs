@@ -2,10 +2,10 @@
 --
 -- JSONへそのまま書き出す形にしている。
 -- Nixが`builtins.fromJSON`で読んで、純粋な関数で仕分けられることを狙っている。
--- 例えば認証の能力を持つ鍵から`ssh`を取り出せる。
--- 失効した鍵の`ssh`は`null`にしているので、`revoked`を見落としてもその鍵は入らない。
--- ただし期限切れの鍵は`ssh`を持ったままで`revoked`も`false`なので、`expires`は利用する側で今の時刻と比べる。
--- SSHはOpenPGPの有効期限を見ないので、比べずに`authorized_keys`へ入れると期限切れの鍵でもログインできてしまう。
+-- 例えば認証の能力を持つ鍵から`authorizedKey`を取り出して`authorized_keys`に書ける。
+-- 失効した鍵では`ssh`も`authorizedKey`も`null`にしているので、`revoked`を見落としてもその鍵は入らない。
+-- 期限切れの鍵は`revoked`が`false`のままだが、
+-- `authorizedKey`には主鍵の期限も合わせた`expiry-time`を付けているので、期限の判定はsshdに任せられる。
 --
 -- `revoked`はgpgが判定した有効性をそのまま写している。
 -- gpgは主鍵が失効していると、それ自体は失効していないユーザIDや副鍵も失効したものとして扱うので、
@@ -72,6 +72,13 @@ data PublicKey = PublicKey
   , ssh :: Maybe Text
   -- ^ 認証の能力を持つ鍵の、OpenSSHの形式の公開鍵。
   -- 失効した鍵では`Nothing`にする。
+  , authorizedKey :: Maybe Text
+  -- ^ `ssh`を`authorized_keys`にそのまま書ける1行にしたもの。
+  -- `ssh`が`Nothing`の鍵では`Nothing`にする。
+  -- SSHはOpenPGPの有効期限を見ないので、`expiry-time`でsshdに期限を判定させる。
+  -- 期限は鍵自身と、副鍵なら主鍵の有効期限のうち早い方にする。
+  -- 主鍵が期限切れになると副鍵も使えなくなるためである。
+  -- どちらにも期限が無ければ`expiry-time`を付けない。
   , keyData :: [KeyDatum]
   , signatures :: [Signature]
   -- ^ 主鍵なら主鍵に直接付いた署名、副鍵なら主鍵と結び付ける署名と失効。

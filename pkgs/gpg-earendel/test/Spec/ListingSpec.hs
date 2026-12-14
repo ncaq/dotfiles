@@ -48,6 +48,23 @@ noPreferences =
     , keyserverNoModify = False
     }
 
+-- | `listing`に、認証の能力を持つ副鍵を1つ足した一覧。
+--
+-- 主鍵の有効期限は2039-12-27T00:00:00Z。
+-- 副鍵の有効期限は引数のUNIX時刻で、空文字なら期限無し。
+withAuthSubkey :: Text -> Text
+withAuthSubkey subkeyExpires =
+  listing
+    <> T.unlines
+      [ "sub:-:255:22:B3630E320567F75A:1577836800:" <> subkeyExpires <> "::-:::a:::::ed25519::"
+      , "fpr:::::::::8033E23FCB1722540F572549B3630E320567F75A:"
+      , "grp:::::::::FB2181F9BC4EF9D60356449BD2AFA3A9EC552099:"
+      ]
+
+-- | `lookupWith`と同じユーザIDを返し、SSHの公開鍵は決まった1行を返す`Lookup`。
+lookupWithSsh :: (MonadThrow m) => [Text] -> Lookup m
+lookupWithSsh names = (lookupWith names){sshKey = \_ -> pure "ssh-ed25519 AAAA openpgp:0x0567F75A"}
+
 -- | `--edit-key`の代わりに決まったユーザIDを返し、SSHの公開鍵は引かれないはずの`Lookup`。
 lookupWith :: (MonadThrow m) => [Text] -> Lookup m
 lookupWith names =
@@ -130,6 +147,29 @@ tests = do
         (\c -> (c.primaryKey.capabilities.authenticate, c.primaryKey.revoked, c.primaryKey.ssh))
         certificates
         `shouldBe` [(True, True, Nothing)]
+    describe "authorized_keysの行の期限" do
+      let authorizedKeysOf text = do
+            records <- parseRecords text
+            let lookup' = lookupWithSsh ["Test User <test@example.com>"]
+            certificates <- parseCertificates lookup' records
+            pure [k.authorizedKey | c <- certificates, k <- c.subkeys]
+          ssh = "ssh-ed25519 AAAA openpgp:0x0567F75A"
+          withExpiry time = "expiry-time=\"" <> time <> "\" " <> ssh
+      it "副鍵の期限より主鍵の期限が早ければ主鍵の期限にする" do
+        -- 副鍵は2050-01-01T00:00:00Z。
+        authorizedKeysOf (withAuthSubkey "2524608000")
+          `shouldReturn` [Just (withExpiry "20391227000000Z")]
+      it "主鍵の期限より副鍵の期限が早ければ副鍵の期限にする" do
+        -- 副鍵は2031-01-21T06:44:21Z。
+        authorizedKeysOf (withAuthSubkey "1926744261")
+          `shouldReturn` [Just (withExpiry "20310121064421Z")]
+      it "主鍵にも副鍵にも期限が無ければexpiry-timeを付けない" do
+        let noPrimaryExpiry = T.replace ":1577836800:2208556800:" ":1577836800::"
+        authorizedKeysOf (noPrimaryExpiry (withAuthSubkey ""))
+          `shouldReturn` [Just ssh]
+      it "失効した副鍵には行を作らない" do
+        authorizedKeysOf (T.replace "sub:-:" "sub:r:" (withAuthSubkey "2524608000"))
+          `shouldReturn` [Nothing]
     it "一覧と--edit-keyでユーザIDが食い違ったら失敗にする" do
       try (certificatesOf ["Other <other@example.com>"] listing)
         `shouldReturn` Left

@@ -2,6 +2,7 @@
 module GpgEarendel.Time
   ( Time (..)
   , fromUnix
+  , expiryTimeSpec
   ) where
 
 import Himari
@@ -22,3 +23,12 @@ fromUnix seconds =
     { unix = seconds
     , iso = convert (iso8601Show (posixSecondsToUTCTime (fromInteger seconds)))
     }
+
+-- | OpenSSHの`authorized_keys`の`expiry-time`に書く形。
+--
+-- `20310104070923Z`のように秒まで書き、末尾の`Z`でUTCとして読ませる。
+-- `Z`が無いとsshdはシステムのタイムゾーンで読むので、ホストによって期限がずれる。
+expiryTimeSpec :: Time -> Text
+expiryTimeSpec time =
+  convert
+    (formatTime defaultTimeLocale "%Y%m%d%H%M%SZ" (posixSecondsToUTCTime (fromInteger time.unix)))

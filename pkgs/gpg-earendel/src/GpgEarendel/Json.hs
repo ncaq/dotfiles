@@ -67,6 +67,7 @@ encodeKeyring =
     , "encrypt"
     , "authenticate"
     , "ssh"
+    , "authorizedKey"
     , "preferences"
     , "compression"
     , "aead"

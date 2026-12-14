@@ -56,6 +56,14 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     certificate <- firstCertificate
     for_ (mapMaybe (.ssh) certificate.subkeys) \ssh ->
       T.isPrefixOf "ssh-ed25519 " ssh `shouldBe` True
+  it "authorized_keysの行は、SSHの公開鍵を持つ鍵だけに作り、末尾をSSHの公開鍵にする" do
+    -- 期限の選び方は`Spec.ListingSpec`で確かめる。
+    certificate <- firstCertificate
+    for_ certificate.subkeys \k ->
+      case (k.ssh, k.authorizedKey) of
+        (Just ssh, Just line) -> T.isSuffixOf (" " <> ssh) line `shouldBe` True
+        (Nothing, Nothing) -> pure ()
+        other -> expectationFailure ("SSHの公開鍵と行が食い違っています: " <> show other)
   it "期限切れの副鍵は、失効にせず有効期限を読む" do
     certificate <- firstCertificate
     -- 2番目の副鍵が、固定した過去の時刻に1年の期限で作った署名の副鍵である。

@@ -33,7 +33,11 @@
     },
     // `gh codespace ssh`や`gh codespace logs`はコンテナの中のSSHサーバを通して動くので、
     // 手元の端末やEmacsのTRAMPから操作できるように入れます。
-    "ghcr.io/devcontainers/features/sshd:1.1.0": {}
+    "ghcr.io/devcontainers/features/sshd:1.1.0": {},
+    // GitHub Copilotのエージェントのホストのcopilotdを入れて、コンテナの起動時に立ち上げます。
+    // GitHubのアプリからこのcodespaceを作業の環境に選べるようになり、
+    // エージェントがhome-managerで入れたNixなどを使えます。
+    "ghcr.io/github/copilot-host/copilotd:1.0.20": {}
   },
   "remoteUser": "ncaq",
   "postCreateCommand": "./install.sh"

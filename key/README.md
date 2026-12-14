@@ -2,7 +2,17 @@
 
 ## 前提知識
 
-公開鍵のフィンガープリント: `7DDE3BC405DC58D94BF661D342248C7D0FB73D57`
+鍵のフィンガープリントや鍵IDやkeygripは、
+[ncaq-public-key.asc](./ncaq-public-key.asc)から`gpg-earendel`で生成した
+[ncaq-public-key.json](./ncaq-public-key.json)を唯一の情報源にしています。
+Nixのモジュールも以下の手順も、
+値を書き写さずにJSONから読みます。
+
+以下の手順では主鍵のフィンガープリントを`fingerprint`という変数に入れておきます。
+
+```zsh
+fingerprint=$(jq -r '.certificates[0].primaryKey.fingerprint' ~/dotfiles/key/ncaq-public-key.json)
+```
 
 ## 秘密鍵の隔離(gpg-vault)
 
@@ -70,13 +80,18 @@ sshを受け入れるholderは`nixos/core/ssh.nix`の`acceptedHolders`で名前�
 ## 新しい端末への副鍵の配布方法
 
 新しい端末に副鍵を配布する場合は、
-通常は以下の手段を使います。
+まず[holders.json](./holders.json)にその端末のholderを足して、
+配る鍵のフィンガープリントを書きます。
+その上で通常は以下の手段を使います。
 
 ```zsh
+holder=<新しい端末のholderの名前>
 (
   umask 077
   sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
-    gpg --export-secret-subkeys --armor 'C65B759E5D5B3E95!' 'ACA66AB679E75544!' > subkeys-secret.asc
+    gpg --export-secret-subkeys --armor \
+    $(jq -r --arg holder "$holder" '.holders[$holder].keys[] + "!"' ~/dotfiles/key/holders.json) \
+    > subkeys-secret.asc
 )
 ```
 
@@ -85,7 +100,8 @@ sshを受け入れるholderは`nixos/core/ssh.nix`の`acceptedHolders`で名前�
 
 主鍵をインポートする必要はありません。
 
-`C65B759E5D5B3E95`と`ACA66AB679E75544`は現在の副鍵の鍵IDです。
+`holders.json`に書いた鍵だけを書き出すので、
+書き出したものと`holders.json`が食い違いません。
 末尾の`!`はその副鍵だけを指定するためのものです。
 
 自分の所有するローカルのUSBメモリを繋いで転送します。
@@ -113,7 +129,7 @@ gpgconf --kill gpg-agent
 署名・認証副鍵を追加。
 
 ```zsh
-gpg --quick-add-key 7DDE3BC405DC58D94BF661D342248C7D0FB73D57 ed25519 sign,auth 5y
+gpg --quick-add-key "$fingerprint" ed25519 sign,auth 5y
 ```
 
 鍵一覧を見て発行された副鍵を確認。
@@ -121,8 +137,7 @@ gpg --quick-add-key 7DDE3BC405DC58D94BF661D342248C7D0FB73D57 ed25519 sign,auth 5
 副鍵のフィンガープリントをメモしておきます。
 
 ```zsh
-gpg --list-keys --with-subkey-fingerprint --full-timestrings \
-  7DDE3BC405DC58D94BF661D342248C7D0FB73D57
+gpg --list-keys --with-subkey-fingerprint --full-timestrings "$fingerprint"
 ```
 
 副鍵をエクスポート。
@@ -137,7 +152,7 @@ gpg --export-secret-subkeys \
 公開鍵をエクスポート。
 
 ```zsh
-gpg --export --armor 7DDE3BC405DC58D94BF661D342248C7D0FB73D57 > ~/dotfiles/key/ncaq-public-key.asc
+gpg --export --armor "$fingerprint" > ~/dotfiles/key/ncaq-public-key.asc
 ```
 
 `GNUPGHOME`を元に戻してUSBメモリをアンマウント。
@@ -191,8 +206,21 @@ echo "test" | gpg --sign --armor
 
 ### dotfiles更新
 
-[ncaq-public-key.asc](./ncaq-public-key.asc)と、
-[default.nix](./default.nix)の`identityKey`を更新して、
+[ncaq-public-key.asc](./ncaq-public-key.asc)を更新したら、
+そこからJSONを生成し直します。
+
+```zsh
+nix run ~/dotfiles#gpg-earendel -- json ~/dotfiles/key/ncaq-public-key.asc
+```
+
+[holders.json](./holders.json)の各holderの鍵を、
+配った副鍵のフィンガープリントに書き換えます。
+失効させた副鍵は消し忘れても持っていないものとして扱われますが、
+読みやすさのために消しておきます。
+
+gitの署名やSSH認証に使う副鍵は、
+holderが持っている鍵の能力から自動で選ばれるので、
+他に書き換えるところはありません。
 コミットしてPRを作ってマージしてください。
 
 その後`./install.sh`を実行して、
@@ -215,7 +243,7 @@ dotfilesが展開されている端末では公開鍵は自動で更新される
 
 ```zsh
 gh gpg-key list
-gh gpg-key delete 42248C7D0FB73D57 --yes
+gh gpg-key delete "$(jq -r '.certificates[0].primaryKey.keyId' ~/dotfiles/key/ncaq-public-key.json)" --yes
 gh gpg-key add ~/dotfiles/key/ncaq-public-key.asc --title ncaq-public-key.asc
 ```
 
@@ -228,7 +256,7 @@ keybase pgp update
 ### [keys.openpgp.org](https://keys.openpgp.org/upload)
 
 ```zsh
-gpg --keyserver keys.openpgp.org --send-keys 7DDE3BC405DC58D94BF661D342248C7D0FB73D57
+gpg --keyserver keys.openpgp.org --send-keys "$fingerprint"
 ```
 
 ### [ncaq/ncaq.net: https://ncaq.net/](https://github.com/ncaq/ncaq.net)

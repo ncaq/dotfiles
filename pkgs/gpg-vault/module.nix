@@ -58,9 +58,7 @@ let
     trusted-key ${cfg.fingerprint}
   '';
 
-  sshcontrolFile = pkgs.writeText "gpg-vault-sshcontrol" ''
-    ${cfg.sshKeygrip}
-  '';
+  sshcontrolFile = pkgs.writeText "gpg-vault-sshcontrol" (lib.concatLines cfg.sshKeygrips);
 
   # v4のフィンガープリントとkeygripの形。どちらもSHA-1の160bitを、空白の無い大文字の16進数で書く。
   # 鍵の実在までは確かめられないが、空白入りの表記や鍵IDを渡す取り違えは評価の時に落とせる。
@@ -73,9 +71,13 @@ in
       type = hex40;
       description = "ultimate信頼として宣言する主鍵のフィンガープリント。";
     };
-    sshKeygrip = lib.mkOption {
-      type = hex40;
-      description = "SSH認証に使用するGPGサブキーのkeygrip。";
+    sshKeygrips = lib.mkOption {
+      type = lib.types.listOf hex40;
+      default = [ ];
+      description = ''
+        SSH認証に使用するGPGの鍵のkeygrip。
+        副鍵を更新する間は新旧の両方を使えるように、複数を受け付ける。
+      '';
     };
     publicKeyFile = lib.mkOption {
       type = lib.types.path;

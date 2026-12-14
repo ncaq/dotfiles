@@ -63,7 +63,7 @@ let
           services.gpg-vault = {
             enable = true;
             fingerprint = valid;
-            sshKeygrip = valid;
+            sshKeygrips = [ valid ];
           }
           // settings;
         }
@@ -72,20 +72,22 @@ let
 
   # フィンガープリントとkeygripのそれぞれに値を渡して、どちらも受け付けられるか。
   # 型に合わない値は、オプションの値を読んだ時に評価が止まる。
-  accepts =
+  # keygripは複数を受け付けるので、値をリストに包んで渡す。
+  # 型を読むときに`deepSeq`しないと、リストの要素の検査が走らない。
+  succeeds =
     value:
-    lib.all (
-      name: (builtins.tryEval (evaluate { ${name} = value; }).services.gpg-vault.${name}).success
+    lib.mapAttrsToList (
+      name: wrap:
+      (builtins.tryEval (
+        builtins.deepSeq (evaluate { ${name} = wrap value; }).services.gpg-vault.${name} true
+      )).success
     ) keyOptions;
-  rejects =
-    value:
-    lib.all (
-      name: !(builtins.tryEval (evaluate { ${name} = value; }).services.gpg-vault.${name}).success
-    ) keyOptions;
-  keyOptions = [
-    "fingerprint"
-    "sshKeygrip"
-  ];
+  accepts = value: lib.all lib.id (succeeds value);
+  rejects = value: !(lib.any lib.id (succeeds value));
+  keyOptions = {
+    fingerprint = lib.id;
+    sshKeygrips = lib.singleton;
+  };
 
   # 落ちた検査のメッセージの一覧。
   failures =
@@ -100,7 +102,7 @@ let
             services.gpg-vault = {
               enable = true;
               fingerprint = valid;
-              sshKeygrip = valid;
+              sshKeygrips = [ valid ];
               users = [
                 "alice"
                 "bob"

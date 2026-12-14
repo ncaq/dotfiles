@@ -42,11 +42,22 @@
 */
 { config, lib, ... }:
 let
-  holders = import ./holders.nix;
   cfg = config.local.keyHolder;
+  inherit (cfg) holders;
 in
 {
   options.local.keyHolder = {
+    holders = lib.mkOption {
+      type = lib.types.raw;
+      internal = true;
+      default = import ./holders.nix;
+      defaultText = lib.literalExpression "import ./holders.nix";
+      description = ''
+        holderの表。`mk-holders.nix`が返す形。
+        テストで架空の証明書から作ったものに差し替えるためだけにある。
+        差し替えれば既定値は評価されないので、実際の鍵を読まない。
+      '';
+    };
     name = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;

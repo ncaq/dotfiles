@@ -39,6 +39,19 @@
     // エージェントがhome-managerで入れたNixなどを使えます。
     "ghcr.io/github/copilot-host/copilotd:1.0.20": {}
   },
+  "customizations": {
+    "codespaces": {
+      // codespaceの`GITHUB_TOKEN`は既定では作成元のリポジトリにしか触れません。
+      // copilotdのエージェントが他の自分のリポジトリもcloneしてPRを出せるように、
+      // 全ての自分のリポジトリへの権限を求めます。
+      // 作成時に承認した時だけ付きます。
+      "repositories": {
+        "ncaq/*": {
+          "permissions": "write-all"
+        }
+      }
+    }
+  },
   "remoteUser": "ncaq",
   "postCreateCommand": "./install.sh"
 }

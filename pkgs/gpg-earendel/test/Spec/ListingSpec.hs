@@ -147,6 +147,17 @@ tests = do
       result <- try (certificatesOf [] withPhoto)
       over _Left (\case UnexpectedRecord r -> Just r.kind; _ -> Nothing) result
         `shouldBe` Left (Just "uat")
+    it "鍵の行とfprの行の間の知らない行はその行を原因にして失敗にする" do
+      let rvk = "rvk:::22::::::10EB9B2A7EB8A0A1F421B84B717AE5C7325F20EC:80:\n"
+          withRevoker = T.replace "fpr:::" (rvk <> "fpr:::") listing
+      result <- try (certificatesOf [] withRevoker)
+      over _Left (\case UnexpectedRecord r -> Just r.kind; _ -> Nothing) result
+        `shouldBe` Left (Just "rvk")
+    it "fprの行とgrpの行の間の知らない行はその行を原因にして失敗にする" do
+      let withRevoker = T.replace "grp:::" "rvk:::22::::::ABCD:80:\ngrp:::" listing
+      result <- try (certificatesOf [] withRevoker)
+      over _Left (\case UnexpectedRecord r -> Just r.kind; _ -> Nothing) result
+        `shouldBe` Left (Just "rvk")
  where
   certificatesOf :: (MonadThrow m) => [Text] -> Text -> m [Certificate]
   certificatesOf names text = parseRecords text >>= parseCertificates (lookupWith names)

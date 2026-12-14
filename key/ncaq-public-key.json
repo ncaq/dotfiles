@@ -1,0 +1,675 @@
+{
+  "certificates": [
+    {
+      "primaryKey": {
+        "fingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+        "keyId": "42248C7D0FB73D57",
+        "keygrip": "814801773E0432CE0736927882D7F62E47250FC3",
+        "revoked": false,
+        "algorithm": {
+          "id": 22,
+          "name": "EdDSA"
+        },
+        "curve": "ed25519",
+        "length": 255,
+        "created": {
+          "unix": 1767596963,
+          "iso": "2026-01-05T07:09:23Z"
+        },
+        "expires": {
+          "unix": 1925276963,
+          "iso": "2031-01-04T07:09:23Z"
+        },
+        "capabilities": {
+          "certify": true,
+          "sign": false,
+          "encrypt": false,
+          "authenticate": false
+        },
+        "ssh": null,
+        "keyData": [
+          {
+            "index": 0,
+            "bits": 80,
+            "value": "092B06010401DA470F01"
+          },
+          {
+            "index": 1,
+            "bits": 263,
+            "value": "40086E38B587242DCF7244BC4B3C17493B7681013CE753674D3033881722A6736B"
+          }
+        ],
+        "signatures": []
+      },
+      "userIds": [
+        {
+          "userId": "ncaq <ncaq@ncaq.net>",
+          "hash": "48213923B32BA1A7ED2ECBD473C1A8D3A1ED21ED",
+          "primary": true,
+          "revoked": false,
+          "created": {
+            "unix": 1767596963,
+            "iso": "2026-01-05T07:09:23Z"
+          },
+          "expires": null,
+          "preferences": {
+            "symmetric": [
+              {
+                "id": 9,
+                "name": "AES256"
+              },
+              {
+                "id": 8,
+                "name": "AES192"
+              },
+              {
+                "id": 7,
+                "name": "AES128"
+              },
+              {
+                "id": 2,
+                "name": "3DES"
+              }
+            ],
+            "hash": [
+              {
+                "id": 10,
+                "name": "SHA512"
+              },
+              {
+                "id": 9,
+                "name": "SHA384"
+              },
+              {
+                "id": 8,
+                "name": "SHA256"
+              },
+              {
+                "id": 11,
+                "name": "SHA224"
+              },
+              {
+                "id": 2,
+                "name": "SHA1"
+              }
+            ],
+            "compression": [
+              {
+                "id": 2,
+                "name": "ZLIB"
+              },
+              {
+                "id": 3,
+                "name": "BZip2"
+              },
+              {
+                "id": 1,
+                "name": "ZIP"
+              }
+            ],
+            "aead": [],
+            "features": {
+              "aead": false,
+              "modificationDetection": true
+            },
+            "keyserverNoModify": true
+          },
+          "signatures": [
+            {
+              "class": {
+                "id": 19,
+                "name": "positiveCertification"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1767596963,
+                "iso": "2026-01-05T07:09:23Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        }
+      ],
+      "subkeys": [
+        {
+          "fingerprint": "E8041D82B3182714A3CA1B34C65B759E5D5B3E95",
+          "keyId": "C65B759E5D5B3E95",
+          "keygrip": "1EECD7442C5E82B1D3AE85B2E6C3D0C3A1AE5B48",
+          "revoked": false,
+          "algorithm": {
+            "id": 18,
+            "name": "ECDH"
+          },
+          "curve": "cv25519",
+          "length": 255,
+          "created": {
+            "unix": 1767597097,
+            "iso": "2026-01-05T07:11:37Z"
+          },
+          "expires": {
+            "unix": 1925277097,
+            "iso": "2031-01-04T07:11:37Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": false,
+            "encrypt": true,
+            "authenticate": false
+          },
+          "ssh": null,
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 88,
+              "value": "0A2B060104019755010501"
+            },
+            {
+              "index": 1,
+              "bits": 263,
+              "value": "4073213030A3C9E7D202BBA7B53999B8DC0D53674BF55F0C871EA82C97F2B50854"
+            },
+            {
+              "index": 2,
+              "bits": 32,
+              "value": "03010807"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1767597097,
+                "iso": "2026-01-05T07:11:37Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        },
+        {
+          "fingerprint": "C23CDAD688E68F7F3E0C2BD7ACA66AB679E75544",
+          "keyId": "ACA66AB679E75544",
+          "keygrip": "29C212A380A9E2977752FA41C35A2F9BF6CA24E2",
+          "revoked": false,
+          "algorithm": {
+            "id": 22,
+            "name": "EdDSA"
+          },
+          "curve": "ed25519",
+          "length": 255,
+          "created": {
+            "unix": 1769064261,
+            "iso": "2026-01-22T06:44:21Z"
+          },
+          "expires": {
+            "unix": 1926744261,
+            "iso": "2031-01-21T06:44:21Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": true,
+            "encrypt": false,
+            "authenticate": true
+          },
+          "ssh": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYLEhh/AfM0TcAn15SgUcXZGtS3DxE/7xQmuxApawWg openpgp:0x79E75544",
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 80,
+              "value": "092B06010401DA470F01"
+            },
+            {
+              "index": 1,
+              "bits": 263,
+              "value": "40660B12187F01F3344DC027D794A051C5D91AD4B70F113FEF1426BB10296B05A0"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1769064261,
+                "iso": "2026-01-22T06:44:21Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        },
+        {
+          "fingerprint": "C8990A41354CFD841BC9DF1E60635905E8D66388",
+          "keyId": "60635905E8D66388",
+          "keygrip": "9D0216744CE1A5F6C9E3CD12EF3FEA5D2CCF3091",
+          "revoked": true,
+          "algorithm": {
+            "id": 22,
+            "name": "EdDSA"
+          },
+          "curve": "ed25519",
+          "length": 255,
+          "created": {
+            "unix": 1767597132,
+            "iso": "2026-01-05T07:12:12Z"
+          },
+          "expires": {
+            "unix": 1925277132,
+            "iso": "2031-01-04T07:12:12Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": true,
+            "encrypt": false,
+            "authenticate": false
+          },
+          "ssh": null,
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 80,
+              "value": "092B06010401DA470F01"
+            },
+            {
+              "index": 1,
+              "bits": 263,
+              "value": "40D5DF985B2B87B002168023294B9083AA07376EDAB072A850CDB64ACED8F88D9C"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 40,
+                "name": "subkeyRevocation"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1770792689,
+                "iso": "2026-02-11T06:51:29Z"
+              },
+              "expires": null,
+              "revocationReason": {
+                "code": {
+                  "id": 3,
+                  "name": "retired"
+                },
+                "comment": "副鍵の端末ごとの分離をやめたため。"
+              }
+            },
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1767597132,
+                "iso": "2026-01-05T07:12:12Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        },
+        {
+          "fingerprint": "AC215F7840AB91C918C7CCDA562EE3E571A37489",
+          "keyId": "562EE3E571A37489",
+          "keygrip": "815150ED682B681DEFA04DEB58A4BC79410F90C5",
+          "revoked": true,
+          "algorithm": {
+            "id": 22,
+            "name": "EdDSA"
+          },
+          "curve": "ed25519",
+          "length": 255,
+          "created": {
+            "unix": 1767597135,
+            "iso": "2026-01-05T07:12:15Z"
+          },
+          "expires": {
+            "unix": 1925277135,
+            "iso": "2031-01-04T07:12:15Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": true,
+            "encrypt": false,
+            "authenticate": false
+          },
+          "ssh": null,
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 80,
+              "value": "092B06010401DA470F01"
+            },
+            {
+              "index": 1,
+              "bits": 263,
+              "value": "40730CB8E4786745A3552B4EEA62D4C26605F2F5511723886146EE34D63D7D8D5F"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 40,
+                "name": "subkeyRevocation"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1770792711,
+                "iso": "2026-02-11T06:51:51Z"
+              },
+              "expires": null,
+              "revocationReason": {
+                "code": {
+                  "id": 3,
+                  "name": "retired"
+                },
+                "comment": "副鍵の端末ごとの分離をやめたため。"
+              }
+            },
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1767597135,
+                "iso": "2026-01-05T07:12:15Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        },
+        {
+          "fingerprint": "8033E23FCB1722540F572549B3630E320567F75A",
+          "keyId": "B3630E320567F75A",
+          "keygrip": "FB2181F9BC4EF9D60356449BD2AFA3A9EC552099",
+          "revoked": true,
+          "algorithm": {
+            "id": 22,
+            "name": "EdDSA"
+          },
+          "curve": "ed25519",
+          "length": 255,
+          "created": {
+            "unix": 1767602384,
+            "iso": "2026-01-05T08:39:44Z"
+          },
+          "expires": {
+            "unix": 1925282384,
+            "iso": "2031-01-04T08:39:44Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": true,
+            "encrypt": false,
+            "authenticate": false
+          },
+          "ssh": null,
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 80,
+              "value": "092B06010401DA470F01"
+            },
+            {
+              "index": 1,
+              "bits": 263,
+              "value": "40383E6BDEDF599F54F12ECCBA07D57A275F2E370976407BB091C55ED49518267A"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 40,
+                "name": "subkeyRevocation"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1770792711,
+                "iso": "2026-02-11T06:51:51Z"
+              },
+              "expires": null,
+              "revocationReason": {
+                "code": {
+                  "id": 3,
+                  "name": "retired"
+                },
+                "comment": "副鍵の端末ごとの分離をやめたため。"
+              }
+            },
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1767602384,
+                "iso": "2026-01-05T08:39:44Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        },
+        {
+          "fingerprint": "1E66AD4EBF7EB0279340560A33F5EB0E553A2EFB",
+          "keyId": "33F5EB0E553A2EFB",
+          "keygrip": "8CD2345310527D22440B801C61947F21E00603ED",
+          "revoked": true,
+          "algorithm": {
+            "id": 22,
+            "name": "EdDSA"
+          },
+          "curve": "ed25519",
+          "length": 255,
+          "created": {
+            "unix": 1767597129,
+            "iso": "2026-01-05T07:12:09Z"
+          },
+          "expires": {
+            "unix": 1925277129,
+            "iso": "2031-01-04T07:12:09Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": true,
+            "encrypt": false,
+            "authenticate": false
+          },
+          "ssh": null,
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 80,
+              "value": "092B06010401DA470F01"
+            },
+            {
+              "index": 1,
+              "bits": 263,
+              "value": "40A88D99DF8446D652201863F7D2F666A0626981FDAA335A8341665E7856B85045"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 40,
+                "name": "subkeyRevocation"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1774152626,
+                "iso": "2026-03-22T04:10:26Z"
+              },
+              "expires": null,
+              "revocationReason": {
+                "code": {
+                  "id": 3,
+                  "name": "retired"
+                },
+                "comment": null
+              }
+            },
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1767597129,
+                "iso": "2026-01-05T07:12:09Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

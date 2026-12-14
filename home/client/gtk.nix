@@ -1,10 +1,4 @@
 {
-  lib,
-  isTermux,
-  ...
-}:
-lib.mkIf (!isTermux) {
-  # Termux環境ではdconfにアクセス出来ないので無効にします。
   gtk = {
     enable = true;
 

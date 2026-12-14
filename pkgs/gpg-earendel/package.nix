@@ -5,6 +5,7 @@
   lib,
   haskell,
   localHaskellPackages,
+  gnupg,
 }:
 let
   # 動かすものだけをstoreへ入れる。
@@ -22,4 +23,10 @@ let
     localHaskellPackages.callPackage ./cabal2nix.nix { }
   );
 in
-haskell.lib.compose.justStaticExecutables package
+lib.pipe package [
+  (haskell.lib.compose.overrideCabal (old: {
+    # テストは使い捨ての鍵をgpgに作らせて読む。
+    testToolDepends = (old.testToolDepends or [ ]) ++ [ gnupg ];
+  }))
+  haskell.lib.compose.justStaticExecutables
+]

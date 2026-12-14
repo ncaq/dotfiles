@@ -62,10 +62,12 @@ library
     GpgEarendel.Certificate
     GpgEarendel.Cli
     GpgEarendel.Colon
+    GpgEarendel.Gpg
     GpgEarendel.Listing
     GpgEarendel.Named
     GpgEarendel.Parser
     GpgEarendel.Preference
+    GpgEarendel.Ssh
     GpgEarendel.Time
 
   build-depends:
@@ -75,6 +77,7 @@ library
     megaparsec >=9.6 && <9.9,
     optparse-applicative >=0.18 && <0.20,
     text >=2.1 && <2.2,
+    typed-process >=0.2 && <0.3,
 
 executable gpg-earendel
   import: basic
@@ -106,17 +109,21 @@ test-suite gpg-earendel-test
     Spec
     Spec.CliSpec
     Spec.ColonSpec
+    Spec.GpgSpec
     Spec.ListingSpec
     Spec.PreferenceSpec
+    Spec.SshSpec
 
   build-tool-depends:
     sandwich:sandwich-discover
 
   build-depends:
     base,
+    bytestring,
     gpg-earendel,
     himari,
     megaparsec,
     optparse-applicative,
     sandwich >=0.3.0.5,
     text,
+    typed-process,

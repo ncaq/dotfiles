@@ -10,6 +10,7 @@
   optparse-applicative,
   sandwich,
   text,
+  typed-process,
 }:
 mkDerivation {
   pname = "gpg-earendel";
@@ -24,6 +25,7 @@ mkDerivation {
     megaparsec
     optparse-applicative
     text
+    typed-process
   ];
   executableHaskellDepends = [
     base
@@ -31,11 +33,13 @@ mkDerivation {
   ];
   testHaskellDepends = [
     base
+    bytestring
     himari
     megaparsec
     optparse-applicative
     sandwich
     text
+    typed-process
   ];
   testToolDepends = [ sandwich ];
   description = "GnuPGの鍵束の管理を助けるコマンド";

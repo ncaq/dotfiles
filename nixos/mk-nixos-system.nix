@@ -4,6 +4,7 @@
   importPkgsUnstable,
   localLib,
   inputs,
+  keyHolderModule,
 }:
 {
   system,
@@ -37,6 +38,7 @@ let
     { nixpkgs.pkgs = importPkgsStable system; }
     inputs.disko.nixosModules.default
     inputs.sops-nix.nixosModules.sops
+    keyHolderModule
     ./configuration.nix
     ./host/${hostName}.nix
     inputs.home-manager.nixosModules.home-manager
@@ -50,6 +52,7 @@ let
         };
         sharedModules = [
           inputs.sops-nix.homeManagerModules.sops
+          keyHolderModule
         ];
         users.ncaq = import ../home;
       };

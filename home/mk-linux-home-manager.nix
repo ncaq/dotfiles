@@ -3,6 +3,7 @@
   importPkgsUnstable,
   localLib,
   inputs,
+  keyHolderModule,
 }:
 {
   system,
@@ -26,6 +27,8 @@ inputs.home-manager.lib.homeManagerConfiguration {
   };
   modules = [
     inputs.sops-nix.homeManagerModules.sops
+    # holderの名前は書かないので`null`になり、鍵を持たないものとして扱う(`key/holder-module.nix`)。
+    keyHolderModule
     ./.
   ];
 }

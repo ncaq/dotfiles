@@ -216,6 +216,10 @@
       # systemを受け取り不安定版のpkgsを生成する。
       importPkgsUnstable = memoizePkgsPerSystem (importPkgsFor nixpkgs-unstable);
 
+      # 自分がどの鍵の持ち主かを表すオプションのモジュール。
+      # NixOSとhome-managerの全ての構成へ読み込ませる。
+      keyHolderModule = ./key/holder-module.nix;
+
       mkNixosSystem = import ./nixos/mk-nixos-system.nix {
         inherit
           lib
@@ -223,6 +227,7 @@
           importPkgsUnstable
           localLib
           inputs
+          keyHolderModule
           ;
       };
 
@@ -288,6 +293,7 @@
           importPkgsUnstable
           localLib
           inputs
+          keyHolderModule
           ;
       };
 
@@ -304,6 +310,7 @@
             localLib
             inputs
             overlays
+            keyHolderModule
             ;
           system = "aarch64-linux";
           username = "ncaq";

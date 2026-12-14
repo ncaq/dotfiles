@@ -1,0 +1,82 @@
+/**
+  自分がどの鍵の持ち主(holder)かを決めて、持っている鍵とその能力を読めるようにするモジュール。
+
+  型: Module
+
+  `flake.nix`が、NixOSとhome-managerの全ての構成へ同じものを読み込ませる。
+  鍵はhome-managerのgitやgpgの設定だけでなくNixOSのgpg-vaultも使い、
+  home-managerのモジュールからはNixOSのオプションを読めないので、
+  両方の構成に同じ名前のオプションが要る。
+  オプションの定義は1か所にまとめて、
+  名前を決める部分だけを各構成に置く。
+
+  - `local.keyHolder.name`: `holders.json`のholderの名前。
+    `null`はholderが決まっていない環境で、鍵を1つも持っていないものとして扱う
+  - `local.keyHolder.keys`: 持っている鍵の一覧。読み取り専用
+  - `local.keyHolder.capabilities`: 持っている鍵の能力の論理和。読み取り専用
+
+  ```nix
+  lib.mkIf config.local.keyHolder.capabilities.encrypt { ... }
+  ```
+
+  # 名前の決め方
+
+  - NixOSのホストは`nixos/core/key-holder.nix`が`networking.hostName`にして、
+    そのホストのhome-managerにも同じ名前を渡す
+  - Nix-on-Droidは`nix-on-droid/default.nix`が固定の名前にする。
+    端末の名前を中から読めず、
+    今は端末ごとに区別する必要も薄いので、全ての端末で1つにまとめている
+  - 他のhome-managerの構成は、その構成の側で名前を静的に書く。
+    書かなければ`null`になり、安全側に倒れる
+
+  # 名前があるのに`holders.json`に載っていない時
+
+  鍵を持っていないものとして扱った上で、warningを出す。
+  ホストを足して`holders.json`を書き忘れても気付けるように。
+  鍵を持たない環境なら`null`にすればwarningは出ない。
+*/
+{ config, lib, ... }:
+let
+  holders = import ./holders.nix;
+  cfg = config.local.keyHolder;
+in
+{
+  options.local.keyHolder = {
+    name = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        `key/holders.json`のholderの名前。
+        `null`は鍵を1つも持っていない環境。
+      '';
+    };
+    keys = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      readOnly = true;
+      description = ''
+        持っている鍵の一覧。
+        要素は公開鍵のJSONの`primaryKey`か`subkeys`の要素そのもの。
+        失効した鍵は含まない。
+      '';
+    };
+    capabilities = lib.mkOption {
+      type = lib.types.attrsOf lib.types.bool;
+      readOnly = true;
+      description = ''
+        持っている鍵の能力の論理和。
+        `certify`と`sign`と`encrypt`と`authenticate`の真偽値。
+      '';
+    };
+  };
+
+  config = {
+    local.keyHolder = {
+      keys = holders.keysOf cfg.name;
+      capabilities = holders.capabilitiesOf cfg.name;
+    };
+    warnings = lib.optional (cfg.name != null && !(lib.elem cfg.name holders.holderNames)) ''
+      `local.keyHolder.name`の`${cfg.name}`は`key/holders.json`に載っていないので、鍵を1つも持っていないものとして扱います。
+      鍵を持たない環境なら`null`にしてください。
+    '';
+  };
+}

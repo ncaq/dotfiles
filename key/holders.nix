@@ -9,10 +9,8 @@
   - `capabilitiesOf holder`: holderが持っている鍵の能力の論理和。
     `{ certify, sign, encrypt, authenticate }`の真偽値
 
-  ```nix
-  holders = import ../../key/holders.nix;
-  lib.mkIf (holders.capabilitiesOf config.networking.hostName).encrypt { ... }
-  ```
+  モジュールからは直接読まずに、
+  `holder-module.nix`の`local.keyHolder`オプションを通して使う。
 
   # 何をどこに書くか
 
@@ -33,9 +31,10 @@
 
   NixOSのホストは`networking.hostName`をそのまま使う。
   ホストでない環境(home-managerだけで入れる環境など)は、
-  その構成の側に名前を静的に書いて、ここで引く。
+  その構成の側に名前を静的に書く。
+  決め方は`holder-module.nix`に書いている。
 
-  `holders.json`に載っていないholderは、鍵を1つも持っていないものとして扱う。
+  `holders.json`に載っていないholderと`null`は、鍵を1つも持っていないものとして扱う。
   鍵を持たない環境をいちいち書かずに済むように。
 
   # 失効と有効期限
@@ -94,7 +93,7 @@ let
         holder: fingerprint:
         keysByFingerprint.${fingerprint} or (throw "holder `${holder}`の鍵`${fingerprint}`が公開鍵のJSONにありません");
 
-      fingerprintsOf = holder: holders.${holder}.keys or [ ];
+      fingerprintsOf = holder: if holder == null then [ ] else holders.${holder}.keys or [ ];
 
       keysOf = holder: builtins.filter (key: !key.revoked) (map (lookup holder) (fingerprintsOf holder));
 
@@ -191,6 +190,8 @@ let
       revoked = sample.keysOf "revoked-only" == [ ] && sample.capabilitiesOf "revoked-only" == none;
       # 載っていないholderは鍵を持っていない。
       unknownHolder = sample.keysOf "unknown" == [ ] && sample.capabilitiesOf "unknown" == none;
+      # holderが決まっていない環境も鍵を持っていない。
+      nullHolder = sample.keysOf null == [ ] && sample.capabilitiesOf null == none;
       # 公開鍵のJSONに無いフィンガープリントは書き間違いとして評価を止める。
       unknownKey =
         !(builtins.tryEval

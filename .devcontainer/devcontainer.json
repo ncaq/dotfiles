@@ -5,9 +5,12 @@
   // ツールはほぼ全てNixとhome-managerで入れるので、なるべく何も入っていないイメージにします。
   // 一般ユーザが入っていないので、
   // クライアントPCと同じ名前のユーザをUID 1000で作れます。
-  "image": "debian:13",
+  // Renovateが更新できるように、タグはポイントリリースまで書き、ダイジェストで固定します。
+  "image": "debian:13.8@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+  // featureはパッチバージョンまで書きます。
+  // Renovateはfeatureのダイジェストを固定も更新もしないので、ダイジェストは書きません。
   "features": {
-    "ghcr.io/devcontainers/features/common-utils:2": {
+    "ghcr.io/devcontainers/features/common-utils:2.7.2": {
       // home-managerの`codespaces`の構成の`home.username`と揃えます。
       "username": "ncaq",
       "userUid": "1000",
@@ -22,7 +25,7 @@
     // `install.sh`はsystemdが無いとrootしか使えない構成でNixを入れてしまうので、
     // nix-daemonをsudoで起動してくれるこのfeatureでマルチユーザの構成を入れます。
     // `install.sh`はNixが入っていればインストールを飛ばします。
-    "ghcr.io/devcontainers/features/nix:1": {
+    "ghcr.io/devcontainers/features/nix:1.4.1": {
       "multiUser": true,
       // `install.sh`がNixを入れる時に`/etc/nix/nix.custom.conf`へ書くものと同じです。
       // 値の理由は`install.sh`と`flake.nix`の`nixConfig`に書いています。

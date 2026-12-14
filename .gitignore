@@ -53,3 +53,8 @@ test_runs/
 # flakeはstagingされたファイルを見るため、
 # `git add -f`で注入します。
 /last-commit.json
+
+# devcontainer CLIが起動のたびに作るfeatureのlockファイル。
+# Renovateはこのファイルを更新しないので、
+# featureの版は`devcontainer.json`に細かく書いて固定し、lockファイルは管理しません。
+/.devcontainer/devcontainer-lock.json

@@ -64,7 +64,7 @@ testers.runNixOSTest {
       services.gpg-vault = {
         enable = true;
         fingerprint = "0000000000000000000000000000000000000000";
-        sshKeygrip = "0000000000000000000000000000000000000000";
+        sshKeygrips = [ "0000000000000000000000000000000000000000" ];
         # 秘密鍵は捨てて、公開鍵だけを取り出します。
         publicKeyFile =
           pkgs.runCommand "gpg-vault-test-public-key.asc" { nativeBuildInputs = [ pkgs.gnupg ]; }

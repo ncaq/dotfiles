@@ -70,7 +70,7 @@ let
           services.gpg-vault = {
             enable = true;
             fingerprint = valid;
-            sshKeygrip = valid;
+            sshKeygrips = [ valid ];
             inherit clientUnits;
           };
         }

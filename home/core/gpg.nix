@@ -9,6 +9,11 @@
 let
   inherit (lib.hm.dag) entryBetween;
   keyConfig = import ../../key;
+  # SSH認証に使うのは、持っている鍵のうち認証の能力のあるもの。
+  # 失効した鍵は`local.keyHolder.keys`が除いている。
+  sshKeygrips = map (key: key.keygrip) (
+    lib.filter (key: key.capabilities.authenticate) config.local.keyHolder.keys
+  );
   # NixOSホストではnixos/core/gpg-vault.nixのgpg-vaultユーザが秘密鍵を保持し、
   # ncaq側ではgpg-agentを起動せずソケットだけをvaultに向けます。
   # コーディングエージェントなどによる秘密鍵ファイルのうっかり流出防止です。
@@ -66,7 +71,7 @@ in
         enable = true;
         enableSshSupport = true;
         pinentry.package = pkgs.pinentry-qt;
-        sshKeys = [ keyConfig.sshKeygrip ];
+        sshKeys = sshKeygrips;
       };
       home.packages = with pkgs; [
         # `pinentry-gnome3`はモーダルでウィンドウを固定するのでパスワードマネージャが使いづらいため、
@@ -107,8 +112,7 @@ in
           '';
           ".gnupg/sshcontrol".text = ''
             # SSH認証に使用するGPGサブキーのkeygrip
-            ${keyConfig.sshKeygrip}
-          '';
+            ${lib.concatLines sshKeygrips}'';
         };
         # Termux環境ではsystemdによるGPGデーモンのライフサイクル管理がないため、
         # keyboxdのdotlockファイルが残留しsops-nixの復号化を妨げることがあります。

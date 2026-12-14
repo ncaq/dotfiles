@@ -1,18 +1,32 @@
-rec {
-  # 公開鍵のフィンガープリント。
-  fingerprint = "7DDE3BC405DC58D94BF661D342248C7D0FB73D57";
+/**
+  自分の証明書の識別子。
+
+  識別子は手で書かずに、`gpg-earendel`が公開鍵から生成した`ncaq-public-key.json`から読む。
+  公開鍵を更新すればJSONを生成し直すだけで全てが追従するようにして、
+  同じことを手で二重に書いて食い違うのを避けるため。
+
+  どの副鍵を使うかは、ここでは決めない。
+  副鍵は環境ごとに持っているものが違い得るので、
+  `holder-module.nix`の`local.keyHolder.keys`から能力で選ぶ。
+*/
+let
+  inherit (builtins.fromJSON (builtins.readFile ./ncaq-public-key.json)) certificates;
+
+  # このファイルは1つの証明書の識別子を並べるので、
+  # 書き出しに複数の証明書が入っていたらどれを指すか決められない。
+  certificate =
+    if builtins.length certificates == 1 then
+      builtins.head certificates
+    else
+      throw "ncaq-public-key.jsonの証明書が1つではありません: ${toString (builtins.length certificates)}個";
+in
+{
+  # 主鍵のフィンガープリント。
+  inherit (certificate.primaryKey) fingerprint;
 
   # 主鍵の鍵ID。
-  # OpenPGP v4の鍵IDはフィンガープリントの下位64ビットなので、末尾の16桁を切り出します。
-  primaryKeyId = builtins.substring 24 16 fingerprint;
-
-  # 署名と認証機能のある副鍵の鍵ID。
-  identityKey = "ACA66AB679E75544";
+  primaryKeyId = certificate.primaryKey.keyId;
 
   # 公開鍵ファイルのパス。
   publicKeyFile = ./ncaq-public-key.asc;
-
-  # SSH認証に使用するGPGサブキーのkeygrip。
-  # `gpg --list-keys --with-keygrip`で[A]能力を持つサブキーのkeygripを確認できます。
-  sshKeygrip = "29C212A380A9E2977752FA41C35A2F9BF6CA24E2"; # 認証サブキー 0xACA66AB679E75544
 }

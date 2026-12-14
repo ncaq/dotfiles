@@ -1,5 +1,5 @@
 # メールとカレンダーとアドレス帳のアカウントのうち、特定のクライアントに依らない部分です。
-{ lib, ... }:
+{ lib, config, ... }:
 let
   inherit (import ../../key) primaryKeyId;
 
@@ -44,7 +44,8 @@ in
       gpg = {
         # 主鍵の鍵IDを書きます。実際に署名する副鍵はクライアントとGnuPGが選びます。
         key = primaryKeyId;
-        signByDefault = true;
+        # 署名の能力のある鍵を持っていない環境では、既定で署名しようとして送信に失敗しないようにします。
+        signByDefault = config.local.keyHolder.capabilities.sign;
       };
     };
 

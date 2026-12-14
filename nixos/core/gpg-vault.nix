@@ -1,4 +1,9 @@
-{ username, ... }:
+{
+  lib,
+  config,
+  username,
+  ...
+}:
 {
   # GPG秘密鍵を通常ユーザから隔離する仕組みの本体は、パッケージの隣にある。
   # GNUPGHOMEの設定とユニットの権限が対になっていて、パッケージのテストもそのユニットを動かすため。
@@ -6,7 +11,11 @@
 
   services.gpg-vault = {
     enable = true;
-    inherit (import ../../key) fingerprint publicKeyFile sshKeygrip;
+    inherit (import ../../key) fingerprint publicKeyFile;
+    # このホストが持っている鍵のうち、認証の能力のあるものをSSH認証に使う(`key/holder-module.nix`)。
+    sshKeygrips = map (key: key.keygrip) (
+      lib.filter (key: key.capabilities.authenticate) config.local.keyHolder.keys
+    );
     users = [ username ];
     clientUnits = [
       # home-manager activationのimportGpgKeysなどはgpg-agentに接続します。

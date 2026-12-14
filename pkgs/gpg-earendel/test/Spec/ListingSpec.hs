@@ -31,7 +31,7 @@ listing =
 
 -- | 引かれないはずのものが引かれた。
 newtype UnexpectedLookup
-  = -- | 認証の能力の無い鍵のSSHの公開鍵を引いた。
+  = -- | 認証の能力の無い鍵か失効した鍵の、SSHの公開鍵を引いた。
     UnexpectedSshKey Text
   deriving stock (Eq, Show)
 

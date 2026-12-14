@@ -1,16 +1,13 @@
 /**
   鍵の秘密鍵を持っている環境(holder)ごとに、持っている鍵とその能力を引く。
 
-  型: { holderNames, keysOf, capabilitiesOf, heldKeys }
+  型: { holderNames, keysOf, capabilitiesOf }
 
   - `holderNames`: `holders.json`に載っているholderの名前の一覧
   - `keysOf holder`: holderが持っている鍵の一覧。
     要素は公開鍵のJSONの`primaryKey`か`subkeys`の要素そのもの
   - `capabilitiesOf holder`: holderが持っている鍵の能力の論理和。
     `{ certify, sign, encrypt, authenticate }`の真偽値
-  - `heldKeys`: いずれかのholderが持っている鍵の一覧。
-    複数のholderが持つ鍵も1つにまとめ、フィンガープリントの順に並べる。
-    どの環境からの接続や署名を受け入れるかを決めるのに使う
 
   モジュールからは直接読まずに、
   `holder-module.nix`の`local.keyHolder`オプションを通して使う。
@@ -114,15 +111,6 @@ let
 
       holderNames = builtins.attrNames holders;
 
-      heldKeys = builtins.attrValues (
-        builtins.listToAttrs (
-          map (key: {
-            name = key.fingerprint;
-            value = key;
-          }) (builtins.concatMap keysOf holderNames)
-        )
-      );
-
       # 失効した鍵は`keysOf`で除くので、
       # 書き間違いを見つけるには除く前の全ての鍵を引いておく。
       allLookedUp = builtins.all (
@@ -136,7 +124,6 @@ let
         holderNames
         keysOf
         capabilitiesOf
-        heldKeys
         ;
     };
 
@@ -210,13 +197,6 @@ let
       unknownHolder = sample.keysOf "unknown" == [ ] && sample.capabilitiesOf "unknown" == none;
       # holderが決まっていない環境も鍵を持っていない。
       nullHolder = sample.keysOf null == [ ] && sample.capabilitiesOf null == none;
-      # 全てのholderの鍵を、重複と失効した鍵を除いて並べる。
-      heldKeys =
-        map (key: key.fingerprint) sample.heldKeys == [
-          "ENCRYPT"
-          "PRIMARY"
-          "SIGN-AUTH"
-        ];
       # 公開鍵のJSONに無いフィンガープリントは書き間違いとして評価を止める。
       unknownKey =
         !(builtins.tryEval

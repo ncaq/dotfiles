@@ -116,23 +116,38 @@
     };
     networking.firewall.interfaces.${config.services.tailscale.interfaceName} =
       config.local.ssh.firewallRule;
-    # いずれかの環境が持っている、認証の能力のある鍵を全て受け入れる(`key/holder-module.nix`)。
-    # 環境ごとに鍵を発行しても、`key/holders.json`に書けば全てのホストへ行き渡る。
+    # 下に並べたholderが持っている、認証の能力のある鍵を受け入れる(`key/holder-module.nix`)。
+    # holderに鍵を発行しても、`key/holders.json`に書けば全てのホストへ行き渡る。
     #
-    # 鍵を選ぶのは、SSHの公開鍵を持っているかどうかで決める。
-    # `gpg-earendel`は認証の能力があって失効していない鍵にだけSSHの公開鍵を書き出すので、
-    # `allHeldKeys`が失効した鍵を除くのと二重に、失効した鍵が入らないようにしている。
+    # 受け入れるholderはここで名前で選ぶ。
+    # 鍵の能力だけで選ぶと、AIエージェント向けの環境などに認証の能力の付いた鍵を誤って配った時に、
+    # その環境から全てのホストのシェルを取れてしまうから。
+    # forgejoのような別の受け入れ先では別のholderを選べるように、holderの側には許可を書かない。
     #
-    # sshdはOpenPGPの有効期限を見ないので、`expiry-time`で同じ期限を付ける。
+    # 鍵を選ぶのは、`authorizedKey`を持っているかどうかで決める。
+    # `gpg-earendel`は認証の能力があって失効していない鍵にだけ書き出すので、
+    # `keysByHolder`が失効した鍵を除くのと二重に、失効した鍵が入らないようにしている。
+    #
+    # sshdはOpenPGPの有効期限を見ないので、
+    # `authorizedKey`には鍵自身と主鍵の早い方の期限が`expiry-time`として付いている。
     # 純粋な評価では現在時刻と比べられないので、期限切れの判定はsshdに任せる。
     users.users.${username}.openssh.authorizedKeys.keys =
       let
-        # `2031-01-21T06:44:21Z`を`20310121064421Z`にする。
-        expiryTime = iso: lib.replaceStrings [ "-" ":" "T" ] [ "" "" "" ] iso;
-        authorizedKey =
-          key:
-          if key.expires == null then key.ssh else ''expiry-time="${expiryTime key.expires.iso}" ${key.ssh}'';
+        inherit (config.local.keyHolder) keysByHolder;
+        acceptedHolders = [
+          "SSD0086"
+          "bullet"
+          "creep"
+          "nix-on-droid"
+          "seminar"
+        ];
+        keysOf =
+          holder: keysByHolder.${holder} or (throw "sshを受け入れるholder`${holder}`が`key/holders.json`にありません");
       in
-      map authorizedKey (lib.filter (key: key.ssh != null) config.local.keyHolder.allHeldKeys);
+      lib.unique (
+        lib.filter (line: line != null) (
+          map (key: key.authorizedKey) (lib.concatMap keysOf acceptedHolders)
+        )
+      );
   };
 }

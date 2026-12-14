@@ -14,8 +14,11 @@
     `null`はholderが決まっていない環境で、鍵を1つも持っていないものとして扱う
   - `local.keyHolder.keys`: 持っている鍵の一覧。読み取り専用
   - `local.keyHolder.capabilities`: 持っている鍵の能力の論理和。読み取り専用
-  - `local.keyHolder.allHeldKeys`: 自分に限らず、いずれかのholderが持っている鍵の一覧。読み取り専用。
-    他の環境からの接続や署名を受け入れる側が使う
+  - `local.keyHolder.keysByHolder`: `holders.json`の全てのholderの名前から、持っている鍵の一覧を引く。読み取り専用。
+    他の環境からの接続や署名を受け入れる側が、受け入れるholderを名前で選んで使う。
+    鍵の能力だけで受け入れると、
+    能力の付いた鍵を誤って配った環境まで受け入れてしまい、
+    受け入れ先ごとに絞ることもできないため
 
   ```nix
   lib.mkIf config.local.keyHolder.capabilities.encrypt { ... }
@@ -69,12 +72,12 @@ in
         `certify`と`sign`と`encrypt`と`authenticate`の真偽値。
       '';
     };
-    allHeldKeys = lib.mkOption {
-      type = lib.types.listOf lib.types.attrs;
+    keysByHolder = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.attrs);
       readOnly = true;
       description = ''
-        自分に限らず、`key/holders.json`のいずれかのholderが持っている鍵の一覧。
-        要素の形は`keys`と同じで、失効した鍵は含まない。
+        `key/holders.json`の全てのholderの名前から、持っている鍵の一覧を引く。
+        値の形は`keys`と同じで、失効した鍵は含まない。
       '';
     };
   };
@@ -83,7 +86,7 @@ in
     local.keyHolder = {
       keys = holders.keysOf cfg.name;
       capabilities = holders.capabilitiesOf cfg.name;
-      allHeldKeys = holders.heldKeys;
+      keysByHolder = lib.genAttrs holders.holderNames holders.keysOf;
     };
     warnings = lib.optional (cfg.name != null && !(lib.elem cfg.name holders.holderNames)) ''
       `local.keyHolder.name`の`${cfg.name}`は`key/holders.json`に載っていないので、鍵を1つも持っていないものとして扱います。

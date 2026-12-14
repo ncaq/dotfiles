@@ -153,10 +153,14 @@ key lookup' header = \case
           )
   -- 取り消し人を指定した鍵の`rvk`の行のように、読まない種類の行が挟まった時は、
   -- 行が足りないのではなく、その行を読めないことを原因として報告する。
-  [fpr] | fpr.kind == "fpr" -> throwM (MissingRecord "grp" header)
-  fpr : other : _ | fpr.kind == "fpr" -> throwM (UnexpectedRecord other)
-  [] -> throwM (MissingRecord "fpr" header)
-  other : _ -> throwM (UnexpectedRecord other)
+  -- 後ろに続くはずの種類の行が来た時や、行が尽きた時は、行が足りないものとして報告する。
+  fpr : rest | fpr.kind == "fpr" -> case rest of
+    other : _ | not (follows other) -> throwM (UnexpectedRecord other)
+    _ -> throwM (MissingRecord "grp" header)
+  other : _ | not (follows other) -> throwM (UnexpectedRecord other)
+  _ -> throwM (MissingRecord "fpr" header)
+ where
+  follows r = r.kind `elem` ["pkd", "sig", "rev", "uid", "sub", "uat"]
 
 -- | 2番目の欄の有効性のうち、失効しているかどうか。
 --

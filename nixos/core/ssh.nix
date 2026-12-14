@@ -131,6 +131,13 @@
     # sshdはOpenPGPの有効期限を見ないので、
     # `authorizedKey`には鍵自身と主鍵の早い方の期限が`expiry-time`として付いている。
     # 純粋な評価では現在時刻と比べられないので、期限切れの判定はsshdに任せる。
+    #
+    # 行のコメントの末尾に、その鍵を持っている全てのholderを`holders:SSD0086,bullet`の形で足す。
+    # 受け入れるholderに限らず並べるのは、
+    # 受け入れていないholderでも同じ鍵を持っていれば、そこから接続できるから。
+    # sshdのログには鍵のフィンガープリントしか出ないので、
+    # `ssh-keygen -lf /etc/ssh/authorized_keys.d/${username}`でフィンガープリントとコメントを突き合わせて、
+    # どこから接続された可能性があるかを調べる。
     users.users.${username}.openssh.authorizedKeys.keys =
       let
         inherit (config.local.keyHolder) keysByHolder;
@@ -143,11 +150,15 @@
         ];
         keysOf =
           holder: keysByHolder.${holder} or (throw "sshを受け入れるholder`${holder}`が`key/holders.json`にありません");
+        holdersOf =
+          key:
+          lib.filter (holder: lib.any (held: held.fingerprint == key.fingerprint) keysByHolder.${holder}) (
+            lib.attrNames keysByHolder
+          );
+        lineOf = key: "${key.authorizedKey} holders:${lib.concatStringsSep "," (holdersOf key)}";
       in
       lib.unique (
-        lib.filter (line: line != null) (
-          map (key: key.authorizedKey) (lib.concatMap keysOf acceptedHolders)
-        )
+        map lineOf (lib.filter (key: key.authorizedKey != null) (lib.concatMap keysOf acceptedHolders))
       );
   };
 }

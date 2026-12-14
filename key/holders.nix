@@ -44,6 +44,11 @@
   失効は公開鍵の側の出来事なので、
   `holders.json`から消し忘れていても評価は止めない。
 
+  同じフィンガープリントの鍵が複数の公開鍵のJSONに出てきたら評価を止める。
+  古い書き出しと新しい書き出しの両方に同じ鍵があると、
+  どちらを使うかによって失効していない古い状態が勝ち、
+  失効させた認証の鍵が受け入れられ続けかねないから。
+
   有効期限は見ない。
   現在時刻と比べる必要があり、純粋な評価では現在時刻を読めないから。
 
@@ -79,15 +84,24 @@ let
   mkHolders =
     { certificates, holders }:
     let
+      allKeys = builtins.concatMap (
+        certificate: [ certificate.primaryKey ] ++ certificate.subkeys
+      ) certificates;
+
       keysByFingerprint = builtins.listToAttrs (
-        builtins.concatMap (
-          certificate:
-          map (key: {
-            name = key.fingerprint;
-            value = key;
-          }) ([ certificate.primaryKey ] ++ certificate.subkeys)
-        ) certificates
+        map (key: {
+          name = key.fingerprint;
+          value = key;
+        }) allKeys
       );
+
+      duplicatedFingerprints = builtins.filter (
+        fingerprint: builtins.length (builtins.filter (key: key.fingerprint == fingerprint) allKeys) > 1
+      ) (builtins.attrNames keysByFingerprint);
+
+      noDuplicate =
+        duplicatedFingerprints == [ ]
+        || throw "同じフィンガープリントの鍵が公開鍵のJSONに複数あります: ${builtins.concatStringsSep ", " duplicatedFingerprints}";
 
       lookup =
         holder: fingerprint:
@@ -118,6 +132,7 @@ let
         builtins.all (fingerprint: (lookup holder fingerprint) ? fingerprint) (fingerprintsOf holder)
       ) holderNames;
     in
+    assert noDuplicate;
     assert allLookedUp;
     {
       inherit
@@ -203,6 +218,19 @@ let
           (mkHolders {
             inherit certificates;
             holders.typo.keys = [ "TYPO" ];
+          }).holderNames
+        ).success;
+      # 同じ鍵が複数の書き出しにあれば、どちらを使うかで失効が効かなくなるので評価を止める。
+      duplicatedKey =
+        !(builtins.tryEval
+          (mkHolders {
+            certificates = certificates ++ [
+              {
+                primaryKey = mkKey "OTHER-PRIMARY" { certify = true; } false;
+                subkeys = [ (mkKey "REVOKED-SIGN" { sign = true; } false) ];
+              }
+            ];
+            holders = { };
           }).holderNames
         ).success;
     };

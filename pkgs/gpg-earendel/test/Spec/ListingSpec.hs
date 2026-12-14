@@ -171,6 +171,11 @@ tests = do
       result <- try (certificatesOf [] withoutFpr)
       over _Left (\case MissingRecord kind r -> Just (kind, r.kind); _ -> Nothing) result
         `shouldBe` Left (Just ("fpr", "pub"))
+    it "fprの行だけが無ければfprの行が足りないとして失敗にする" do
+      let withoutFpr = T.unlines (filter (not . T.isPrefixOf "fpr:") (T.lines listing))
+      result <- try (certificatesOf [] withoutFpr)
+      over _Left (\case MissingRecord kind r -> Just (kind, r.kind); _ -> Nothing) result
+        `shouldBe` Left (Just ("fpr", "pub"))
     it "鍵の行とfprの行の間の知らない行はその行を原因にして失敗にする" do
       let rvk = "rvk:::22::::::10EB9B2A7EB8A0A1F421B84B717AE5C7325F20EC:80:\n"
           withRevoker = T.replace "fpr:::" (rvk <> "fpr:::") listing

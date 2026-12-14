@@ -104,9 +104,15 @@ splitSections = \case
   [] -> pure []
   record : rest
     | record.kind `elem` ["uid", "sub"] -> do
-        let (body, next) = break (\r -> r.kind `elem` ["uid", "sub", "uat"]) rest
+        let (body, next) = break isSectionStart rest
         ((record, body) :) <$> splitSections next
     | otherwise -> throwM (UnexpectedRecord record)
+
+-- | 主鍵の後ろで新しい区切りを始める行かどうか。
+--
+-- 読まない`uat`も、前の区切りに混ぜずにそこで区切って失敗にする。
+isSectionStart :: Record -> Bool
+isSectionStart record = record.kind `elem` ["uid", "sub", "uat"]
 
 -- | 鍵の行と、それに続く`fpr`、`grp`、`pkd`、署名の行を読む。
 --
@@ -155,12 +161,13 @@ key lookup' header = \case
   -- 行が足りないのではなく、その行を読めないことを原因として報告する。
   -- 後ろに続くはずの種類の行が来た時や、行が尽きた時は、行が足りないものとして報告する。
   fpr : rest | fpr.kind == "fpr" -> case rest of
-    other : _ | not (follows other) -> throwM (UnexpectedRecord other)
+    other : _ | not (afterGrp other) -> throwM (UnexpectedRecord other)
     _ -> throwM (MissingRecord "grp" header)
-  other : _ | not (follows other) -> throwM (UnexpectedRecord other)
+  other : _ | not (afterFpr other) -> throwM (UnexpectedRecord other)
   _ -> throwM (MissingRecord "fpr" header)
  where
-  follows r = r.kind `elem` ["pkd", "sig", "rev", "uid", "sub", "uat"]
+  afterGrp r = r.kind == "pkd" || isSignature r || isSectionStart r
+  afterFpr r = r.kind == "grp" || afterGrp r
 
 -- | 2番目の欄の有効性のうち、失効しているかどうか。
 --

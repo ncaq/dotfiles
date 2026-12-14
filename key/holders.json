@@ -1,0 +1,34 @@
+{
+  "holders": {
+    "SSD0086": {
+      "keys": [
+        "E8041D82B3182714A3CA1B34C65B759E5D5B3E95",
+        "C23CDAD688E68F7F3E0C2BD7ACA66AB679E75544"
+      ]
+    },
+    "bullet": {
+      "keys": [
+        "E8041D82B3182714A3CA1B34C65B759E5D5B3E95",
+        "C23CDAD688E68F7F3E0C2BD7ACA66AB679E75544"
+      ]
+    },
+    "creep": {
+      "keys": [
+        "E8041D82B3182714A3CA1B34C65B759E5D5B3E95",
+        "C23CDAD688E68F7F3E0C2BD7ACA66AB679E75544"
+      ]
+    },
+    "nix-on-droid": {
+      "keys": [
+        "E8041D82B3182714A3CA1B34C65B759E5D5B3E95",
+        "C23CDAD688E68F7F3E0C2BD7ACA66AB679E75544"
+      ]
+    },
+    "seminar": {
+      "keys": [
+        "E8041D82B3182714A3CA1B34C65B759E5D5B3E95",
+        "C23CDAD688E68F7F3E0C2BD7ACA66AB679E75544"
+      ]
+    }
+  }
+}

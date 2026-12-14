@@ -14,6 +14,9 @@ data Probe = Probe
   -- ^ `/etc/NIXOS`があるか。
   , isTermux :: Bool
   -- ^ 環境変数`TERMUX_VERSION`が空ではない値で設定されているか。
+  , isCodespaces :: Bool
+  -- ^ 環境変数`CODESPACES`が`true`か。
+  -- GitHub Codespacesのcodespaceの中では常に`true`になると公式に書かれている。
   , hostName :: Text
   -- ^ `uname`の`nodename`。`hostname`コマンドが出すものと同じ。
   , machineName :: Text
@@ -27,13 +30,15 @@ probe =
   fromSystemId
     <$> doesFileExist "/etc/NIXOS"
     <*> ((`notElem` [Nothing, Just ""]) <$> lookupEnv "TERMUX_VERSION")
+    <*> ((== Just "true") <$> lookupEnv "CODESPACES")
     <*> liftIO getSystemID
  where
   -- `uname`は1回だけ呼んで、その結果から2つのフィールドを作る。
-  fromSystemId isNixos isTermux systemId =
+  fromSystemId isNixos isTermux isCodespaces systemId =
     Probe
       { isNixos
       , isTermux
+      , isCodespaces
       , hostName = convert systemId.nodeName
       , machineName = convert systemId.machine
       }

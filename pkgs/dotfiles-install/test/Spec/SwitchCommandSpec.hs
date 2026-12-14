@@ -14,6 +14,9 @@ tests = do
         `shouldBe` SwitchCommand "sudo" ["nixos-rebuild", "switch", "--flake", ".#bullet"]
     it "Nix-on-Droidではnix-on-droidで適用する" do
       switchCommand NixOnDroid `shouldBe` SwitchCommand "nix-on-droid" ["switch", "--flake", "."]
+    it "Codespacesではアーキテクチャによらずcodespacesの構成を指す" do
+      switchCommand Codespaces
+        `shouldBe` SwitchCommand "home-manager" ["--flake", ".#codespaces", "switch"]
     it "x86_64のhome-managerではx86_64の構成を指す" do
       switchCommand (HomeManager X86_64)
         `shouldBe` SwitchCommand "home-manager" ["--flake", ".#x86_64-linux", "switch"]

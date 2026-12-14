@@ -29,6 +29,7 @@ installWith
 installWith run repository platform = case platform of
   NixOS _ -> withStagedLastCommit repository switch
   NixOnDroid -> switch
+  Codespaces -> switch
   HomeManager _ -> switch
  where
   switch = run (switchCommand platform)

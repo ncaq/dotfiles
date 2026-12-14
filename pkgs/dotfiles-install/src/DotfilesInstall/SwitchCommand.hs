@@ -23,6 +23,8 @@ switchCommand = \case
     SwitchCommand "sudo" ["nixos-rebuild", "switch", "--flake", ".#" <> hostName]
   NixOnDroid ->
     SwitchCommand "nix-on-droid" ["switch", "--flake", "."]
+  Codespaces ->
+    SwitchCommand "home-manager" ["--flake", ".#codespaces", "switch"]
   HomeManager architecture ->
     SwitchCommand "home-manager" ["--flake", ".#" <> architectureSystem architecture, "switch"]
 

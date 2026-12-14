@@ -54,7 +54,9 @@ in
         push.default = "current";
         rerere.enabled = true;
         github.user = "ncaq";
-        credential."https://forgejo.ncaq.net" = {
+        # passのトークンは暗号鍵が無いと復号できないので、
+        # トークンを入れる`pass.nix`と同じ条件で紐付けます。
+        credential."https://forgejo.ncaq.net" = lib.mkIf config.local.keyHolder.capabilities.encrypt {
           helper = "!${pkgs.pass-git-helper}/bin/pass-git-helper $@";
           useHttpPath = false;
           username = "ncaq";

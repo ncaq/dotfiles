@@ -42,6 +42,18 @@ lib.mkMerge [
   {
     # home-manager用sops-nixの設定
     sops.gnupg.home = "${config.home.homeDirectory}/.gnupg";
+    # 暗号鍵を持たない環境でシークレットを宣言すると、
+    # 評価とビルドは通るのにactivationで復号に失敗してswitch全体が止まります。
+    # シークレットを足す時に`capabilities.encrypt`の条件を書き忘れても評価で気付けるようにします。
+    assertions = [
+      {
+        assertion = cfg.secrets == { } || config.local.keyHolder.capabilities.encrypt;
+        message = ''
+          暗号鍵を持たない環境でsops-nixのシークレットが宣言されています: ${lib.concatStringsSep ", " (lib.attrNames cfg.secrets)}
+          シークレットの宣言と、それを参照する宣言を`lib.mkIf config.local.keyHolder.capabilities.encrypt`で囲んでください。
+        '';
+      }
+    ];
   }
   (lib.mkIf (cfg.secrets != { }) {
     # sops-nix home-managerモジュールは`gnupg.home`が設定されていると、

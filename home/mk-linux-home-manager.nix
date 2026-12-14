@@ -8,17 +8,17 @@
 {
   system,
   username,
+  # 人が直接操作するクライアントPCとしてGUIの設定も読み込むか。
+  isClient,
 }:
 inputs.home-manager.lib.homeManagerConfiguration {
   pkgs = importPkgsStable system;
   extraSpecialArgs = {
     inherit (localLib) importDirModules;
-    inherit localLib inputs;
+    inherit localLib inputs isClient;
     pkgs-unstable = importPkgsUnstable system;
     isTermux = false;
     isWSL = false;
-    # NixOSの外で使うのは人が直接操作するクライアントPCなので、GUIの設定も読み込む。
-    isClient = true;
   };
   modules = [
     inputs.sops-nix.homeManagerModules.sops

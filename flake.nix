@@ -297,12 +297,31 @@
           ;
       };
 
-      homeConfigurations = {
-        "x86_64-linux" = mkLinuxHomeManager {
+      # スタンドアロンのhome-managerの構成の定義。
+      # 属性名は`dotfiles-install`が環境から選ぶ`homeConfigurations`の属性名。
+      # 汎用のクライアントPCの構成は他に区別する名前が無いのでsystemの名前にしている。
+      # `hostDefs`と同じく、
+      # 構成を評価せずに`system`で絞れるように静的な値として分けている。
+      homeDefs = {
+        # NixOSの外で使う、人が直接操作するクライアントPC。
+        "x86_64-linux" = {
           system = "x86_64-linux";
           username = "ncaq";
+          isClient = true;
+        };
+        # GitHub Codespaces。
+        # 操作はwebやターミナルから接続して行い、
+        # クライアントPCのように多くのネイティブのGUIアプリケーションを使うことはないので、
+        # クライアントPCの設定は読み込まない。
+        # ユーザ名はdevcontainerの方でクライアントPCと同じ名前のユーザを作って揃える。
+        codespaces = {
+          system = "x86_64-linux";
+          username = "ncaq";
+          isClient = false;
         };
       };
+
+      homeConfigurations = lib.mapAttrs (_: mkLinuxHomeManager) homeDefs;
 
       nixOnDroidConfigurations = {
         default = import ./nix-on-droid {
@@ -415,12 +434,21 @@
               } ''echo "$evaluated" > "$out"''
             )
           ) hostDefsOfSystem;
-          # home-manager構成の評価チェック
-          hmEvalChecks = lib.optionalAttrs (homeConfigurations ? ${system}) {
-            "hm-eval" = pkgs.runCommand "hm-eval-${system}" {
-              evaluated = builtins.seq homeConfigurations.${system}.activationPackage.drvPath system;
-            } ''echo "$evaluated" > "$out"'';
-          };
+          # このシステムで動くスタンドアロンのhome-managerの構成。
+          # `hostDefsOfSystem`と同じく静的な`homeDefs`の`system`で絞る。
+          homeConfigurationsOfSystem = lib.filterAttrs (
+            name: _: homeDefs.${name}.system == system
+          ) homeConfigurations;
+          # home-manager構成の評価チェック。
+          # 評価を強制する形の理由は上の`nixosEvalChecks`と同じ。
+          hmEvalChecks = lib.mapAttrs' (
+            name: home:
+            lib.nameValuePair "hm-eval-${name}" (
+              pkgs.runCommand "hm-eval-${name}" {
+                evaluated = builtins.seq home.activationPackage.drvPath name;
+              } ''echo "$evaluated" > "$out"''
+            )
+          ) homeConfigurationsOfSystem;
           # 評価だけを確かめるチェック。
           # 手元の`./check.sh`を軽くするためのもので、
           # 実際にビルドする`ciJobs`では要らなくなる。
@@ -559,9 +587,9 @@
             // lib.mapAttrs' (
               name: def: lib.nameValuePair "nixos-${name}" def.nixosSystem.config.system.build.toplevel
             ) hostDefsOfSystem
-            // lib.optionalAttrs (homeConfigurations ? ${system}) {
-              home-manager = homeConfigurations.${system}.activationPackage;
-            }
+            // lib.mapAttrs' (
+              name: home: lib.nameValuePair "home-manager-${name}" home.activationPackage
+            ) homeConfigurationsOfSystem
             // lib.mapAttrs' (name: lib.nameValuePair "boot-test-${name}") (
               lib.filterAttrs (name: _: hostDefsOfSystem ? ${name}) testNixosBoot
             );

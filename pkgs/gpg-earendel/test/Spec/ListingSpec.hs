@@ -123,6 +123,13 @@ tests = do
       certificates <- certificatesOf ["Test User <test@example.com>"] listing
       fmap (\c -> (c.primaryKey.fingerprint, c.primaryKey.ssh)) certificates
         `shouldBe` [("10EB9B2A7EB8A0A1F421B84B717AE5C7325F20EC", Nothing)]
+    it "失効した認証の鍵ではSSHの公開鍵を引かない" do
+      let revokedAuth = T.replace "pub:-:" "pub:r:" (T.replace ":cESCA:" ":caESCA:" listing)
+      certificates <- certificatesOf ["Test User <test@example.com>"] revokedAuth
+      fmap
+        (\c -> (c.primaryKey.capabilities.authenticate, c.primaryKey.revoked, c.primaryKey.ssh))
+        certificates
+        `shouldBe` [(True, True, Nothing)]
     it "一覧と--edit-keyでユーザIDが食い違ったら失敗にする" do
       try (certificatesOf ["Other <other@example.com>"] listing)
         `shouldReturn` Left

@@ -43,14 +43,14 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     Loaded{generated, keyring} <- getContext loaded
     fmap (.primaryKey.fingerprint) keyring.certificates
       `shouldBe` [generated.first, generated.second]
-  it "副鍵の能力と失効と、認証の能力を持つ鍵だけのSSHの公開鍵を読む" do
+  it "副鍵の能力と失効と、失効していない認証の鍵だけのSSHの公開鍵を読む" do
     certificate <- firstCertificate
     fmap (\k -> (letters k.capabilities, k.revoked, isJust k.ssh)) certificate.subkeys
       `shouldBe` [ ("e", False, False)
                  , ("s", False, False)
                  , ("a", False, True)
                  , ("sa", False, True)
-                 , ("a", True, True)
+                 , ("a", True, False)
                  ]
   it "SSHの公開鍵はOpenSSHの形式で読む" do
     certificate <- firstCertificate

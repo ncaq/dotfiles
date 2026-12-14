@@ -133,8 +133,13 @@ key lookup' header = \case
         expires <- parseField (optional timeField) 7 header
         capabilities <- parseField capabilitiesField 12 header
         curve <- parseField (optional curveField) 17 header
+        -- 失効した鍵は、SSHの公開鍵を書き出さない。
+        -- SSHはOpenPGPの失効を知らないので、
+        -- 書き出すと使う側が`revoked`を見落とした時にその鍵でログインできてしまう。
+        -- 失効は公開鍵の中身で決まるので、同じ公開鍵からは同じ結果になる。
+        -- 期限切れは読む時刻で変わるので、ここでは見ずに`expires`を使う側に任せる。
         ssh <-
-          if capabilities.authenticate
+          if capabilities.authenticate && not revoked
             then Just <$> lookup'.sshKey fingerprint
             else pure Nothing
         keyData <- traverse keyDatum pkds

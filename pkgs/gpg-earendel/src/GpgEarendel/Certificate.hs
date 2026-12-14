@@ -2,8 +2,9 @@
 --
 -- JSONへそのまま書き出す形にしている。
 -- Nixが`builtins.fromJSON`で読んで、純粋な関数で仕分けられることを狙っている。
--- 例えば`capabilities.authenticate`が`true`で`revoked`が`false`の副鍵から`ssh`を取り出せる。
--- ただし期限切れの鍵も`revoked`は`false`のままなので、`expires`は利用する側で今の時刻と比べる。
+-- 例えば認証の能力を持つ鍵から`ssh`を取り出せる。
+-- 失効した鍵の`ssh`は`null`にしているので、`revoked`を見落としてもその鍵は入らない。
+-- ただし期限切れの鍵は`ssh`を持ったままで`revoked`も`false`なので、`expires`は利用する側で今の時刻と比べる。
 -- SSHはOpenPGPの有効期限を見ないので、比べずに`authorized_keys`へ入れると期限切れの鍵でもログインできてしまう。
 --
 -- `revoked`はgpgが判定した有効性をそのまま写している。
@@ -70,6 +71,7 @@ data PublicKey = PublicKey
   -- ^ 鍵そのものが持つ能力。
   , ssh :: Maybe Text
   -- ^ 認証の能力を持つ鍵の、OpenSSHの形式の公開鍵。
+  -- 失効した鍵では`Nothing`にする。
   , keyData :: [KeyDatum]
   , signatures :: [Signature]
   -- ^ 主鍵なら主鍵に直接付いた署名、副鍵なら主鍵と結び付ける署名と失効。

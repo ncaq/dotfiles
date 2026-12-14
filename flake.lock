@@ -98,11 +98,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796953709,
-        "narHash": "sha256-zWCl87GeMH5fgu5EViuEpjW8jA/v4aAsiwoynF+hM+Q=",
+        "lastModified": 1797255855,
+        "narHash": "sha256-O6w76nVZP1cYCMFPEs6Wz/kod6bU8luqhqELbp5HIP8=",
         "owner": "ncaq",
         "repo": ".emacs.d",
-        "rev": "d6812cf9c5528953c6a81778af7357db773596cc",
+        "rev": "9c644b548edf2100916cf04a79a1d9f719d3adac",
         "type": "github"
       },
       "original": {

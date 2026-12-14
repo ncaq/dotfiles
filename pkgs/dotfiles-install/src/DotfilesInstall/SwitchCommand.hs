@@ -20,13 +20,25 @@ data SwitchCommand = SwitchCommand
 switchCommand :: Platform -> SwitchCommand
 switchCommand = \case
   NixOS hostName ->
-    SwitchCommand "sudo" ["nixos-rebuild", "switch", "--flake", ".#" <> hostName]
+    SwitchCommand
+      "sudo"
+      (["nixos-rebuild", "switch", "--flake", ".#" <> hostName] <> acceptFlakeConfig)
   NixOnDroid ->
-    SwitchCommand "nix-on-droid" ["switch", "--flake", "."]
+    SwitchCommand "nix-on-droid" (["switch", "--flake", "."] <> acceptFlakeConfig)
   Codespaces ->
-    SwitchCommand "home-manager" ["--flake", ".#codespaces", "switch"]
+    SwitchCommand "home-manager" (["--flake", ".#codespaces", "switch"] <> acceptFlakeConfig)
   HomeManager architecture ->
-    SwitchCommand "home-manager" ["--flake", ".#" <> architectureSystem architecture, "switch"]
+    SwitchCommand
+      "home-manager"
+      (["--flake", ".#" <> architectureSystem architecture, "switch"] <> acceptFlakeConfig)
+
+-- | このリポジトリのflakeの`nixConfig`を確認せずに受け入れる。
+-- 書いてあるキャッシュは信用してよいものだけなので、確認は要らない。
+-- 受け入れないと、端末がある時は受け入れるかを尋ねて、
+-- devcontainerの`postCreateCommand`のように答える人のいない端末では止まったままになる。
+-- どの適用のコマンドも`--option`をNixへそのまま渡すので、この形で揃える。
+acceptFlakeConfig :: [Text]
+acceptFlakeConfig = ["--option", "accept-flake-config", "true"]
 
 -- | ログに出すための1行の表記。
 commandLine :: SwitchCommand -> Text

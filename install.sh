@@ -71,10 +71,17 @@ if ! command -v nix >/dev/null 2>&1; then
   . "$nix_profile_script"
 fi
 
+# このリポジトリのflakeの`nixConfig`を確認せずに受け入れます。
+# 書いてあるキャッシュは信用してよいものだけなので、確認は要りません。
+# 受け入れないと、端末がある時は受け入れるかを尋ねて、
+# devcontainerの`postCreateCommand`のように答える人のいない端末では止まったままになります。
+# 適用のコマンドにも`pkgs/dotfiles-install`が同じ設定を渡します。
+nix_run=(nix run --accept-flake-config '.#dotfiles-install' --)
+
 # gitが入っているか。
 if command -v git >/dev/null 2>&1; then
   # gitが入っている場合はそのまま実行します。
-  exec nix run '.#dotfiles-install' -- "$@"
+  exec "${nix_run[@]}" "$@"
 else
   # Nixを入れたばかりの環境やNix-on-Droidの初期環境にはgitがありません。
   # Nix-on-Droidの初期環境のNix 2.18.4のように、
@@ -82,5 +89,5 @@ else
   # どのNixが呼ぶかを見分けるより、gitを足す方が簡単でオーバーヘッドも小さいです。
   # 本体をビルドする前の話なので本体の依存関係ではなくここでgitを足します。
   # flakeを読めればよいので最小構成のgitにします。
-  exec nix shell 'nixpkgs#gitMinimal' --command nix run '.#dotfiles-install' -- "$@"
+  exec nix shell 'nixpkgs#gitMinimal' --command "${nix_run[@]}" "$@"
 fi

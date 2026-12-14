@@ -16,6 +16,7 @@ module GpgEarendel.Listing
   ) where
 
 import Data.Char (isAlphaNum)
+import Data.List (sortOn)
 import GpgEarendel.Certificate
 import GpgEarendel.Colon
 import GpgEarendel.Named
@@ -80,7 +81,7 @@ parseCertificates lookup' = \case
 
 certificate :: (MonadThrow m) => Lookup m -> Record -> [Record] -> m Certificate
 certificate lookup' header body = do
-  (primaryKey, rest) <- key lookup' header body
+  (primaryKey, rest) <- key lookup' Nothing header body
   sections <- splitSections rest
   listedUserIds <- traverse (uncurry userId) [(r, sigs) | (r, sigs) <- sections, r.kind == "uid"]
   details <- lookup'.userIdDetails primaryKey.fingerprint
@@ -90,7 +91,7 @@ certificate lookup' header body = do
     throwM (UserIdMismatch primaryKey.fingerprint listedNames detailNames)
   let userIds = zipWith snd listedUserIds details
   subkeys <- for [(r, sigs) | (r, sigs) <- sections, r.kind == "sub"] \(r, sigs) -> do
-    (subkey, remaining) <- key lookup' r sigs
+    (subkey, remaining) <- key lookup' primaryKey.expires r sigs
     unless (null remaining) do
       throwM (UnexpectedRecord (fromMaybe r (headMay remaining)))
     pure subkey
@@ -116,9 +117,14 @@ isSectionStart record = record.kind `elem` ["uid", "sub", "uat"]
 
 -- | 鍵の行と、それに続く`fpr`、`grp`、`pkd`、署名の行を読む。
 --
+-- 2番目の引数は、副鍵を読む時の主鍵の有効期限。
+-- 主鍵が期限切れになると副鍵も使えなくなるので、`authorizedKey`の期限に合わせる。
+-- 主鍵を読む時は`Nothing`を渡す。
+--
 -- 残りの行を返す。
-key :: (MonadThrow m) => Lookup m -> Record -> [Record] -> m (PublicKey, [Record])
-key lookup' header = \case
+key
+  :: (MonadThrow m) => Lookup m -> Maybe Time -> Record -> [Record] -> m (PublicKey, [Record])
+key lookup' primaryExpires header = \case
   fpr : grp : more
     | fpr.kind == "fpr" && grp.kind == "grp" -> do
         let (pkds, afterData) = span (\r -> r.kind == "pkd") more
@@ -133,10 +139,16 @@ key lookup' header = \case
         expires <- parseField (optional timeField) 7 header
         capabilities <- parseField capabilitiesField 12 header
         curve <- parseField (optional curveField) 17 header
+        -- 失効した鍵は、SSHの公開鍵を書き出さない。
+        -- SSHはOpenPGPの失効を知らないので、
+        -- 書き出すと使う側が`revoked`を見落とした時にその鍵でログインできてしまう。
+        -- 失効は公開鍵の中身で決まるので、同じ公開鍵からは同じ結果になる。
+        -- 期限切れは読む時刻で変わるので、ここでは見ずに`expires`を使う側に任せる。
         ssh <-
-          if capabilities.authenticate
+          if capabilities.authenticate && not revoked
             then Just <$> lookup'.sshKey fingerprint
             else pure Nothing
+        let authorizedKey = authorizedKeyLine (catMaybes [expires, primaryExpires]) <$> ssh
         keyData <- traverse keyDatum pkds
         signatures <- traverse signature sigs
         pure
@@ -152,6 +164,7 @@ key lookup' header = \case
               , expires
               , capabilities
               , ssh
+              , authorizedKey
               , keyData
               , signatures
               }
@@ -168,6 +181,14 @@ key lookup' header = \case
  where
   afterGrp r = r.kind == "pkd" || isSignature r || isSectionStart r
   afterFpr r = r.kind == "grp" || afterGrp r
+
+-- | SSHの公開鍵を、有効期限のうち最も早いものを`expiry-time`に付けた`authorized_keys`の1行にする。
+--
+-- 期限が1つも無ければ、オプションを付けずにそのまま返す。
+authorizedKeyLine :: [Time] -> Text -> Text
+authorizedKeyLine expiries ssh = case sortOn (.unix) expiries of
+  earliest : _ -> "expiry-time=\"" <> expiryTimeSpec earliest <> "\" " <> ssh
+  [] -> ssh
 
 -- | 2番目の欄の有効性のうち、失効しているかどうか。
 --

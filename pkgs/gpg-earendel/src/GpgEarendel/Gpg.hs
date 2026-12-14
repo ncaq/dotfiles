@@ -51,7 +51,8 @@ readKeyring path = withSystemTempDirectory "gpg-earendel" \home -> do
         { userIdDetails = \fingerprint ->
             gpg ["--with-colons", "--edit-key", convert fingerprint, "quit"] >>= parseUserIdDetails
         , -- 末尾の`!`が無いと、gpgが同じ主鍵の別の副鍵を選ぶことがある。
-          -- 付けると失効や期限切れの鍵でもそのまま書き出す。
+          -- 付けると失効や期限切れの鍵でもそのまま書き出すが、
+          -- 失効した鍵では`parseCertificates`がそもそも引かない。
           sshKey = \fingerprint ->
             gpg ["--export-ssh-key", convert fingerprint <> "!"] >>= parseSshKey
         }

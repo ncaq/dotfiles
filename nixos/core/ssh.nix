@@ -85,7 +85,7 @@
         # シェルがあれば自前で中継を立てられるので、転送の制限は防御の境界ではない。
         # 使わないものを閉じて、何を前提にしているかを読めるようにする。
         X11Forwarding = false;
-        # 接続元はどれも同じSSH鍵を自分のagentで使えるので、転送してもらう必要が無い。
+        # 接続元はどれも自分のSSH鍵を自分のagentで使えるので、転送してもらう必要が無い。
         # NixOSのホストではgpg-vaultが、Termuxでは自前のgpg-agentが鍵を持つ。
         AllowAgentForwarding = false;
         # 主な用途のgpg-agentのソケットの転送は、gpg-vaultがあるので要らない。
@@ -116,9 +116,50 @@
     };
     networking.firewall.interfaces.${config.services.tailscale.interfaceName} =
       config.local.ssh.firewallRule;
-    users.users.${username}.openssh.authorizedKeys.keys = [
-      # GPGの認証用の副鍵。
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYLEhh/AfM0TcAn15SgUcXZGtS3DxE/7xQmuxApawWg openpgp:0x79E75544"
-    ];
+    # 下に並べたholderが持っている、認証の能力のある鍵を受け入れる(`key/holder-module.nix`)。
+    # 既に並べたholderに鍵を発行した時は、`key/holders.json`に書けば全てのホストへ行き渡る。
+    # 新しいholderからsshを受け入れるには、`key/holders.json`に加えて`acceptedHolders`にも名前を足す。
+    #
+    # 受け入れるholderはここで名前で選ぶ。
+    # 鍵の能力だけで選ぶと、AIエージェント向けの環境などに認証の能力の付いた鍵を誤って配った時に、
+    # その環境から全てのホストのシェルを取れてしまうから。
+    # forgejoのような別の受け入れ先では別のholderを選べるように、holderの側には許可を書かない。
+    #
+    # 鍵を選ぶのは、`authorizedKey`を持っているかどうかで決める。
+    # `gpg-earendel`は認証の能力があって失効していない鍵にだけ書き出すので、
+    # `keysByHolder`が失効した鍵を除くのと二重に、失効した鍵が入らないようにしている。
+    #
+    # sshdはOpenPGPの有効期限を見ないので、
+    # `authorizedKey`には鍵自身と主鍵の早い方の期限が`expiry-time`として付いている。
+    # 純粋な評価では現在時刻と比べられないので、期限切れの判定はsshdに任せる。
+    #
+    # 行のコメントの末尾に、その鍵を持っている全てのholderを`holders:SSD0086,bullet`の形で足す。
+    # 受け入れるholderに限らず並べるのは、
+    # 受け入れていないholderでも同じ鍵を持っていれば、そこから接続できるから。
+    # sshdのログには鍵のフィンガープリントしか出ないので、
+    # `ssh-keygen -lf /etc/ssh/authorized_keys.d/${username}`でフィンガープリントとコメントを突き合わせて、
+    # どこから接続された可能性があるかを調べる。
+    users.users.${username}.openssh.authorizedKeys.keys =
+      let
+        inherit (config.local.keyHolder) keysByHolder;
+        acceptedHolders = [
+          "SSD0086"
+          "bullet"
+          "creep"
+          "nix-on-droid"
+          "seminar"
+        ];
+        keysOf =
+          holder: keysByHolder.${holder} or (throw "sshを受け入れるholder`${holder}`が`key/holders.json`にありません");
+        holdersOf =
+          key:
+          lib.filter (holder: lib.any (held: held.fingerprint == key.fingerprint) keysByHolder.${holder}) (
+            lib.attrNames keysByHolder
+          );
+        lineOf = key: "${key.authorizedKey} holders:${lib.concatStringsSep "," (holdersOf key)}";
+      in
+      lib.unique (
+        map lineOf (lib.filter (key: key.authorizedKey != null) (lib.concatMap keysOf acceptedHolders))
+      );
   };
 }

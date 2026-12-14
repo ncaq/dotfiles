@@ -2,6 +2,7 @@
   inputs,
   localLib,
   overlays,
+  keyHolderModule,
   system,
   username,
   ...
@@ -91,6 +92,9 @@ inputs.nix-on-droid.lib.nixOnDroidConfiguration {
         };
         sharedModules = [
           inputs.sops-nix.homeManagerModules.sops
+          keyHolderModule
+          # 端末の名前を中から読めないので、全ての端末で1つの名前にまとめる(`key/holder-module.nix`)。
+          { local.keyHolder.name = "nix-on-droid"; }
         ];
         config = ../home;
       };

@@ -24,6 +24,13 @@ gpg-vaultユーザとして行います。
 - 暗号副鍵: 全端末で共通
 - 署名副鍵: 全端末で共通(認証機能も付与)
 
+どの環境がどの鍵の秘密鍵を持っているかは`holders.json`に書いています。
+モジュールからは`holder-module.nix`の`local.keyHolder`オプションで読みます。
+`holders.nix`はそのオプションの中身を組み立てるもので、モジュールから直接は読みません。
+副鍵を配ったり失効させたりした時は`holders.json`も更新してください。
+sshを受け入れるholderは`nixos/core/ssh.nix`の`acceptedHolders`で名前を並べているので、
+新しいholderからsshを受け入れる時はそちらにも足してください。
+
 ### 全副鍵を共通にしている理由
 
 #### 暗号鍵

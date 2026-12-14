@@ -3,10 +3,13 @@
 {
   mkDerivation,
   base,
+  bytestring,
   himari,
   lib,
+  megaparsec,
   optparse-applicative,
   sandwich,
+  text,
 }:
 mkDerivation {
   pname = "gpg-earendel";
@@ -16,8 +19,11 @@ mkDerivation {
   isExecutable = true;
   libraryHaskellDepends = [
     base
+    bytestring
     himari
+    megaparsec
     optparse-applicative
+    text
   ];
   executableHaskellDepends = [
     base
@@ -26,6 +32,7 @@ mkDerivation {
   testHaskellDepends = [
     base
     himari
+    megaparsec
     optparse-applicative
     sandwich
   ];

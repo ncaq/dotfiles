@@ -60,11 +60,19 @@ library
   -- cabal-gild: discover ./src
   exposed-modules:
     GpgEarendel.Cli
+    GpgEarendel.Colon
+    GpgEarendel.Named
+    GpgEarendel.Parser
+    GpgEarendel.Preference
+    GpgEarendel.Time
 
   build-depends:
     base >=4.20.0.0 && <4.23,
+    bytestring >=0.12 && <0.13,
     himari >=1.1.6 && <1.2,
+    megaparsec >=9.6 && <9.9,
     optparse-applicative >=0.18 && <0.20,
+    text >=2.1 && <2.2,
 
 executable gpg-earendel
   import: basic
@@ -92,8 +100,11 @@ test-suite gpg-earendel-test
 
   -- cabal-gild: discover ./test --exclude ./test/Main.hs
   other-modules:
+    Fixture
     Spec
     Spec.CliSpec
+    Spec.ColonSpec
+    Spec.PreferenceSpec
 
   build-tool-depends:
     sandwich:sandwich-discover
@@ -102,5 +113,6 @@ test-suite gpg-earendel-test
     base,
     gpg-earendel,
     himari,
+    megaparsec,
     optparse-applicative,
     sandwich >=0.3.0.5,

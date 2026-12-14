@@ -2,6 +2,7 @@
 # 手で書き換えずに`nix fmt`で生成し直す。
 {
   mkDerivation,
+  aeson-pretty,
   base,
   bytestring,
   himari,
@@ -19,6 +20,7 @@ mkDerivation {
   isLibrary = true;
   isExecutable = true;
   libraryHaskellDepends = [
+    aeson-pretty
     base
     bytestring
     himari

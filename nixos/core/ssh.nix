@@ -85,7 +85,7 @@
         # シェルがあれば自前で中継を立てられるので、転送の制限は防御の境界ではない。
         # 使わないものを閉じて、何を前提にしているかを読めるようにする。
         X11Forwarding = false;
-        # 接続元はどれも同じSSH鍵を自分のagentで使えるので、転送してもらう必要が無い。
+        # 接続元はどれも自分のSSH鍵を自分のagentで使えるので、転送してもらう必要が無い。
         # NixOSのホストではgpg-vaultが、Termuxでは自前のgpg-agentが鍵を持つ。
         AllowAgentForwarding = false;
         # 主な用途のgpg-agentのソケットの転送は、gpg-vaultがあるので要らない。
@@ -116,9 +116,26 @@
     };
     networking.firewall.interfaces.${config.services.tailscale.interfaceName} =
       config.local.ssh.firewallRule;
-    users.users.${username}.openssh.authorizedKeys.keys = [
-      # GPGの認証用の副鍵。
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGYLEhh/AfM0TcAn15SgUcXZGtS3DxE/7xQmuxApawWg openpgp:0x79E75544"
-    ];
+    # いずれかの環境が持っている、認証の能力のある鍵を全て受け入れる(`key/holder-module.nix`)。
+    # 環境ごとに鍵を発行しても、`key/holders.json`に書けば全てのホストへ行き渡る。
+    #
+    # sshdはOpenPGPの有効期限を見ないので、`expiry-time`で同じ期限を付ける。
+    # 純粋な評価では現在時刻と比べられないので、期限切れの判定はsshdに任せる。
+    users.users.${username}.openssh.authorizedKeys.keys =
+      let
+        # `2031-01-21T06:44:21Z`を`20310121064421Z`にする。
+        expiryTime = iso: lib.replaceStrings [ "-" ":" "T" ] [ "" "" "" ] iso;
+        authorizedKey =
+          key:
+          if key.ssh == null then
+            throw "認証の能力のある鍵`${key.fingerprint}`にSSHの公開鍵がありません"
+          else if key.expires == null then
+            key.ssh
+          else
+            ''expiry-time="${expiryTime key.expires.iso}" ${key.ssh}'';
+      in
+      map authorizedKey (
+        lib.filter (key: key.capabilities.authenticate) config.local.keyHolder.allHeldKeys
+      );
   };
 }

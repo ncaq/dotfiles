@@ -14,6 +14,8 @@
     `null`はholderが決まっていない環境で、鍵を1つも持っていないものとして扱う
   - `local.keyHolder.keys`: 持っている鍵の一覧。読み取り専用
   - `local.keyHolder.capabilities`: 持っている鍵の能力の論理和。読み取り専用
+  - `local.keyHolder.allHeldKeys`: 自分に限らず、いずれかのholderが持っている鍵の一覧。読み取り専用。
+    他の環境からの接続や署名を受け入れる側が使う
 
   ```nix
   lib.mkIf config.local.keyHolder.capabilities.encrypt { ... }
@@ -67,12 +69,21 @@ in
         `certify`と`sign`と`encrypt`と`authenticate`の真偽値。
       '';
     };
+    allHeldKeys = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      readOnly = true;
+      description = ''
+        自分に限らず、`key/holders.json`のいずれかのholderが持っている鍵の一覧。
+        要素の形は`keys`と同じで、失効した鍵は含まない。
+      '';
+    };
   };
 
   config = {
     local.keyHolder = {
       keys = holders.keysOf cfg.name;
       capabilities = holders.capabilitiesOf cfg.name;
+      allHeldKeys = holders.heldKeys;
     };
     warnings = lib.optional (cfg.name != null && !(lib.elem cfg.name holders.holderNames)) ''
       `local.keyHolder.name`の`${cfg.name}`は`key/holders.json`に載っていないので、鍵を1つも持っていないものとして扱います。

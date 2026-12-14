@@ -8,8 +8,11 @@
 let
   # 持っている鍵のうち署名の能力のあるものから、作成日時が最も新しいものを選ぶ。
   # 副鍵を更新する間は新旧の両方を持っていることがあり、新しい方で署名したいから。
-  # 署名の能力のある鍵を持っていない環境では署名しない。
+  # 署名の能力のある鍵を持っていない環境では、署名の設定を何も書かない。
   # 署名を既定にしたままだとコミットのたびに鍵が見つからずに失敗するので。
+  # 署名しないと明示もしないのは、
+  # GitHub Codespacesのように環境が自前の署名の仕組みをシステムの設定で用意している時に、
+  # ユーザの設定で打ち消さないため。
   signingKey = lib.foldl' (
     newest: key: if newest == null || key.created.unix > newest.created.unix then key else newest
   ) null (lib.filter (key: key.capabilities.sign) config.local.keyHolder.keys);
@@ -20,12 +23,22 @@ in
     git = {
       enable = true;
       lfs.enable = true;
-      signing = {
-        format = "openpgp";
-        # 末尾の`!`でgpgに他の副鍵を選ばせず、この鍵で署名させる。
-        key = if signingKey == null then null else "${signingKey.fingerprint}!";
-        signByDefault = signingKey != null;
-      };
+      # home-managerは`null`の項目に対応する設定を書かない。
+      # `format`も`gpg.openpgp.program`を書いてシステムの`gpg.program`より優先させるので`null`にする。
+      signing =
+        if signingKey == null then
+          {
+            format = null;
+            key = null;
+            signByDefault = null;
+          }
+        else
+          {
+            format = "openpgp";
+            # 末尾の`!`でgpgに他の副鍵を選ばせず、この鍵で署名させる。
+            key = "${signingKey.fingerprint}!";
+            signByDefault = true;
+          };
       settings = {
         user = {
           name = "ncaq";

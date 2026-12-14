@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  isClient,
   isWSL,
   osConfig,
   ...
@@ -13,13 +14,15 @@ let
   # Windows環境(WSLではなく)では設定パスの場所は`%APPDATA%\alacritty\alacritty.toml`です。
   windowsAlacrittyConfigFile = "${windowsAppData}/alacritty/alacritty.toml";
 in
-{
+# 手元の画面でAlacrittyを使う環境だけで読み込みます。
+# WSLではホストのWindowsのAlacrittyへ設定ファイルを配るので含めます。
+lib.mkIf (isClient || isWSL) {
   programs.alacritty = {
     # WSL環境ではホストのWindowsのAlacrittyを使用したほうが良いため、
     # 本来はWSL環境では有効にする必要はありません。
     # しかし有効にしないと設定ファイルも生成されないため、
     # ややこしくなります。
-    # よって全ての環境で`enable`にしています。
+    # よってWSLでも`enable`にしています。
     # 軽量なパッケージなのでインストールの負担にはあまりなりません。
     # WindowsホストのAlacrittyはwingetでインストールすることを想定しています。
     enable = true;

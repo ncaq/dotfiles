@@ -87,9 +87,9 @@ runGpg environment home args = do
   (code, out, err) <- readProcess (Process.setEnv environment (proc "gpg" fullArgs))
   case code of
     ExitSuccess -> decode out
-    ExitFailure _ -> do
-      message <- decode err
-      throwM (GpgFailed args code message)
+    -- エラーの文は人が読むためのものなので、UTF-8として読めないバイトがあっても置き換えて読む。
+    -- 厳密に読むと、本来の失敗の原因が出力を読めないことに置き換わってしまう。
+    ExitFailure _ -> throwM (GpgFailed args code (TE.decodeUtf8Lenient (BL.toStrict err)))
  where
   decode bytes =
     either (const (throwM (InvalidOutput args))) pure (TE.decodeUtf8' (BL.toStrict bytes))

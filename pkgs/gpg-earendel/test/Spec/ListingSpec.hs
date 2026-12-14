@@ -147,6 +147,19 @@ tests = do
       result <- try (certificatesOf [] withPhoto)
       over _Left (\case UnexpectedRecord r -> Just r.kind; _ -> Nothing) result
         `shouldBe` Left (Just "uat")
+    it "検証に失敗した署名ではエラーの文を署名した人のユーザIDにしない" do
+      let failed =
+            T.replace
+              "sig:!::22:717AE5C7325F20EC:1577836800::::Test User <test@example.com>:"
+              "sig:%::22:717AE5C7325F20EC:1577836800::::[Bad signature] :"
+              listing
+      certificates <- certificatesOf ["Test User <test@example.com>"] failed
+      [ (s.check, s.issuerUserId)
+        | c <- certificates
+        , u <- c.userIds
+        , s <- u.signatures
+        ]
+        `shouldBe` [(CheckError, Nothing)]
     it "鍵の行とfprの行の間の知らない行はその行を原因にして失敗にする" do
       let rvk = "rvk:::22::::::10EB9B2A7EB8A0A1F421B84B717AE5C7325F20EC:80:\n"
           withRevoker = T.replace "fpr:::" (rvk <> "fpr:::") listing

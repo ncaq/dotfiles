@@ -236,9 +236,12 @@ signature record = do
   issuerKeyId <- parseField hexText 5 record
   created <- parseField timeField 6 record
   expires <- parseField (optional timeField) 7 record
-  -- 署名した鍵が無い時は、ユーザIDの代わりにgpgの決まり文句が入る。
+  -- 署名した鍵が無い時は空で、検証に失敗した時は`[Bad signature] `のようなエラーの文が入る。
+  -- どちらもユーザIDではないので読まない。
   issuerUserId <-
-    if check == MissingKey then pure Nothing else Just <$> parseField escapedText 10 record
+    if check `elem` [MissingKey, CheckError]
+      then pure Nothing
+      else Just <$> parseField escapedText 10 record
   (classId, exportable, reasonCode) <- parseField signatureClassField 11 record
   issuerFingerprint <- parseField (optional hexText) 13 record
   hashAlgorithm' <- hashAlgorithm <$> parseField L.decimal 16 record

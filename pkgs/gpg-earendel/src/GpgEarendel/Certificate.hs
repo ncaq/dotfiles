@@ -115,7 +115,7 @@ data Signature = Signature
   , issuerKeyId :: Text
   , issuerFingerprint :: Maybe Text
   , issuerUserId :: Maybe Text
-  -- ^ 署名した鍵が鍵束に無い時は`null`。
+  -- ^ 署名した鍵が鍵束に無い時と、検証の途中で失敗した時は`null`。
   , created :: Time
   , expires :: Maybe Time
   , revocationReason :: Maybe RevocationReason

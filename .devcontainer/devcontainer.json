@@ -30,7 +30,10 @@
       // `install.sh`がNixを入れる時に`/etc/nix/nix.custom.conf`へ書くものと同じです。
       // 値の理由は`install.sh`と`flake.nix`の`nixConfig`に書いています。
       "extraNixConfig": "experimental-features = nix-command flakes,extra-substituters = https://niks3-public.ncaq.net/,fallback = true,extra-trusted-public-keys = niks3-public.ncaq.net-1:e/B9GomqDchMBmx3IW/TMQDF8sjUCQzEofKhpehXl04="
-    }
+    },
+    // `gh codespace ssh`や`gh codespace logs`はコンテナの中のSSHサーバを通して動くので、
+    // 手元の端末やEmacsのTRAMPから操作できるように入れます。
+    "ghcr.io/devcontainers/features/sshd:1.1.0": {}
   },
   "remoteUser": "ncaq",
   "postCreateCommand": "./install.sh"

@@ -42,15 +42,23 @@ lib.mkMerge [
   {
     # home-manager用sops-nixの設定
     sops.gnupg.home = "${config.home.homeDirectory}/.gnupg";
+  }
+  (lib.mkIf (cfg.secrets != { }) {
     # sops-nix home-managerモジュールは`gnupg.home`が設定されていると、
     # pinentryのGUIダイアログを前提として`WantedBy=graphical-session-pre.target`をデフォルトにします。
     # https://github.com/Mic92/sops-nix/pull/346
-    # しかしヘッドレスサーバではこのtargetに到達せず、
-    # サービスが起動しないままになるため`default.target`に強制上書きします。
+    # しかし`seminar`のようなヘッドレスサーバではこのtargetに到達せず、
+    # サービスが起動しないまま復号済みのシークレットが置かれなかったため、
+    # `default.target`に上書きします。
     # 副鍵にパスフレーズを設定していないためpinentryは不要です。
     # またデスクトップ機でもグラフィカルシェル無しで起動する場合に備えてこの上書きは全ホスト適用します。
+    # `WantedBy`はリストなので、`lib.mkForce`を使わないと上流の値と連結されてしまいます。
+    #
+    # sops-nixモジュールはシークレットが無い時にサービスを定義しませんが、
+    # home-managerは属性が1つでもあればユニットを生成するので、
+    # 同じ条件で囲まないと`[Install]`だけの壊れたユニットが残ります。
     systemd.user.services.sops-nix.Install.WantedBy = lib.mkForce [ "default.target" ];
-  }
+  })
   (lib.mkIf isTermux {
     # Termux環境では`$XDG_RUNTIME_DIR`が設定されていないため、
     # シークレットの配置場所を明示的に指定します

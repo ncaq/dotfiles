@@ -314,12 +314,12 @@
         # 操作はwebやターミナルから接続して行い、
         # クライアントPCのように多くのネイティブのGUIアプリケーションを使うことはないので、
         # クライアントPCの設定は読み込まない。
-        # ユーザ名はdevcontainerの方でクライアントPCと同じ名前のユーザを作って揃える。
+        # ユーザ名はCodespacesの既定のイメージにUID 1000で入っている`codespace`に合わせる。
         # ディスクが小さく、ストレージも使った量で課金されるので、
         # 大きな開発ツールは入れずにリポジトリのdevShellに任せる。
         codespaces = {
           system = "x86_64-linux";
-          username = "ncaq";
+          username = "codespace";
           isClient = false;
           isSmallStorage = true;
         };

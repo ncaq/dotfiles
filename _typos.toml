@@ -28,3 +28,5 @@ rewrited = "rewrited"
 thumbnailers = "thumbnailers"
 # MP4/MOVのトラックを表すボックスの名前。FFmpegの関数名`mov_read_trak`など
 trak = "trak"
+# gpgの`--with-colons`の出力の信用データベースの情報の行の種類
+tru = "tru"

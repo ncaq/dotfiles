@@ -35,6 +35,7 @@ mkDerivation {
     megaparsec
     optparse-applicative
     sandwich
+    text
   ];
   testToolDepends = [ sandwich ];
   description = "GnuPGの鍵束の管理を助けるコマンド";

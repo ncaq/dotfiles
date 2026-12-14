@@ -59,8 +59,10 @@ library
   hs-source-dirs: src
   -- cabal-gild: discover ./src
   exposed-modules:
+    GpgEarendel.Certificate
     GpgEarendel.Cli
     GpgEarendel.Colon
+    GpgEarendel.Listing
     GpgEarendel.Named
     GpgEarendel.Parser
     GpgEarendel.Preference
@@ -104,6 +106,7 @@ test-suite gpg-earendel-test
     Spec
     Spec.CliSpec
     Spec.ColonSpec
+    Spec.ListingSpec
     Spec.PreferenceSpec
 
   build-tool-depends:
@@ -116,3 +119,4 @@ test-suite gpg-earendel-test
     megaparsec,
     optparse-applicative,
     sandwich >=0.3.0.5,
+    text,

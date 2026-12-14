@@ -36,7 +36,12 @@ let
     '';
   };
 in
-{
+# passのストアは暗号鍵が無いと復号できず使い道が無いので、
+# 暗号鍵を持つ環境でだけモジュール全体を有効にします。
+# 使わないパッケージを取得せずに済み、
+# 暗号鍵が無い環境でsops-nixのシークレットを宣言してactivationが失敗することも避けられます。
+# gitのcredential helperの紐付けも`git.nix`で同じ条件にしています。
+lib.mkIf config.local.keyHolder.capabilities.encrypt {
   # GPGによる暗号化を行うpassを使用します。
   # あくまでメインのパスワードマネージャはKeePassXCです。
   # しかしdbusのAPIに対応したsecret serviceがあると便利なので併用します。
@@ -54,6 +59,15 @@ in
     };
   };
   services.pass-secret-service.enable = true;
+
+  home = {
+    # `pass init`の代わりに宣言的に`.gpg-id`を配置してストアを初期化します。
+    # `pass-secret-service`が内部で使うプログラムは`PASSWORD_STORE_KEY`を読まず、
+    # 起動時に`.gpg-id`の存在を必須とするため実ファイルの配置が避けられません。
+    file."${storeRel}/.gpg-id".text = "${PASSWORD_STORE_KEY}\n";
+
+    packages = [ pkgs.pass-git-helper ];
+  };
 
   # gitのcredential helperとしてpass-git-helperを使用します。
   # Forgejoの`https`エンドポイントへのアクセス時に、
@@ -101,14 +115,5 @@ in
         WantedBy = [ "default.target" ];
       };
     };
-  };
-
-  home = {
-    # `pass init`の代わりに宣言的に`.gpg-id`を配置してストアを初期化します。
-    # `pass-secret-service`が内部で使うプログラムは`PASSWORD_STORE_KEY`を読まず、
-    # 起動時に`.gpg-id`の存在を必須とするため実ファイルの配置が避けられません。
-    file."${storeRel}/.gpg-id".text = "${PASSWORD_STORE_KEY}\n";
-
-    packages = [ pkgs.pass-git-helper ];
   };
 }

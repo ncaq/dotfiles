@@ -3,6 +3,7 @@
   pkgs,
   config,
   isTermux,
+  isClient,
   osConfig ? null,
   ...
 }:
@@ -18,6 +19,11 @@ let
   # ncaq側ではgpg-agentを起動せずソケットだけをvaultに向けます。
   # コーディングエージェントなどによる秘密鍵ファイルのうっかり流出防止です。
   useVault = osConfig != null;
+  # `pinentry-gnome3`はモーダルでウィンドウを固定するのでパスワードマネージャが使いづらいため、
+  # クライアントPCでは`pinentry-qt`を使います。
+  # `pinentry-curses`は`pinentry-qt`パッケージにも含まれています。
+  # クライアントPC以外ではQtを丸ごと引き連れないように端末で入力する`pinentry-curses`だけにします。
+  pinentry = if isClient then pkgs.pinentry-qt else pkgs.pinentry-curses;
 in
 {
   # vaultのagentへ向けるクライアント側の設定は、vaultの本体と同じくパッケージの隣にある。
@@ -70,15 +76,10 @@ in
       services.gpg-agent = {
         enable = true;
         enableSshSupport = true;
-        pinentry.package = pkgs.pinentry-qt;
+        pinentry.package = pinentry;
         sshKeys = sshKeygrips;
       };
-      home.packages = with pkgs; [
-        # `pinentry-gnome3`はモーダルでウィンドウを固定するのでパスワードマネージャが使いづらいため、
-        # こちらを優先して使っていきます。
-        # `pinentry-curses`は`pinentry-qt`パッケージに含まれています。
-        pinentry-qt
-      ];
+      home.packages = [ pinentry ];
       # gpg-agentのssh-agentエミュレーションソケットをsystemdユーザセッション全体に伝える。
       # gpg-agentのSSH_AUTH_SOCK設定はインタラクティブなシェル初期化でしか行われないため、
       # GUIアプリやsystemdサービス(`emacs.service`など)には届かない。

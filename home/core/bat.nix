@@ -1,4 +1,9 @@
-{ pkgs, ... }:
+{
+  lib,
+  pkgs,
+  isSmallStorage,
+  ...
+}:
 {
   programs.bat = {
     enable = true;
@@ -6,12 +11,15 @@
       theme = "ansi";
       style = "grid,header,snip";
     };
-    extraPackages = with pkgs.bat-extras; [
-      batdiff
-      batgrep
-      batman
-      batpipe
-      batwatch
+    extraPackages =
+      with pkgs.bat-extras;
+      [
+        batdiff
+        batgrep
+        batman
+        batpipe
+        batwatch
+      ]
       # prettybatはrustfmtを依存に持ち、
       # そこからnixpkgsのrustcとcargoがクロージャに入る。
       # Rustのツールチェインはrustupでも入れているが、
@@ -19,7 +27,7 @@
       # このシステムとしてはnixで管理したい。
       # コンパイラが入っていてもセキュリティ上の問題はないので、
       # `withRustFmt = false`で外すことはしない。
-      prettybat
-    ];
+      # 各言語のフォーマッタを引き連れて大きいので、ストレージの小さい環境では入れない。
+      ++ lib.optional (!isSmallStorage) prettybat;
   };
 }

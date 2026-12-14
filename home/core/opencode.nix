@@ -4,11 +4,13 @@
   config,
   codingAgentDeniedCommands,
   codingAgentWorkDirFullPath,
+  isSmallStorage,
   ...
 }:
 {
   programs.opencode = {
-    enable = true;
+    # 大きいので、ストレージの小さい環境では入れません。
+    enable = !isSmallStorage;
     # コーディングエージェントは更新が早くサーバも最新バージョンを要求しがちなのでunstableを使います。
     package = pkgs-unstable.opencode;
     # グローバル指示です。

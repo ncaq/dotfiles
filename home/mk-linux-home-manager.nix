@@ -10,12 +10,19 @@
   username,
   # 人が直接操作するクライアントPCとしてGUIの設定も読み込むか。
   isClient,
+  # ストレージが小さいので、クロージャの大きな開発ツールを入れずにリポジトリのdevShellに任せるか。
+  isSmallStorage,
 }:
 inputs.home-manager.lib.homeManagerConfiguration {
   pkgs = importPkgsStable system;
   extraSpecialArgs = {
     inherit (localLib) importDirModules;
-    inherit localLib inputs isClient;
+    inherit
+      localLib
+      inputs
+      isClient
+      isSmallStorage
+      ;
     pkgs-unstable = importPkgsUnstable system;
     isTermux = false;
     isWSL = false;

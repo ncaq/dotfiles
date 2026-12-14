@@ -6,9 +6,11 @@
 # パスで渡すと上流は既定のドラフトを自動では付けないので、
 # 使うドラフトも明示する。
 {
+  lib,
   pkgs,
   osConfig ? null,
   localLib,
+  isSmallStorage,
   ...
 }:
 let
@@ -69,6 +71,7 @@ let
     };
   plamo-translate-cli = pkgs.plamo-translate-cli.override setting;
 in
-{
+# llama.cppとモデルを引き連れて大きいので、ストレージの小さい環境では入れません。
+lib.mkIf (!isSmallStorage) {
   home.packages = [ plamo-translate-cli ];
 }

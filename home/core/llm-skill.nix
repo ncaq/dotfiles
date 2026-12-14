@@ -9,14 +9,15 @@
     inputs.blue-prompt.homeModules.default
   ];
 
+  # OpenCodeはストレージの小さい環境では入れないので、入れる環境でだけ連携します。
   konoka = {
     claude-code.enable = true;
-    opencode.enable = true;
+    opencode.enable = config.programs.opencode.enable;
   };
 
   blue-prompt = {
     claude-code.enable = true;
-    opencode.enable = true;
+    opencode.enable = config.programs.opencode.enable;
   };
 
   # このリポジトリ自身が持つ個人的な情報のプラグインです。

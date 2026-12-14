@@ -1,4 +1,9 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  isSmallStorage,
+  ...
+}:
 let
   yamlFormat = pkgs.formats.yaml { };
   stackConfig = {
@@ -32,7 +37,9 @@ let
 in
 {
   home = {
-    packages =
+    # GHCとHaskell Language Serverなどはクロージャが大きいので、ストレージの小さい環境では入れません。
+    # stackの設定はリポジトリのdevShellから入れたstackでも読まれるので、どの環境でも置きます。
+    packages = lib.optionals (!isSmallStorage) (
       (with pkgs; [
         cabal-install
         fourmolu
@@ -49,7 +56,8 @@ in
         cabal-plan
         implicit-hie
         uniq-deep
-      ]);
+      ])
+    );
 
     file.".stack/config.yaml".source = yamlFormat.generate "stack-config" stackConfig;
   };

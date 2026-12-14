@@ -1,6 +1,13 @@
 # Nix言語の編集・開発を補助するパッケージ。
-{ pkgs, ... }:
 {
+  lib,
+  pkgs,
+  isSmallStorage,
+  ...
+}:
+# ストレージの小さい環境では入れません。
+# 使う時はリポジトリのdevShellなどから入れます。
+lib.mkIf (!isSmallStorage) {
   home.packages = with pkgs; [
     cachix
     hydra-check # Hydraでのビルド状況を調べます。

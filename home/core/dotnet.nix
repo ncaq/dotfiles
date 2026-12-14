@@ -2,6 +2,7 @@
   lib,
   pkgs,
   config,
+  isSmallStorage,
   ...
 }:
 {
@@ -16,8 +17,13 @@
     '';
   };
 
-  config.home.packages = with pkgs; [
-    config.local.dotnet.sdk
-    netcoredbg # デバッガ
-  ];
+  # ストレージの小さい環境では入れません。
+  # 使う時はリポジトリのdevShellなどから入れます。
+  config.home.packages = lib.optionals (!isSmallStorage) (
+    with pkgs;
+    [
+      config.local.dotnet.sdk
+      netcoredbg # デバッガ
+    ]
+  );
 }

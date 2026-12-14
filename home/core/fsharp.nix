@@ -1,5 +1,13 @@
-{ pkgs, config, ... }:
 {
+  lib,
+  pkgs,
+  config,
+  isSmallStorage,
+  ...
+}:
+# ストレージの小さい環境では入れません。
+# 使う時はリポジトリのdevShellなどから入れます。
+lib.mkIf (!isSmallStorage) {
   home.packages = with pkgs; [
     # nixpkgsのfantomasは既定の`dotnet-sdk`でビルドされ、
     # 実行時にもそれを引き込むので、

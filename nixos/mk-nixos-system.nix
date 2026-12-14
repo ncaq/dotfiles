@@ -51,6 +51,7 @@ let
         extraSpecialArgs = removeAttrs specialArgs [ "username" ] // {
           inherit isWSL isClient;
           isTermux = false;
+          isSmallStorage = false;
         };
         sharedModules = [
           inputs.sops-nix.homeManagerModules.sops

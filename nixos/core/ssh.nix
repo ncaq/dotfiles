@@ -119,6 +119,10 @@
     # いずれかの環境が持っている、認証の能力のある鍵を全て受け入れる(`key/holder-module.nix`)。
     # 環境ごとに鍵を発行しても、`key/holders.json`に書けば全てのホストへ行き渡る。
     #
+    # 鍵を選ぶのは、SSHの公開鍵を持っているかどうかで決める。
+    # `gpg-earendel`は認証の能力があって失効していない鍵にだけSSHの公開鍵を書き出すので、
+    # `allHeldKeys`が失効した鍵を除くのと二重に、失効した鍵が入らないようにしている。
+    #
     # sshdはOpenPGPの有効期限を見ないので、`expiry-time`で同じ期限を付ける。
     # 純粋な評価では現在時刻と比べられないので、期限切れの判定はsshdに任せる。
     users.users.${username}.openssh.authorizedKeys.keys =
@@ -127,15 +131,8 @@
         expiryTime = iso: lib.replaceStrings [ "-" ":" "T" ] [ "" "" "" ] iso;
         authorizedKey =
           key:
-          if key.ssh == null then
-            throw "認証の能力のある鍵`${key.fingerprint}`にSSHの公開鍵がありません"
-          else if key.expires == null then
-            key.ssh
-          else
-            ''expiry-time="${expiryTime key.expires.iso}" ${key.ssh}'';
+          if key.expires == null then key.ssh else ''expiry-time="${expiryTime key.expires.iso}" ${key.ssh}'';
       in
-      map authorizedKey (
-        lib.filter (key: key.capabilities.authenticate) config.local.keyHolder.allHeldKeys
-      );
+      map authorizedKey (lib.filter (key: key.ssh != null) config.local.keyHolder.allHeldKeys);
   };
 }

@@ -13,12 +13,7 @@ inputs.home-manager.lib.homeManagerConfiguration {
   pkgs = importPkgsStable system;
   extraSpecialArgs = {
     inherit (localLib) importDirModules;
-    inherit
-      localLib
-      inputs
-
-      username
-      ;
+    inherit localLib inputs;
     pkgs-unstable = importPkgsUnstable system;
     isTermux = false;
     isWSL = false;
@@ -29,6 +24,13 @@ inputs.home-manager.lib.homeManagerConfiguration {
     inputs.sops-nix.homeManagerModules.sops
     # holderの名前は書かないので`null`になり、鍵を持たないものとして扱う(`key/holder-module.nix`)。
     keyHolderModule
+    # スタンドアロンではOSのユーザから決めてくれるモジュールが無いので、ここで決める。
+    {
+      home = {
+        inherit username;
+        homeDirectory = "/home/${username}";
+      };
+    }
     ./.
   ];
 }

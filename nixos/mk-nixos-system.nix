@@ -46,7 +46,9 @@ let
       home-manager = {
         useGlobalPkgs = true;
         useUserPackages = true;
-        extraSpecialArgs = specialArgs // {
+        # ユーザ名はhome-managerのモジュールが`home.username`として決めるので、
+        # 別の経路で読めないように渡しません。
+        extraSpecialArgs = removeAttrs specialArgs [ "username" ] // {
           inherit isWSL isClient;
           isTermux = false;
         };
@@ -54,7 +56,7 @@ let
           inputs.sops-nix.homeManagerModules.sops
           keyHolderModule
         ];
-        users.ncaq = import ../home;
+        users.${specialArgs.username} = import ../home;
       };
     }
   ];

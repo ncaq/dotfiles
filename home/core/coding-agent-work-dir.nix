@@ -2,7 +2,7 @@
 # ディレクトリを作成して、
 # そのパスを`codingAgentWorkDirFullPath`として他のモジュールへ渡します。
 {
-  username,
+  config,
   osConfig ? null,
   ...
 }:
@@ -16,7 +16,7 @@ let
   # どう変更するかの詳細はまだ決まっていません。
   codingAgentWorkDirFullPath =
     let
-      uid = if osConfig != null then osConfig.users.users.${username}.uid else null;
+      uid = if osConfig != null then osConfig.users.users.${config.home.username}.uid else null;
       base = if uid != null then "/run/user/${toString uid}" else "/tmp";
     in
     "${base}/${dirName}/";

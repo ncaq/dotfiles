@@ -61,6 +61,26 @@ Nixのデーモンを使わない構成で入れます。
 Nixのインストールの後の適用で失敗します。
 rootで実行してください。
 
+## MuseのVM
+
+`/opt/muse`と`/opt/hatch`があるとMuseのVMとみなして、
+公式のインストーラを使わずにNixを用意し、
+Muse向けの構成`homeConfigurations.muse`を適用します。
+
+- 永続するのはホームディレクトリだけなので、
+  ストアの実体は`~/nix`に置いて、
+  `/nix`をそこへのシンボリックリンクにします
+- ホームディレクトリ配下のファイルにはランタイムが拡張属性を付けるので、
+  それでもストアへパスを足せるようにパッチを当てたNix(`pkgs/nix-xattr-retry`)を使います
+- 最初の1回だけ、
+  公式のNixのtarballをtmpfsの`/var/tmp`の上でbubblewrapを使って動かし、
+  パッチを当てたNixを取ってきて`~/nix`へ入れます
+- VMが置き換わった後は、
+  `install.sh`を実行し直せば`/nix`のシンボリックリンクを張り直して元に戻ります
+
+細かい手順と理由は`install/muse.sh`のコメントと、
+<https://github.com/ncaq/dotfiles/issues/2030>に書いています。
+
 ## 更新
 
 ```zsh

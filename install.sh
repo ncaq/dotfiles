@@ -42,6 +42,13 @@ install_nix() {
       --extra-conf 'extra-trusted-public-keys = niks3-public.ncaq.net-1:e/B9GomqDchMBmx3IW/TMQDF8sjUCQzEofKhpehXl04=' # editorconfig-checker-disable-line
 }
 
+# MuseのVMでは公式のインストーラを使わずにNixを用意します。
+# 理由と手順は`install/muse.sh`に書いています。
+. install/muse.sh
+if is_muse; then
+  setup_muse_nix
+fi
+
 # Nixが使えるか。
 if ! command -v nix >/dev/null 2>&1; then
   # Nixのインストーラが各シェルの設定から読み込ませるスクリプトです。

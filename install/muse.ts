@@ -162,7 +162,11 @@ function unsafeReason(status: Stats): string | undefined {
  * 再実行した時に中身を使い回します。
  * 他のuidのプロセスが先に作って中身を置いていると、
  * それをbubblewrapの中でrootとして実行してしまうので、
- * 自分が持ち、自分しか書けないディレクトリでなければ消して作り直します。
+ * 自分が持ち、自分しか書けないディレクトリでなければ使いません。
+ * その時は消さずにエラーで止めます。
+ * 他のuidが作ったものをrootで再帰的に消すと、
+ * 消している途中で中をシンボリックリンクに差し替えられた時に、
+ * リンク先を消してしまう恐れがあるからです。
  */
 async function prepareWorkDirectory(work: string): Promise<void> {
   const status = await lstat(work).catch((error: unknown) => {
@@ -176,13 +180,9 @@ async function prepareWorkDirectory(work: string): Promise<void> {
     if (reason == null) {
       return;
     }
-    console.error(`${work} は${reason}。使い回さずに消して作り直します`);
-    if (status.isDirectory()) {
-      await removeTree(work);
-    } else {
-      // シンボリックリンクはリンクの先を辿らずに、リンクだけを消します。
-      await rm(work, { force: true });
-    }
+    throw new Error(
+      `${work} は${reason}。自分が作ったものではない恐れがあるので使いません。中身を確かめてから消して、install.sh を再実行してください`,
+    );
   }
   await mkdir(work, { mode: 0o700 });
 }
@@ -252,8 +252,10 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
   const work = `/var/tmp/dotfiles-nix-bootstrap-${officialNixVersion}`;
   const extract = join(work, "tarball");
   const tarballDir = join(extract, officialNixName);
+  // 使えない作業ディレクトリは残っていても続きから進めないので、
+  // 続きから進めるという案内を出す範囲の外で確かめます。
+  await prepareWorkDirectory(work);
   try {
-    await prepareWorkDirectory(work);
     await extractOfficialNix(work, extract, tarballDir);
     const repository = process.cwd();
     // bubblewrapの中のルートは空のtmpfsにして、要るものだけを見せます。

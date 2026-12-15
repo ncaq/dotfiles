@@ -195,7 +195,17 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
         home,
         bootstrapNix,
       ],
-      { env },
+      {
+        env: {
+          ...env,
+          // flakeの入力の取得に使うGitのキャッシュなどを、
+          // ホームディレクトリではなくtmpfsの作業ディレクトリに置きます。
+          // ホームディレクトリ配下へのNixの書き込みは`Operation not permitted`で失敗することがあり、
+          // 作業ディレクトリを残して続きから進める時に、そこで毎回止まってしまうためです。
+          // 作業ディレクトリと一緒に残るので、続きから進める時にも使えます。
+          XDG_CACHE_HOME: join(work, "cache"),
+        },
+      },
     );
   } catch (error) {
     console.error(

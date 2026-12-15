@@ -14,10 +14,12 @@
  */
 
 import { spawn } from "node:child_process";
-import { chmod, chown, mkdir, rename, rm, stat } from "node:fs/promises";
+import type { Stats } from "node:fs";
+import { chmod, chown, lstat, mkdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   CommandFailure,
+  isErrnoException,
   isSymbolicLink,
   pathExists,
   replaceSymbolicLink,
@@ -99,6 +101,57 @@ async function removeTree(path: string): Promise<void> {
 }
 
 /**
+ * 作業ディレクトリを使い回してはいけない理由。使い回してよければ`undefined`。
+ */
+function unsafeReason(status: Stats): string | undefined {
+  if (status.isSymbolicLink()) {
+    return "シンボリックリンクです";
+  }
+  if (!status.isDirectory()) {
+    return "ディレクトリではありません";
+  }
+  if (status.uid !== process.getuid?.()) {
+    return `所有者がuid ${status.uid}です`;
+  }
+  if ((status.mode & 0o077) !== 0) {
+    return `権限が${(status.mode & 0o777).toString(8)}です`;
+  }
+  return undefined;
+}
+
+/**
+ * ブートストラップの作業ディレクトリを、自分だけが書ける状態で用意します。
+ *
+ * 作業ディレクトリは誰でも書ける`/var/tmp`の決まった名前の場所に置き、
+ * 再実行した時に中身を使い回します。
+ * 他のuidのプロセスが先に作って中身を置いていると、
+ * それをbubblewrapの中でrootとして実行してしまうので、
+ * 自分が持ち、自分しか書けないディレクトリでなければ消して作り直します。
+ */
+async function prepareWorkDirectory(work: string): Promise<void> {
+  const status = await lstat(work).catch((error: unknown) => {
+    if (isErrnoException(error) && error.code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  });
+  if (status != null) {
+    const reason = unsafeReason(status);
+    if (reason == null) {
+      return;
+    }
+    console.error(`${work} は${reason}。使い回さずに消して作り直します`);
+    if (status.isDirectory()) {
+      await removeTree(work);
+    } else {
+      // シンボリックリンクはリンクの先を辿らずに、リンクだけを消します。
+      await rm(work, { force: true });
+    }
+  }
+  await mkdir(work, { mode: 0o700 });
+}
+
+/**
  * 公式のNixのtarballを展開します。
  * 展開したストアを`<作業ディレクトリ>/nix/store`へ移し終えたことを、展開を終えた印にします。
  * 途中で切れていたら、展開しかけたものを消してやり直します。
@@ -158,6 +211,7 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
   const extract = join(work, "tarball");
   const tarballDir = join(extract, officialNixName);
   try {
+    await prepareWorkDirectory(work);
     await extractOfficialNix(work, extract, tarballDir);
     const repository = process.cwd();
     // bubblewrapの中のルートは空のtmpfsにして、要るものだけを見せます。

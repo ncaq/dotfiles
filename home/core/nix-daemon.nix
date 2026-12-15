@@ -7,7 +7,7 @@
 {
   nix = {
     # home-managerは`nix.package`が無いと`nix.conf`を生成しません。
-    # NixOSではシステムのNixが入り、MuseのVMでは`home/muse/nix.nix`が決めるので、
+    # NixOSではシステムのNixが入り、MuseのVMでは`home/muse/nix-daemon.nix`が決めるので、
     # どちらも決めない環境のためだけの既定値です。
     # 設定の生成と検査に使うだけで、このNixをプロファイルへは入れません。
     package = lib.mkDefault pkgs.nix;

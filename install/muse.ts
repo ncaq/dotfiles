@@ -29,9 +29,12 @@ import {
 
 /**
  * MuseのVMのNixの設定です。
- * 適用した後は`home/muse/nix.nix`がホームディレクトリの`nix.conf`に同じものを書きますが、
+ * 適用した後は`home/core/nix-daemon.nix`と`home/muse/nix-daemon.nix`が、
+ * ホームディレクトリの`nix.conf`に同じものを書きますが、
  * 最初の適用までの間はここで渡します。
- * 値の理由は`home/muse/nix.nix`に書いています。
+ * `extra-experimental-features`は全ての環境で要るので`home/core/nix-daemon.nix`に、
+ * それ以外はMuseのVMのためのものなので`home/muse/nix-daemon.nix`に、
+ * 値の理由と一緒に書いています。
  */
 const museNixConfig = [
   "extra-experimental-features = nix-command flakes",

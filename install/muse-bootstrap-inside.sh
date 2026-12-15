@@ -30,7 +30,13 @@ if [[ -z $official_nix ]]; then
 fi
 
 # tarballのストアのパスをデータベースへ登録します。
-"$official_nix/bin/nix-store" --load-db <"$tarball_dir/.reginfo"
+# 前の実行が途中で失敗して作業ディレクトリが残っていれば、登録は済んでいます。
+# データベースは登録の途中でも作られるので、登録を終えた時に置く印で見分けます。
+loaded=/nix/var/nix/dotfiles-bootstrap-db-loaded
+if [[ ! -e $loaded ]]; then
+  "$official_nix/bin/nix-store" --load-db <"$tarball_dir/.reginfo"
+  touch "$loaded"
+fi
 
 # パッチを当てたNixは普段はCIがビルドしてキャッシュへ載せたものを取ってきます。
 # 載る前に実行してもここでビルドできるように、ビルドは禁止しません。

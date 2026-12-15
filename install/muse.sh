@@ -41,18 +41,25 @@ bootstrap_muse_nix() {
   # tarballのURLは版を含むので固定しています。
   # このflakeを評価できなくなったら上げます。
   local version=2.36.1
-  local work
-  work=$(mktemp -d /var/tmp/dotfiles-nix-bootstrap.XXXXXXXXXX)
-  # 展開したストアは書き込みを禁止したディレクトリを含むので、消す前に許可します。
-  # `install.sh`は最後に`exec`するので、EXITのtrapに任せずに成功した時もここで消します。
-  # shellcheck disable=SC2064 # 今の`work`の値で消します。
-  trap "chmod -R u+w '$work' && rm -rf '$work'" EXIT
-  curl --fail --silent --show-error --location --proto '=https' \
-    "https://releases.nixos.org/nix/nix-${version}/nix-${version}-x86_64-linux.tar.xz" |
-    tar -xJ -C "$work"
-  local tarball_dir=$work/nix-${version}-x86_64-linux
-  mkdir "$work/nix"
-  mv "$tarball_dir/store" "$work/nix/store"
+  # 作業ディレクトリは失敗した時に消さずに残して、
+  # 再実行した時に取ってきたものや書いたものを使って続きから進めます。
+  # 続きから使えるように、乱数ではなく版で決まる名前にします。
+  local work=/var/tmp/dotfiles-nix-bootstrap-${version}
+  local extract=$work/tarball
+  local tarball_dir=$extract/nix-${version}-x86_64-linux
+  # 展開したストアを`nix/store`へ移し終えたことを、展開を終えた印にします。
+  # 途中で切れていたら、展開しかけたものを消してやり直します。
+  if [[ ! -d $work/nix/store ]]; then
+    if [[ -e $extract ]]; then
+      chmod -R u+w "$extract"
+      rm -rf "$extract"
+    fi
+    mkdir -p "$extract" "$work/nix"
+    curl --fail --silent --show-error --location --proto '=https' \
+      "https://releases.nixos.org/nix/nix-${version}/nix-${version}-x86_64-linux.tar.xz" |
+      tar -xJ -C "$extract" || return
+    mv "$tarball_dir/store" "$work/nix/store"
+  fi
   # bubblewrapの中のルートは空のtmpfsにして、要るものだけを見せます。
   # ホストのルートをそのまま見せると、
   # `/nix`へマウントするためにホストのルートへディレクトリを作ってしまいます。
@@ -75,10 +82,14 @@ bootstrap_muse_nix() {
     --dev /dev \
     --tmpfs /tmp \
     --chdir "$PWD" \
-    -- bash install/muse-bootstrap-inside.sh "$tarball_dir" "$store_parent" "$bootstrap_nix"
+    -- bash install/muse-bootstrap-inside.sh "$tarball_dir" "$store_parent" "$bootstrap_nix" ||
+    {
+      echo "Nixのブートストラップに失敗しました。$work を残したので、install.sh を再実行すると続きから進めます" >&2
+      return 1
+    }
+  # 展開したストアは書き込みを禁止したディレクトリを含むので、消す前に許可します。
   chmod -R u+w "$work"
   rm -rf "$work"
-  trap - EXIT
 }
 
 # MuseのVMでNixを使えるようにします。
@@ -107,7 +118,7 @@ setup_muse_nix() {
   # 呼び出した人が渡した設定があれば、それも残します。
   export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}$muse_nix_config"
   if [[ ! -L $bootstrap_nix ]]; then
-    bootstrap_muse_nix "$HOME" "$bootstrap_nix"
+    bootstrap_muse_nix "$HOME" "$bootstrap_nix" || return
   fi
   ln -sfn "$nix_root" /nix
   # rootのNixはプロファイルを`/nix/var/nix/profiles/per-user/root`に置きます。

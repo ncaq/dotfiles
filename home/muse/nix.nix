@@ -19,11 +19,8 @@ in
     settings = {
       # ランタイムがファイルへ非同期に付ける拡張属性は、
       # rootでも削除できないので正規化で剥がさずに残します。
-      # 先頭の3つはNixの既定値で、設定すると既定値を置き換えるので並べ直しています。
-      ignored-acls = [
-        "security.csm"
-        "security.selinux"
-        "system.nfs4_acl"
+      # `ignored-acls`に書くとNixの既定値を置き換えるので、`extra-`で既定値に足します。
+      extra-ignored-acls = [
         "user.hatch_tainted"
         "user.hatch_tainted.n"
         "user.hatch_tainted.u"
@@ -35,6 +32,11 @@ in
       # ビルド用のユーザのグループを作っても永続しないので、
       # ビルドは呼び出したプロセスのまま行います。
       build-users-group = "";
+      # ビルドを始める前に補助グループを落とそうとして、
+      # user名前空間の中で`setgroups`が許されないと失敗します。
+      # 呼び出したrootのままビルドするので落としても隔離にはならず、
+      # 落とさないようにします。
+      require-drop-supplementary-groups = false;
     };
   };
 

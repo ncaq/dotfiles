@@ -69,13 +69,27 @@ let
   ) repositoryPaths;
 in
 {
-  options.programs.git-repo-subscribe.repositories = lib.mkOption {
-    type = lib.types.attrsOf repositoryType;
-    default = { };
-    description = ''
-      Git repositories cloned and safely updated by a systemd user service,
-      or during activation on Termux where systemd is unavailable.
-    '';
+  options.programs.git-repo-subscribe = {
+    repositories = lib.mkOption {
+      type = lib.types.attrsOf repositoryType;
+      default = { };
+      description = ''
+        Git repositories cloned and safely updated by a systemd user service,
+        or during activation where the systemd user manager is unavailable.
+      '';
+    };
+
+    # ユーザのsystemdが動かない環境はTermuxだけではないので、
+    # 環境の種類ではなく購読の仕方として選べるようにします。
+    subscribeOnActivation = lib.mkOption {
+      type = lib.types.bool;
+      default = isTermux;
+      defaultText = lib.literalExpression "isTermux";
+      description = ''
+        Whether to subscribe during activation instead of a systemd user service.
+        Enable this where the systemd user manager is unavailable.
+      '';
+    };
   };
 
   config = lib.mkIf (cfg.repositories != { }) (
@@ -94,7 +108,7 @@ in
           }
         ];
       }
-      (lib.mkIf (!isTermux) {
+      (lib.mkIf (!cfg.subscribeOnActivation) {
         # activationの中で購読するとネットワークの応答を待つ間activationが終わりません。
         # NixOSではboot時のactivationが`systemd-user-sessions.service`より前に走るので、
         # ネットワークが繋がらない場所ではGitのタイムアウトまでディスプレイマネージャの起動が遅れます。
@@ -126,8 +140,8 @@ in
           Install.WantedBy = [ "default.target" ];
         };
       })
-      (lib.mkIf isTermux {
-        # Termux環境ではsystemdが動作しないためactivationで直接実行します。
+      (lib.mkIf cfg.subscribeOnActivation {
+        # ユーザのsystemdが動作しない環境ではactivationで直接実行します。
         # activationを長く止めないように名前解決は待ちません。
         # 失敗したリポジトリがあってもactivationは止めず、警告を出して続けます。
         # 失敗したリポジトリと理由はコマンドが先に出しています。

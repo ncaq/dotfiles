@@ -1,7 +1,7 @@
 cabal-version: 3.12
 name: removable-crypt
 version: 0.1.0.0
-synopsis: 暗号化されたリムーバブルデバイスをマウントしてアンマウントするコマンド
+synopsis: 暗号化されたリムーバブルデバイスをマウントしてアンマウントし、バックアップするコマンド
 license: Apache-2.0
 author: ncaq <ncaq@ncaq.net>
 maintainer: ncaq <ncaq@ncaq.net>
@@ -59,6 +59,8 @@ library
   hs-source-dirs: src
   -- cabal-gild: discover ./src
   exposed-modules:
+    RemovableCrypt.Backup
+    RemovableCrypt.BackupPair
     RemovableCrypt.Cli
     RemovableCrypt.Command
     RemovableCrypt.DeviceId
@@ -68,6 +70,7 @@ library
     RemovableCrypt.MapperName
     RemovableCrypt.Mount
     RemovableCrypt.MountOption
+    RemovableCrypt.SnapshotPolicy
     RemovableCrypt.System
     RemovableCrypt.Unmount
     RemovableCrypt.UserName
@@ -107,6 +110,7 @@ test-suite removable-crypt-test
   other-modules:
     Fixture
     Spec
+    Spec.BackupSpec
     Spec.CliSpec
     Spec.CommandSpec
     Spec.DeviceMapperNameSpec

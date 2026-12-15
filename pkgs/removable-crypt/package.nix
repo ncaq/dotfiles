@@ -1,8 +1,8 @@
-# 暗号化されたリムーバブルデバイスをマウントしてアンマウントするコマンド。
+# 暗号化されたリムーバブルデバイスをマウントしてアンマウントし、バックアップするコマンド。
 #
-# `mount`と`unmount`のサブコマンドを持つ。
-# 隣の`module.nix`がデバイスごとに引数を付けて、`mnt-<名前>`と`umnt-<名前>`として包む。
-# 手順は`src/RemovableCrypt/Mount.hs`と`src/RemovableCrypt/Unmount.hs`に書いてある。
+# `mount`と`unmount`と`backup`のサブコマンドを持つ。
+# 隣の`module.nix`がデバイスごとに引数を付けて、`mnt-<名前>`と`umnt-<名前>`と`backup-<名前>`として包む。
+# 手順は`src/RemovableCrypt/Mount.hs`と`src/RemovableCrypt/Unmount.hs`と`src/RemovableCrypt/Backup.hs`に書いてある。
 {
   lib,
   haskell,
@@ -32,7 +32,8 @@ in
 lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {
     buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];
-    # 復号とマウントとスナップショットは外部コマンドに任せるので、PATHへ足して包む。
+    # 復号とマウントとスナップショットとその転送は外部コマンドに任せるので、PATHへ足して包む。
+    # snbkはsnapperに、mountpointはutil-linuxに入っている。
     postInstall = (old.postInstall or "") + ''
       wrapProgram "$out/bin/removable-crypt" \
         --prefix PATH : ${

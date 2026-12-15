@@ -42,6 +42,22 @@ tests = do
     it "timelineの規則で掃除する" do
       name <- mapperNamed "gideon"
       cleanupSnapshots name `shouldBe` Command "snapper" ["-c", "gideon", "cleanup", "timeline"]
+    it "マウントされているかを静かに確かめる" do
+      name <- mapperNamed "gideon"
+      checkMounted name `shouldBe` Command "mountpoint" ["-q", "/mnt/gideon"]
+    it "送り先の名前のbackup configで、足りないスナップショットを送る" do
+      pair <- backupPairNamed "gideon" "two-thousand"
+      transferSnapshots pair
+        `shouldBe` Command
+          "snbk"
+          ["--verbose", "--backup-config", "two-thousand-backup-gideon", "transfer"]
+    it "送り先の名前のsnapperのconfigで、送り先の世代を掃除する" do
+      pair <- backupPairNamed "gideon" "two-thousand"
+      cleanupBackupSnapshots pair
+        `shouldBe` Command "snapper" ["-c", "two-thousand-backup-gideon", "cleanup", "timeline"]
+    it "終わるまで待ってファイルシステムを検証する" do
+      name <- mapperNamed "two-thousand"
+      scrub name `shouldBe` Command "btrfs" ["scrub", "start", "-B", "/mnt/two-thousand"]
   describe "joinMountOptions" do
     it "1つならそのまま" do
       joinMountOptions ["noatime"] `shouldBe` "noatime"

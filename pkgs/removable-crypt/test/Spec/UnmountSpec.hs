@@ -6,6 +6,7 @@ import Himari
 import RemovableCrypt.Command
 import RemovableCrypt.Failure (Failure (..))
 import RemovableCrypt.FilesystemType (FilesystemType (..))
+import RemovableCrypt.SnapshotPolicy (SnapshotPolicy (..))
 import RemovableCrypt.Unmount (Problem (..), unmount)
 import Test.Sandwich
 
@@ -14,7 +15,7 @@ unmounted
   :: (MonadThrow m, MonadUnliftIO m) => World -> m (Either Failure [Problem], [Event])
 unmounted world = do
   name <- mapperNamed "gideon"
-  observed world \system -> try (unmount system name)
+  observed world \system -> try (unmount system name TakeSnapshots)
 
 -- | 指定のプログラムのコマンドを失敗させる。
 failingProgram :: String -> World -> World
@@ -30,6 +31,18 @@ tests = describe "unmount" do
               ,
                 [ Executed (createSnapshot name "unmount")
                 , Executed (unmountFilesystem name)
+                , RemovedDirectory "/mnt/gideon"
+                , Executed (detach name)
+                ]
+              )
+          )
+  it "取らないように指定されていれば、btrfsでもスナップショットを取らない" do
+    name <- mapperNamed "gideon"
+    observed attachedBtrfs (\system -> unmount system name SkipSnapshots)
+      >>= ( `shouldBe`
+              ( []
+              ,
+                [ Executed (unmountFilesystem name)
                 , RemovedDirectory "/mnt/gideon"
                 , Executed (detach name)
                 ]

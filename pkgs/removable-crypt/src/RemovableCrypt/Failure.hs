@@ -15,6 +15,10 @@ data Failure
     UnknownFilesystem FilePath
   | -- | コマンドを呼んだ人が分からない。
     UnknownInvokingUser
+  | -- | マウントされているはずの場所にマウントされていない。そのパス。
+    NotMounted FilePath
+  | -- | スナップショットを送る元と送り先に同じデバイスを指定された。
+    SameBackupDevice
   | -- | 外部コマンドが失敗した。説明はコマンド自身が既に出している。
     CommandFailed Command ExitCode
   deriving stock (Eq, Show)
@@ -25,5 +29,7 @@ instance Exception Failure where
     DeviceNotFound path -> "デバイスが見つかりません: " <> path
     UnknownFilesystem path -> "ファイルシステムの種類を調べられません: " <> path
     UnknownInvokingUser -> "マウントポイントの所有者にするユーザが分かりません"
+    NotMounted path -> path <> "がマウントされていません"
+    SameBackupDevice -> "送り元と送り先に同じデバイスが指定されています"
     CommandFailed command code ->
       unwords (command.program : command.arguments) <> "が" <> show code <> "で失敗しました"

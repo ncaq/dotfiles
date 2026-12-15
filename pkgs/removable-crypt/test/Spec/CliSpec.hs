@@ -29,7 +29,19 @@ mountArguments =
   , "noatime,nodiratime"
   , "--btrfs-mount-options"
   , "compress=zstd"
+  , "--snapshots"
+  , "on"
   ]
+
+unmountArguments :: [String]
+unmountArguments = ["unmount", "--name", "gideon", "--snapshots", "on"]
+
+backupArguments :: [String]
+backupArguments = ["backup", "--source", "gideon", "--target", "two-thousand"]
+
+-- | `gideon`と`two-thousand`の両方がマウントされている状態。
+bothMounted :: World
+bothMounted = attachedBtrfs{paths = ["/mnt/gideon", "/mnt/two-thousand"]}
 
 sudo :: [(Text, Text)]
 sudo = [("SUDO_USER", "ncaq"), ("USER", "root")]
@@ -65,7 +77,7 @@ tests = describe "runWith" do
           )
   it "unmountは手順を順に行って成功で終わる" do
     name <- mapperNamed "gideon"
-    executed attachedBtrfs sudo ["unmount", "--name", "gideon"]
+    executed attachedBtrfs sudo unmountArguments
       >>= ( `shouldBe`
               ( Right ()
               , []
@@ -80,7 +92,7 @@ tests = describe "runWith" do
   it "unmountで失敗した手順があれば、手順ごとに警告を出して1で終わる" do
     name <- mapperNamed "gideon"
     -- 外部コマンドは全て失敗するが、マウントポイントの削除は成功するので、その警告は出ない。
-    executed attachedBtrfs{failing = const True} sudo ["unmount", "--name", "gideon"]
+    executed attachedBtrfs{failing = const True} sudo unmountArguments
       >>= ( `shouldBe`
               ( Left (ExitFailure 1)
               ,
@@ -98,10 +110,27 @@ tests = describe "runWith" do
           )
   it "マウントポイントを消せなければ、その警告だけを出して1で終わる" do
     (result, logs, _) <-
-      executed attachedBtrfs{undeletable = ["/mnt/gideon"]} sudo ["unmount", "--name", "gideon"]
+      executed attachedBtrfs{undeletable = ["/mnt/gideon"]} sudo unmountArguments
     (result, logs) `shouldBe` (Left (ExitFailure 1), ["/mnt/gideonを消せませんでした"])
+  it "backupは送り元から送り先へスナップショットを送る" do
+    pair <- backupPairNamed "gideon" "two-thousand"
+    (result, logs, events) <- executed bothMounted sudo backupArguments
+    (result, logs) `shouldBe` (Right (), [])
+    filter (== Executed (transferSnapshots pair)) events `shouldNotBe` []
+  it "backupで送り元と送り先が同じなら、何もせずに1で終わる" do
+    executed bothMounted sudo ["backup", "--source", "gideon", "--target", "gideon"]
+      >>= ( `shouldBe`
+              (Left (ExitFailure 1), ["送り元と送り先に同じデバイスが指定されています"], [])
+          )
   for_
     [ mountArguments <> ["--mount-options", "suid,dev"]
+    , mountArguments <> ["--snapshots", "off"]
+    , unmountArguments <> ["--snapshots", "off"]
+    , ["unmount", "--name", "gideon"]
+    , ["unmount", "--name", "gideon", "--snapshots", "yes"]
+    , backupArguments <> ["--target", "other"]
+    , ["backup", "--source", "gideon"]
+    , ["backup", "--source", "gideon", "--target", "../etc"]
     , mountArguments <> ["--btrfs-mount-options", "suid"]
     , mountArguments <> ["--name", "other"]
     , ["mount", "--name", "gideon", "--device-id", "usb-SanDisk-0:0-part1"]

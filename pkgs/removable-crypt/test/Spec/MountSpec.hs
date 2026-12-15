@@ -11,6 +11,7 @@ import RemovableCrypt.Command
 import RemovableCrypt.Failure (Failure (..))
 import RemovableCrypt.FilesystemType (FilesystemType (..))
 import RemovableCrypt.Mount (MountRequest (..), mount)
+import RemovableCrypt.SnapshotPolicy (SnapshotPolicy (..))
 import Test.Sandwich
 
 -- | まだ復号されていないデバイスが挿さっている状態。
@@ -21,7 +22,15 @@ plugged = attachedBtrfs{paths = ["/dev/disk/by-id/usb-SanDisk-0:0-part1"]}
 --
 -- 偽のシステムが投げる例外のような、`Failure`ではない例外も結果として受ける。
 mountedAny :: (MonadThrow m, MonadUnliftIO m) => World -> m (Either SomeException (), [Event])
-mountedAny world = do
+mountedAny = mountedAnyWith TakeSnapshots
+
+-- | 自身のスナップショットを取るかを指定して`mountedAny`する。
+mountedAnyWith
+  :: (MonadThrow m, MonadUnliftIO m)
+  => SnapshotPolicy
+  -> World
+  -> m (Either SomeException (), [Event])
+mountedAnyWith snapshots world = do
   name <- mapperNamed "gideon"
   deviceId <- deviceWithId "usb-SanDisk-0:0-part1"
   observed world \system ->
@@ -34,6 +43,7 @@ mountedAny world = do
             , mountOptions = ["noatime"]
             , btrfsMountOptions = ["compress=zstd"]
             , owner = "ncaq"
+            , snapshots
             }
       )
 
@@ -88,6 +98,14 @@ tests = describe "mount" do
     filter (== Executed (createSnapshotsSubvolume name)) events `shouldBe` []
     drop 5 events
       `shouldBe` [Executed (createSnapshot name "mount"), Executed (cleanupSnapshots name)]
+  it "取らないように指定されていれば、btrfsでもスナップショットを取らない" do
+    name <- mapperNamed "gideon"
+    (result, events) <- mountedAnyWith SkipSnapshots plugged
+    isRight result `shouldBe` True
+    drop 3 events
+      `shouldBe` [ Executed (mountFilesystem name ["noatime", "compress=zstd"])
+                 , GaveTo "ncaq" "/mnt/gideon"
+                 ]
   it "btrfsでなければ、btrfs用のオプションを付けず、スナップショットも取らない" do
     name <- mapperNamed "gideon"
     (result, events) <- mounted plugged{filesystem = Just (OtherFilesystem "ext4")}

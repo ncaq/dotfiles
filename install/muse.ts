@@ -14,8 +14,8 @@
  */
 
 import { spawn } from "node:child_process";
-import type { Stats } from "node:fs";
-import { chmod, chown, lstat, mkdir, rename, rm, stat } from "node:fs/promises";
+import { constants, type Stats } from "node:fs";
+import { access, chmod, chown, lstat, mkdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   CommandFailure,
@@ -65,10 +65,36 @@ function homeDirectory(): string {
 const home = homeDirectory();
 const nixRoot = join(home, "nix");
 /**
- * パッチを当てたNixのGCのルート。
+ * ブートストラップで取ってきたパッチを当てたNixのGCのルート。
+ * 最初の適用までの間だけ置いて、適用でプロファイルにNixが入ったら消します。
+ * 残すと、プロファイルのNixが新しくなっても古いNixがGCで消えないためです。
  * 中身は`/nix/store`を指すので、`/nix`を張るまでは辿れません。
  */
 const bootstrapNix = join(nixRoot, "var/nix/gcroots/dotfiles-bootstrap-nix");
+/**
+ * 適用した後にプロファイルに入る、パッチを当てたNix。
+ * `/nix`を辿るので、`/nix`を張ってから確かめます。
+ */
+const profileNix = join(home, ".nix-profile/bin/nix");
+
+/**
+ * プロファイルのNixを実行できるか。
+ * プロファイルはシンボリックリンクを重ねたものなので、
+ * 末端のストアのパスまで辿れて実行できることを確かめます。
+ */
+async function hasProfileNix(): Promise<boolean> {
+  try {
+    await access(profileNix, constants.X_OK);
+    return true;
+  } catch (error) {
+    // 辿れないか実行できなければ、プロファイルにNixは無いものとします。
+    // それ以外の失敗は想定していないので投げ直します。
+    if (isErrnoException(error) && (error.code === "ENOENT" || error.code === "EACCES")) {
+      return false;
+    }
+    throw error;
+  }
+}
 
 /**
  * ストアの実体を置くディレクトリを用意します。
@@ -280,6 +306,7 @@ function nixEnvironment(): NodeJS.ProcessEnv {
     inherited == null || inherited === "" ? museNixConfig : `${inherited}\n${museNixConfig}`;
   // 適用した後はプロファイルのパッチを当てたNixを、
   // それまではGCのルートに置いたものを使います。
+  // GCのルートは適用の後に消すので、その後は辿れない場所になりますが害はありません。
   const path = [
     join(home, ".nix-profile/bin"),
     "/nix/var/nix/gcroots/dotfiles-bootstrap-nix/bin",
@@ -296,10 +323,13 @@ async function main(args: readonly string[]): Promise<void> {
     );
   }
   const env = nixEnvironment();
-  if (!(await isSymbolicLink(bootstrapNix))) {
+  // ブートストラップはbubblewrapの中の別の`/nix`で動くので、先に張っても影響しません。
+  await replaceSymbolicLink(nixRoot, "/nix");
+  // プロファイルかGCのルートにパッチを当てたNixがあれば、ブートストラップは要りません。
+  // プロファイルが壊れてどちらも無くなった時は、ブートストラップからやり直します。
+  if (!(await hasProfileNix()) && !(await isSymbolicLink(bootstrapNix))) {
     await bootstrap(env);
   }
-  await replaceSymbolicLink(nixRoot, "/nix");
   // rootのNixはプロファイルを`/nix/var/nix/profiles/per-user/root`に置きます。
   // `home-manager`はプロファイルのディレクトリが無いと止まるので、先に作ります。
   await mkdir("/nix/var/nix/profiles/per-user/root", { recursive: true });
@@ -307,6 +337,11 @@ async function main(args: readonly string[]): Promise<void> {
   await run("nix", ["run", "--accept-flake-config", ".#dotfiles-install", "--", ...args], {
     env,
   });
+  // `--help`のように適用せずに成功することもあるので、
+  // プロファイルにNixが入ったことを確かめてからGCのルートを消します。
+  if (await hasProfileNix()) {
+    await rm(bootstrapNix, { force: true });
+  }
 }
 
 try {

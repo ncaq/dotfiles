@@ -126,11 +126,14 @@ MuseのVMでは公式のインストーラを使わないので、
 先に権限を足してから消します。
 ブートストラップが途中で失敗していれば、
 作業ディレクトリも残っているので一緒に消します。
+作業ディレクトリは無いのが普通なので、
+合うものが無いglobで止まるzshでも動くように`find`で探します。
 
 ```zsh
 rm /nix
 chmod -R u+w ~/nix
-rm -rf ~/nix /var/tmp/dotfiles-nix-bootstrap-*
+rm -rf ~/nix
+find /var/tmp -maxdepth 1 -name 'dotfiles-nix-bootstrap-*' -exec chmod -R u+w {} + -exec rm -rf {} +
 ```
 
 home-managerが置いた`~/.nix-profile`などのシンボリックリンクは、

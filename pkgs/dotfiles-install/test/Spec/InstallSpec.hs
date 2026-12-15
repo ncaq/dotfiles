@@ -31,6 +31,9 @@ tests = do
     it "Nix-on-Droidでは注入しない" do
       withRepository \repository ->
         observe repository NixOnDroid >>= (`shouldBe` ("", switchCommand NixOnDroid))
+    it "Museでは注入しない" do
+      withRepository \repository ->
+        observe repository Muse >>= (`shouldBe` ("", switchCommand Muse))
     it "home-managerでは注入しない" do
       withRepository \repository -> do
         let platform = HomeManager X86_64

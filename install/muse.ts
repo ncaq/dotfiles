@@ -13,10 +13,11 @@
  * 経緯は https://github.com/ncaq/dotfiles/issues/2030 に書いています。
  */
 
-import { spawn } from "node:child_process";
-import { constants, type Stats } from "node:fs";
+import { createHash } from "node:crypto";
+import { constants, createReadStream, type Stats } from "node:fs";
 import { access, chmod, chown, lstat, mkdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import {
   CommandFailure,
   isErrnoException,
@@ -24,7 +25,6 @@ import {
   pathExists,
   replaceSymbolicLink,
   run,
-  waitSuccess,
 } from "./process.ts";
 
 /**
@@ -47,12 +47,19 @@ const museNixConfig = [
  * 取ってくるのはパッチを当てたNixだけで、flakeを評価できれば版は問いません。
  * tarballのURLは版を含むので固定しています。
  * このflakeを評価できなくなったら上げます。
+ * 上げる時は`officialNixSha256`も更新します。
  */
 const officialNixVersion = "2.36.1";
 /**
  * 公式のNixのtarballの名前。展開したディレクトリの名前も同じです。
  */
 const officialNixName = `nix-${officialNixVersion}-x86_64-linux`;
+/**
+ * 公式のNixのtarballのSHA-256。
+ * 配布物には署名が無いので、取ってきたものをこの値で照合します。
+ * 配布元の`<tarball>.sha256`の値と、取ってきたものを手元で計算した値が一致することを確かめて書いています。
+ */
+const officialNixSha256 = "f2e2db957cdd61d1553e1080e984044413cf46c714ce06ba2e2cc9b84297e678";
 
 function homeDirectory(): string {
   const value = process.env["HOME"];
@@ -194,27 +201,33 @@ async function extractOfficialNix(
   await removeTree(extract);
   await mkdir(extract, { recursive: true });
   await mkdir(join(work, "nix"), { recursive: true });
+  // 照合する前の中身を展開しないように、一度ファイルに書いてから照合します。
+  const tarball = join(work, `${officialNixName}.tar.xz`);
   // READMEの推奨の形に加えて、リダイレクト先も含めてHTTPS以外の通信を禁止します。
-  // 改竄の検証はHTTPSに任せます。
-  // 置かれているハッシュは同じサーバから来るので、照合しても改竄は防げないためです。
-  const curl = spawn(
-    "curl",
-    [
-      "--fail",
-      "--silent",
-      "--show-error",
-      "--location",
-      "--proto",
-      "=https",
-      `https://releases.nixos.org/nix/nix-${officialNixVersion}/${officialNixName}.tar.xz`,
-    ],
-    { stdio: ["ignore", "pipe", "inherit"] },
-  );
-  const tar = spawn("tar", ["-xJ", "-C", extract], {
-    stdio: [curl.stdout, "inherit", "inherit"],
-  });
-  await Promise.all([waitSuccess("curl", curl), waitSuccess("tar", tar)]);
+  await run("curl", [
+    "--fail",
+    "--silent",
+    "--show-error",
+    "--location",
+    "--proto",
+    "=https",
+    "--output",
+    tarball,
+    `https://releases.nixos.org/nix/nix-${officialNixVersion}/${officialNixName}.tar.xz`,
+  ]);
+  const hash = createHash("sha256");
+  await pipeline(createReadStream(tarball), hash);
+  const actual = hash.digest("hex");
+  if (actual !== officialNixSha256) {
+    // 壊れたものや差し替えられたものを使い回さないように消します。
+    await rm(tarball, { force: true });
+    throw new Error(
+      `公式のNixのtarballのSHA-256が一致しません。期待した値は ${officialNixSha256} で、取ってきたものは ${actual} です`,
+    );
+  }
+  await run("tar", ["-xJf", tarball, "-C", extract]);
   await rename(join(tarballDir, "store"), store);
+  await rm(tarball, { force: true });
 }
 
 /**

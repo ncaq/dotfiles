@@ -1,7 +1,8 @@
 -- | マウントした2つのデバイスの間で、送り元のsnapperのスナップショットを送り先へ送る。
 --
--- 送り元のスナップショットは`RemovableCrypt.Mount`がマウントの時に取っているので、
--- マウントした直後の状態は既にスナップショットになっている。
+-- 送り元のスナップショットは`RemovableCrypt.Mount`がマウントの時にも取っているが、
+-- マウントしてから後に鍵を作り直したような変更も送れるように、
+-- 送る直前にも取る。
 -- 転送はsnbk(snapper-backup)のbtrfs send/receiveの増分転送に任せる。
 --
 -- 送り先は受け取ったスナップショットを溜めておくだけで、ライブの木としては使わない。
@@ -15,6 +16,7 @@ import RemovableCrypt.BackupPair (BackupPair, backupRoot, backupSubvolume, sourc
 import RemovableCrypt.Command
   ( checkMounted
   , cleanupBackupSnapshots
+  , createSnapshot
   , createSubvolume
   , scrub
   , transferSnapshots
@@ -43,6 +45,7 @@ backup system pair = do
   for_ [backupSubvolume pair, backupSubvolume pair </> ".snapshots"] \path -> do
     present <- system.directoryExists path
     unless present (run (createSubvolume path))
+  run (createSnapshot (source pair) "backup")
   run (transferSnapshots pair)
   run (cleanupBackupSnapshots pair)
   -- 送り先は普段は使わないので、壊れていても取り出す時まで気付けない。

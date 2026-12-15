@@ -51,7 +51,7 @@ tests = do
       pair <- gideonToTwoThousand
       backupSubvolume pair `shouldBe` "/mnt/two-thousand/backup-snapshots/gideon"
   describe "backup" do
-    it "初めてなら、送り先のサブボリュームを作ってから送り、掃除して検証する" do
+    it "初めてなら、送り先のサブボリュームを作り、今の状態を撮ってから送り、掃除して検証する" do
       pair <- gideonToTwoThousand
       source <- mapperNamed "gideon"
       target <- mapperNamed "two-thousand"
@@ -64,6 +64,7 @@ tests = do
                   , MadeDirectory "/mnt/two-thousand/backup-snapshots"
                   , Executed (createSubvolume subvolume)
                   , Executed (createSubvolume (subvolume </> ".snapshots"))
+                  , Executed (createSnapshot source "backup")
                   , Executed (transferSnapshots pair)
                   , Executed (cleanupBackupSnapshots pair)
                   , Executed (scrub target)
@@ -72,11 +73,13 @@ tests = do
             )
     it "送り先のサブボリュームが既にあれば作らない" do
       pair <- gideonToTwoThousand
+      source <- mapperNamed "gideon"
       target <- mapperNamed "two-thousand"
       (result, events) <- backedUp sentBefore
       result `shouldBe` Right ()
       drop 3 events
-        `shouldBe` [ Executed (transferSnapshots pair)
+        `shouldBe` [ Executed (createSnapshot source "backup")
+                   , Executed (transferSnapshots pair)
                    , Executed (cleanupBackupSnapshots pair)
                    , Executed (scrub target)
                    ]
@@ -95,11 +98,16 @@ tests = do
       source <- mapperNamed "gideon"
       backedUp bothMounted{failing = (== checkMounted source)}
         >>= (`shouldBe` (Left (NotMounted "/mnt/gideon"), [Executed (checkMounted source)]))
+    it "送り元のスナップショットを取れなければ、送らない" do
+      source <- mapperNamed "gideon"
+      (result, events) <- backedUp sentBefore{failing = (== createSnapshot source "backup")}
+      result `shouldBe` Left (CommandFailed (createSnapshot source "backup") (ExitFailure 1))
+      drop 3 events `shouldBe` [Executed (createSnapshot source "backup")]
     it "転送に失敗したら、掃除も検証もしない" do
       pair <- gideonToTwoThousand
       (result, events) <- backedUp sentBefore{failing = (== transferSnapshots pair)}
       result `shouldBe` Left (CommandFailed (transferSnapshots pair) (ExitFailure 1))
-      drop 3 events `shouldBe` [Executed (transferSnapshots pair)]
+      drop 4 events `shouldBe` [Executed (transferSnapshots pair)]
     it "検証でエラーが見つかれば失敗する" do
       target <- mapperNamed "two-thousand"
       (result, _) <- backedUp sentBefore{failing = (== scrub target)}

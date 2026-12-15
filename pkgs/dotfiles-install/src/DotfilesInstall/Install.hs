@@ -2,6 +2,7 @@
 module DotfilesInstall.Install
   ( install
   , installWith
+  , mergeEnvironment
   ) where
 
 import DotfilesInstall.LastCommit.Stage (withStagedLastCommit)
@@ -42,11 +43,23 @@ execute :: (MonadIO m, MonadLogger m, MonadThrow m) => FilePath -> SwitchCommand
 execute repository command = do
   logInfoN ("設定を適用します: " <> commandLine command)
   inherited <- getEnvironment
-  let variables = bimap convert convert <$> command.variables
   code <-
     runProcess
       . setWorkingDir repository
       . System.Process.Typed.setEnv
-        (variables <> filter ((`notElem` (fst <$> variables)) . fst) inherited)
+        (mergeEnvironment (bimap convert convert <$> command.variables) inherited)
       $ proc (convert command.program) (convert <$> command.arguments)
   unless (code == ExitSuccess) (throwM code)
+
+-- | 適用のコマンドに渡す環境変数。
+--
+-- 引き継いだ環境変数に、コマンドが足す環境変数を合わせる。
+-- 同じ名前の変数はコマンドが足す値で置き換えて、重複させない。
+mergeEnvironment
+  :: [(String, String)]
+  -- ^ コマンドが足す環境変数。
+  -> [(String, String)]
+  -- ^ 引き継いだ環境変数。
+  -> [(String, String)]
+mergeEnvironment variables inherited =
+  variables <> filter ((`notElem` (fst <$> variables)) . fst) inherited

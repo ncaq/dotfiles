@@ -177,6 +177,16 @@ in
           must name another device, but is ${backup.target}.
         '';
       }) backups
+      # 送り先は自身のスナップショットを取らず、snapperのconfigも持たないので、
+      # さらに別のデバイスへ送る送り元にはなれない。
+      # 止めないと評価は通り、`backup-<送り先>`が実行の時に失敗する。
+      ++ map (backup: {
+        assertion = !(cfg.devices ? ${backup.target}) || cfg.devices.${backup.target}.backupTarget == null;
+        message = ''
+          programs.removable-crypt.devices.${backup.target}.backupTarget:
+          ${backup.target} receives snapshots from ${backup.source}, so it cannot send its own.
+        '';
+      }) backups
       ++ lib.optional (backups != [ ]) {
         # 送り元のスナップショットはsnapperのconfigから作るので、無ければ送るものが無い。
         assertion = cfg.snapper;

@@ -149,7 +149,13 @@ in
     snapper = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "automatically generate snapper configs for btrfs devices";
+      description = ''
+        Automatically generate snapper configs for btrfs devices,
+        and take snapshots of each device when mounting and unmounting it.
+        When false, no device gets a config or takes snapshots.
+        A device that is the backupTarget of another device never gets its own config
+        and never takes snapshots of itself, because it only stores the received snapshots.
+      '';
     };
   };
 

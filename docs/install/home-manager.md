@@ -115,3 +115,24 @@ cd dotfiles
 ```zsh
 /nix/nix-installer uninstall
 ```
+
+### MuseのVM
+
+MuseのVMでは公式のインストーラを使わないので、
+`/nix/nix-installer`はありません。
+`/nix`のシンボリックリンクと、
+ストアの実体の`~/nix`を消してください。
+ストアのファイルには書き込みの権限が無いので、
+先に権限を足してから消します。
+ブートストラップが途中で失敗していれば、
+作業ディレクトリも残っているので一緒に消します。
+
+```zsh
+rm /nix
+chmod -R u+w ~/nix
+rm -rf ~/nix /var/tmp/dotfiles-nix-bootstrap-*
+```
+
+home-managerが置いた`~/.nix-profile`などのシンボリックリンクは、
+`~/nix`を消すと辿れなくなるので、
+要らなければ消してください。

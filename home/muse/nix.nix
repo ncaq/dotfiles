@@ -37,6 +37,14 @@ in
       # 呼び出したrootのままビルドするので落としても隔離にはならず、
       # 落とさないようにします。
       require-drop-supplementary-groups = false;
+      # `runCommand`のような小さなビルドの導出は`allowSubstitutes`が偽で、
+      # キャッシュに出力があっても取らずに手元でビルドします。
+      # MuseのVMでは名前空間の制約でsandboxが使えず、
+      # sandboxの外のビルドは`/nix`のシンボリックリンクの先の実体のパスを掴んで、
+      # impure pathとして失敗することがあります。
+      # `emacs-with-packages`がそうでした。
+      # キャッシュにあるものは必ずキャッシュから取って、手元のビルドを避けます。
+      always-allow-substitutes = true;
     };
   };
 

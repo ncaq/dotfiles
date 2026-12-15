@@ -36,6 +36,7 @@ const museNixConfig = [
   "allow-symlinked-store = true",
   "build-users-group =",
   "require-drop-supplementary-groups = false",
+  "always-allow-substitutes = true",
   "extra-ignored-acls = user.hatch_tainted user.hatch_tainted.n user.hatch_tainted.u",
 ].join("\n");
 

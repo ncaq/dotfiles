@@ -65,6 +65,12 @@ let
     subvolume = "/mnt/${target}/backup-snapshots/${source}";
   }) (lib.filterAttrs (_name: device: device.backupTarget != null) cfg.devices);
 
+  # マウントとアンマウントの時に、デバイス自身のスナップショットを取るか。
+  # 他のデバイスのスナップショットを受け取るデバイスは、
+  # 自分の中身を持たないので、取っても空のスナップショットが溜まるだけになる。
+  # 取らないデバイスにはsnapperのconfigも作らない。
+  takesOwnSnapshots = name: cfg.snapper && !(lib.any (backup: backup.target == name) backups);
+
   # マウントとアンマウントの中身。`pkgs/removable-crypt`にあります。
   removable-crypt = pkgs.removable-crypt.override {
     systemd = config.systemd.package;
@@ -75,6 +81,11 @@ let
   mkCommands =
     name: device:
     let
+      # 自身のスナップショットを取るかも、呼び出し元が覆せないように必ず渡します。
+      snapshotArguments = [
+        "--snapshots"
+        (if takesOwnSnapshots name then "on" else "off")
+      ];
       mountArguments = [
         "mount"
         "--name"
@@ -87,12 +98,14 @@ let
         (lib.concatStringsSep "," device.mountOptions)
         "--btrfs-mount-options"
         (lib.concatStringsSep "," device.btrfsMountOptions)
-      ];
+      ]
+      ++ snapshotArguments;
       unmountArguments = [
         "unmount"
         "--name"
         name
-      ];
+      ]
+      ++ snapshotArguments;
       backupArguments = [
         "backup"
         "--source"
@@ -206,7 +219,7 @@ in
         TIMELINE_LIMIT_MONTHLY = "2-${toString sourceLimitMax}";
         TIMELINE_LIMIT_YEARLY = "2-${toString sourceLimitMax}";
         FREE_LIMIT = "0.2";
-      }) cfg.devices
+      }) (lib.filterAttrs (name: _device: takesOwnSnapshots name) cfg.devices)
       # 送り先に残す世代を決める。
       # スナップショットは作らず、snbkが送ってきたものを`backup-<名前>`の中で掃除するだけ。
       # 送られたスナップショットの`info.xml`は送り元と同じで、timelineの掃除対象の印が付いている。

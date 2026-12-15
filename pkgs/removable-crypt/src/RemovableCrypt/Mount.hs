@@ -1,6 +1,7 @@
 -- | 暗号化されたリムーバブルデバイスを復号してマウントする。
 --
 -- btrfsならマウント後にsnapperでスナップショットを取り、古いものを掃除する。
+-- 取らないように指定されたデバイスでは取らない。
 -- 途中で失敗した時は、そこまでに行ったマウントと復号を巻き戻す。
 module RemovableCrypt.Mount
   ( MountRequest (..)
@@ -22,6 +23,7 @@ import RemovableCrypt.Failure (Failure (..))
 import RemovableCrypt.FilesystemType (FilesystemType (..))
 import RemovableCrypt.MapperName (MapperName, mapperPath, mountPoint)
 import RemovableCrypt.MountOption (MountOption)
+import RemovableCrypt.SnapshotPolicy (SnapshotPolicy (..))
 import RemovableCrypt.System (System (..))
 import RemovableCrypt.UserName (UserName)
 
@@ -34,6 +36,7 @@ data MountRequest = MountRequest
   -- ^ btrfsの時に`mountOptions`へ足すマウントオプション。
   , owner :: UserName
   -- ^ マウントポイントの所有者にするユーザ。
+  , snapshots :: SnapshotPolicy
   }
   deriving stock (Eq, Show)
 
@@ -65,7 +68,7 @@ mount system request = do
   afterMount filesystem = do
     -- マウントするとマウントポイントはファイルシステムのルートになるので、所有者を付け直す。
     system.giveTo request.owner directory
-    when (filesystem == Btrfs) do
+    when (filesystem == Btrfs && request.snapshots == TakeSnapshots) do
       hasSnapshots <- system.directoryExists (directory </> ".snapshots")
       unless hasSnapshots (run (createSnapshotsSubvolume request.name))
       run (createSnapshot request.name "mount")

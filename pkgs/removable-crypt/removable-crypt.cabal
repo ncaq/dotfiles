@@ -70,6 +70,7 @@ library
     RemovableCrypt.MapperName
     RemovableCrypt.Mount
     RemovableCrypt.MountOption
+    RemovableCrypt.SnapshotPolicy
     RemovableCrypt.System
     RemovableCrypt.Unmount
     RemovableCrypt.UserName

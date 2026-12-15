@@ -20,13 +20,14 @@ import RemovableCrypt.Failure (Failure (..))
 import RemovableCrypt.MapperName (MapperName, mountPoint, parseMapperName)
 import RemovableCrypt.Mount (MountRequest (..), mount)
 import RemovableCrypt.MountOption (MountOption, splitMountOptions)
+import RemovableCrypt.SnapshotPolicy (SnapshotPolicy, parseSnapshotPolicy)
 import RemovableCrypt.System (System, realSystem)
 import RemovableCrypt.Unmount (Problem (..), unmount)
 import RemovableCrypt.UserName (invokingUser)
 
 data Operation
-  = Mount MapperName DeviceId [MountOption] [MountOption]
-  | Unmount MapperName
+  = Mount MapperName DeviceId [MountOption] [MountOption] SnapshotPolicy
+  | Unmount MapperName SnapshotPolicy
   | -- | 送り元と送り先。
     Backup MapperName MapperName
   deriving stock (Eq, Show)
@@ -50,11 +51,13 @@ runWith
 runWith system lookupVariable argv = do
   operation <- liftIO (handleParseResult (execParserPure defaultPrefs parserInfo argv))
   handle report case operation of
-    Mount name deviceId mountOptions btrfsMountOptions -> do
+    Mount name deviceId mountOptions btrfsMountOptions snapshots -> do
       owner <- maybe (throwM UnknownInvokingUser) pure (invokingUser lookupVariable)
-      mount system MountRequest{name, deviceId, mountOptions, btrfsMountOptions, owner}
-    Unmount name -> do
-      problems <- unmount system name
+      mount
+        system
+        MountRequest{name, deviceId, mountOptions, btrfsMountOptions, owner, snapshots}
+    Unmount name snapshots -> do
+      problems <- unmount system name snapshots
       for_ problems (logWarnN . describe name)
       unless (null problems) (throwM (ExitFailure 1))
     Backup sourceName targetName ->
@@ -80,7 +83,9 @@ operationParser :: Parser Operation
 operationParser =
   hsubparser
     ( command "mount" (info mountParser (progDesc "Decrypt and mount the device"))
-        <> command "unmount" (info (Unmount <$> nameOption) (progDesc "Unmount and lock"))
+        <> command
+          "unmount"
+          (info (Unmount <$> nameOption <*> snapshotsOption) (progDesc "Unmount and lock"))
         <> command
           "backup"
           (info backupParser (progDesc "Send snapshots of a mounted device to another one"))
@@ -101,6 +106,7 @@ mountParser =
       (long "device-id" <> metavar "ID" <> help "Device ID under /dev/disk/by-id/")
     <*> mountOptions "mount-options" "Comma-separated mount options for every filesystem"
     <*> mountOptions "btrfs-mount-options" "Comma-separated additional mount options for btrfs"
+    <*> snapshotsOption
  where
   -- 同じ名前を何度も書ける形にはせず、カンマ区切りの1つの必須のオプションにする。
   -- デバイスごとのラッパは宣言した引数の後ろへ呼び出し元の引数をそのまま足すので、
@@ -110,6 +116,18 @@ mountParser =
     option
       (splitMountOptions . convert <$> str @String)
       (long name <> metavar "OPTIONS" <> help description)
+
+-- | 真偽のスイッチにはせず、値を取る必須のオプションにする。
+-- 理由は`mountParser`のマウントオプションと同じで、
+-- sudo越しに呼ぶ人がラッパの指定を後ろから覆せないようにするため。
+snapshotsOption :: Parser SnapshotPolicy
+snapshotsOption =
+  option
+    (maybeReader (parseSnapshotPolicy . convert))
+    ( long "snapshots"
+        <> metavar "on|off"
+        <> help "Whether to take snapper snapshots of the device itself"
+    )
 
 nameOption :: Parser MapperName
 nameOption = mapperNameOption "name" "Device mapper name, also used as /mnt/NAME"

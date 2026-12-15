@@ -76,7 +76,8 @@ let
     systemd = config.systemd.package;
   };
 
-  # デバイスごとの`mnt-<名前>`と`umnt-<名前>`。
+  # デバイスごとの`mnt-<名前>`と`umnt-<名前>`と、
+  # `backupTarget`がある時の`backup-<名前>`。
   # サブコマンドとデバイスごとの引数を付けて包みます。
   mkCommands =
     name: device:

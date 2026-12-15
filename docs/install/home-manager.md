@@ -82,6 +82,24 @@ Muse向けの構成`homeConfigurations.muse`を適用します。
 細かい手順と理由は`install/muse.ts`のコメントと、
 <https://github.com/ncaq/dotfiles/issues/2030>に書いています。
 
+### 書き込みが`Operation not permitted`で失敗する時
+
+MuseのVMでは、
+Nixの書き込みが`Operation not permitted`で失敗することがあります。
+ランタイムが書き込みを制限しているように見えますが、
+条件は分かっていません。
+大量に書き込んだ後ほど起きやすく、
+ひどい時はNixやbubblewrapが起動してすぐに失敗します。
+
+`install.sh`を何回か実行し直してください。
+
+- ブートストラップの作業ディレクトリ`/var/tmp/dotfiles-nix-bootstrap-<版>`は失敗しても残るので、
+  再実行すると取ってきたものを使って続きから進みます
+- 適用の途中で失敗しても、`~/nix`に取ってきたパスは残るので、
+  再実行すると取ってきていないパスから進みます
+- 何回か実行し直しても進まない時は、
+  時間を置くか、VMが置き換わってから実行し直します
+
 ## 更新
 
 ```zsh

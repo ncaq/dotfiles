@@ -6,10 +6,12 @@ module Fixture
   , attachedBtrfs
   , observed
   , mapperNamed
+  , backupPairNamed
   , deviceWithId
   ) where
 
 import Himari
+import RemovableCrypt.BackupPair (BackupPair, backupPair)
 import RemovableCrypt.Command (Command (..))
 import RemovableCrypt.DeviceId (DeviceId, parseDeviceId)
 import RemovableCrypt.FilesystemType (FilesystemType (..))
@@ -107,6 +109,13 @@ observed world action = do
 -- | テスト用の名前を検査済みの型にする。検査を通らなければ例外で落とす。
 mapperNamed :: (MonadThrow m) => Text -> m MapperName
 mapperNamed name = maybe (throwM (InvalidName name)) pure (parseMapperName name)
+
+-- | テスト用の送り元と送り先の名前を検査済みの組にする。検査を通らなければ例外で落とす。
+backupPairNamed :: (MonadThrow m) => Text -> Text -> m BackupPair
+backupPairNamed sourceName targetName = do
+  sourceMapper <- mapperNamed sourceName
+  targetMapper <- mapperNamed targetName
+  maybe (throwM (InvalidName targetName)) pure (backupPair sourceMapper targetMapper)
 
 -- | テスト用のIDを検査済みの型にする。検査を通らなければ例外で落とす。
 deviceWithId :: (MonadThrow m) => Text -> m DeviceId

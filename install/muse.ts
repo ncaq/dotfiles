@@ -1,0 +1,258 @@
+/**
+ * MuseのVMでNixを用意して、このdotfilesの設定を適用します。
+ * `install.sh`がMuseのVMだと判定した時に、Nixの用意から先をここへ任せます。
+ * MuseのVMには必ずNode.js 24以上が入っているので、
+ * ビルドせずに`node`で型を取り除いてそのまま実行します。
+ *
+ * ストアの実体は永続するホームディレクトリ配下の`~/nix`に置いて、
+ * `/nix`をそこへのシンボリックリンクにします。
+ * 永続するのはホームディレクトリだけで、
+ * ストアの場所そのものを変えるとbinary cacheが使えなくなるからです。
+ * ルートのoverlayへの変更はVMの置き換えで消えるので、
+ * `/nix`のシンボリックリンクは毎回確かめて張り直します。
+ * 経緯は https://github.com/ncaq/dotfiles/issues/2030 に書いています。
+ */
+
+import { spawn } from "node:child_process";
+import { chmod, chown, mkdir, rename, rm, stat } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  CommandFailure,
+  isSymbolicLink,
+  pathExists,
+  replaceSymbolicLink,
+  run,
+  waitSuccess,
+} from "./process.ts";
+
+/**
+ * MuseのVMのNixの設定です。
+ * 適用した後は`home/muse/nix.nix`がホームディレクトリの`nix.conf`に同じものを書きますが、
+ * 最初の適用までの間はここで渡します。
+ * 値の理由は`home/muse/nix.nix`に書いています。
+ */
+const museNixConfig = [
+  "extra-experimental-features = nix-command flakes",
+  "allow-symlinked-store = true",
+  "build-users-group =",
+  "require-drop-supplementary-groups = false",
+  "extra-ignored-acls = user.hatch_tainted user.hatch_tainted.n user.hatch_tainted.u",
+].join("\n");
+
+/**
+ * ブートストラップに使う公式のNixの版。
+ * 取ってくるのはパッチを当てたNixだけで、flakeを評価できれば版は問いません。
+ * tarballのURLは版を含むので固定しています。
+ * このflakeを評価できなくなったら上げます。
+ */
+const officialNixVersion = "2.36.1";
+/**
+ * 公式のNixのtarballの名前。展開したディレクトリの名前も同じです。
+ */
+const officialNixName = `nix-${officialNixVersion}-x86_64-linux`;
+
+function homeDirectory(): string {
+  const value = process.env["HOME"];
+  if (value == null || value === "") {
+    throw new Error("HOME が設定されていません");
+  }
+  return value;
+}
+
+const home = homeDirectory();
+const nixRoot = join(home, "nix");
+/**
+ * パッチを当てたNixのGCのルート。
+ * 中身は`/nix/store`を指すので、`/nix`を張るまでは辿れません。
+ */
+const bootstrapNix = join(nixRoot, "var/nix/gcroots/dotfiles-bootstrap-nix");
+
+/**
+ * ストアの実体を置くディレクトリを用意します。
+ *
+ * ホームディレクトリはsetgidでグループがnogroupになっていて、
+ * 配下に作られる読み取り専用のディレクトリを、
+ * Nixがストアへ足す時のように別の親へrenameできません。
+ * ストアの根をグループrootかつsetgidにしておくと、
+ * 配下もグループrootになってrenameが通ります。
+ */
+async function prepareNixRoot(): Promise<void> {
+  if (await pathExists(nixRoot)) {
+    return;
+  }
+  await mkdir(nixRoot);
+  // 所有者は変えずに、グループだけをrootにします。
+  await chown(nixRoot, -1, 0);
+  await chmod(nixRoot, (await stat(nixRoot)).mode | 0o2000);
+}
+
+/**
+ * 書き込みを禁止したディレクトリを含む、展開したストアを消します。
+ */
+async function removeTree(path: string): Promise<void> {
+  if (!(await pathExists(path))) {
+    return;
+  }
+  await run("chmod", ["-R", "u+w", path]);
+  await rm(path, { recursive: true, force: true });
+}
+
+/**
+ * 公式のNixのtarballを展開します。
+ * 展開したストアを`<作業ディレクトリ>/nix/store`へ移し終えたことを、展開を終えた印にします。
+ * 途中で切れていたら、展開しかけたものを消してやり直します。
+ */
+async function extractOfficialNix(
+  work: string,
+  extract: string,
+  tarballDir: string,
+): Promise<void> {
+  const store = join(work, "nix/store");
+  if (await pathExists(store)) {
+    return;
+  }
+  await removeTree(extract);
+  await mkdir(extract, { recursive: true });
+  await mkdir(join(work, "nix"), { recursive: true });
+  // READMEの推奨の形に加えて、リダイレクト先も含めてHTTPS以外の通信を禁止します。
+  // 改竄の検証はHTTPSに任せます。
+  // 置かれているハッシュは同じサーバから来るので、照合しても改竄は防げないためです。
+  const curl = spawn(
+    "curl",
+    [
+      "--fail",
+      "--silent",
+      "--show-error",
+      "--location",
+      "--proto",
+      "=https",
+      `https://releases.nixos.org/nix/nix-${officialNixVersion}/${officialNixName}.tar.xz`,
+    ],
+    { stdio: ["ignore", "pipe", "inherit"] },
+  );
+  const tar = spawn("tar", ["-xJ", "-C", extract], {
+    stdio: [curl.stdout, "inherit", "inherit"],
+  });
+  await Promise.all([waitSuccess("curl", curl), waitSuccess("tar", tar)]);
+  await rename(join(tarballDir, "store"), store);
+}
+
+/**
+ * パッチを当てたNixを、ホームディレクトリ配下のストアへ入れます。
+ *
+ * 永続するホームディレクトリ配下のファイルには、
+ * ランタイムが拡張属性を非同期に付けるので、
+ * パッチを当てていない公式のNixではストアへパスを足せません。
+ * 公式のインストーラもプロファイルを作る時にパスを足すので失敗し得ます。
+ * 拡張属性が付かないのはtmpfsだけなので、
+ * 公式のNixのtarballをtmpfsの`/var/tmp`に展開し、
+ * bubblewrapでそれを`/nix`に見せて`muse-bootstrap-inside.ts`を動かします。
+ *
+ * 作業ディレクトリは失敗した時に消さずに残して、
+ * 再実行した時に取ってきたものや書いたものを使って続きから進めます。
+ * 続きから使えるように、乱数ではなく版で決まる名前にします。
+ */
+async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
+  const work = `/var/tmp/dotfiles-nix-bootstrap-${officialNixVersion}`;
+  const extract = join(work, "tarball");
+  const tarballDir = join(extract, officialNixName);
+  try {
+    await extractOfficialNix(work, extract, tarballDir);
+    const repository = process.cwd();
+    // bubblewrapの中のルートは空のtmpfsにして、要るものだけを見せます。
+    // ホストのルートをそのまま見せると、
+    // `/nix`へマウントするためにホストのルートへディレクトリを作ってしまいます。
+    // 永続するストアはホームディレクトリ配下にあるので`/home`を見せます。
+    // このリポジトリも見せます。
+    // 名前解決とCAのバンドルとプロキシの設定のために`/etc`と`/run`を見せます。
+    // `node`はMuseのVMの`/usr/bin`にあるものを使います。
+    // このプロセスが止められた時に中のNixが作業ディレクトリへ書き続けて、
+    // 再実行と競合しないように、親と一緒に止めます。
+    await run(
+      "bwrap",
+      [
+        "--die-with-parent",
+        ...["--ro-bind", "/usr", "/usr"],
+        ...["--symlink", "usr/bin", "/bin"],
+        ...["--symlink", "usr/sbin", "/sbin"],
+        ...["--symlink", "usr/lib", "/lib"],
+        ...["--symlink", "usr/lib64", "/lib64"],
+        ...["--ro-bind", "/etc", "/etc"],
+        ...["--ro-bind", "/run", "/run"],
+        ...["--bind", "/home", "/home"],
+        ...["--ro-bind", repository, repository],
+        ...["--bind", work, work],
+        ...["--bind", join(work, "nix"), "/nix"],
+        ...["--proc", "/proc"],
+        ...["--dev", "/dev"],
+        ...["--tmpfs", "/tmp"],
+        ...["--chdir", repository],
+        "--",
+        "node",
+        "install/muse-bootstrap-inside.ts",
+        tarballDir,
+        home,
+        bootstrapNix,
+      ],
+      { env },
+    );
+  } catch (error) {
+    console.error(
+      `Nixのブートストラップに失敗しました。${work} を残したので、install.sh を再実行すると続きから進めます`,
+    );
+    throw error;
+  }
+  await removeTree(work);
+}
+
+/**
+ * このプロセスの環境変数に、MuseのVMのNixを使うための設定を足したもの。
+ */
+function nixEnvironment(): NodeJS.ProcessEnv {
+  const inherited = process.env["NIX_CONFIG"];
+  // 呼び出した人が渡した設定があれば、それも残します。
+  const nixConfig =
+    inherited == null || inherited === "" ? museNixConfig : `${inherited}\n${museNixConfig}`;
+  // 適用した後はプロファイルのパッチを当てたNixを、
+  // それまではGCのルートに置いたものを使います。
+  const path = [
+    join(home, ".nix-profile/bin"),
+    "/nix/var/nix/gcroots/dotfiles-bootstrap-nix/bin",
+    process.env["PATH"] ?? "",
+  ].join(":");
+  return { ...process.env, NIX_CONFIG: nixConfig, PATH: path };
+}
+
+async function main(args: readonly string[]): Promise<void> {
+  await prepareNixRoot();
+  if ((await pathExists("/nix")) && !(await isSymbolicLink("/nix"))) {
+    throw new Error(
+      `/nix がシンボリックリンクではありません。MuseのVMでは ${nixRoot} へのシンボリックリンクにします`,
+    );
+  }
+  const env = nixEnvironment();
+  if (!(await isSymbolicLink(bootstrapNix))) {
+    await bootstrap(env);
+  }
+  await replaceSymbolicLink(nixRoot, "/nix");
+  // rootのNixはプロファイルを`/nix/var/nix/profiles/per-user/root`に置きます。
+  // `home-manager`はプロファイルのディレクトリが無いと止まるので、先に作ります。
+  await mkdir("/nix/var/nix/profiles/per-user/root", { recursive: true });
+  // このリポジトリのflakeの`nixConfig`を確認せずに受け入れる理由は`install.sh`と同じです。
+  await run("nix", ["run", "--accept-flake-config", ".#dotfiles-install", "--", ...args], {
+    env,
+  });
+}
+
+try {
+  await main(process.argv.slice(2));
+} catch (error) {
+  // 子プロセスの失敗は、詳しい説明を子プロセス自身が既に出しているので、
+  // スタックトレースは出さずにどのコマンドが失敗したかだけを出して、終了コードを伝えます。
+  if (error instanceof CommandFailure) {
+    console.error(error.message);
+    process.exitCode = error.exitCode;
+  } else {
+    throw error;
+  }
+}

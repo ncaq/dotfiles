@@ -64,7 +64,8 @@ rootで実行してください。
 ## MuseのVM
 
 `/opt/muse`と`/opt/hatch`があるとMuseのVMとみなして、
-公式のインストーラを使わずにNixを用意し、
+MuseのVMに入っているNode.jsで`install/muse.ts`を動かし、
+公式のインストーラを使わずにNixを用意して、
 Muse向けの構成`homeConfigurations.muse`を適用します。
 
 - 永続するのはホームディレクトリだけなので、
@@ -78,7 +79,7 @@ Muse向けの構成`homeConfigurations.muse`を適用します。
 - VMが置き換わった後は、
   `install.sh`を実行し直せば`/nix`のシンボリックリンクを張り直して元に戻ります
 
-細かい手順と理由は`install/muse.sh`のコメントと、
+細かい手順と理由は`install/muse.ts`のコメントと、
 <https://github.com/ncaq/dotfiles/issues/2030>に書いています。
 
 ## 更新

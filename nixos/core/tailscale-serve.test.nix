@@ -19,7 +19,10 @@ in
 testers.runNixOSTest {
   name = "tailscale-serve";
 
-  node.specialArgs.hardening = localLib.hardening;
+  node.specialArgs = {
+    inherit (localLib) hardening;
+    inherit localLib;
+  };
 
   containers.machine =
     { pkgs, lib, ... }:

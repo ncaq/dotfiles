@@ -38,10 +38,20 @@
 
   # 転送先
 
-  転送先はホストのloopbackで待ち受けるポート。
+  転送先は既定ではホストのloopbackで待ち受けるポート。
   socket activationのproxyを指すこともでき、
   その場合は`socket`にそのsocketユニットを渡すとtailnet経由の初回アクセスでも、
   オンデマンド起動が機能する。
+
+  `address`でprivateNetworkのコンテナのアドレスを直接指すこともできる。
+  `tailscale serve`はloopback以外の転送先を、
+  tailscaledのソケットがSO_MARKで経路を選べない環境ではエラーにして登録しない。
+  macOSのネットワーク拡張と、
+  `TS_FORCE_LINUX_BIND_TO_DEVICE`やuserspace networkingのLinuxがそれに当たる。
+  このリポジトリのホストはどれもカーネルのTUNで動かしていてSO_MARKが使える。
+  seminarではLocalAPIの`check-so-mark-in-use`が`UseSOMark: true`を返すことを確認済み。
+  tailscaledの接続の送信元はコンテナのvethのホスト側のアドレスになるので、
+  コンテナの中のfirewallはそのアドレスからの接続だけを開ければよい。
 
   HTTPSに加えて80番のHTTPリスナも張り、
   HTTPSへリダイレクトを返すだけのCaddyへ転送する。
@@ -65,6 +75,7 @@
   lib,
   config,
   hardening,
+  localLib,
   ...
 }:
 let
@@ -91,9 +102,20 @@ in
               example = "Ollama";
             };
 
+            address = lib.mkOption {
+              type = localLib.ipv6AddressType;
+              default = "::1";
+              description = ''
+                転送先のIPv6アドレス。括弧を付けずに書く。
+                既定はホストのloopbackで、
+                privateNetworkのコンテナへ直接転送する時はコンテナのアドレスを渡す。
+              '';
+              example = "fdf2:a855:5a3f:100::121";
+            };
+
             port = lib.mkOption {
               type = lib.types.port;
-              description = "転送先のホスト側ポート番号。";
+              description = "転送先のポート番号。";
             };
 
             socket = lib.mkOption {
@@ -154,9 +176,9 @@ in
           RemainAfterExit = true;
           # Tailscale Serviceは設定をtailscaledへ永続化してコマンド自体は終了する。
           ExecStart = [
-            # 転送先はIPv6のloopbackで書く。
+            # 転送先はIPv6で書く。
             # `tailscale serve`は`::1`も`127.0.0.1`や`localhost`と同じくローカルの転送先として扱う。
-            (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --https=443 http://[::1]:${toString serveCfg.port}")
+            (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --https=443 http://[${serveCfg.address}]:${toString serveCfg.port}")
             (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --http=80 http://[::1]:${toString cfg.redirectPort}")
           ];
           # endpoint設定は残して、次回起動時にそのまま再advertiseできるようにする。

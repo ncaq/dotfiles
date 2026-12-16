@@ -345,7 +345,10 @@ const commandLinkDirectory = "/usr/local/bin";
  * 構成を更新してもコマンドの増減が無ければ張り直さずに追従します。
  * リンク先が`~/.nix-profile/bin`の中のものを自分が張ったリンクとみなし、
  * プロファイルから消えたコマンドのリンクは消します。
- * VMに元からあるファイルは上書きしません。
+ * `commandLinkDirectory`に既にある他のファイルは上書きしません。
+ * `/usr/bin`のようにPATHでこの場所より後ろにある同じ名前のコマンドよりは、
+ * プロファイルのものが先に見つかるようになります。
+ * 手元と同じ版のコマンドを使うためなので、それで構いません。
  */
 async function linkProfileCommands(): Promise<void> {
   const profileBin = join(home, ".nix-profile/bin");

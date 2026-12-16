@@ -638,7 +638,6 @@
             # flake.lockの管理バージョンをre-exportすることで安定した利用を促進。
             inherit (pkgs)
               disko
-              fastfetch
               git
               home-manager
               nix-fast-build

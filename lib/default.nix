@@ -51,6 +51,7 @@ let
     fetchHuggingFace = pkgs: import ./fetch-hugging-face.nix { inherit pkgs; };
     hardening = import ./systemd-hardening.nix;
     importDirModules = import ./import-dir-modules.nix { inherit lib; };
+    ipv6AddressType = import ./ipv6-address-type.nix { inherit lib; };
     localPackagesOverlay = import ./local-packages-overlay.nix { inherit lib inputs localLib; };
     machineAddress4 = import ./machine-address4.nix { inherit lib; };
     microvmTap = import ./microvm-tap.nix;

@@ -94,7 +94,6 @@
 let
   cfg = config.local.machineEgress;
   tailscale = config.local.tailscale;
-  inherit (localLib) parseIpv6;
 
   # 宣言を名前付きのリストにして、インタフェースのパターンごとにまとめる。
   # `interface`にワイルドカードを書いて複数のマシンが同じパターンに一致する時、
@@ -240,9 +239,7 @@ in
                       # nftablesの`ip6 daddr`に渡すので、
                       # 通してしまうとルールセットの検査で初めて失敗する。
                       # プレフィックス長は許すと範囲で許せてしまうので受け付けない。
-                      type = lib.types.addCheck lib.types.str (address: parseIpv6 address != null) // {
-                        description = "IPv6 address without prefix length";
-                      };
+                      type = localLib.ipv6AddressType;
                       description = "許す宛先のIPv6アドレス。他のマシンのゲスト側アドレスなど。";
                     };
                     tcpPorts = lib.mkOption {

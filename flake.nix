@@ -297,12 +297,28 @@
           ;
       };
 
-      homeConfigurations = {
-        "x86_64-linux" = mkLinuxHomeManager {
+      # NixOSを介さないhome-managerの構成ごとの、`mkLinuxHomeManager`へ渡す引数。
+      # `hostInfo`と同じく、
+      # CIのジョブを構成を評価せずに`system`で絞れるように静的に書く。
+      homeInfo = {
+        # 人が直接操作するクライアントPC。
+        "x86_64-linux" = {
           system = "x86_64-linux";
           username = "ncaq";
         };
+        # MuseのVM。
+        # エージェントはuser名前空間の中のrootとして動き、
+        # ホームディレクトリは`/home/hatch`だがそのユーザは存在しない。
+        "muse" = {
+          system = "x86_64-linux";
+          username = "root";
+          homeDirectory = "/home/hatch";
+          isClient = false;
+          modules = [ ./home/muse ];
+        };
       };
+
+      homeConfigurations = lib.mapAttrs (_: mkLinuxHomeManager) homeInfo;
 
       nixOnDroidConfigurations = {
         default = import ./nix-on-droid {
@@ -415,12 +431,19 @@
               } ''echo "$evaluated" > "$out"''
             )
           ) hostDefsOfSystem;
-          # home-manager構成の評価チェック
-          hmEvalChecks = lib.optionalAttrs (homeConfigurations ? ${system}) {
-            "hm-eval" = pkgs.runCommand "hm-eval-${system}" {
-              evaluated = builtins.seq homeConfigurations.${system}.activationPackage.drvPath system;
-            } ''echo "$evaluated" > "$out"'';
-          };
+          # このシステムで動くhome-managerの構成。
+          # `hostDefsOfSystem`と同じく静的な`homeInfo`の`system`で絞る。
+          homeInfoOfSystem = lib.filterAttrs (_: info: info.system == system) homeInfo;
+          # home-manager構成の評価チェック。
+          # 強制をenv属性の中に置く理由は上の`nixosEvalChecks`と同じ。
+          hmEvalChecks = lib.mapAttrs' (
+            name: _:
+            lib.nameValuePair "hm-eval-${name}" (
+              pkgs.runCommand "hm-eval-${name}" {
+                evaluated = builtins.seq homeConfigurations.${name}.activationPackage.drvPath name;
+              } ''echo "$evaluated" > "$out"''
+            )
+          ) homeInfoOfSystem;
           # 評価だけを確かめるチェック。
           # 手元の`./check.sh`を軽くするためのもので、
           # 実際にビルドする`ciJobs`では要らなくなる。
@@ -559,9 +582,9 @@
             // lib.mapAttrs' (
               name: def: lib.nameValuePair "nixos-${name}" def.nixosSystem.config.system.build.toplevel
             ) hostDefsOfSystem
-            // lib.optionalAttrs (homeConfigurations ? ${system}) {
-              home-manager = homeConfigurations.${system}.activationPackage;
-            }
+            // lib.mapAttrs' (
+              name: _: lib.nameValuePair "home-manager-${name}" homeConfigurations.${name}.activationPackage
+            ) homeInfoOfSystem
             // lib.mapAttrs' (name: lib.nameValuePair "boot-test-${name}") (
               lib.filterAttrs (name: _: hostDefsOfSystem ? ${name}) testNixosBoot
             );
@@ -609,6 +632,8 @@
               local-packages-name-collision = localPackagesNameCollision;
               # ComfyUIのカスタムノードも含めた、リポジトリ内の全てのPythonの型検査。
               pyright = pythonPyright.check;
+              # `install.sh`がMuseのVMで動かすTypeScriptの型検査。
+              install-typecheck = pkgs.callPackage ./install/typecheck.nix { };
             };
 
           packages = localPackages // {

@@ -274,8 +274,12 @@
         runtimeInputs = [ systemdPackage ];
         text = ''
           claude=${config.programs.claude-code.finalPackage}/bin/claude
-          # systemdがPID 1ではない環境(Termuxなど)ではそのまま起動します。
-          if [ -d /run/systemd/system ]; then
+          # ユーザのsystemdに繋がらない環境ではそのまま起動します。
+          # systemdがPID 1ではないTermuxだけでなく、
+          # PID 1はsystemdでもユーザのsystemdが動いていないMuseのVMのような環境もあります。
+          # `/run/systemd/system`だけを見るとMuseでは`systemd-run --user`が失敗して起動できないので、
+          # ユーザのsystemdが待ち受けるソケットがあるかで決めます。
+          if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/systemd/private" ]; then
             # `--scope`はサービスと違いsystemd-run自身の子プロセスとして実行されるため、
             # TTY・環境変数・カレントディレクトリがそのまま使えて対話TUIも問題ありません。
             # メモリ制限はセッション(scope)ごとに独立して付けます。

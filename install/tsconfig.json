@@ -1,0 +1,37 @@
+// -*- mode: jsonc -*-
+// vim: set filetype=jsonc:
+// `install.sh`がMuseのVMで`node`に直接渡すTypeScriptの型検査の設定です。
+// Node.jsは型を取り除いて実行するだけでこのファイルを読まないので、
+// 型の除去だけでは動かない書き方を`tsc`で先に検出します。
+// 各項目の意味は`nixos/host/seminar/github-runner/tsconfig.json`と同じです。
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "es2024",
+    // `package.json`の`type`と拡張子からESMかCommonJSかを決めるNode.jsの規則で検査します。
+    "module": "node20",
+    "moduleResolution": "node16",
+    "strict": true,
+    // Node.jsが型の除去で実行できない、`enum`のような構文を禁止します。
+    "erasableSyntaxOnly": true,
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedIndexedAccess": true,
+    "noUncheckedSideEffectImports": true,
+    // 型のimportに`type`を書くことを強制します。
+    // Node.jsは型かどうかを判断せずに値のimportとして扱うためです。
+    "verbatimModuleSyntax": true,
+    // Node.jsは拡張子を補わないので、相対importには`.ts`を書きます。
+    "allowImportingTsExtensions": true,
+    // ビルドせずにそのまま実行するので、出力はしません。
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "exclude": ["node_modules"]
+}

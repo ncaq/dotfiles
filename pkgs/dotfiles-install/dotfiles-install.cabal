@@ -75,6 +75,7 @@ library
     himari >=1.1.6 && <1.2,
     optparse-applicative >=0.18 && <0.20,
     text >=2.1 && <2.2,
+    typed-process >=0.2 && <0.3,
     unix >=2.8 && <2.9,
 
 executable dotfiles-install

@@ -8,6 +8,7 @@
   optparse-applicative,
   sandwich,
   text,
+  typed-process,
   unix,
 }:
 mkDerivation {
@@ -21,6 +22,7 @@ mkDerivation {
     himari
     optparse-applicative
     text
+    typed-process
     unix
   ];
   executableHaskellDepends = [

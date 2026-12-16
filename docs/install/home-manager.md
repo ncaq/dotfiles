@@ -76,8 +76,12 @@ Muse向けの構成`homeConfigurations.muse`を適用します。
 - 最初の1回だけ、
   公式のNixのtarballをtmpfsの`/var/tmp`の上でbubblewrapを使って動かし、
   パッチを当てたNixを取ってきて`~/nix`へ入れます
+- エージェントのシェルは初期化ファイルを読まないので、
+  プロファイルのコマンドへのリンクを全てPATHの`/usr/local/bin`に張ります。
+  VMに元からあるコマンドは上書きしません
 - VMが置き換わった後は、
-  `install.sh`を実行し直せば`/nix`のシンボリックリンクを張り直して元に戻ります
+  `install.sh`を実行し直せば`/nix`とコマンドのリンクを張り直して元に戻ります。
+  実行するたびに構成も適用します
 
 細かい手順と理由は`install/muse.ts`のコメントと、
 <https://github.com/ncaq/dotfiles/issues/2030>に書いています。

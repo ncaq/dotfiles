@@ -15,8 +15,20 @@
 
 import { createHash } from "node:crypto";
 import { constants, createReadStream, type Stats } from "node:fs";
-import { access, chmod, chown, lstat, mkdir, rename, rm, stat } from "node:fs/promises";
-import { join } from "node:path";
+import {
+  access,
+  chmod,
+  chown,
+  lstat,
+  mkdir,
+  readdir,
+  readlink,
+  rename,
+  rm,
+  stat,
+  symlink,
+} from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import {
   CommandFailure,
@@ -315,6 +327,48 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
 }
 
 /**
+ * プロファイルのコマンドへのリンクを置く場所。
+ *
+ * エージェントのシェルは初期化ファイルを読まずに起動し、
+ * MuseのVMにはPATHを足す仕組みも無いので、
+ * `~/.nix-profile/bin`をPATHに入れられません。
+ * PATHに入っていて書き込めるのはここだけです。
+ * ルートのoverlayの上にあるのでVMの置き換えで消えますが、
+ * `install.sh`を実行するたびに張り直します。
+ */
+const commandLinkDirectory = "/usr/local/bin";
+
+/**
+ * プロファイルのコマンドへのリンクを`commandLinkDirectory`に揃えます。
+ *
+ * リンクはストアのパスではなく`~/.nix-profile/bin`の中を指すので、
+ * 構成を更新してもコマンドの増減が無ければ張り直さずに追従します。
+ * リンク先が`~/.nix-profile/bin`の中のものを自分が張ったリンクとみなし、
+ * プロファイルから消えたコマンドのリンクは消します。
+ * VMに元からあるファイルは上書きしません。
+ */
+async function linkProfileCommands(): Promise<void> {
+  const profileBin = join(home, ".nix-profile/bin");
+  const commands = new Set(await readdir(profileBin));
+  await mkdir(commandLinkDirectory, { recursive: true });
+  const existing = new Set(await readdir(commandLinkDirectory));
+  const isOwned = async (name: string): Promise<boolean> => {
+    const path = join(commandLinkDirectory, name);
+    return (await isSymbolicLink(path)) && dirname(await readlink(path)) === profileBin;
+  };
+  for (const name of existing) {
+    if (!commands.has(name) && (await isOwned(name))) {
+      await rm(join(commandLinkDirectory, name), { force: true });
+    }
+  }
+  for (const name of commands) {
+    if (!existing.has(name)) {
+      await symlink(join(profileBin, name), join(commandLinkDirectory, name));
+    }
+  }
+}
+
+/**
  * このプロセスの環境変数に、MuseのVMのNixを使うための設定を足したもの。
  */
 function nixEnvironment(): NodeJS.ProcessEnv {
@@ -343,9 +397,12 @@ async function main(args: readonly string[]): Promise<void> {
   const env = nixEnvironment();
   // ブートストラップはbubblewrapの中の別の`/nix`で動くので、先に張っても影響しません。
   await replaceSymbolicLink(nixRoot, "/nix");
-  // プロファイルかGCのルートにパッチを当てたNixがあれば、ブートストラップは要りません。
-  // プロファイルが壊れてどちらも無くなった時は、ブートストラップからやり直します。
-  if (!(await hasProfileNix()) && !(await isSymbolicLink(bootstrapNix))) {
+  // プロファイルのNixが動けば、VMが置き換わった後でも`/nix`とコマンドのリンクを張り直すだけで使えます。
+  // 適用が失敗してもコマンドを使えるように、適用より前に張ります。
+  // プロファイルが壊れていれば、GCのルートのNixか、ブートストラップで用意し直します。
+  if (await hasProfileNix()) {
+    await linkProfileCommands();
+  } else if (!(await isSymbolicLink(bootstrapNix))) {
     await bootstrap(env);
   }
   // rootのNixはプロファイルを`/nix/var/nix/profiles/per-user/root`に置きます。
@@ -359,6 +416,8 @@ async function main(args: readonly string[]): Promise<void> {
   // プロファイルにNixが入ったことを確かめてからGCのルートを消します。
   if (await hasProfileNix()) {
     await rm(bootstrapNix, { force: true });
+    // 適用でコマンドが増減しているので張り直します。
+    await linkProfileCommands();
   }
 }
 

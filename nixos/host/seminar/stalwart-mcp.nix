@@ -51,16 +51,13 @@ let
         password_env = "STALWART_PASSWORD";
       }
     ];
-    # 既定でも全て無効だが、
-    # 破壊的な操作や外へ影響する操作をさせない意図をここに残す。
-    # 整理の類のツール(フラグ、移動、既読化)はcapabilityではなくJWTのスコープで制御する。
     capabilities = {
-      send = false;
-      spam_training = false;
-      masked_email = false;
-      vacation = false;
-      delete = false;
-      sieve = false;
+      send = false; # 送信は署名周りの環境整備が整ってから。
+      spam_training = true; # スパム関係のルール整理はエージェントにもやらせたい。
+      masked_email = false; # マスクドアドレスの作成は今のところ不要。
+      vacation = false; # 不在応答含む送信は署名周りの環境整備が整ってから。
+      delete = false; # ゴミ箱までの移動しか許可しない。
+      sieve = true; # フィルタの操作はエージェントにやらせたい。
     };
     server = {
       # 空のままだとloopbackのHostしか通さない。

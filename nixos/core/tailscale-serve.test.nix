@@ -12,14 +12,28 @@
 # tailscaledは動かさないので、
 # Tailscale Serve経由ではなくリダイレクタのポートへ直接投げます。
 # Serviceを登録するユニットは起動に失敗しますが、リダイレクタには関わりません。
-{ testers, localLib }:
+#
+# Serviceを登録するコマンドの転送先は、構成を評価した`ExecStart`で見ます。
+# 既定ではホストのloopbackへ、`address`を渡せばそのアドレスへ転送します。
+# 実際に転送できるかはtailscaledが要るので見ません。
+{
+  lib,
+  testers,
+  localLib,
+}:
 let
   inherit (localLib) tailnet;
+  # `address`を渡すServiceの転送先。
+  # コンテナのアドレスに見立てたULAにします。
+  directAddress = "fdf2:a855:5a3f:100::1";
 in
 testers.runNixOSTest {
   name = "tailscale-serve";
 
-  node.specialArgs.hardening = localLib.hardening;
+  node.specialArgs = {
+    inherit (localLib) hardening;
+    inherit localLib;
+  };
 
   containers.machine =
     { pkgs, lib, ... }:
@@ -32,10 +46,18 @@ testers.runNixOSTest {
         default = tailnet;
       };
       config = {
-        local.tailscaleServe.services.example = {
-          service = "svc:example";
-          label = "Example";
-          port = 8000;
+        local.tailscaleServe.services = {
+          example = {
+            service = "svc:example";
+            label = "Example";
+            port = 8000;
+          };
+          direct = {
+            service = "svc:direct";
+            label = "Direct";
+            address = directAddress;
+            port = 9000;
+          };
         };
         environment.systemPackages = [ pkgs.curl ];
       };
@@ -43,6 +65,25 @@ testers.runNixOSTest {
 
   testScript =
     { containers, ... }:
+    let
+      # HTTPSのリスナを登録するコマンド。
+      # HTTPのリスナはどのServiceでもリダイレクタへ転送するので見ません。
+      httpsCommandOf =
+        name:
+        lib.findFirst (lib.hasInfix "--https=443") ""
+          containers.machine.systemd.services."tailscale-serve-${name}".serviceConfig.ExecStart;
+      expectations = {
+        example = "--https=443 http://[::1]:8000";
+        direct = "--https=443 http://[${directAddress}]:9000";
+      };
+      mismatches = lib.filterAttrs (
+        name: expected: !lib.hasSuffix expected (httpsCommandOf name)
+      ) expectations;
+    in
+    assert lib.assertMsg (mismatches == { })
+      "Serviceの転送先が違います: ${
+        lib.concatMapAttrsStringSep ", " (name: _: "${name}: ${httpsCommandOf name}") mismatches
+      }";
     localLib.nixosTestScript.fromFile ./tailscale-serve.test.py {
       symbols = [ "machine" ];
       args = {

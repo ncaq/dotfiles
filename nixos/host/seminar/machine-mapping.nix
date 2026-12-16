@@ -93,6 +93,12 @@
         host6 = "fdf2:a855:5a3f:100::110";
         guest6 = "fdf2:a855:5a3f:100::111";
       };
+      stalwart-mcp = {
+        host6 = "fdf2:a855:5a3f:100::120";
+        guest6 = "fdf2:a855:5a3f:100::121";
+        # JMAPの接続先のmail.thundermail.com。
+        ipv4 = true;
+      };
     };
 
     # ユーザはより汎用的なものを前に配置してソートします。

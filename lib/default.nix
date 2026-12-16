@@ -60,6 +60,7 @@ let
     niks3PrivateTailscaleService = import ./niks3-private-tailscale-service.nix;
     niks3PrivateTailscaleUrl =
       tailnet: import ./niks3-private-tailscale-url.nix { inherit lib tailnet; };
+    nixCaches = import ./nix-caches.nix { inherit lib; };
     nixosTestScript = import ./nixos-test-script.nix { inherit lib; };
     nixpkgsConfig = import ./nixpkgs-config.nix { inherit lib; };
     nspawnIfname = import ./nspawn-ifname.nix { inherit lib; };

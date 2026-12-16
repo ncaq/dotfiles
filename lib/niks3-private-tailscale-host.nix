@@ -11,6 +11,8 @@
   ホスト名の形はここに集める。
 
   NixOSモジュールからは`config.local.tailscale.tailnet`を渡す。
+  NixOSの`config`を読めないhome-managerからは`localLib.tailnet`を、
+  `lib/`の中のファイルからは`lib/tailnet.nix`を渡す。
 
   使う側は`localLib.niks3PrivateTailscaleHost`にtailnetを渡して呼ぶ。
 

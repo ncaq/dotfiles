@@ -269,12 +269,15 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
   await prepareWorkDirectory(work);
   try {
     await extractOfficialNix(work, extract, tarballDir);
-    const repository = process.cwd();
+    // このファイルは`<リポジトリ>/pkgs/dotfiles-install-muse/src`にあります。
+    // 中で動かすスクリプトのパスと基準を揃えるために、
+    // カレントディレクトリではなくこのファイルの場所からリポジトリを求めます。
+    const repository = join(import.meta.dirname, "../../..");
     // bubblewrapの中のルートは空のtmpfsにして、要るものだけを見せます。
     // ホストのルートをそのまま見せると、
     // `/nix`へマウントするためにホストのルートへディレクトリを作ってしまいます。
     // 永続するストアはホームディレクトリ配下にあるので`/home`を見せます。
-    // このリポジトリも見せます。
+    // 中で動かすスクリプトと、中のNixが読むflakeがあるので、このリポジトリも見せます。
     // 名前解決とCAのバンドルとプロキシの設定のために`/etc`と`/run`を見せます。
     // `node`はMuseのVMの`/usr/bin`にあるものを使います。
     // このプロセスが止められた時に中のNixが作業ディレクトリへ書き続けて、
@@ -300,7 +303,7 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
         ...["--chdir", repository],
         "--",
         "node",
-        // このファイルの隣にあり、このリポジトリの中なのでbubblewrapの中からも見えます。
+        // このファイルの隣にあり、見せたリポジトリの中なのでbubblewrapの中からも見えます。
         join(import.meta.dirname, "muse-bootstrap-inside.ts"),
         tarballDir,
         home,

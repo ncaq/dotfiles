@@ -18,8 +18,15 @@
 { lib }:
 let
   parseIpv6 = import ./parse-ipv6.nix { inherit lib; };
+  ipv6AddressType = lib.types.addCheck lib.types.str (address: parseIpv6 address != null) // {
+    description = "IPv6 address without prefix length";
+  };
 in
-lib.types.addCheck lib.types.str (address: parseIpv6 address != null)
-// {
-  description = "IPv6 address without prefix length";
-}
+# loopbackとコンテナのアドレスは通す。
+assert lib.assertMsg (ipv6AddressType.check "::1") "loopbackを弾きました";
+assert lib.assertMsg (ipv6AddressType.check "fdf2:a855:5a3f:100::121") "ULAを弾きました";
+# 読めないアドレスやアドレス1つでないものは弾く。
+assert lib.assertMsg (!ipv6AddressType.check "::1/128") "プレフィックス長付きの入力を通しました";
+assert lib.assertMsg (!ipv6AddressType.check "fdf2::1::2") "`::`が2つある入力を通しました";
+assert lib.assertMsg (!ipv6AddressType.check "192.168.100.121") "IPv4アドレスを通しました";
+ipv6AddressType

@@ -27,9 +27,11 @@
 # 漏れたら`auth_secret`を変えて全て作り直す。
 # Claude.aiのコネクタは認証の設定を後から変えられないので、
 # トークンを変える時はコネクタを削除して追加し直す。
-# 追加する時はサインイン方法に「API キー」を選び、
-# ヘッダの`authorization`へ`Bearer <JWT>`を設定する。
-# `Bearer`は自動では付かない。
+# 追加する時はURLに`https://stalwart-mcp.ncaq.net/mcp`を入れ、
+# サインイン方法に「API キー」を選んでJWTを設定する。
+# `Authorization`の`Bearer`はClaudeが自動で付ける。
+# URLを入れた直後の確認はヘッダ無しで送られるのでWAFに403で拒否されるが、
+# 「そのまま続ける」で無視すれば追加できる。
 {
   pkgs,
   lib,

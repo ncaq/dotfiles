@@ -3,7 +3,12 @@
 # システムの設定は環境ごとに違い、
 # MuseのVMのように`/etc/nix/nix.conf`を持たない環境もあるので、
 # どの環境でも要る設定はユーザの`nix.conf`にも書きます。
-{ lib, pkgs, ... }:
+{
+  lib,
+  pkgs,
+  localLib,
+  ...
+}:
 {
   nix = {
     # home-managerは`nix.package`が無いと`nix.conf`を生成しません。
@@ -18,6 +23,29 @@
         "nix-command"
         "flakes"
       ];
+      # キャッシュサーバの設定がシステムにしか無いと、
+      # NixOSでない環境ではcache.nixos.orgしか使えず、
+      # このリポジトリのキャッシュにあるものも手元でビルドすることになります。
+      # NixOSではシステムの一覧(niks3-privateを含む)を置き換えないように、`extra-`で足します。
+      # 同じURLがシステムとユーザの両方にあっても、Nixは1つの問い合わせ先として扱います。
+      # URLと鍵は`lib/nix-caches.nix`に書いています。
+      extra-substituters = map (cache: cache.url) localLib.nixCaches.public;
+      # CUDAのキャッシュのように使うリポジトリの`nixConfig`で有効にするものです。
+      # NixOSの`nixos/core/nix-daemon.nix`と同じく、既定では問い合わせずに有効にできるようにだけしておきます。
+      extra-trusted-substituters = map (cache: cache.url) localLib.nixCaches.optIn;
+      extra-trusted-public-keys = map (cache: cache.key) (
+        localLib.nixCaches.public ++ localLib.nixCaches.optIn
+      );
+      # 他のリポジトリのflakeの`nixConfig`を確認せずに受け入れます。
+      # 受け入れないとそのリポジトリが宣言したキャッシュが無視されて、
+      # キャッシュにあるはずのものが手元のビルドになります。
+      # 端末の無いコーディングエージェントからは受け入れるかを答えられません。
+      # NixOSでは`nixos/core/nix-daemon.nix`で同じく受け入れていて、
+      # 信頼できるユーザとして動くので、受け入れられる設定の範囲はそちらと変わりません。
+      accept-flake-config = true;
+      # 一部のキャッシュサーバが落ちていたり届かなかったりしても、ビルドが極端に遅くならないようにします。
+      # 理由は`nixos/core/nix-daemon.nix`の`fallback`のコメントに書いています。
+      fallback = true;
     };
   };
 }

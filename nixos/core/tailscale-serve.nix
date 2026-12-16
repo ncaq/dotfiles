@@ -177,7 +177,9 @@ in
           # Tailscale Serviceは設定をtailscaledへ永続化してコマンド自体は終了する。
           ExecStart = [
             # 転送先はIPv6で書く。
-            # `tailscale serve`は`::1`も`127.0.0.1`や`localhost`と同じくローカルの転送先として扱う。
+            # 既定の`::1`は、`tailscale serve`が`127.0.0.1`や`localhost`と同じくローカルの転送先として扱う。
+            # `address`にコンテナのアドレスを渡した時は、リモートの転送先になる。
+            # 使える条件は冒頭の「転送先」に書いている。
             (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --https=443 http://[${serveCfg.address}]:${toString serveCfg.port}")
             (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --http=80 http://[::1]:${toString cfg.redirectPort}")
           ];

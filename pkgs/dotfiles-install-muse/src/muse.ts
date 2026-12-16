@@ -84,6 +84,14 @@ function homeDirectory(): string {
   return value;
 }
 
+/**
+ * このdotfilesのリポジトリ。
+ * このファイルは`<リポジトリ>/pkgs/dotfiles-install-muse/src`にあります。
+ * どこから実行されても同じリポジトリを使うように、
+ * カレントディレクトリではなくこのファイルの場所から求めます。
+ * ブートストラップと適用は、どちらもここをflakeとして読みます。
+ */
+const repository = join(import.meta.dirname, "../../..");
 const home = homeDirectory();
 const nixRoot = join(home, "nix");
 /**
@@ -269,10 +277,6 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
   await prepareWorkDirectory(work);
   try {
     await extractOfficialNix(work, extract, tarballDir);
-    // このファイルは`<リポジトリ>/pkgs/dotfiles-install-muse/src`にあります。
-    // 中で動かすスクリプトのパスと基準を揃えるために、
-    // カレントディレクトリではなくこのファイルの場所からリポジトリを求めます。
-    const repository = join(import.meta.dirname, "../../..");
     // bubblewrapの中のルートは空のtmpfsにして、要るものだけを見せます。
     // ホストのルートをそのまま見せると、
     // `/nix`へマウントするためにホストのルートへディレクトリを作ってしまいます。
@@ -416,7 +420,10 @@ async function main(args: readonly string[]): Promise<void> {
   // `home-manager`はプロファイルのディレクトリが無いと止まるので、先に作ります。
   await mkdir("/nix/var/nix/profiles/per-user/root", { recursive: true });
   // このリポジトリのflakeの`nixConfig`を確認せずに受け入れる理由は`install.sh`と同じです。
+  // `dotfiles-install`もカレントディレクトリをflakeとして扱うので、
+  // flakeの参照ではなくカレントディレクトリをこのリポジトリにします。
   await run("nix", ["run", "--accept-flake-config", ".#dotfiles-install", "--", ...args], {
+    cwd: repository,
     env,
   });
   // `--help`のように適用せずに成功することもあるので、

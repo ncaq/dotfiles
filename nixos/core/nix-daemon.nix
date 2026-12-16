@@ -25,11 +25,10 @@
       # QEMUのVMではなくsystemd-nspawnのコンテナ(`containers`)で動かせるようにします。
       extra-system-features = [ "uid-range" ];
       # URLと鍵はhome-managerと共有するので`lib/nix-caches.nix`に書いています。
-      substituters =
-        map (cache: cache.url) localLib.nixCaches.public
-        # tailnet経由のniks3-privateの方が高速なため、
-        # `services.niks3.priority`でniks3-publicより高優先にしています。
-        ++ [ (localLib.niks3PrivateTailscaleUrl config.local.tailscale.tailnet) ];
+      # tailnet経由のniks3-privateの方が高速なため、
+      # `services.niks3.priority`でniks3-publicより高優先にしています。
+      # 読み取りの認証は`nixos/core/niks3.nix`のnetrcで行います。
+      substituters = map (cache: cache.url) (localLib.nixCaches.public ++ localLib.nixCaches.private);
       # 既定では問い合わせず、
       # flakeの`nixConfig`などで有効にした時だけ使うsubstituterです。
       # ここに載せておくと信頼されないクライアントからも有効にできるので、
@@ -38,8 +37,7 @@
       # `pkgs/dotfiles-check`が`NIX_CONFIG`で渡しています。
       trusted-substituters = map (cache: cache.url) localLib.nixCaches.optIn;
       trusted-public-keys =
-        map (cache: cache.key) localLib.nixCaches.public
-        ++ [ localLib.nixCaches.niks3PrivateKey ]
+        map (cache: cache.key) (localLib.nixCaches.public ++ localLib.nixCaches.private)
         # 信頼されないクライアントが足した公開鍵は無視されるので、
         # `trusted-substituters`のものもここに載せます。
         # 鍵を載せるだけでは問い合わせ先は増えません。

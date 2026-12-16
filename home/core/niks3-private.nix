@@ -24,8 +24,8 @@ let
 in
 lib.mkIf (osConfig == null && config.local.keyHolder.capabilities.encrypt) {
   nix.settings = {
-    extra-substituters = [ (localLib.niks3PrivateTailscaleUrl tailnet) ];
-    extra-trusted-public-keys = [ localLib.nixCaches.niks3PrivateKey ];
+    extra-substituters = map (cache: cache.url) localLib.nixCaches.private;
+    extra-trusted-public-keys = map (cache: cache.key) localLib.nixCaches.private;
     # NixはHTTPの転送のたびにnetrcを読み直すので、
     # 復号したファイルが後から置かれても、置き換わっても、そのまま使われます。
     netrc-file = config.sops.templates."nix-netrc".path;

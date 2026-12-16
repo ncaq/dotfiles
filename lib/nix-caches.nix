@@ -1,7 +1,7 @@
 /**
   Nixのキャッシュサーバ(substituter)のURLと公開鍵。
 
-  型: { lib } -> { public, optIn, niks3PrivateKey }
+  型: { lib } -> { public, private, optIn }
 
   NixOSの`nixos/core/nix-daemon.nix`と、
   home-managerの`home/core/nix-daemon.nix`の両方が使う。
@@ -13,13 +13,18 @@
   URLは末尾の`/`まで揃えておくと、
   システムとユーザの両方の`nix.conf`に載っても同じ問い合わせ先として扱われる。
 
+  どれも`{ url, key }`のリスト。
+
   - `public`: 既定で問い合わせるキャッシュ。認証無しで誰でも読める
+  - `private`: 既定で問い合わせるキャッシュのうち、tailnetの中にあるもの。
+    読み取りにも認証が要るので、使う側がnetrcも用意する
   - `optIn`: 既定では問い合わせず、
     使うリポジトリのflakeの`nixConfig`で有効にするキャッシュ。
     `trusted-substituters`に載せておくと、信頼されないクライアントからも有効にできる
-  - `niks3PrivateKey`: niks3-privateの公開鍵。
-    URLはtailnetの名前から組み立てるので`localLib.niks3PrivateTailscaleUrl`が持つ。
-    読み取りにも認証が要るので、使う側がnetrcも用意する
+
+  `private`のURLはtailnetの名前から組み立てる。
+  NixOSの`local.tailscale.tailnet`は`lib/tailnet.nix`を既定値にした読み取り専用のオプションなので、
+  ここで`lib/tailnet.nix`を直接読んでも同じ値になる。
 
   flakeの`nixConfig`はNixが評価せずに読むリテラルなので、ここを参照できない。
   `nixConfig`と、ブートストラップ用の`install.sh`がここと食い違っていないかを、
@@ -50,6 +55,15 @@ let
         key = "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=";
       }
     ];
+    private = [
+      {
+        url = import ./niks3-private-tailscale-url.nix {
+          inherit lib;
+          tailnet = import ./tailnet.nix;
+        };
+        key = "niks3-private.ncaq.net-1:YWkzGum1FwpNpWndvuWOrTFCFtDRAYLWFCeH9h78/u0=";
+      }
+    ];
     optIn = [
       # NixOSのCUDAチームのキャッシュ。
       # unfreeなのでcache.nixos.orgに無いCUDAのパッケージを、
@@ -62,11 +76,11 @@ let
         key = "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=";
       }
     ];
-    niks3PrivateKey = "niks3-private.ncaq.net-1:YWkzGum1FwpNpWndvuWOrTFCFtDRAYLWFCeH9h78/u0=";
   };
 
   # このリポジトリはCUDAを使うパッケージをビルドするので、
   # flakeの`nixConfig`では`optIn`のものも有効にしている。
+  # `private`はnetrcが無いと読めないので、flakeの`nixConfig`には載せていない。
   all = nixCaches.public ++ nixCaches.optIn;
   flakeNixConfig = (import ../flake.nix).nixConfig;
   installScript = builtins.readFile ../install.sh;

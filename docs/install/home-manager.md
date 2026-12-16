@@ -64,7 +64,7 @@ rootで実行してください。
 ## MuseのVM
 
 `/opt/muse`と`/opt/hatch`があるとMuseのVMとみなして、
-MuseのVMに入っているNode.jsで`install/muse.ts`を動かし、
+MuseのVMに入っているNode.jsで`pkgs/dotfiles-install-muse/src/muse.ts`を動かし、
 公式のインストーラを使わずにNixを用意して、
 Muse向けの構成`homeConfigurations.muse`を適用します。
 
@@ -85,7 +85,7 @@ Muse向けの構成`homeConfigurations.muse`を適用します。
   `install.sh`を実行し直せば`/nix`とコマンドのリンクを張り直して元に戻ります。
   実行するたびに構成も適用します
 
-細かい手順と理由は`install/muse.ts`のコメントと、
+細かい手順と理由は`pkgs/dotfiles-install-muse/src/muse.ts`のコメントと、
 <https://github.com/ncaq/dotfiles/issues/2030>に書いています。
 
 ### 書き込みが`Operation not permitted`で失敗する時

@@ -31,6 +31,10 @@ export class CommandFailure extends Error {
 }
 
 interface RunOptions {
+  /**
+   * コマンドのカレントディレクトリ。指定が無ければこのプロセスのものを引き継ぎます。
+   */
+  readonly cwd?: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly stdio?: StdioOptions;
 }
@@ -46,6 +50,7 @@ export async function run(
   options: RunOptions = {},
 ): Promise<void> {
   const child = spawn(command, args, {
+    cwd: options.cwd,
     env: options.env ?? process.env,
     stdio: options.stdio ?? "inherit",
   });
@@ -63,6 +68,7 @@ export async function capture(
   options: Omit<RunOptions, "stdio"> = {},
 ): Promise<string> {
   const child = spawn(command, args, {
+    cwd: options.cwd,
     env: options.env ?? process.env,
     stdio: ["inherit", "pipe", "inherit"],
   });

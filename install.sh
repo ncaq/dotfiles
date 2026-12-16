@@ -43,12 +43,12 @@ install_nix() {
 }
 
 # MuseのVMでは公式のインストーラを使わずにNixを用意するので、
-# Nixの用意から先をMuseに必ず入っているNode.jsで書いた`install/muse.ts`に任せます。
+# Nixの用意から先をMuseに必ず入っているNode.jsで書いた`pkgs/dotfiles-install-muse`に任せます。
 # 理由と手順はそちらに書いています。
 # 判定の材料は`pkgs/dotfiles-install`の`Probe`の`isMuse`と同じで、
 # 材料を選んだ理由はそちらに書いています。
 if [[ -d /opt/muse && -d /opt/hatch ]]; then
-  exec node install/muse.ts "$@"
+  exec node pkgs/dotfiles-install-muse/src/muse.ts "$@"
 fi
 
 # Nixが使えるか。

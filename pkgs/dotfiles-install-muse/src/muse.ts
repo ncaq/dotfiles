@@ -300,7 +300,8 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
         ...["--chdir", repository],
         "--",
         "node",
-        "install/muse-bootstrap-inside.ts",
+        // このファイルの隣にあり、このリポジトリの中なのでbubblewrapの中からも見えます。
+        join(import.meta.dirname, "muse-bootstrap-inside.ts"),
         tarballDir,
         home,
         bootstrapNix,

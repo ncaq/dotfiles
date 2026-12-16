@@ -632,8 +632,6 @@
               local-packages-name-collision = localPackagesNameCollision;
               # ComfyUIのカスタムノードも含めた、リポジトリ内の全てのPythonの型検査。
               pyright = pythonPyright.check;
-              # `install.sh`がMuseのVMで動かすTypeScriptの型検査。
-              install-typecheck = pkgs.callPackage ./install/typecheck.nix { };
             };
 
           packages = localPackages // {

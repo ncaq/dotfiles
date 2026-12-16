@@ -24,42 +24,24 @@
       # NixOS Testのマシンを、
       # QEMUのVMではなくsystemd-nspawnのコンテナ(`containers`)で動かせるようにします。
       extra-system-features = [ "uid-range" ];
-      substituters = [
-        "https://cache.nixos.org/"
-        "https://niks3-public.ncaq.net/"
-        # tailnet経由のniks3-privateの方が高速なため、
-        # `services.niks3.priority`でniks3-publicより高優先にしています。
-        (localLib.niks3PrivateTailscaleUrl config.local.tailscale.tailnet)
-        "https://ncaq.cachix.org/"
-        "https://nix-community.cachix.org/"
-      ];
+      # URLと鍵はhome-managerと共有するので`lib/nix-caches.nix`に書いています。
+      # tailnet経由のniks3-privateの方が高速なため、
+      # `services.niks3.priority`でniks3-publicより高優先にしています。
+      # 読み取りの認証は`nixos/core/niks3.nix`のnetrcで行います。
+      substituters = map (cache: cache.url) (localLib.nixCaches.public ++ localLib.nixCaches.private);
       # 既定では問い合わせず、
       # flakeの`nixConfig`などで有効にした時だけ使うsubstituterです。
       # ここに載せておくと信頼されないクライアントからも有効にできるので、
       # GitHub Actionsのランナのジョブでも使えます。
       # `./check.sh`の子のnixのプロセスはflakeの`nixConfig`を読まないので、
       # `pkgs/dotfiles-check`が`NIX_CONFIG`で渡しています。
-      trusted-substituters = [
-        # NixOSのCUDAチームのキャッシュ。
-        # unfreeなのでcache.nixos.orgに無いCUDAのパッケージを、
-        # `cudaCapabilities`を既定のままにしたものでビルドして載せています。
-        # GPUのアーキテクチャを絞ったパッケージはstoreパスが変わるので当たりません。
-        # CUDAを使うリポジトリだけが使うものなので、
-        # 全てのビルドで問い合わせ先を増やさないように既定には入れず、
-        # 使うリポジトリの`nixConfig`で有効にします。
-        "https://cache.nixos-cuda.org/"
-      ];
-      trusted-public-keys = [
-        "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-        "niks3-public.ncaq.net-1:e/B9GomqDchMBmx3IW/TMQDF8sjUCQzEofKhpehXl04="
-        "niks3-private.ncaq.net-1:YWkzGum1FwpNpWndvuWOrTFCFtDRAYLWFCeH9h78/u0="
-        "ncaq.cachix.org-1:XF346GXI2n77SB5Yzqwhdfo7r0nFcZBaHsiiMOEljiE="
-        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+      trusted-substituters = map (cache: cache.url) localLib.nixCaches.optIn;
+      trusted-public-keys =
+        map (cache: cache.key) (localLib.nixCaches.public ++ localLib.nixCaches.private)
         # 信頼されないクライアントが足した公開鍵は無視されるので、
         # `trusted-substituters`のものもここに載せます。
         # 鍵を載せるだけでは問い合わせ先は増えません。
-        "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
-      ];
+        ++ map (cache: cache.key) localLib.nixCaches.optIn;
       # 一部のキャッシュサーバが落ちていてもビルドが極端に遅くならないようにします。
       # Nixは失敗したHTTPのsubstituterをしばらく無効化して問い合わせを飛ばしますが、
       # その無効化は`fallback`が有効な時しか働きません。

@@ -8,11 +8,13 @@
   schemeと末尾の`/`の付け方が呼び出し側の数だけ散らばるため、
   URLの形はここに集める。
 
-  末尾の`/`は`nixos/core/nix-daemon.nix`の他のsubstituter URLに揃えている。
+  末尾の`/`は`lib/nix-caches.nix`の他のsubstituter URLに揃えている。
 
   NixOSモジュールからは`config.local.tailscale.tailnet`を渡す。
   home-managerから呼ばれるパッケージはNixOSの`config`を読めないため、
   `localLib.tailnet`を渡す。
+  `lib/nix-caches.nix`のような`lib/`の中のファイルは、
+  `lib/tailnet.nix`を直接`import`して渡す。
 
   使う側は`localLib.niks3PrivateTailscaleUrl`にtailnetを渡して呼ぶ。
 

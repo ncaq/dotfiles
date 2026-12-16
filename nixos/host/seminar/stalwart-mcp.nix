@@ -3,17 +3,33 @@
 # stalwart-mcpはStalwartへJMAPで接続するMCPサーバで、
 # 管理APIを使わずアカウント本人の資格情報だけで動くため、
 # ホスト型のThundermailでも使える。
-# Streamable HTTPで待ち受けて、Tailscale Serviceとしてtailnet内だけへ公開する。
+# Streamable HTTPで待ち受けて、
+# Tailscale Serviceとしてtailnetへ、
+# Cloudflare Tunnelの`stalwart-mcp.ncaq.net`としてインターネットへ公開する。
+# インターネットの入口はClaude.aiのカスタムコネクタのためのもので、
+# Claude Codeからもそのコネクタとして使う。
+# コネクタはAnthropicのサーバから接続してくるので、
+# CloudflareのWAFでAnthropicの出口のアドレスとJWTらしい`Authorization`以外を拒否している。
+# WAFの設定はinfra.ncaq.netの`cloudflare/seminar_stalwart_mcp.tf`にある。
+# 防御の本体はstalwart-mcpのJWTの検証で、WAFは補助。
 #
 # アプリパスワードはこのホストにだけ置いて、
 # 接続してくるクライアントにはJWTだけを渡す。
-# JWTのスコープで使えるツールを絞るので、
-# 最初に発行するトークンは`mail:read`だけにする。
+# JWTのスコープで使えるツールを絞る。
+# `sieve_put`はSieveで任意の宛先へ転送できるので`mail:send`が要る。
+# 送信のツールは`capabilities.send`で別に止めている。
 #
 # JWTの発行(初回とトークンの更新時):
 # ```
-# sudo nixos-container run stalwart-mcp -- stalwart-mcp-token create --account thundermail --scopes mail:read
+# sudo nixos-container run stalwart-mcp -- stalwart-mcp-token create --account thundermail --scopes mail:read,mail:modify,mail:send --expires 365
 # ```
+# 全てのトークンが同じ`auth_secret`で署名されるので、トークン単位では失効できない。
+# 漏れたら`auth_secret`を変えて全て作り直す。
+# Claude.aiのコネクタは認証の設定を後から変えられないので、
+# トークンを変える時はコネクタを削除して追加し直す。
+# 追加する時はサインイン方法に「API キー」を選び、
+# ヘッダの`authorization`へ`Bearer <JWT>`を設定する。
+# `Bearer`は自動では付かない。
 {
   pkgs,
   lib,
@@ -25,7 +41,8 @@ let
   addr = config.machineAddresses.stalwart-mcp;
   port = 3000;
   serviceName = "stalwart-mcp";
-  host = "${serviceName}.${config.local.tailscale.tailnet}";
+  tailnetHost = "${serviceName}.${config.local.tailscale.tailnet}";
+  publicHost = "${serviceName}.ncaq.net";
   accountName = "thundermail";
   credentialName = "stalwart-mcp-env";
   systemCredential = "/run/credentials/@system/${credentialName}";
@@ -61,10 +78,13 @@ let
     };
     server = {
       # 空のままだとloopbackのHostしか通さない。
-      # Tailscale ServeはクライアントのHostをそのまま渡す。
+      # Tailscale ServeもcloudflaredもクライアントのHostをそのまま渡す。
       # これを設定すると`auth.secret`が無い時に起動を拒否するので、
       # 中継の後ろでloopbackとして扱われて認証を素通りすることも無い。
-      allowed_hosts = [ host ];
+      allowed_hosts = [
+        tailnetHost
+        publicHost
+      ];
     };
   };
 
@@ -125,8 +145,9 @@ in
           RestartSec = "30s";
         };
       };
-      # Tailscale Serveの転送はホストのtailscaledから来る。
-      # 送信元はvethのホスト側のアドレスになるので、そこからの接続だけを許可する。
+      # Tailscale Serveの転送はホストのtailscaledから、
+      # Cloudflare Tunnelの転送はホストのcloudflaredから来る。
+      # どちらも送信元はvethのホスト側のアドレスになるので、そこからの接続だけを許可する。
       #
       # `extraInputRules`はnftables backendでしか適用されず、
       # iptables backendでは何の警告もなく無視される。

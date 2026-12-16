@@ -42,6 +42,9 @@ lib.mkIf (osConfig == null && config.local.keyHolder.capabilities.encrypt) {
     };
     # `netrc-file`はユーザの`nix.conf`に1つだけなので、
     # 他のサイトの認証情報が要る時はこのテンプレートに行を足します。
+    # 上の`extra-substituters`は`localLib.nixCaches.private`の全てを足しますが、
+    # 認証情報はキャッシュごとに違うので、netrcの行はここに個別に書きます。
+    # `private`にキャッシュを足した時は、ここにも行を足します。
     templates."nix-netrc" = {
       content = ''
         machine ${localLib.niks3PrivateTailscaleHost tailnet} login nix password ${

@@ -17,7 +17,12 @@
 
   - `public`: 既定で問い合わせるキャッシュ。認証無しで誰でも読める
   - `private`: 既定で問い合わせるキャッシュのうち、tailnetの中にあるもの。
-    読み取りにも認証が要るので、使う側がnetrcも用意する
+    読み取りにも認証が要るので、使う側がnetrcも用意する。
+    認証情報はキャッシュごとに違い、URLからnetrcの行を導けないので、
+    netrcの行は使う側がキャッシュごとに書く。
+    今の使う側は`nixos/core/niks3.nix`と`home/core/niks3-private.nix`で、
+    どちらもniks3-privateの行だけを書いている。
+    ここに足す時はそちらにも行を足す
   - `optIn`: 既定では問い合わせず、
     使うリポジトリのflakeの`nixConfig`で有効にするキャッシュ。
     `trusted-substituters`に載せておくと、信頼されないクライアントからも有効にできる

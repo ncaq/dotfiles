@@ -6,15 +6,15 @@
 
 ## PC
 
-対象のホストで以下のコマンドを実行して、
+対象のホストで以下のコマンドを実行すると、
+fastfetchでハードウェア情報をMarkdownのリストとして出力します。
 出力をそのホストの節へ貼り付けます。
 
 ```console
-nix run "$HOME/dotfiles#fastfetch" -- --config "$HOME/dotfiles/plugins/ncaq-profile/hardware/fastfetch-hardware.json"|perl -pe 's/^/- /'
+pc-fetch-hardware
 ```
 
-`fastfetch-hardware.json`は、
-ハードウェアの説明に要るモジュールだけを並べたfastfetchの設定です。
+コマンドの実装とfastfetchの設定は`pkgs/pc-fetch-hardware`にあります。
 
 ## スマートデバイス
 

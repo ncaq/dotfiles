@@ -247,6 +247,11 @@ SSH認証に使う副鍵はholderが持っている鍵の能力から自動で�
 代わりに環境の主鍵のユーザIDを自分の主鍵で証明して、
 信頼の輪に入れます。
 
+このような環境はどれもイレギュラーで、
+ある環境で通用したやり方が他の環境でも通用するとは限りません。
+以下は指針なので、
+迎え入れるたびに環境に合わせて見直してください。
+
 ### 鍵の形
 
 - 秘密鍵は環境の中で生成し、環境の外へ出しません
@@ -340,6 +345,14 @@ nix run ~/dotfiles#gpg-earendel -- json \
 - 環境の構成で`local.keyHolder.name`にholderの名前を設定する
 - `home/core/gpg.nix`の`publicKeys`に公開鍵を足す
 
+GitHubに公開鍵を登録します。
+登録しないと、
+その環境の署名付きコミットがGitHubで`Unverified`になります。
+
+```zsh
+gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
+```
+
 ### 公開鍵を作り直す時
 
 副鍵の期限を延ばしたり入れ替えたりした公開鍵は、
@@ -350,6 +363,16 @@ nix run ~/dotfiles#gpg-earendel -- json \
 
 JSONを生成し直す時も、
 必ず`--verify-with`に自分の公開鍵を渡してください。
+
+GitHubの公開鍵も登録し直します。
+今は手動で、
+古い鍵を消してから登録します。
+
+```zsh
+gh gpg-key list
+gh gpg-key delete "$(jq -r '.certificates[0].primaryKey.keyId' ~/dotfiles/key/$name-public-key.json)" --yes
+gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
+```
 
 ### 公開鍵の登録先
 

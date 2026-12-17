@@ -36,6 +36,26 @@ firstCertificate = do
     certificate : _ -> pure certificate
     [] -> expectationFailure "証明書がありません"
 
+-- | 2つ目の、RSA 4096の証明書。
+secondCertificate
+  :: (HasLabel context "loaded" Loaded, MonadIO m, MonadReader context m) => m Certificate
+secondCertificate = do
+  Loaded{keyring} <- getContext loaded
+  case keyring.certificates of
+    [_, certificate] -> pure certificate
+    _ -> expectationFailure "証明書が2つではありません"
+
+-- | 証明書の主鍵と副鍵。
+publicKeys :: Certificate -> [PublicKey]
+publicKeys certificate = certificate.primaryKey : certificate.subkeys
+
+-- | 証明書の主鍵とユーザIDと副鍵に付いた署名。
+certificateSignatures :: Certificate -> [Signature]
+certificateSignatures certificate =
+  certificate.primaryKey.signatures
+    <> concatMap (.signatures) certificate.userIds
+    <> concatMap (.signatures) certificate.subkeys
+
 -- | 検証のための公開鍵のファイルを`loadVerifiers`で読んでから、公開鍵のファイルを読む。
 readWith :: (MonadUnliftIO m) => [FilePath] -> FilePath -> m Keyring
 readWith verifiers path = runSimpleNoLogEnv (loadVerifiers verifiers >>= (`readKeyring` path))
@@ -116,24 +136,38 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
         `shouldBe` (False, True)
   it "自分の鍵で作った署名を全て検証できる" do
     Loaded{keyring} <- getContext loaded
-    let signatures =
-          [ s
-          | c <- keyring.certificates
-          , s <-
-              c.primaryKey.signatures
-                <> concatMap (.signatures) c.userIds
-                <> concatMap (.signatures) c.subkeys
-          ]
+    let signatures = concatMap certificateSignatures keyring.certificates
     (null signatures, filter (/= Good) (fmap (.check) signatures)) `shouldBe` (False, [])
-  it "RSAの鍵は曲線を持たず、有効期限の無い鍵は期限をnullにする" do
-    Loaded{keyring} <- getContext loaded
-    case keyring.certificates of
-      [_, certificate] ->
-        fmap
-          (\k -> (k.algorithm, k.curve, k.length, isJust k.expires))
-          (certificate.primaryKey : certificate.subkeys)
-          `shouldBe` replicate 2 (publicKeyAlgorithm 1, Nothing, 3072, False)
-      _ -> expectationFailure "証明書が2つではありません"
+  describe "RSA 4096の証明書" do
+    it "RSAの鍵は曲線を持たず、有効期限の無い鍵は期限をnullにする" do
+      certificate <- secondCertificate
+      fmap (\k -> (k.algorithm, k.curve, k.length, isJust k.expires)) (publicKeys certificate)
+        `shouldBe` replicate 4 (publicKeyAlgorithm 1, Nothing, 4096, False)
+    it "主鍵と副鍵の能力と失効と、認証の鍵だけのSSHの公開鍵を読む" do
+      certificate <- secondCertificate
+      fmap (\k -> (letters k.capabilities, k.revoked, isJust k.ssh)) (publicKeys certificate)
+        `shouldBe` [ ("c", False, False)
+                   , ("s", False, False)
+                   , ("e", False, False)
+                   , ("a", False, True)
+                   ]
+    it "鍵の素材は、4096ビットの法と、公開指数の65537を読む" do
+      certificate <- secondCertificate
+      -- 法は最上位のビットが立っているので、16進数でちょうど1024桁になる。
+      [[(d.index, d.bits, T.length d.value) | d <- k.keyData] | k <- publicKeys certificate]
+        `shouldBe` replicate 4 [(0, 4096, 1024), (1, 17, 6)]
+      fmap (\k -> (.value) <$> k.keyData ^? ix 1) (publicKeys certificate)
+        `shouldBe` replicate 4 (Just "010001")
+    it "認証の鍵のSSHの公開鍵はssh-rsaの形式で読み、期限が無いのでそのままauthorized_keysの行にする" do
+      certificate <- secondCertificate
+      case [(ssh, k.authorizedKey) | k <- certificate.subkeys, Just ssh <- [k.ssh]] of
+        [(ssh, line)] -> (T.isPrefixOf "ssh-rsa " ssh, line) `shouldBe` (True, Just ssh)
+        other -> expectationFailure ("SSHの公開鍵が1つではありません: " <> show other)
+    it "自分の鍵で作った署名はRSAの署名として読む" do
+      certificate <- secondCertificate
+      let signatures = certificateSignatures certificate
+      (null signatures, filter (/= publicKeyAlgorithm 1) (fmap (.algorithm) signatures))
+        `shouldBe` (False, [])
   it "別の主鍵の証明は、その主鍵の公開鍵が無ければ発行者の名前無しのmissingKeyとして読む" do
     Loaded{generated, certifiedAlone} <- getContext loaded
     fmap (.primaryKey.fingerprint) certifiedAlone.certificates `shouldBe` [generated.certified]

@@ -8,14 +8,13 @@
 let
   inherit (lib.hm.dag) entryBetween;
   inherit (config.programs.gpg) homedir;
-  # NixOSでは秘密鍵を`nixos/core/gpg-vault.nix`のgpg-vaultユーザのagentが持ち、
-  # 自分ではgpg-agentを起動せずソケットだけをそちらへ向けます。
+  # NixOSでは秘密鍵を`nixos/core/gpg-vault.nix`のgpg-vaultユーザのagentが持ちます。
   # コーディングエージェントなどによる秘密鍵ファイルのうっかり流出を防ぐためです。
-  useVault = osConfig != null;
+  # gpgとsshをそのagentへ向ける設定もNixOSの側が置くので、
+  # ここでは自分のgpg-agentを起動しないことだけを決めます。
+  useVault = lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ]);
 in
 {
-  imports = [ ../../pkgs/gpg-vault/home-module.nix ];
-
   config = lib.mkMerge [
     {
       programs.gpg = {
@@ -43,7 +42,6 @@ in
       home.file."${homedir}/common.conf".text = "";
       # 最終復旧手段として秘密鍵を印刷するためのパッケージ。
       home.packages = [ pkgs.paperkey ];
-      services.gpg-vault.enable = useVault;
     }
     (lib.mkIf (!useVault) {
       # pinentryは使わず、パスフレーズが要る時はgpg自身に端末で入力させます。

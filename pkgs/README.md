@@ -14,8 +14,6 @@ flakeの`packages`と`checks`にも加わります。
 overlayが`callPackage`の自動で渡す引数に足しています。
 `home-manager`のように、
 nixpkgsにあってもinputと版を揃えたいものも同じように足しています。
-`homeManagerConfiguration`のように、
-パッケージではなくテストがhome-managerのモジュールを評価するための関数も足しています。
 
 Haskellのパッケージは、
 overlayが渡す`localHaskellPackages`の`callPackage`で、
@@ -96,14 +94,10 @@ NixOS Testで実際のユニットを動かします。
 ホストの側は、`nixos/core/trash.nix`のように`module.nix`を`imports`に書いて使います。
 `importDirModules`は`pkgs/`を走査しないので、ここだけは明示的に読み込みます。
 
-`gpg-vault`のようにユーザの側の設定と組になるものは、
-home-managerのモジュールも`<名前>/home-module.nix`として隣に置いて、
-`home/core/gpg.nix`のように`imports`に書いて使います。
-`home-module.nix`も`nixos-test.nix`の中で確かめます。
-overlayが渡す`homeManagerConfiguration`で評価して、
-出てきたファイルをテストのマシンの中で適用します。
-home-managerの有効化そのものはコンテナの中で動かせないためで、
-書き方は`pkgs/gpg-vault/nixos-test.nix`の冒頭に書いています。
+`gpg-vault`のようにユーザの側の設定と組になるものも、
+`/etc`やユーザごとのtmpfilesのようなNixOSの設定で置いて`module.nix`にまとめます。
+home-managerのモジュールに分けると、
+有効化をコンテナの中で動かせず`nixos-test.nix`で実際に確かめられないためです。
 
 モジュールが入力に掛けている型やassertionや、ユニットへ入れる値のように、
 モジュールだけで決まるものは、

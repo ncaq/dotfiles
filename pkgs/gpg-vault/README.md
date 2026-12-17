@@ -31,6 +31,9 @@ gpgクライアントは秘密鍵のファイルを直接読まず、
 通常ユーザの側ではgpg-agentを起動しません。
 gpgが探す`$XDG_RUNTIME_DIR/gnupg/`のソケットを、
 vaultのソケットへのシンボリックリンクにしています。
+リンクと、通常ユーザのgpgの設定と、`SSH_AUTH_SOCK`は、
+全て`module.nix`がNixOSの設定として置きます。
+通常ユーザのhome-managerはvaultのことを知りません。
 
 ## ソケット
 
@@ -90,7 +93,8 @@ gpgは秘密鍵の一覧を一度に取る近道(`HAVEKEY --list`)を最初に�
 動作に問題はありません。
 
 常に出る警告は邪魔なので、
-`home-module.nix`が通常ユーザの`gpg.conf`に`quiet`を設定して止めています。
+`module.nix`が全体の`/etc/gnupg/gpg.conf`の`[user 名前]`の節で、
+`users`に入れたユーザにだけ`quiet`を設定して止めています。
 gpgがこの警告を出さない条件は`quiet`だけです。
 鍵ファイルの`Remote-list: true`は`KEYINFO --list`に効くもので、
 この警告には効きません。
@@ -152,7 +156,8 @@ sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
 
 ## 使っている場所
 
-有効にしているのは`nixos/core/gpg-vault.nix`と`home/core/gpg.nix`です。
+有効にしているのは`nixos/core/gpg-vault.nix`です。
+`home/core/gpg.nix`は、vaultを使うユーザでは自分のgpg-agentを起動しないようにしているだけです。
 どの鍵を使うかは`key/`が持っていて、
 鍵の運用は`key/README.md`に書いています。
 

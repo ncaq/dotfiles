@@ -45,6 +45,11 @@ let
         type = lib.types.anything;
         default = { };
       };
+      # 通常ユーザ向けの`/etc`のファイルとシェルの初期化を受けるだけ。
+      environment = lib.mkOption {
+        type = lib.types.anything;
+        default = { };
+      };
     };
     # 検査が読むのはソケットの場所だけ。
     config._module.args.pkgs.gpg-vault.socketDir = "/run/gpg-vault";

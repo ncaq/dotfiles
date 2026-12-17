@@ -54,8 +54,7 @@ class Env:
     member: str
     member_uid: int
     outsider: str
-    gpg_conf: str
-    user_tmpfiles: str
+    member_xdg_config_dir: str
     client_unit: str
 
     @property
@@ -91,7 +90,7 @@ class Env:
         return as_user(self.member, command)
 
     def point_to_vault(self, user: str) -> None:
-        # home-managerを使わないユーザのgpgを、手でagentの制限付きのソケットへ向けます。
+        # モジュールが設定しないユーザのgpgを、手でagentの制限付きのソケットへ向けます。
         # gpgがソケットを探す場所は、`/run/user/<uid>`があるかで変わるので、gpg自身に聞きます。
         self.machine.succeed(
             as_user(
@@ -115,12 +114,15 @@ class Env:
         self.assert_stat(self.full_socket, "gpg-vault gpg-vault 700")
         self.assert_stat(self.socket_dir, "gpg-vault gpg-vault 750")
 
-    def assert_ssh_add_status(self, user: str, expected: int) -> None:
+    def assert_ssh_add_status(
+        self, user: str, expected: int, socket: str | None = None
+    ) -> None:
         # `ssh-add -l`は、agentに繋がって鍵が無ければ1、繋がらなければ2で終わります。
+        socket = socket or self.ssh_socket
         status, _ = self.machine.execute(
-            as_user(user, f"SSH_AUTH_SOCK={self.ssh_socket} ssh-add -l")
+            as_user(user, f"SSH_AUTH_SOCK={socket} ssh-add -l")
         )
-        assert status == expected, f"{user}: {status}"
+        assert status == expected, f"{user}: {socket}: {status}"
 
     def fail_forbidden(self, command: str) -> str:
         # グループのユーザのコマンドが、agentに拒否されて失敗することを見ます。
@@ -154,23 +156,31 @@ def check_imported_public_key(env: Env) -> None:
     )
 
 
-def check_home_module_links(env: Env) -> None:
-    # home-managerの有効化の代わりに、生成された`gpg.conf`とユーザのtmpfilesの規則を適用します。
+def check_member_links(env: Env) -> None:
+    # 実機ではlingerで起動したユーザマネージャのtmpfilesがリンクを置きます。
+    # コンテナの中ではユーザマネージャがPAMで失敗して起動しないので、
+    # ユーザマネージャと同じく、ユーザごとのプロファイルの設定の場所を見せてtmpfilesを動かします。
     env.machine.succeed(
         env.as_member(
-            "mkdir -m 700 -p .gnupg"
-            f" && ln -sf {env.gpg_conf} .gnupg/gpg.conf"
-            f" && XDG_RUNTIME_DIR={env.runtime_dir}"
-            f" systemd-tmpfiles --user --create {env.user_tmpfiles}",
+            f"XDG_RUNTIME_DIR={env.runtime_dir}"
+            f" XDG_CONFIG_DIRS={env.member_xdg_config_dir}"
+            " systemd-tmpfiles --user --create"
         )
     )
     for name, vault_name in env.client_socket_links.items():
-        target = env.machine.succeed(f"readlink {env.runtime_dir}/gnupg/{name}").strip()
+        link = f"{env.runtime_dir}/gnupg/{name}"
+        target = env.machine.succeed(f"readlink {link}").strip()
         assert target == f"{env.socket_dir}/{vault_name}", f"{name}: {target}"
 
 
 def check_vault_generates_key(env: Env) -> None:
     env.machine.succeed(env.as_vault(generate_key("test@example.com")))
+    # ユーザの`~/.gnupg`は、実機ではhome-managerが空の`common.conf`と一緒に作ります。
+    # gpgが自分で作ると`common.conf`に`use-keyboxd`を書き、
+    # `no-autostart`のためにkeyboxdを起動できず公開鍵を読み書きできなくなります。
+    env.machine.succeed(
+        env.as_member("mkdir -m 700 -p .gnupg && touch .gnupg/common.conf")
+    )
     # 通常ユーザの側には公開鍵だけを渡します。
     env.machine.succeed(
         env.as_vault("gpg --batch --export --armor test@example.com")
@@ -180,10 +190,10 @@ def check_vault_generates_key(env: Env) -> None:
 
 
 def check_member_signs_and_decrypts(env: Env) -> None:
-    # このユーザのgpgは、上で適用した`home-module.nix`のリンクと設定だけでagentへ繋ぎます。
+    # このユーザのgpgは、モジュールが置いたリンクと全体の`gpg.conf`だけでagentへ繋ぎます。
     env.machine.succeed(env.as_member(ASK_RESTRICTED))
     output = env.machine.succeed(env.as_member(f"( {SIGN} ) 2>&1"))
-    # 秘密鍵の一覧を取る近道が拒否された警告は、`home-module.nix`の`quiet`で出なくなります。
+    # 秘密鍵の一覧を取る近道が拒否された警告は、全体の`gpg.conf`の`quiet`で出なくなります。
     assert "Forbidden" not in output, output
     env.machine.succeed(env.as_member(DECRYPT))
 
@@ -253,6 +263,10 @@ def check_ssh_socket(env: Env) -> None:
     # sshcontrolのkeygripはダミーなので、繋がっても鍵は出ません。
     env.assert_ssh_add_status(env.member, 1)
     env.assert_ssh_add_status(env.outsider, 2)
+    # モジュールが`SSH_AUTH_SOCK`に入れる、標準の場所のリンクからも繋がります。
+    env.assert_ssh_add_status(
+        env.member, 1, f"{env.runtime_dir}/gnupg/{posixpath.basename(env.ssh_socket)}"
+    )
 
 
 def check_restart(env: Env) -> None:
@@ -282,7 +296,10 @@ TOPICS: list[tuple[str, Callable[[Env], None]]] = [
         "公開するソケットだけがgpg-vaultグループに開いている",
         Env.check_socket_permissions,
     ),
-    ("home-module.nixの規則がソケットへのリンクを置く", check_home_module_links),
+    (
+        "グループのユーザのtmpfilesがソケットへのリンクを置く",
+        check_member_links,
+    ),
     (
         "gpg-vaultユーザは全てのコマンドを受け付けるソケット経由で鍵を作れる",
         check_vault_generates_key,
@@ -328,8 +345,7 @@ def test(
     member: str,
     member_uid: int,
     outsider: str,
-    gpg_conf: str,
-    user_tmpfiles: str,
+    member_xdg_config_dir: str,
     client_unit: str,
 ) -> None:
     """秘密鍵をgpg-vaultユーザへ隔離するagentを、実際のユニットを動かして確かめます。
@@ -339,7 +355,7 @@ def test(
     `vault_home`は、vaultのGNUPGHOMEです。
     `imported_user_id`は、vault側のpubringへ取り込ませた公開鍵のユーザIDです。
     `member`はgpg-vaultグループに入れたユーザで、`outsider`は入れていないユーザです。
-    `gpg_conf`と`user_tmpfiles`は、`home-module.nix`から出てきたファイルです。
+    `member_xdg_config_dir`は、`member`のユーザマネージャが設定を探す、ユーザごとのプロファイルの場所です。
     `client_unit`は、`clientUnits`に入れた、agentへ接続するユニットです。
     """
     env = Env(
@@ -355,8 +371,7 @@ def test(
         member=member,
         member_uid=member_uid,
         outsider=outsider,
-        gpg_conf=gpg_conf,
-        user_tmpfiles=user_tmpfiles,
+        member_xdg_config_dir=member_xdg_config_dir,
         client_unit=client_unit,
     )
     machine.wait_for_unit("multi-user.target")

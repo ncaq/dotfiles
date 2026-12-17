@@ -9,11 +9,10 @@
 # 鍵ごとに変わる`gpg.conf`と`sshcontrol`はここには無く、鍵をオプションで受け取る`module.nix`が作る。
 #
 # ソケットの場所と名前は`passthru`にも出している。
-# `module.nix`とクライアント側の`home-module.nix`は、パスを自分では書かずにそこから引く。
+# `module.nix`は、パスを自分では書かずにそこから引く。
 #
 # gpg-vaultが何のための仕組みかと、使い方は`README.md`に書いてある。
 {
-  homeManagerConfiguration,
   lib,
   pinentry-curses,
   symlinkJoin,
@@ -100,7 +99,6 @@ symlinkJoin {
     # ソケットの権限と、他のユーザから鍵が読めないことは、実際のユニットを動かさないと確かめられない。
     tests.nixos = import ./nixos-test.nix {
       inherit
-        homeManagerConfiguration
         lib
         localLib
         testers

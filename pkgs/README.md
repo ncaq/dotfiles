@@ -53,7 +53,7 @@ himariとその依存をパッケージの数だけ評価し直すことにな�
 シェルスクリプトにはテストスイートを持ち込まず、
 `machine-log`のように、コマンドを呼んで結果を比べる`runCommand`を`passthru.tests.command`に置きます。
 トピックを分ける時は、
-`cdn-ncaq-net-sync`のように`command-<トピック>`という名前の別のderivationにして、
+`command-<トピック>`という名前の別のderivationにして、
 それぞれが空の状態から始まるようにします。
 
 ### rootでないと確かめられないテスト

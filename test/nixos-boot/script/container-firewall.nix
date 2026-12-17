@@ -5,9 +5,9 @@
 # 読み込みに失敗してもコンテナは何も絞らないまま動き続けて、ホストからの接続もそのまま通るので、
 # コンテナへ繋いで確かめる他のトピックは通ったまま退行します。
 #
-# 見るのは、秘密情報が無くてもテストVMで起動するcdnとpostgresqlです。
+# 見るのは、秘密情報が無くてもテストVMで起動するpostgresqlです。
 # 他のコンテナは秘密情報が無くて起動しないか、socketで起動するものです。
-# テストVMでもどちらも実機と同じ`pick`で動くので、
+# テストVMでも実機と同じ`pick`で動くので、
 # `pick`のユーザ名前空間の中で読み込めることもここで見られます。
 #
 # テーブルは設定から直接参照するので、
@@ -26,7 +26,6 @@ let
   nft = lib.getExe' pkgs.nftables "nft";
   nsenter = lib.getExe' pkgs.util-linux "nsenter";
   startedContainers = lib.filter (name: config.containers ? ${name}) [
-    "cdn"
     "postgresql"
   ];
   # コンテナの名前から、`nft list table`へ渡すテーブルの指定への対応。

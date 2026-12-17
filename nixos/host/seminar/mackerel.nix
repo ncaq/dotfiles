@@ -224,10 +224,6 @@ in
           name = "github-runner-dotfiles-x64";
           label = "GitHub Runner x64 dotfiles";
         };
-        github-runner-cdn-ncaq-net-x64 = githubRunnerCheck {
-          name = "github-runner-cdn-ncaq-net-x64";
-          label = "GitHub Runner x64 cdn.ncaq.net";
-        };
       };
     };
   };

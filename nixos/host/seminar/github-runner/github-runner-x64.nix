@@ -82,8 +82,6 @@ let
     users
     ciNixSettings
     ;
-  # cdn.ncaq.netのランナへ渡すステージングのディレクトリ。
-  cdnDeployRoot = config.services.cdn-ncaq-net-sync.deployRoot;
   # リポジトリごとのランナのコンテナの定義。
   # attr名がそのままコンテナの名前になります。
   # IPアドレスは`machineAddresses`の同名のエントリを参照するため、
@@ -104,31 +102,6 @@ let
       # ワーカ4つで`ciJobs`を処理したジョブのピークは、コンテナ全体の実測で16.3GiBでした。
       # ホストのメモリを確保しておくわけではありません。
       memoryGiB = 32;
-    };
-    github-runner-cdn-ncaq-net-x64 = {
-      basename = "cdn-ncaq-net-x64";
-      runnerNum = 1; # デプロイジョブは軽量なので1つで十分です。
-      url = "https://github.com/ncaq/cdn.ncaq.net";
-      cpuThreads = 4;
-      memoryGiB = 8;
-      extraIdmapBindMounts = {
-        # cdn.ncaq.netのデプロイのステージング。
-        # ランナ上のワークフローがrsyncで書き込み、
-        # ホストの同期のサービスが配信ディレクトリへ写します(cdn.nix参照)。
-        #
-        # idmapで渡すので、コンテナの`github-runner`が書いたファイルは、
-        # ホストでも同じ数値のUIDの`github-runner`の所有になります。
-        # ステージングはホストのrootの所有で、
-        # ジョブが書けるのは中の`public`と書き終えた印だけです。
-        # ジョブは`public`をシンボリックリンクへ差し替えられません。
-        ${cdnDeployRoot} = {
-          hostPath = cdnDeployRoot;
-          isReadOnly = false;
-        };
-      };
-      # github-runnersモジュールは`ProtectSystem=strict`でサービスを強化するため、
-      # 書き込みで渡しても`ReadWritePaths`に含まれないパスへは書き込めません。
-      extraServiceOverrides.ReadWritePaths = [ cdnDeployRoot ];
     };
   };
   # GitHubのAPIで使う`OWNER/REPO`の形のリポジトリ名。
@@ -158,10 +131,6 @@ let
       url,
       # ランナ1つのジョブが使えるメモリの上限(GiB)。
       memoryGiB,
-      # 追加で渡すホストのディレクトリ。`local.idmapBindMounts`の形です。
-      extraIdmapBindMounts ? { },
-      # 各ランナのサービスへ足す`serviceConfig`。
-      extraServiceOverrides ? { },
       ...
     }:
     {
@@ -180,8 +149,7 @@ let
         # ディレクトリはホストのrootだけが読めるので、
         # コンテナのrootから読めるようにidmapで渡します。
         ${tokenMount}.hostPath = tokenDirOf name;
-      }
-      // extraIdmapBindMounts;
+      };
       config = {
         imports = [ ./rerun-with-backoff.nix ];
         # 上流のモジュールはephemeralなランナを`Restart=on-success`にするので、
@@ -235,8 +203,7 @@ let
                   # コンテナ全体の上限はコンテナの中からは見えないので、
                   # `./check.sh`が自分のcgroupを辿って読めるように、サービスにも同じ値を掛けます。
                   MemoryMax = gibibytes memoryGiB;
-                }
-                // extraServiceOverrides;
+                };
               };
             };
           in

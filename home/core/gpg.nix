@@ -26,10 +26,9 @@ in
             trust = "ultimate";
             source = (import ../../key).publicKeyFile;
           }
-          {
-            trust = "full";
-            source = ../../key/muse-public-key.asc;
-          }
+          # Museの鍵の有効性は上の主鍵による証明で決まるので、所有者信用は与えません。
+          # 与えるとMuseの主鍵が証明した他の鍵まで有効になってしまうためです。
+          { source = ../../key/muse-public-key.asc; }
         ];
       };
       # 空の`common.conf`を置いて`use-keyboxd`を有効にさせません。

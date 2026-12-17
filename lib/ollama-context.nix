@@ -16,7 +16,7 @@
   長い会話で長い応答を生成した瞬間に合計が溢れる。
 
   比率の1/4は、
-  対話に使うモデル(汎用と自由度優先)のうち最も短いものでも、
+  対話に使う汎用のモデルのうち最も短いものでも、
   `output`がClaude Codeが未知のモデルに使う既定の32000を超え、
   思考を出力するモデルでも1回の応答が収まる大きさとして選んだ。
   翻訳のモデルは学習時の長さに縛られていて対話には使わないので、この根拠の対象にしない。
@@ -85,18 +85,11 @@ let
       # KVキャッシュを持つ層が41層のうち10層だけなので、
       # 他のモデルよりずっと長く伸ばせる。
       # 画素数の上限は4194304。
-      # 352256で上限の画像を符号化した後のVRAMの空きは0.57GiBで、
-      # llama.cppの見積もりの余裕は159MiB。
-      # 356352では見積もりの余裕が72MiB、空きが0.48GiBになる。
-      # 余裕が無くなるとエキスパートの一部がメインメモリへ移り、
-      # 速度が約330から約220トークン/秒へ落ちる。
-      "qwen4-35b-a3b-mtp:q4_k_m" = 352256;
-      # 素のQwen4と違ってMTPのドラフトヘッドを別のモデルとして読み込むので、
-      # 同じ長さでもVRAMの空きが少ない。
-      # 画素数の上限は素のQwen4と同じ。
       # 311296で上限の画像を符号化した後のVRAMの空きは0.56GiBで、
-      # 見積もりの余裕は143MiB。
+      # llama.cppの見積もりの余裕は143MiB。
       # 315392では見積もりの余裕が57MiB、空きが0.47GiBになる。
+      # 余裕が無くなるとエキスパートの一部がメインメモリへ移り、
+      # 生成が大きく遅くなる。
       "qwen4-35b-a3b-uncensored-mtp:q4_k_m" = 311296;
       "plamo-3-translate-31b:q4_k_m" = translateLength;
     };
@@ -104,13 +97,13 @@ let
     # 制約になるのはコンテナのMemoryHigh(全体の50%で約31GiB)の方である。
     # 細かく詰めても使い道が無いので、対話に使うモデルは全て163840にする。
     # bulletでGPUを使わずに測ると、
-    # この長さでQwen4は約25GiB、拒否除去版は約26GiBに収まる。
+    # この長さでQwen4の拒否除去版は約26GiBに収まる。
     cpu =
       builtins.listToAttrs (
         map (name: {
           inherit name;
           value = 163840;
-        }) (modelNames.cpu.general ++ modelNames.cpu.freedom)
+        }) modelNames.cpu.general
       )
       // builtins.listToAttrs (
         map (name: {
@@ -143,7 +136,7 @@ let
     let
       roles = modelNames.${accelerator};
     in
-    roles.general ++ roles.freedom ++ roles.translate;
+    roles.general ++ roles.translate;
   sortedUnique =
     names:
     builtins.sort builtins.lessThan (
@@ -188,7 +181,7 @@ assert builtins.all (
     model:
     (budget length.${accelerator}.${model}).output >= 32000
     || throw "${accelerator}の${model}の応答の上限がClaude Codeの既定の32000を下回っています"
-  ) (modelNames.${accelerator}.general ++ modelNames.${accelerator}.freedom)
+  ) modelNames.${accelerator}.general
 ) (builtins.attrNames length);
 {
   inherit length budget;

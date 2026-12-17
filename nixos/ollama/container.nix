@@ -130,8 +130,9 @@ in
             }
             // lib.optionalAttrs (!enableCuda) {
               # CPUのホストでは同時に1つのモデルしか載せない。
-              # 対話に使うQwen4の2つはそれぞれ約25GiBと約26GiBあり、
-              # 2つ載るとコンテナのMemoryHigh(全体の50%で約31GiB)を超える。
+              # 対話に使うQwen4は約26GiBあり、
+              # 翻訳の8Bは重みだけで約5GiBあるので、
+              # 重みの大きさから見積もると2つ載るとコンテナのMemoryHigh(全体の50%で約31GiB)を超える。
               # nspawnの中では`/sys/fs/cgroup/memory.max`が`max`に見えるので、
               # Ollamaはcgroupの上限を知らず自分では入れ替えない。
               # GPUのホストはVRAMの見積もりで入れ替えるので要らない。

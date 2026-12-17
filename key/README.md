@@ -269,12 +269,19 @@ SSH認証に使う副鍵はholderが持っている鍵の能力から自動で�
 環境の中で書き出した公開鍵を`key/<名前>-public-key.asc`に置きます。
 環境の主鍵のフィンガープリントは、
 持ってきたファイルからではなく環境の中で`gpg --fingerprint`を実行して控えます。
-持ってくる途中ですり替えられていれば、
-以下の取り込みと証明がそのフィンガープリントで失敗します。
 
 ```zsh
 name=<名前>
 other=<環境の中で控えた主鍵のフィンガープリント>
+```
+
+USBメモリの鍵束に取り込む前に、
+持ってきたファイルの主鍵のフィンガープリントが`$other`と一致することを確かめます。
+持ってくる途中ですり替えられていても`gpg --import`は成功するので、
+ここで照合して、一致しなければ先へ進みません。
+
+```zsh
+gpg --show-keys --with-fingerprint ~/dotfiles/key/$name-public-key.asc
 ```
 
 自分の主鍵が保存されているUSBメモリをマウントし、
@@ -296,6 +303,15 @@ NixOSホストではgpg-vaultを使うので通常ユーザのPATHにpinentryが
 gpg --import ~/dotfiles/key/$name-public-key.asc
 gpg --pinentry-mode loopback --default-key "$fingerprint" --quick-sign-key "$other"
 gpg --check-signatures "$other"
+```
+
+`--check-signatures`の出力に自分の主鍵による`sig!`があることを確かめてから、
+書き出して鍵束から消します。
+証明が失敗していれば書き出しへ進みません。
+`$other`の鍵が鍵束に無いまま書き出すと、
+何も出力されずに`*-public-key.asc`が空のファイルで上書きされるためです。
+
+```zsh
 gpg --export --armor "$other" > ~/dotfiles/key/$name-public-key.asc
 gpg --batch --yes --delete-keys "$other"
 ```

@@ -1,7 +1,7 @@
 /**
   鍵の秘密鍵を持っている環境(holder)ごとに、持っている鍵とその能力を引く。
 
-  型: { holderNames, keysOf, capabilitiesOf }
+  型: { holderNames, keysOf, capabilitiesOf, signerFor }
 
   同じディレクトリの`holders.json`と`*-public-key.json`を読んで、
   `mk-holders.nix`に渡したもの。

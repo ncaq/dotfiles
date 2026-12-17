@@ -1,7 +1,7 @@
 /**
   証明書の一覧と`holders.json`の中身から、holderごとに持っている鍵とその能力を引く関数を組み立てる。
 
-  型: { certificates, holders } -> { holderNames, keysOf, capabilitiesOf }
+  型: { certificates, holders } -> { holderNames, keysOf, capabilitiesOf, signerFor }
 
   - `certificates`: 公開鍵のJSONの`certificates`を全て繋げたもの
   - `holders`: `holders.json`の`holders`
@@ -10,6 +10,10 @@
     要素は公開鍵のJSONの`primaryKey`か`subkeys`の要素そのもの
   - `capabilitiesOf holder`: holderが持っている鍵の能力の論理和。
     `{ certify, sign, encrypt, authenticate }`の真偽値
+  - `signerFor holder address`: holderがメールアドレス`address`として署名する時に使う鍵。
+    `{ primaryKey, key }`で、`key`が署名する鍵、`primaryKey`がその証明書の主鍵。
+    失効していないユーザIDに`address`を持つ証明書の鍵だけから、作成日時が最も新しいものを選ぶ。
+    該当する鍵を持っていなければ`null`
 
   ファイルを読む`holders.nix`と分けているのは、
   テストで実際の鍵に頼らずに架空の証明書を渡せるようにするため。
@@ -84,6 +88,45 @@ let
           }) capabilityNames
         );
 
+      # ユーザIDは`名前 <アドレス>`か、アドレスだけの形をしている。
+      addressOf =
+        userId:
+        let
+          matched = builtins.match ".*<([^<>]+)>" userId;
+        in
+        if matched == null then userId else builtins.head matched;
+
+      hasAddress =
+        address: certificate:
+        builtins.any (userId: !userId.revoked && addressOf userId.userId == address) certificate.userIds;
+
+      # 署名の能力だけで選ぶと、
+      # 別のアドレスの証明書の鍵を持つ環境でその鍵を選んでしまうので、
+      # アドレスを持つ証明書の鍵に絞る。
+      signerFor =
+        holder: address:
+        let
+          held = map (key: key.fingerprint) (keysOf holder);
+          signersIn =
+            certificate:
+            map
+              (key: {
+                inherit (certificate) primaryKey;
+                inherit key;
+              })
+              (
+                builtins.filter (key: key.capabilities.sign && builtins.elem key.fingerprint held) (
+                  [ certificate.primaryKey ] ++ certificate.subkeys
+                )
+              );
+          signers = builtins.concatMap signersIn (builtins.filter (hasAddress address) certificates);
+        in
+        # 副鍵を更新する間は新旧の両方を持っていることがあり、新しい方で署名したいから。
+        builtins.foldl' (
+          newest: signer:
+          if newest == null || signer.key.created.unix > newest.key.created.unix then signer else newest
+        ) null signers;
+
       holderNames = builtins.attrNames holders;
 
       # 失効した鍵は`keysOf`で除くので、
@@ -100,6 +143,7 @@ let
         holderNames
         keysOf
         capabilitiesOf
+        signerFor
         ;
     };
 
@@ -128,6 +172,54 @@ let
           ];
         }
       ];
+      mkUserId = userId: revoked: { inherit userId revoked; };
+      mkSigner =
+        fingerprint: unix: mkKey fingerprint { sign = true; } false // { created = { inherit unix; }; };
+      signers = mkHolders {
+        certificates = [
+          {
+            primaryKey = mkKey "OWNER" { certify = true; } false;
+            userIds = [
+              (mkUserId "owner <owner@example.com>" false)
+              (mkUserId "owner <old@example.com>" true)
+            ];
+            subkeys = [
+              (mkSigner "OWNER-OLD" 1)
+              (mkSigner "OWNER-NEW" 2)
+            ];
+          }
+          {
+            primaryKey = mkSigner "AGENT" 3;
+            userIds = [ (mkUserId "agent@example.com" false) ];
+            subkeys = [ ];
+          }
+          {
+            primaryKey = mkSigner "SHARED" 4;
+            userIds = [ (mkUserId "agent <owner@example.com>" false) ];
+            subkeys = [ ];
+          }
+        ];
+        holders = {
+          owner.keys = [
+            "OWNER-OLD"
+            "OWNER-NEW"
+          ];
+          agent.keys = [ "AGENT" ];
+          shared.keys = [ "SHARED" ];
+        };
+      };
+      signerFingerprints =
+        holder: address:
+        let
+          signer = signers.signerFor holder address;
+        in
+        if signer == null then
+          null
+        else
+          [
+            signer.primaryKey.fingerprint
+            signer.key.fingerprint
+          ];
       none = {
         certify = false;
         sign = false;
@@ -164,6 +256,30 @@ let
       unknownHolder = sample.keysOf "unknown" == [ ] && sample.capabilitiesOf "unknown" == none;
       # holderが決まっていない環境も鍵を持っていない。
       nullHolder = sample.keysOf null == [ ] && sample.capabilitiesOf null == none;
+      # アドレスに紐付く証明書の鍵のうち、最も新しいもので署名する。
+      signerNewest =
+        signerFingerprints "owner" "owner@example.com" == [
+          "OWNER"
+          "OWNER-NEW"
+        ];
+      # 署名の能力があっても、別のアドレスの証明書の鍵なら使わない。
+      signerOtherAddress = signerFingerprints "agent" "owner@example.com" == null;
+      # 名前の無いユーザIDも読む。
+      signerBareAddress =
+        signerFingerprints "agent" "agent@example.com" == [
+          "AGENT"
+          "AGENT"
+        ];
+      # 同じアドレスの証明書が複数あっても、持っている方の主鍵と鍵を返す。
+      signerSharedAddress =
+        signerFingerprints "shared" "owner@example.com" == [
+          "SHARED"
+          "SHARED"
+        ];
+      # 失効したユーザIDのアドレスでは署名しない。
+      signerRevokedUserId = signerFingerprints "owner" "old@example.com" == null;
+      # 鍵を持たない環境では署名しない。
+      signerNullHolder = signerFingerprints null "owner@example.com" == null;
       # 公開鍵のJSONに無いフィンガープリントは書き間違いとして評価を止める。
       unknownKey =
         !(builtins.tryEval

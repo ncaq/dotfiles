@@ -1,9 +1,9 @@
 # メールとカレンダーとアドレス帳のアカウントのうち、特定のクライアントに依らない部分です。
 { lib, config, ... }:
 let
-  inherit (import ../../key) primaryKeyId;
-
   address = "ncaq@ncaq.net";
+
+  signer = config.local.keyHolder.signerFor address;
 
   thundermailHost = "mail.thundermail.com";
 
@@ -41,11 +41,12 @@ in
         port = 465;
         authentication = "xoauth2";
       };
-      gpg = {
+      # アドレスに紐付く署名の鍵を持っていない環境では、GPGの設定を書きません。
+      # 既定で署名しようとして送信に失敗しないようにするためです。
+      gpg = lib.mkIf (signer != null) {
         # 主鍵の鍵IDを書きます。実際に署名する副鍵はクライアントとGnuPGが選びます。
-        key = primaryKeyId;
-        # 署名の能力のある鍵を持っていない環境では、既定で署名しようとして送信に失敗しないようにします。
-        signByDefault = config.local.keyHolder.capabilities.sign;
+        key = signer.primaryKey.keyId;
+        signByDefault = true;
       };
     };
 

@@ -24,7 +24,9 @@ in
             trust = "ultimate";
             source = (import ../../key).publicKeyFile;
           }
-          # Museの鍵は上の主鍵で証明して信頼の輪に入れているので、`full`で信用します。
+          # Museの鍵は私自身の鍵です。
+          # GnuPGを直接叩くかMuseエージェントを仲介するかの違いしかありません。
+          # 原則的には`ultimate`にしても良いのですが、念の為`full`に留めておきます。
           {
             trust = "full";
             source = ../../key/muse-public-key.asc;

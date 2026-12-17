@@ -2,7 +2,6 @@
   lib,
   pkgs,
   config,
-  isClient,
   osConfig ? null,
   ...
 }:
@@ -47,15 +46,17 @@ in
       services.gpg-vault.enable = useVault;
     }
     (lib.mkIf (!useVault) {
+      # pinentryは使わず、パスフレーズが要る時はgpg自身に端末で入力させます。
+      # 普段使う副鍵にはパスフレーズを付けておらず、
+      # パスフレーズを入力するのは主鍵のUSBメモリを使う時のような手作業の時だけなので、
+      # pinentryのGUIや端末のプログラムを入れる必要がありません。
+      # gpg-vaultを使う環境では制限付きのソケットが`loopback`への切り替えを拒否するので設定しません。
+      programs.gpg.settings.pinentry-mode = "loopback";
       # Termuxでもこの設定を使います。
       # systemdのユニットは使われず、シェルの初期化でagentが起動します。
       services.gpg-agent = {
         enable = true;
         enableSshSupport = true;
-        # `pinentry-gnome3`はモーダルでウィンドウを固定してパスワードマネージャが使いづらいので、
-        # クライアントPCでは`pinentry-qt`を使います。
-        # それ以外ではQtを引き連れないように`pinentry-curses`にします。
-        pinentry.package = if isClient then pkgs.pinentry-qt else pkgs.pinentry-curses;
         # 失効した鍵は`local.keyHolder.keys`が除いています。
         sshKeys = map (key: key.keygrip) (
           lib.filter (key: key.capabilities.authenticate) config.local.keyHolder.keys

@@ -14,7 +14,10 @@ tests :: TopSpec
 tests = do
   describe "parserInfo" do
     it "jsonはファイルを1つ受け取る" do
-      parsed ["json", "key/ncaq-public-key.asc"] `shouldBe` Just (Json "key/ncaq-public-key.asc")
+      parsed ["json", "key/ncaq-public-key.asc"] `shouldBe` Just (Json [] "key/ncaq-public-key.asc")
+    it "jsonは検証のためのファイルを順に受け取る" do
+      parsed ["json", "--verify-with", "a.asc", "key/foo.asc", "--verify-with", "b.asc"]
+        `shouldBe` Just (Json ["a.asc", "b.asc"] "key/foo.asc")
     for_ [[], ["json"], ["json", "a.asc", "b.asc"], ["generate"]] \argv ->
       it ("引数が" <> show argv <> "なら受け付けない") do
         parsed argv `shouldBe` Nothing

@@ -83,7 +83,7 @@ let
       # 有料API、公開生成サービス、収益化製品などの機能としての推論には別途商用ライセンスが必要。
       # 一方、生成画像は派生モデルに含まれず、
       # 販売、コミッション、広告、有料ゲームなどの素材を含む商用利用が明示的に許可されている。
-      # https://huggingface.co/circlestone-labs/Anima/blob/6e0b2da2112573380abfb6a1435a60a994b254f2/LICENSE.md
+      # https://huggingface.co/circlestone-labs/Anima/blob/1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101/LICENSE.md
       # NVIDIA Cosmosの派生モデルでもあるため、NVIDIA Open Model Licenseも適用される。
       # https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
       #
@@ -93,7 +93,7 @@ let
       "anima-aesthetic-v1.1.safetensors" = fetchHuggingFace {
         owner = "circlestone-labs";
         repo = "Anima";
-        rev = "6e0b2da2112573380abfb6a1435a60a994b254f2";
+        rev = "1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101";
         file = "split_files/diffusion_models/anima-aesthetic-v1.1.safetensors";
         hash = "sha256-PBhoOHo6H/UEu7h8M2eDIZZerTgfz4evvQJk2qYAwII=";
       };
@@ -101,7 +101,7 @@ let
       "anima-base-v1.0.safetensors" = fetchHuggingFace {
         owner = "circlestone-labs";
         repo = "Anima";
-        rev = "6e0b2da2112573380abfb6a1435a60a994b254f2";
+        rev = "1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101";
         file = "split_files/diffusion_models/anima-base-v1.0.safetensors";
         hash = "sha256-vUO3z/4e0RU9nEHnvrLxjLEnPq+6o68+3WoXPckKAG4=";
       };
@@ -201,7 +201,7 @@ let
       "minimax_h3_fl2v_turbo_8step_v1.2_768p_comfyui_bf16.safetensors" = fetchHuggingFace {
         owner = "lightx2v";
         repo = "Minimax-h3-Turbo";
-        rev = "c2bf13b837e33bd851b370285fc7db99482d2ab2";
+        rev = "ff0edf44b7a96e1b1b4a0c84287dfe9f6a7d133e";
         file = "minimax_h3_fl2v_turbo_8step_v1.2_768p_comfyui_bf16.safetensors";
         hash = "sha256-LY4iNcLyTERQerdi97SOb4Dc1syj0wS564AhK+LZP9I=";
       };
@@ -212,7 +212,7 @@ let
       "qwen_3_06b_base.safetensors" = fetchHuggingFace {
         owner = "circlestone-labs";
         repo = "Anima";
-        rev = "6e0b2da2112573380abfb6a1435a60a994b254f2";
+        rev = "1bb9a04f43992ebb2ad28bcdb79bf14fc6ddf101";
         file = "split_files/text_encoders/qwen_3_06b_base.safetensors";
         hash = "sha256-zSpRIAPi+fPNPDKpw1c/gguyjJQPc8V7Hdqpg9kiPro=";
       };
@@ -365,7 +365,7 @@ let
       "2x-AnimeSharpV4_Fast_RCAN_PU.safetensors" = fetchHuggingFace {
         owner = "Kim2091";
         repo = "2x-AnimeSharpV4";
-        rev = "1a9339b5c308ab3990f6233be2c1169a75772878";
+        rev = "39b79d7c70e87ba919b5ec80d17c0f71fa0920ab";
         file = "2x-AnimeSharpV4_Fast_RCAN_PU.safetensors";
         hash = "sha256-tkHJ6xC0PyZTgXeqjw/vi5/CoVOv0UMdCgYqhMSc5tA=";
       };

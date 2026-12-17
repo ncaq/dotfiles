@@ -16,8 +16,9 @@
   全てのコマンドを受け付けるソケットは、gpg-vaultユーザとrootだけが繋げます。
   どの操作がどちらでできるかと使い方は`README.md`に書いています。
 
-  GNUPGHOMEに置く静的な設定のうち鍵に依らないものはパッケージ(`package.nix`)が持っていて、
-  通常ユーザ側のクライアント設定は`home-module.nix`にあります。
+  GNUPGHOMEに置く静的な設定のうち鍵に依らないものはパッケージ(`package.nix`)が持っています。
+  `users`に入れた通常ユーザのgpgとsshをvaultへ向ける設定もこのモジュールが置くので、
+  ユーザのhome-managerの側はvaultのことを知らなくて済みます。
   使う側(`nixos/core/gpg-vault.nix`)は、どの鍵を誰に使わせるかと、
   agentへ接続するユニット(`clientUnits`)を決めます。
   sops-install-secretsのようにブートの途中で復号するものは、
@@ -50,7 +51,32 @@ let
 
   # GNUPGHOMEに置く静的な設定のうち、どの鍵を使うかに依らないもの。
   gnupgHomeFiles = pkgs.gpg-vault;
-  inherit (gnupgHomeFiles) publicSocketNames socketDir socketNames;
+  inherit (gnupgHomeFiles)
+    clientSocketLinks
+    publicSocketNames
+    socketDir
+    socketNames
+    sshSocketName
+    ;
+
+  # gpgが標準で探す場所にある、`clientSocketLinks`のリンク。
+  # gpg-agentがSSHのソケットを置く標準の場所でもあるので、`users`以外のユーザに向けても害はありません。
+  clientSshSocket = "$XDG_RUNTIME_DIR/gnupg/${sshSocketName}";
+
+  # `users`のユーザのgpgへ効かせる設定。
+  clientGpgConf = lib.concatLines [
+    # ソケットが見つからない時にgpgが鍵を持たないagentを勝手にspawnすると、
+    # 「秘密鍵が見つからない」という紛らわしいエラーになるため、
+    # autostartを無効化してソケット不在を明示的なエラーにします。
+    "no-autostart"
+    # gpgは秘密鍵の一覧を一度に取る近道(`HAVEKEY --list`)を最初に試します。
+    # 制限付きのソケットではagentがこれを必ず拒否するので、
+    # 署名のたびに「problem with fast path key listing: Forbidden - ignored」が出ます。
+    # 鍵ごとの問い合わせに切り替わるだけで動作に問題は無く、
+    # この警告を止める条件は`quiet`しかありません。
+    # 鍵ファイルの`Remote-list`が効くのは`KEYINFO --list`で、この警告には効きません。
+    "quiet"
+  ];
 
   # `trusted-key`で主鍵をultimate信頼として宣言します。
   # これによりpreStartでの`--import-ownertrust`によるgpg起動が不要になります。
@@ -88,7 +114,8 @@ in
       default = [ ];
       description = ''
         agentのソケットへ接続できるようにするユーザ。
-        このモジュールは作らないので、使う側で定義しておく。
+        これらのユーザのgpgとsshは、標準の場所からagentのソケットへ繋ぐように設定する。
+        このモジュールはユーザを作らないので、使う側で定義しておく。
       '';
     };
     clientUnits = lib.mkOption {
@@ -114,7 +141,7 @@ in
 
   config = lib.mkIf cfg.enable {
     # 通常ユーザのgpgは`/run/user/<uid>/gnupg/`のソケットへ繋ぎます。
-    # そこにあるのはagentのソケットへのリンクで、`home-module.nix`のユーザのtmpfilesが置くので、
+    # そこにあるのはagentのソケットへのリンクで、下のユーザのtmpfilesが置くので、
     # `user@<uid>.service`が動いていないと存在しません。
     # home-managerの有効化のようにログインの前に動くものからも繋げるように、
     # lingerでブートの時から`user@<uid>.service`を起動させておくことを求めます。
@@ -149,7 +176,43 @@ in
       groups.${vaultUser} = { };
     };
 
+    environment = {
+      etc = {
+        # gpgは`~/.gnupg/gpg.conf`より先にこの全体の設定を読みます。
+        # `[user 名前]`から次の`[user]`までの行は、そのユーザのgpgにだけ効きます。
+        # 秘密鍵を管理するgpg-vaultユーザや、rootで動くsops-install-secretsのgpgには効かせません。
+        "gnupg/gpg.conf".text = lib.concatMapStrings (user: ''
+          [user ${user}]
+          ${clientGpgConf}'') cfg.users;
+        # `emacs.service`のようなsystemdのユーザサービス向けです。
+        # ユーザマネージャが起動の時に読み、`$XDG_RUNTIME_DIR`はそこで展開されます。
+        "environment.d/60-gpg-vault.conf".text = ''
+          SSH_AUTH_SOCK=${clientSshSocket}
+        '';
+      };
+      # シェル向けです。
+      # ユーザマネージャの環境はログインシェルへ引き継がれません。
+      extraInit = ''
+        if [ -n "$XDG_RUNTIME_DIR" ]; then
+          export SSH_AUTH_SOCK="${clientSshSocket}"
+        fi
+      '';
+    };
+
     systemd = {
+      # gpgとsshは標準のソケットの場所(`$XDG_RUNTIME_DIR/gnupg/`)を参照するため、
+      # symlinkでvault agentのソケットへ誘導します。
+      # gpgが普通のソケットとして探す名前の先は、vaultの制限付きのソケットです。
+      # `%t`はユーザのtmpfilesでは`$XDG_RUNTIME_DIR`に展開されます。
+      user.tmpfiles.users = lib.genAttrs cfg.users (_: {
+        rules = [
+          "d %t/gnupg 0700 - -"
+        ]
+        ++ lib.mapAttrsToList (
+          name: target: "L+ %t/gnupg/${name} - - - - ${socketDir}/${target}"
+        ) clientSocketLinks;
+      });
+
       # GNUPGHOMEの静的な内容は宣言的に配置します。
       tmpfiles.settings."50-gpg-vault" =
         let

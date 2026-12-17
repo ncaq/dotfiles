@@ -20,6 +20,10 @@ let
         type = lib.types.anything;
         default = { };
       };
+      environment = lib.mkOption {
+        type = lib.types.anything;
+        default = { };
+      };
       systemd = lib.mkOption {
         type = lib.types.submodule {
           freeformType = lib.types.attrsOf lib.types.anything;

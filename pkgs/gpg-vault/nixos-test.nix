@@ -15,6 +15,7 @@
 # - agentが起動して、公開鍵がvault側のpubringへ取り込まれること
 # - 公開するソケットがgpg-vaultグループにだけ開いていて、全てのコマンドを受け付けるソケットは閉じていること
 # - gpg-vaultユーザが、全てのコマンドを受け付けるソケット経由で鍵を作れること
+# - グループに入ったユーザのtmpfilesの規則が、標準のソケットの場所にagentへのリンクを置くこと
 # - グループに入ったユーザが、制限付きのソケット経由で署名と復号をできること
 # - そのユーザからは、秘密鍵のエクスポートとインポートと鍵の生成がagentに拒否されること
 # - 鍵の削除とパスフレーズの変更も拒否されて、秘密鍵がvaultに残ること
@@ -24,19 +25,18 @@
 # - agentを再起動しても、ソケットが同じ場所に同じ権限でできること
 # - `clientUnits`に入れたユニットを起動すると、agentが引き込まれて先に起動すること
 #
-# クライアント側の`home-module.nix`は、グループに入ったユーザの構成としてhome-managerで評価します。
-# そこから出てきたユーザのtmpfilesの規則と`gpg.conf`を、そのユーザへそのまま適用します。
-# そのユーザのgpgは、`home-module.nix`が決めたリンクと設定だけでagentへ繋ぐので、
-# リンクの先がパッケージの`socketDir`からずれると、署名が通らなくなります。
+# グループに入ったユーザのgpgは、モジュールが置いたリンクと全体の`gpg.conf`だけでagentへ繋ぎます。
+# テストはそのユーザの`~/.gnupg`に設定を置かないので、
+# リンクの先がパッケージの`socketDir`からずれたり、全体の設定がそのユーザに効かなくなったりすると、
+# 署名が通らなくなるか、警告が出ます。
 # `gpg.conf`と`environment.d`に出す設定の行は、マシンを動かす前に、その構成を評価した結果で見ます。
 #
-# home-managerの有効化そのものは動かしません。
-# 有効化はnix-daemonを必要としますが、コンテナの中のnix-daemonはストアの所有者を変えられずに失敗します。
-# 生成されたファイルを置くところだけを、テストが代わりに行います。
+# コンテナの中ではPAMの補助プログラムが無く、ユーザマネージャ(`user@<uid>.service`)が起動しません。
+# ユーザマネージャが起動の時に行うユーザのtmpfilesの適用だけは、テストが代わりに行います。
 #
-# グループに入っていないユーザはhome-managerを使わず、リンクをテストが手で置きます。
+# グループに入っていないユーザには、モジュールはリンクを置きません。
+# リンクをテストが手で置いて、権限で拒否されることを見ます。
 {
-  homeManagerConfiguration,
   lib,
   localLib,
   testers,
@@ -122,42 +122,34 @@ testers.runNixOSTest {
         ;
       sshSocket = "${socketDir}/${sshSocketName}";
 
-      # `home-module.nix`を有効にした、グループに入ったユーザのhome-managerの構成。
-      home =
-        (homeManagerConfiguration {
-          inherit (machine.nixpkgs) pkgs;
-          modules = [
-            ./home-module.nix
-            {
-              home = {
-                username = member;
-                homeDirectory = machine.users.users.${member}.home;
-                inherit (machine.system) stateVersion;
-              };
-              programs.gpg.enable = true;
-              services.gpg-vault.enable = true;
-            }
-          ];
-        }).config;
-      # その構成から出てきたファイル。
-      # `source`はストアの中のファイルで、テストのマシンからもそのまま読めます。
-      gpgConf = home.home.file."${home.programs.gpg.homedir}/gpg.conf";
-      userTmpfiles = home.xdg.configFile."user-tmpfiles.d/home-manager.conf";
+      # gpgが全体の設定として読む`/etc/gnupg/gpg.conf`。
+      gpgConfLines = lib.splitString "\n" machine.environment.etc."gnupg/gpg.conf".text;
+      # グループに入ったユーザにだけ効く節。
+      # グループに入れたのは1人なので、先頭の`[user]`の行より後が全てその節です。
+      memberGpgConf = lib.tail gpgConfLines;
       # ユーザのsystemdが起動の時に読む`environment.d`に出すファイル。
-      environmentConf = home.xdg.configFile."environment.d/10-home-manager.conf";
-      linesOf = file: lib.splitString "\n" file.text;
+      environmentConfLines =
+        lib.splitString "\n"
+          machine.environment.etc."environment.d/60-gpg-vault.conf".text;
+      # `SSH_AUTH_SOCK`が指す、標準の場所のリンク。
+      clientSshSocket = "$XDG_RUNTIME_DIR/gnupg/${sshSocketName}";
     in
+    # 最初の`[user]`より前の行は全てのユーザに効くので、そこには何も置きません。
+    assert lib.assertMsg (
+      lib.head gpgConfLines == "[user ${member}]"
+    ) "`/etc/gnupg/gpg.conf`が`[user ${member}]`で始まっていません";
     # 鍵を持たないagentを自分で起動しないようにする設定です。
-    assert lib.assertMsg (lib.elem "no-autostart" (
-      linesOf gpgConf
-    )) "`home-module.nix`の`gpg.conf`に`no-autostart`の行がありません";
+    assert lib.assertMsg (lib.elem "no-autostart" memberGpgConf)
+      "`/etc/gnupg/gpg.conf`の`[user ${member}]`に`no-autostart`の行がありません";
     # 制限付きのソケットで必ず出る警告を止める設定です。
-    assert lib.assertMsg (lib.elem "quiet" (
-      linesOf gpgConf
-    )) "`home-module.nix`の`gpg.conf`に`quiet`の行がありません";
-    assert lib.assertMsg (lib.elem "SSH_AUTH_SOCK=${sshSocket}" (
-      linesOf environmentConf
-    )) "`home-module.nix`の`environment.d`に`SSH_AUTH_SOCK=${sshSocket}`の行がありません";
+    assert lib.assertMsg (lib.elem "quiet" memberGpgConf)
+      "`/etc/gnupg/gpg.conf`の`[user ${member}]`に`quiet`の行がありません";
+    assert lib.assertMsg (lib.elem "SSH_AUTH_SOCK=${clientSshSocket}" environmentConfLines)
+      "`environment.d`に`SSH_AUTH_SOCK=${clientSshSocket}`の行がありません";
+    # `SSH_AUTH_SOCK`が指す名前のリンクを、モジュールがSSHのソケットへ向けていること。
+    assert lib.assertMsg (
+      clientSocketLinks.${sshSocketName} or null == sshSocketName
+    ) "`${sshSocketName}`のリンクがSSHのソケットへ向いていません";
     localLib.nixosTestScript.fromFile ./nixos-test.py {
       symbols = [
         "machine"
@@ -174,8 +166,8 @@ testers.runNixOSTest {
         imported_user_id = importedUserId;
         inherit member outsider;
         member_uid = memberUid;
-        gpg_conf = gpgConf.source;
-        user_tmpfiles = userTmpfiles.source;
+        # NixOSはユーザごとのtmpfilesの規則を、ユーザごとのプロファイルの下に置きます。
+        member_xdg_config_dir = "/etc/profiles/per-user/${member}/etc/xdg";
         client_unit = "${clientService}.service";
       };
     };

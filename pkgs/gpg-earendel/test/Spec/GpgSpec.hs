@@ -145,6 +145,14 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
           ]
     fmap (over _3 (fmap (`elem` firstUserIds))) (otherCertifications certifiedVerified)
       `shouldBe` [(Good, Just generated.first, Just True)]
+  it "ユーザIDが無く鍵束に取り込まれない証明書は、読む対象にしない" do
+    Loaded{generated} <- getContext loaded
+    keyring <- runSimpleNoLogEnv (readKeyring [] generated.uidlessFile)
+    keyring.certificates `shouldBe` []
+  it "主鍵に見せかけた検証のための証明書の副鍵があっても、検証のための証明書は書き出さない" do
+    Loaded{generated} <- getContext loaded
+    keyring <- runSimpleNoLogEnv (readKeyring [generated.file] generated.disguisedFile)
+    fmap (.primaryKey.fingerprint) keyring.certificates `shouldBe` [generated.certified]
   it "検証のためのファイルに読む対象と同じ証明書があれば止める" do
     Loaded{generated} <- getContext loaded
     result <- try (runSimpleNoLogEnv (readKeyring [generated.file] generated.file))

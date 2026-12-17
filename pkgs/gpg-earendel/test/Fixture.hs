@@ -10,6 +10,8 @@ module Fixture
   , shouldReturn
   ) where
 
+import Data.Bits (shiftL, shiftR, testBit, (.&.), (.|.))
+import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -38,13 +40,19 @@ data Generated = Generated
   -- ^ `certified`だけを書き出したファイル。
   , certified :: Text
   -- ^ `first`の主鍵がユーザIDを証明した、別の証明書。
+  , uidlessFile :: FilePath
+  -- ^ ユーザIDを全て落とした`second`の証明書だけを書き出したファイル。
+  , disguisedFile :: FilePath
+  -- ^ `certified`の後ろに、`first`の副鍵を主鍵に見せかけたパケットを足したファイル。
   }
   deriving stock (Eq, Show)
 
 -- | テスト鍵を作る途中の失敗。
-newtype FixtureError
+data FixtureError
   = -- | 作ったはずの鍵のフィンガープリントが一覧に無い。
     FingerprintNotFound String
+  | -- | 書き出しのバイト列に副鍵のパケットが無い。
+    SubkeyPacketNotFound
   deriving stock (Eq, Show)
 
 instance Exception FixtureError
@@ -130,4 +138,72 @@ generateKeyring home = do
     let certifiedFile = home </> "certified.asc"
     (certifiedExported, _) <- gpg ["--armor", "--export", convert certified]
     writeBinaryFile certifiedFile (BL.toStrict certifiedExported)
-    pure Generated{file, first, second, certifiedFile, certified}
+    -- ユーザIDを全て落とした`second`の証明書。
+    -- `--import`はユーザIDの無い証明書を捨てるが、`--import-options show-only`は一覧に出す。
+    let uidlessFile = home </> "uidless.gpg"
+    (uidless, _) <- gpg ["--export", "--export-filter", "keep-uid=uid = nobody", convert second]
+    writeBinaryFile uidlessFile (BL.toStrict uidless)
+    -- `certified`の後ろに、`first`の副鍵のパケットを主鍵のタグに書き換えて足したもの。
+    let disguisedFile = home </> "disguised.gpg"
+    (certifiedBinary, _) <- gpg ["--export", convert certified]
+    (firstBinary, _) <- gpg ["--export", firstArg]
+    disguised <-
+      maybe
+        (throwM SubkeyPacketNotFound)
+        pure
+        (disguiseSubkeyAsPrimary (BL.toStrict firstBinary))
+    writeBinaryFile disguisedFile (BL.toStrict certifiedBinary <> disguised)
+    pure Generated{file, first, second, certifiedFile, certified, uidlessFile, disguisedFile}
+
+-- | 公開鍵の書き出しのバイト列から、最初の副鍵のパケットを取り出し、主鍵のパケットのタグに書き換える。
+--
+-- ユーザIDも自己署名も無い主鍵のパケットになるので、`--import`は捨てる。
+-- フィンガープリントは鍵の素材から決まるので、元の副鍵と同じになる。
+-- パケットのヘッダは古い形式と新しい形式の両方を読み、長さの書き方は元のまま残す。
+disguiseSubkeyAsPrimary :: ByteString -> Maybe ByteString
+disguiseSubkeyAsPrimary bytes = do
+  (tag, header, body, rest) <- splitPacket bytes
+  if tag == subkeyTag
+    then (<> body) <$> retag header
+    else disguiseSubkeyAsPrimary rest
+ where
+  subkeyTag = 14
+  primaryTag = 6
+  retag header = do
+    (ctb, remaining) <- B.uncons header
+    pure
+      if testBit ctb 6
+        then B.cons (0xc0 .|. primaryTag) remaining
+        else B.cons (0x80 .|. shiftL primaryTag 2 .|. (ctb .&. 3)) remaining
+
+-- | 先頭のパケットを、タグとヘッダと中身と残りに分ける。
+splitPacket :: ByteString -> Maybe (Word8, ByteString, ByteString, ByteString)
+splitPacket bytes = do
+  (ctb, afterCtb) <- B.uncons bytes
+  if
+    | not (testBit ctb 7) -> Nothing
+    | testBit ctb 6 -> do
+        (o1, afterO1) <- B.uncons afterCtb
+        (lengthSize, len) <-
+          if
+            | o1 < 192 -> Just (1, fromIntegral o1)
+            | o1 < 224 -> do
+                (o2, _) <- B.uncons afterO1
+                Just (2, (fromIntegral o1 - 192) * 256 + fromIntegral o2 + 192)
+            | o1 == 255 -> Just (5, bigEndian (B.take 4 afterO1))
+            | otherwise -> Nothing
+        split (ctb .&. 0x3f) (1 + lengthSize) len
+    | otherwise -> do
+        lengthSize <- case ctb .&. 3 of
+          0 -> Just 1
+          1 -> Just 2
+          2 -> Just 4
+          _ -> Nothing
+        split (shiftR ctb 2 .&. 0x0f) (1 + lengthSize) (bigEndian (B.take lengthSize afterCtb))
+ where
+  split tag headerSize len =
+    let (header, afterHeader) = B.splitAt headerSize bytes
+        (body, rest) = B.splitAt len afterHeader
+     in Just (tag, header, body, rest)
+  bigEndian :: ByteString -> Int
+  bigEndian = B.foldl' (\acc w -> acc * 256 + fromIntegral w) 0

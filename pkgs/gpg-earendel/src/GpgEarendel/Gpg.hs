@@ -11,7 +11,6 @@
 module GpgEarendel.Gpg
   ( GpgError (..)
   , Verifiers
-  , noVerifiers
   , loadVerifiers
   , readKeyring
   ) where
@@ -64,10 +63,6 @@ data Verifiers = Verifiers
   -- ^ 全ての証明書を書き出したもの。
   }
 
--- | 検証のための証明書を使わない。
-noVerifiers :: Verifiers
-noVerifiers = Verifiers{fingerprints = [], exported = ""}
-
 -- | 公開鍵のファイルを、検証のための証明書として読む。
 --
 -- 全てのファイルを渡された順に空の鍵束へ取り込み、取り込まれた証明書を書き出し直す。
@@ -76,7 +71,8 @@ noVerifiers = Verifiers{fingerprints = [], exported = ""}
 -- 先に取り込んだ別のファイルの鍵の失効証明書は、その鍵に合わさって止まらない。
 -- 黙って捨てられる署名やユーザIDの無い証明書は、書き出し直したものには入らない。
 loadVerifiers :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [FilePath] -> m Verifiers
-loadVerifiers [] = pure noVerifiers
+-- 検証のための証明書を使わない時は、gpgを呼ばずに空にする。
+loadVerifiers [] = pure Verifiers{fingerprints = [], exported = ""}
 loadVerifiers paths = withSystemTempDirectory "gpg-earendel-verifiers" \home -> do
   environment <- gpgEnvironment
   let gpg = runGpgBytes environment home

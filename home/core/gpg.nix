@@ -65,10 +65,6 @@ in
           lib.filter (key: key.capabilities.authenticate) config.local.keyHolder.keys
         );
       };
-      # `enableSshSupport`が有効にする`set-SSH_AUTH_SOCK.service`は、
-      # 同じく`default.target`で起動する`emacs.service`などより前に並ばないので、
-      # ユーザマネージャの起動時に読まれる`environment.d`でも伝えます。
-      systemd.user.sessionVariables.SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh";
       # 非gracefulなシャットダウンで、
       # gpgがagentを自動起動する時に作るsentinel lockが残り、
       # `importGpgKeys`がagentに接続できなくなることがあるので消します。

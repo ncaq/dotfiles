@@ -35,7 +35,7 @@ data Generated = Generated
   , first :: Text
   -- ^ ed25519の証明書。
   , second :: Text
-  -- ^ RSAの証明書。
+  -- ^ RSA 4096の証明書。
   , certifiedFile :: FilePath
   -- ^ `certified`だけを書き出したファイル。
   , certified :: Text
@@ -74,7 +74,8 @@ instance Exception FixtureError
 -- - 2020年1月1日に1年の期限で作って、期限切れになった署名の副鍵
 -- - コロンと改行を含む理由で失効した認証の副鍵
 --
--- 2つ目の証明書は、有効期限の無いRSAの主鍵と署名の副鍵を持つ。
+-- 2つ目の証明書は、有効期限の無いRSA 4096の主鍵と、署名、暗号、認証の副鍵を持つ。
+-- 楕円曲線ではなくRSAの鍵を使う場合に、鍵の素材やSSHの公開鍵も読めるかを確かめるためである。
 --
 -- 3つ目の証明書は、1つ目の主鍵がユーザIDを証明したもので、別のファイルに1つだけ書き出す。
 -- 別の主鍵で証明した鍵を、その主鍵の公開鍵と分けて置く場合を再現する。
@@ -149,9 +150,11 @@ generateKeyring home = do
           (BL.fromStrict (TE.encodeUtf8 (T.unlines revokeFifth)))
           ["--command-fd", "0", "--edit-key", firstArg]
       )
-    void (gpg ["--quick-gen-key", "Second Key <second@example.com>", "rsa3072", "cert", "0"])
+    void (gpg ["--quick-gen-key", "Second Key <second@example.com>", "rsa4096", "cert", "0"])
     second <- fingerprintOf "second@example.com"
-    void (gpg ["--quick-add-key", convert second, "rsa3072", "sign", "0"])
+    void (gpg ["--quick-add-key", convert second, "rsa4096", "sign", "0"])
+    void (gpg ["--quick-add-key", convert second, "rsa4096", "encr", "0"])
+    void (gpg ["--quick-add-key", convert second, "rsa4096", "auth", "0"])
     (exported, _) <- gpg ["--armor", "--export", firstArg, convert second]
     writeBinaryFile file (BL.toStrict exported)
     let certifiedUid = "Certified Key <certified@example.com>"

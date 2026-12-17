@@ -153,6 +153,11 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     Loaded{generated} <- getContext loaded
     keyring <- runSimpleNoLogEnv (readKeyring [generated.file] generated.disguisedFile)
     fmap (.primaryKey.fingerprint) keyring.certificates `shouldBe` [generated.certified]
+  it "検証のためのファイルにある読む対象の失効証明書は、読む対象に合わせない" do
+    Loaded{generated} <- getContext loaded
+    keyring <- runSimpleNoLogEnv (readKeyring [generated.revokingFile] generated.certifiedFile)
+    fmap (\c -> (c.primaryKey.fingerprint, c.primaryKey.revoked)) keyring.certificates
+      `shouldBe` [(generated.certified, False)]
   it "検証のためのファイルに読む対象と同じ証明書があれば止める" do
     Loaded{generated} <- getContext loaded
     result <- try (runSimpleNoLogEnv (readKeyring [generated.file] generated.file))

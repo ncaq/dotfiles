@@ -44,6 +44,8 @@ data Generated = Generated
   -- ^ ユーザIDを全て落とした`second`の証明書だけを書き出したファイル。
   , disguisedFile :: FilePath
   -- ^ `certified`の後ろに、`first`の副鍵を主鍵に見せかけたパケットを足したファイル。
+  , revokingFile :: FilePath
+  -- ^ `file`の後ろに、`certified`の失効証明書を足したファイル。
   }
   deriving stock (Eq, Show)
 
@@ -153,7 +155,27 @@ generateKeyring home = do
         pure
         (disguiseSubkeyAsPrimary (BL.toStrict firstBinary))
     writeBinaryFile disguisedFile (BL.toStrict certifiedBinary <> disguised)
-    pure Generated{file, first, second, certifiedFile, certified, uidlessFile, disguisedFile}
+    -- gpgは鍵を作る時に失効証明書を`openpgp-revocs.d`に置く。
+    -- 誤って取り込まないように鎧の開始の行の頭に`:`が付いているので外す。
+    let revokingFile = home </> "revoking.asc"
+    revocation <-
+      TE.decodeUtf8Lenient
+        <$> liftIO (B.readFile (home </> "openpgp-revocs.d" </> convert certified <> ".rev"))
+    let armorBegin = "-----BEGIN PGP PUBLIC KEY BLOCK-----"
+    writeBinaryFile
+      revokingFile
+      (BL.toStrict exported <> TE.encodeUtf8 (T.replace (":" <> armorBegin) armorBegin revocation))
+    pure
+      Generated
+        { file
+        , first
+        , second
+        , certifiedFile
+        , certified
+        , uidlessFile
+        , disguisedFile
+        , revokingFile
+        }
 
 -- | 公開鍵の書き出しのバイト列から、最初の副鍵のパケットを取り出し、主鍵のパケットのタグに書き換える。
 --

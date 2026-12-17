@@ -29,10 +29,15 @@ infix 1 `shouldReturn`
 -- | 作った鍵を書き出したファイルと、証明書ごとの主鍵のフィンガープリント。
 data Generated = Generated
   { file :: FilePath
+  -- ^ `first`と`second`を書き出したファイル。
   , first :: Text
   -- ^ ed25519の証明書。
   , second :: Text
   -- ^ RSAの証明書。
+  , certifiedFile :: FilePath
+  -- ^ `certified`だけを書き出したファイル。
+  , certified :: Text
+  -- ^ `first`の主鍵がユーザIDを証明した、別の証明書。
   }
   deriving stock (Eq, Show)
 
@@ -54,6 +59,9 @@ instance Exception FixtureError
 -- - コロンと改行を含む理由で失効した認証の副鍵
 --
 -- 2つ目の証明書は、有効期限の無いRSAの主鍵と署名の副鍵を持つ。
+--
+-- 3つ目の証明書は、1つ目の主鍵がユーザIDを証明したもので、別のファイルに1つだけ書き出す。
+-- 別の主鍵で証明した鍵を、その主鍵の公開鍵と分けて置く場合を再現する。
 --
 -- `home`は空の、本人しか読めないディレクトリにする。
 -- 鍵の生成にはgpg-agentが要るので起動させ、終わったら止める。
@@ -115,4 +123,11 @@ generateKeyring home = do
     void (gpg ["--quick-add-key", convert second, "rsa3072", "sign", "0"])
     (exported, _) <- gpg ["--armor", "--export", firstArg, convert second]
     writeBinaryFile file (BL.toStrict exported)
-    pure Generated{file, first, second}
+    let certifiedUid = "Certified Key <certified@example.com>"
+    void (gpg ["--quick-gen-key", certifiedUid, "ed25519", "cert", "10y"])
+    certified <- fingerprintOf "certified@example.com"
+    void (gpg ["--local-user", firstArg <> "!", "--quick-sign-key", convert certified])
+    let certifiedFile = home </> "certified.asc"
+    (certifiedExported, _) <- gpg ["--armor", "--export", convert certified]
+    writeBinaryFile certifiedFile (BL.toStrict certifiedExported)
+    pure Generated{file, first, second, certifiedFile, certified}

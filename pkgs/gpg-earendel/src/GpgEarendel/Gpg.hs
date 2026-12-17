@@ -4,6 +4,10 @@
 -- 普段の鍵束を触らないためである。
 -- `--show-keys`なら取り込まずに読めるが、署名の検証と`--edit-key`と`--export-ssh-key`は、
 -- 鍵束にある鍵にしか使えない。
+--
+-- 別の主鍵が証明した署名は、その主鍵が鍵束に無いと検証できずに`missingKey`になる。
+-- 検証のためだけに別の公開鍵のファイルも取り込めるようにして、
+-- 書き出すのは読む対象のファイルにある証明書だけにする。
 module GpgEarendel.Gpg
   ( GpgError (..)
   , readKeyring
@@ -12,7 +16,7 @@ module GpgEarendel.Gpg
 import Data.ByteString.Lazy qualified as BL
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Certificate (Keyring (..))
-import GpgEarendel.Colon (parseRecords)
+import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Listing (Lookup (..), parseCertificates, parseUserIdDetails)
 import GpgEarendel.Ssh (parseSshKey)
 import Himari
@@ -23,6 +27,8 @@ data GpgError
     GpgFailed [String] ExitCode Text
   | -- | gpgの出力がUTF-8として読めない。
     InvalidOutput [String]
+  | -- | 検証のためのファイルに、読む対象と同じ証明書がある。
+    VerifierOverlaps FilePath [Text]
   deriving stock (Eq, Show)
 
 instance Exception GpgError where
@@ -35,16 +41,43 @@ instance Exception GpgError where
         <> "\n"
         <> convert message
     InvalidOutput args -> "gpgの出力がUTF-8として読めません: gpg " <> unwords args
+    VerifierOverlaps path fingerprints ->
+      path
+        <> "には読む対象と同じ証明書があります: "
+        <> unwords (fmap convert fingerprints)
 
 -- | 公開鍵のファイルを読む。
-readKeyring :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> m Keyring
-readKeyring path = withSystemTempDirectory "gpg-earendel" \home -> do
+--
+-- `verifiers`の公開鍵のファイルは、`path`の署名を検証するためだけに鍵束へ取り込み、書き出さない。
+-- `path`と同じ証明書が`verifiers`にあると評価を止める。
+-- 同じ証明書は取り込んだ時に1つに合わさり、
+-- `verifiers`の側にだけある署名や失効までが`path`のものとして書き出されてしまうためである。
+readKeyring
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [FilePath] -> FilePath -> m Keyring
+readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
   environment <- gpgEnvironment
   let gpg = runGpg environment home
+      -- 取り込まずに、ファイルにある証明書の主鍵のフィンガープリントを引く。
+      primaryFingerprintsOf file = do
+        records <-
+          gpg ["--with-colons", "--import-options", "show-only", "--import", file] >>= parseRecords
+        pure [field 10 r | (p, r) <- zip records (drop 1 records), p.kind == "pub", r.kind == "fpr"]
+  targets <- primaryFingerprintsOf path
   void (gpg ["--import", path])
+  for_ verifiers \verifier -> do
+    overlaps <- filter (`elem` targets) <$> primaryFingerprintsOf verifier
+    unless (null overlaps) do
+      throwM (VerifierOverlaps verifier overlaps)
+    void (gpg ["--import", verifier])
+  -- 一覧は引数の順ではなく鍵束の順に並ぶ。
+  -- `path`を先に取り込んでいるので、検証のための鍵が無い時と同じ順になる。
+  -- 証明書が無い時に引数を空にすると全ての鍵が並ぶので、一覧を引かない。
+  let listingArgs =
+        ["--with-colons", "--fixed-list-mode", "--with-keygrip", "--with-key-data", "--check-sigs"]
   listing <-
-    gpg ["--with-colons", "--fixed-list-mode", "--with-keygrip", "--with-key-data", "--check-sigs"]
-      >>= parseRecords
+    if null targets
+      then pure []
+      else gpg (listingArgs <> fmap convert targets) >>= parseRecords
   certificates <-
     parseCertificates
       Lookup

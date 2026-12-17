@@ -18,6 +18,10 @@ import Test.Sandwich
 data Loaded = Loaded
   { generated :: Generated
   , keyring :: Keyring
+  , certifiedAlone :: Keyring
+  -- ^ 別の主鍵が証明した証明書を、その主鍵の公開鍵無しで読んだもの。
+  , certifiedVerified :: Keyring
+  -- ^ 同じ証明書を、証明した主鍵の公開鍵で検証して読んだもの。
   }
 
 loaded :: Label "loaded" Loaded
@@ -31,6 +35,16 @@ firstCertificate = do
   case keyring.certificates of
     certificate : _ -> pure certificate
     [] -> expectationFailure "証明書がありません"
+
+-- | 証明書のユーザIDに付いた、自分以外の主鍵による署名の、検証の結果と発行者。
+otherCertifications :: Keyring -> [(SignatureCheck, Maybe Text, Maybe Text)]
+otherCertifications keyring =
+  [ (s.check, s.issuerFingerprint, s.issuerUserId)
+  | c <- keyring.certificates
+  , u <- c.userIds
+  , s <- u.signatures
+  , s.issuerFingerprint /= Just c.primaryKey.fingerprint
+  ]
 
 -- | 能力を`csea`の文字で並べる。
 letters :: Capabilities -> String
@@ -116,16 +130,41 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
           (certificate.primaryKey : certificate.subkeys)
           `shouldBe` replicate 2 (publicKeyAlgorithm 1, Nothing, 3072, False)
       _ -> expectationFailure "証明書が2つではありません"
+  it "別の主鍵の証明は、その主鍵の公開鍵が無ければ発行者の名前無しのmissingKeyとして読む" do
+    Loaded{generated, certifiedAlone} <- getContext loaded
+    fmap (.primaryKey.fingerprint) certifiedAlone.certificates `shouldBe` [generated.certified]
+    otherCertifications certifiedAlone `shouldBe` [(MissingKey, Just generated.first, Nothing)]
+  it "検証のためのファイルを渡すと、別の主鍵の証明を検証し、その主鍵の証明書は書き出さない" do
+    Loaded{generated, certifiedVerified} <- getContext loaded
+    fmap (.primaryKey.fingerprint) certifiedVerified.certificates
+      `shouldBe` [generated.certified]
+    -- 発行者の名前はgpgが選んだ主のユーザIDになるので、どちらになるかは決まらない。
+    let firstUserIds =
+          [ "Test User <test@example.com>"
+          , "Colon: Name (comment\\with backslash) <colon@example.com>"
+          ]
+    fmap (over _3 (fmap (`elem` firstUserIds))) (otherCertifications certifiedVerified)
+      `shouldBe` [(Good, Just generated.first, Just True)]
+  it "検証のためのファイルに読む対象と同じ証明書があれば止める" do
+    Loaded{generated} <- getContext loaded
+    result <- try (runSimpleNoLogEnv (readKeyring [generated.file] generated.file))
+    over
+      _Left
+      (\case VerifierOverlaps path fingerprints -> Just (path, fingerprints); _ -> Nothing)
+      result
+      `shouldBe` Left (Just (generated.file, [generated.first, generated.second]))
   it "鍵ではないファイルはgpgの失敗として伝える" do
     Loaded{generated} <- getContext loaded
     let notKey = takeDirectory generated.file </> "not-a-key.txt"
     writeBinaryFile notKey "not a key\n"
-    result <- try (runSimpleNoLogEnv (readKeyring notKey))
+    result <- try (runSimpleNoLogEnv (readKeyring [] notKey))
     over _Left (\case GpgFailed args _ _ -> Just args; _ -> Nothing) result
-      `shouldBe` Left (Just ["--import", notKey])
+      `shouldBe` Left (Just ["--with-colons", "--import-options", "show-only", "--import", notKey])
  where
   withLoaded :: (MonadThrow m, MonadUnliftIO m) => (Loaded -> m ()) -> m ()
   withLoaded action = withSystemTempDirectory "gpg-earendel-test" \home -> do
     generated <- generateKeyring home
-    keyring <- runSimpleNoLogEnv (readKeyring generated.file)
-    action Loaded{generated, keyring}
+    keyring <- runSimpleNoLogEnv (readKeyring [] generated.file)
+    certifiedAlone <- runSimpleNoLogEnv (readKeyring [] generated.certifiedFile)
+    certifiedVerified <- runSimpleNoLogEnv (readKeyring [generated.file] generated.certifiedFile)
+    action Loaded{generated, keyring, certifiedAlone, certifiedVerified}

@@ -14,11 +14,10 @@ import Himari
 import Options.Applicative
 
 -- | 実行する操作。
---
--- 操作が1つの間はhlintに従って`newtype`にしておく。
-newtype Operation
+data Operation
   = -- | 公開鍵のファイルを読んで、隣にJSONを書き出す。
-    Json FilePath
+    -- 前の引数は、署名を検証するためだけに使う公開鍵のファイル。
+    Json [FilePath] FilePath
   deriving stock (Eq, Show)
 
 newtype CliError
@@ -37,9 +36,9 @@ run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [String] -> m ()
 run argv = do
   operation <- liftIO (handleParseResult (execParserPure defaultPrefs parserInfo argv))
   case operation of
-    Json path -> do
+    Json verifiers path -> do
       output <- maybe (throwM (SameOutputPath path)) pure (jsonPath path)
-      keyring <- readKeyring path
+      keyring <- readKeyring verifiers path
       writeBinaryFile output (encodeKeyring keyring)
       logInfoN (convert output <> "を書き出しました")
 
@@ -55,7 +54,19 @@ operationParser =
     ( command
         "json"
         ( info
-            (Json <$> strArgument (metavar "FILE" <> help "Public key file such as key/foo.asc"))
+            ( Json
+                <$> many
+                  ( strOption
+                      ( long "verify-with"
+                          <> metavar "KEY_FILE"
+                          <> help
+                            ( "Public key file used only to verify signatures in FILE, "
+                                <> "such as certifications by another primary key. Can be repeated"
+                            )
+                      )
+                  )
+                <*> strArgument (metavar "FILE" <> help "Public key file such as key/foo.asc")
+            )
             (progDesc "Write the public keys in FILE as JSON next to it")
         )
     )

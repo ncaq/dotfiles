@@ -44,5 +44,30 @@ Nixからも純粋な関数で鍵を仕分けられます。
 
 読むのは一時的なディレクトリに作った鍵束で、
 普段の鍵束には触りません。
+
+#### 別の主鍵が証明した鍵
+
+別の主鍵がユーザIDを証明した鍵を読むと、
+その証明の署名は`class`が`genericCertification`のような証明になり、
+`issuerFingerprint`に証明した主鍵のフィンガープリントが入ります。
+
+証明した主鍵の公開鍵が同じファイルに無いと、
+署名を検証できないので、
+`check`は`missingKey`に、`issuerUserId`は`null`になります。
+検証したい時は`--verify-with`でその公開鍵のファイルを渡します。
+
+```console
+gpg-earendel json --verify-with key/ncaq-public-key.asc key/foo-public-key.asc
+```
+
+`--verify-with`のファイルは検証のためだけに読み、
+書き出すのは`key/foo-public-key.json`に`key/foo-public-key.asc`の証明書だけです。
+証明が検証できれば`check`は`good`に、
+`issuerUserId`は証明した主鍵の主のユーザIDになります。
+`--verify-with`は何度でも書けます。
+
+`--verify-with`のファイルに読む対象と同じ証明書があると止まります。
+同じ証明書は鍵束で1つに合わさるので、
+`--verify-with`の側にだけある署名や失効まで書き出してしまうためです。
 同じ公開鍵からは同じJSONができるように、
 期限切れや信用度のように実行した日時や手元の鍵束で変わる値は書き出しません。

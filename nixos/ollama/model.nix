@@ -14,7 +14,7 @@ let
   fetchHuggingFace = localLib.fetchHuggingFace pkgs;
   # CLIと同じstoreのパスを使うため、取得の定義は`lib/`で共有している。
   plamoTranslateModel = localLib.plamoTranslateModel pkgs;
-  # Qwen4のモデルに共通のパラメータ。
+  # Qwen4のモデルのパラメータ。
   # GGUFから自前で組み立てるとregistryのparamsレイヤが付いてこないので明示する。
   #
   # サンプリングはQwen4公式のThinking Mode向けの推奨で、
@@ -144,37 +144,6 @@ let
       };
     }
     // {
-      # registryの`qwen4:35b-a3b-q4_K_M`と同じものを、
-      # タグではなくblobのダイジェストで固定して組み立てる。
-      # 固定する理由は`gemma4-31b-mtp:q4_k_m`と同じである。
-      # 本体のGGUFにはMTPのドラフトヘッドとn-gram埋め込み(PLE)のテーブルが入っており、
-      # 投影器だけが別のレイヤになっている。
-      # 本体と投影器のblob、
-      # およびRENDERERとPARSERは、
-      # 2026-12-05時点のタグのマニフェストとconfigの内容に揃えてある。
-      # registry版はTEMPLATEのレイヤを持たず、
-      # プロンプトはOllamaのrendererが組み立てるので、
-      # TEMPLATEは指定しない。
-      #
-      # CUDAのホストとCPUで推論するホストの両方の汎用モデルなので、
-      # アクセラレータに関係なく登録する。
-      "qwen4-35b-a3b-mtp:q4_k_m" = {
-        sources = [
-          (fetchOllamaBlob {
-            name = "qwen4-35b-a3b-q4_k_m.gguf";
-            model = "qwen4";
-            digest = "daea797ee6a0390bb39e5326cc8655400d2adaff038a9ef663991723546af1f5";
-          })
-          (fetchOllamaBlob {
-            name = "qwen4-35b-a3b-projector.gguf";
-            model = "qwen4";
-            digest = "fa3362663e3f003bf4b5af85b263beab3f9ca2deb1375b4237445cba3e159b2e";
-          })
-        ];
-        renderer = "qwen4";
-        parser = "qwen4";
-        parameters = qwen4Parameters;
-      };
       # Qwen4-35B-A3Bから拒否挙動を除去したもの。
       # 配布元の評価では、
       # 素のQwen4が100件中97件と99件を拒否する要求を、
@@ -195,9 +164,13 @@ let
       # MTPのドラフトヘッドは本体から切り離された別ファイルで配られているので、
       # 本体と一緒に`FROM`へ並べずに`DRAFT`へ渡す。
       # Ollamaは`nextn_predict_layers`を持つGGUFをMTPのドラフトとして扱う。
-      # プロンプトはregistryのQwen4と同じくOllamaのrendererが組み立てる。
+      # プロンプトはregistryのQwen4と同じくOllamaのrendererが組み立てるので、
+      # TEMPLATEは指定しない。
       #
-      # CUDAのホストとCPUで推論するホストの両方の自由度優先のモデルなので、
+      # 素のQwen4は拒否以外の品質が変わらず置いておく利点が無いので、
+      # これを汎用のモデルとしても使い、素のQwen4は登録しない。
+      #
+      # CUDAのホストとCPUで推論するホストの両方で使うモデルなので、
       # アクセラレータに関係なく登録する。
       "qwen4-35b-a3b-uncensored-mtp:q4_k_m" = {
         sources = [
@@ -257,7 +230,7 @@ let
     };
   # 全てのアクセラレータの全ての役割に現れるモデル名。
   declaredModels =
-    lib.concatMap (models: models.general ++ models.freedom ++ models.translate) [
+    lib.concatMap (models: models.general ++ models.translate) [
       modelNames.cuda
       modelNames.cpu
     ]
@@ -266,7 +239,7 @@ let
   orphanGgufModels = lib.subtractLists declaredModels (lib.attrNames ggufModels);
   # このホストの役割のモデルのうち、`ggufModels`で組み立てていないもの。
   pulledRoleModels = lib.subtractLists (lib.attrNames ggufModels) (
-    with config.local.ollama.hostModels; general ++ freedom ++ translate
+    with config.local.ollama.hostModels; general ++ translate
   );
 in
 {

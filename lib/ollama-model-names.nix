@@ -1,7 +1,7 @@
 /**
   アクセラレータごとに、役割から実際のモデル名を引く表。
 
-  型: { cuda = { general, freedom, translate }; cpu = { general, freedom, translate }; embedding; }
+  型: { cuda = { general, translate }; cpu = { general, translate }; embedding; }
 
   NixOSモジュールからは`localLib.ollamaModelNames`を直接読まず、
   `nixos/ollama/model.nix`がここから設定する`local.ollama.models`を参照すること。
@@ -24,6 +24,20 @@
     素のデータをここへ置いて双方がimportすれば、
     どの構成からも同じ一覧を引ける。
 */
+let
+  # Alibabaの35B(active 3B)のMoEであるQwen4-35B-A3Bから、
+  # 拒否挙動を除去したもの。visionに対応する。
+  # 選んだ理由は`nixos/ollama/model.nix`に書いてある。
+  # bulletでの生成速度は、thinkingを切ったコードで約310トークン/秒。
+  # n-gram埋め込み(PLE)のテーブルは、
+  # llama.cppがVRAMへ載せずにメインメモリから必要な行だけを読む。
+  #
+  # 素のQwen4は拒否以外の品質が変わらず、
+  # 置いておく利点が無いのに容量を取るので載せていない。
+  #
+  # どちらのアクセラレータでも使うので名前を括り出している。
+  qwen4Uncensored = "qwen4-35b-a3b-uncensored-mtp:q4_k_m";
+in
 {
   # どのモデルもKVキャッシュまで含めて全層がVRAMに載るものを選び、
   # 互いに同時には載せずに入れ替わりで動かす。
@@ -41,22 +55,8 @@
       # - 生成速度: 同じ条件で2回測って123.3と132.4トークン/秒
       # 一段上のq8_0は本体だけで30.39GiBあり、KVキャッシュを載せる余地が無い。
       "gemma4-31b-mtp:q4_k_m"
-      # Alibabaの35B(active 3B)のMoE。visionに対応する。
-      # registryの`qwen4:35b-a3b-q4_K_M`をblobのダイジェストで固定して組み立てたもの。
-      #
-      # bulletでの生成速度は、thinkingを切ったコードで約330トークン/秒。
-      # GGUFは36GBあるが、
-      # そのうち13.1GiBのn-gram埋め込み(PLE)のテーブルは、
-      # llama.cppがVRAMへ載せずにメインメモリから必要な行だけを読む。
-      # registryに他の量子化はq4_K_Mより上だとbf16しか無く、
-      # `nvfp4`はApple silicon向けのMLXの形式なのでCUDAでは使えない。
-      "qwen4-35b-a3b-mtp:q4_k_m"
+      qwen4Uncensored
     ];
-    # Qwen4-35B-A3Bから拒否挙動を除去したもの。
-    # 選んだ理由は`nixos/ollama/model.nix`に書いてある。
-    # bulletでの生成速度は素のQwen4とほぼ同じで、
-    # thinkingを切ったコードで約310トークン/秒。
-    freedom = [ "qwen4-35b-a3b-uncensored-mtp:q4_k_m" ];
     # 配布元の評価ではQ4_K_MとBF16の翻訳精度の差は誤差の範囲に収まる。
     # 19.5GBあるので汎用モデルとは同時にVRAMへ載らないが、
     # 他のモデルと同じく入れ替わりで動く。
@@ -67,13 +67,8 @@
   # 総パラメータではなくactive parameterが効くため、
   # 基本的に同じ品質帯ならdenseよりMoEの方が圧倒的に速い。
   cpu = {
-    general = [
-      # CUDAのホストと同じactive 3BのMoE。
-      "qwen4-35b-a3b-mtp:q4_k_m"
-    ];
-    # CUDAのホストと同じもの。
-    # 汎用モデルと同じactive 3BのMoEなのでCPUでも同じように動く。
-    freedom = [ "qwen4-35b-a3b-uncensored-mtp:q4_k_m" ];
+    # CUDAのホストと同じactive 3BのMoE。
+    general = [ qwen4Uncensored ];
     # 31BのdenseはCPUでは待っていられる速度が出ないので8Bにする。
     # 配布元の評価では8Bと31Bの翻訳精度の差は小さい。
     translate = [ "plamo-3-translate-8b:q4_k_m" ];

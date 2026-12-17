@@ -19,7 +19,7 @@ let
   fallbackBudget = budget (
     lib.foldl' lib.min (lib.head chatModelLengths) (lib.tail chatModelLengths)
   );
-  chatModelLengths = map (model: contextLength.${model}) (hostModels.general ++ hostModels.freedom);
+  chatModelLengths = map (model: contextLength.${model}) hostModels.general;
   ollama-client = pkgs.writeShellApplication {
     name = "ollama";
     runtimeEnv.OLLAMA_HOST = "[::1]:${toString ollama.port}";

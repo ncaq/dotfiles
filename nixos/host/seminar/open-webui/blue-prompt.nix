@@ -15,33 +15,37 @@ let
   # 人がブラウザで開くのと同じURL。
   # Open WebUI自身へ渡す`WEBUI_URL`と同じ値を`option.nix`から引く。
   url = config.local.openWebui.url;
+  # 推論に使う上流モデル。
+  # 拒否挙動を除去してあるので、
+  # キャラクターの人格を演じるスキルが安全側へ倒れて崩れることが少ない。
+  #
+  # 汎用のモデルの中から拒否挙動の無いものを選ぶ必要があり、
+  # 一覧の並びからは決められないので名前で指す。
+  baseModelId = "qwen4-35b-a3b-uncensored-mtp:q4_k_m";
 in
 {
   imports = [ inputs.blue-prompt.nixosModules.default ];
 
-  # `lib.head`は空リストへ`head: empty list`としか言いません。
-  # 役割のリストは空を許す型なので、
-  # CUDAのホストから消した時に原因の分からないエラーで評価が落ちるのを防ぎます。
-  assertions = [
-    {
-      assertion = config.local.ollama.models.cuda.freedom != [ ];
-      message = "blue-promptのModelは表現の自由度を優先したモデルを上流に使うため、local.ollama.models.cuda.freedomが空であってはなりません。";
-    }
-  ];
+  # Open WebUIの上流は`ollama-backend.nix`のCaddyがbulletを優先して選び、
+  # 落ちていればseminarのOllamaへフォールバックする。
+  # どちらへ繋がってもこのModelが応答できるように、
+  # CUDAのホストとCPUで推論するホストの両方に同じ名前のモデルがあることを確かめる。
+  # モデルを入れ替えた時に名前を直し忘れても、
+  # 評価の時点で気付ける。
+  assertions =
+    map
+      (accelerator: {
+        assertion = lib.elem baseModelId config.local.ollama.models.${accelerator}.general;
+        message = "blue-promptの上流モデル${baseModelId}がlocal.ollama.models.${accelerator}.generalにありません。";
+      })
+      [
+        "cuda"
+        "cpu"
+      ];
 
   blue-prompt.open-webui = {
     enable = true;
-    inherit url;
-    # 推論に使う上流モデル。
-    # 拒否挙動を除去してあるので、
-    # キャラクターの人格を演じるスキルが安全側へ倒れて崩れることが少ない。
-    #
-    # seminar自身ではなくCUDAのホストのモデルを指す。
-    # Open WebUIの上流は`ollama-backend.nix`のCaddyがbulletを優先して選ぶため、
-    # ここで要るのは接続先のハードウェアで選ばれた名前の方である。
-    # CPUで推論するホストにも同じ名前のモデルを置いているので、
-    # seminarのOllamaへフォールバックしてもこのModelは応答できる。
-    baseModelId = lib.head config.local.ollama.models.cuda.freedom;
+    inherit url baseModelId;
     # コンテナのOpen WebUIは`WEBUI_AUTH = "False"`で動いているため、
     # APIキーを渡さなくても書き込みできる。
   };

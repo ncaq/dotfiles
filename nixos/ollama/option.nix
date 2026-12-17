@@ -19,18 +19,8 @@ let
       general = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         description = ''
-          ハードウェアの限界の範囲で汎用的に使えるモデル。
+          ハードウェアの限界の範囲で汎用的に使える対話のモデル。
           用途を絞らない既定の選択肢で、速度にも品質にも極端に寄せない。
-        '';
-      };
-
-      freedom = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [ ];
-        description = ''
-          表現の自由度を優先したモデル。
-          規制の強いモデルが応答を拒否する種類の題材に使う。
-          待っていられる速度で動かせないハードウェアでは空にする。
         '';
       };
 
@@ -151,11 +141,11 @@ in
       default =
         with config.local.ollama;
         lib.subtractLists (lib.attrNames ggufModels) (
-          hostModels.general ++ hostModels.freedom ++ hostModels.translate ++ models.embedding
+          hostModels.general ++ hostModels.translate ++ models.embedding
         );
       defaultText = lib.literalExpression ''
         lib.subtractLists (lib.attrNames ggufModels)
-          (hostModels.general ++ hostModels.freedom ++ hostModels.translate ++ models.embedding)
+          (hostModels.general ++ hostModels.translate ++ models.embedding)
       '';
       description = ''
         Ollama registryからpullするモデル。

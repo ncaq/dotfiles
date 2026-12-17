@@ -70,8 +70,10 @@ noVerifiers = Verifiers{fingerprints = [], exported = ""}
 
 -- | 公開鍵のファイルを、検証のための証明書として読む。
 --
--- 全てのファイルを空の鍵束へ取り込み、取り込まれた証明書を書き出し直す。
--- 合わさる先の無い失効証明書があると、gpgは取り込みに失敗するので、そこで止まる。
+-- 全てのファイルを渡された順に空の鍵束へ取り込み、取り込まれた証明書を書き出し直す。
+-- それまでに取り込んだ証明書に合わさらない失効証明書があると、
+-- gpgは取り込みに失敗するので、そこで止まる。
+-- 先に取り込んだ別のファイルの鍵の失効証明書は、その鍵に合わさって止まらない。
 -- 黙って捨てられる署名やユーザIDの無い証明書は、書き出し直したものには入らない。
 loadVerifiers :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [FilePath] -> m Verifiers
 loadVerifiers [] = pure noVerifiers

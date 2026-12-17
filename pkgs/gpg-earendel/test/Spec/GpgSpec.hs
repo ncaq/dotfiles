@@ -163,6 +163,13 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     result <- try (readWith [generated.revokingFile] generated.certifiedFile)
     over _Left (\case GpgFailed args _ _ -> Just args; _ -> Nothing) (void result)
       `shouldBe` Left (Just ["--import", generated.revokingFile])
+  it "読む対象の主鍵と同じ鍵を副鍵に持つ検証のための証明書は書き出さない" do
+    Loaded{generated} <- getContext loaded
+    -- 前提として、検証のための証明書の副鍵が読む対象の主鍵と同じフィンガープリントになっている。
+    shadowing <- readWith [] generated.shadowingFile
+    [k.fingerprint | c <- shadowing.certificates, k <- c.subkeys] `shouldBe` [generated.shadowed]
+    keyring <- readWith [generated.shadowingFile] generated.shadowedFile
+    fmap (.primaryKey.fingerprint) keyring.certificates `shouldBe` [generated.shadowed]
   it "検証のためのファイルに読む対象と同じ証明書があれば止める" do
     Loaded{generated} <- getContext loaded
     result <- try (readWith [generated.file] generated.file)

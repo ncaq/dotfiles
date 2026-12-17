@@ -46,6 +46,12 @@ data Generated = Generated
   -- ^ `certified`の後ろに、`first`の副鍵を主鍵に見せかけたパケットを足したファイル。
   , revokingFile :: FilePath
   -- ^ `file`の後ろに、`certified`の失効証明書を足したファイル。
+  , shadowedFile :: FilePath
+  -- ^ `shadowed`だけを書き出したファイル。
+  , shadowed :: Text
+  -- ^ 主鍵と同じ鍵が、別の証明書の副鍵にもなっている証明書。
+  , shadowingFile :: FilePath
+  -- ^ `shadowed`の主鍵と同じ鍵を副鍵に持つ証明書だけを書き出したファイル。
   }
   deriving stock (Eq, Show)
 
@@ -78,9 +84,15 @@ instance Exception FixtureError
 -- - `uidlessFile`: ユーザIDを全て落とした2つ目の証明書。
 --   `--import`は捨てるが`--import-options show-only`は一覧に出す証明書を再現する
 -- - `disguisedFile`: 3つ目の証明書の後ろに、1つ目の副鍵のパケットを主鍵のタグに書き換えて足したもの。
---   `--check-sigs`が副鍵のフィンガープリントにも一致して、別の証明書を一覧に出す場合を再現する
+--   ユーザIDの無い主鍵のパケットなので`--import`は捨てるが、
+--   `show-only`では検証のための証明書の副鍵と同じフィンガープリントの主鍵に見える場合を再現する
 -- - `revokingFile`: 1つ目と2つ目の証明書の後ろに、3つ目の失効証明書を足したもの。
 --   検証のためのファイルにある単独の失効証明書が、読む対象に合わさる場合を再現する
+-- - `shadowedFile`と`shadowingFile`: 読む対象の主鍵と、検証のための証明書の副鍵が同じ鍵になっている組。
+--   `--check-sigs`が副鍵のフィンガープリントにも一致して、検証のための証明書まで一覧に出す場合を再現する。
+--   フィンガープリントは鍵の素材と作成日時から決まるので、
+--   読む対象の主鍵を作った日時に時刻をそろえ、その鍵を既存の鍵として副鍵に足す。
+--   副鍵は主鍵より古くできないので、検証のための証明書の主鍵はそれより前に作る
 --
 -- `home`は空の、本人しか読めないディレクトリにする。
 -- 鍵の生成にはgpg-agentが要るので起動させ、終わったら止める。
@@ -174,6 +186,41 @@ generateKeyring home = do
     writeBinaryFile
       revokingFile
       (BL.toStrict exported <> TE.encodeUtf8 (T.replace (":" <> armorBegin) armorBegin revocation))
+    let shadowedUid = "Shadowed Key <shadowed@example.com>"
+        shadowingUid = "Shadowing Key <shadowing@example.com>"
+        shadowedTime = ["--faked-system-time", "20210101T000000!"]
+    void
+      ( gpg
+          ( ["--faked-system-time", "20190101T000000!"]
+              <> ["--quick-gen-key", shadowingUid, "ed25519", "cert", "0"]
+          )
+      )
+    void (gpg (shadowedTime <> ["--quick-gen-key", shadowedUid, "ed25519", "cert", "0"]))
+    shadowed <- fingerprintOf "shadowed@example.com"
+    shadowing <- fingerprintOf "shadowing@example.com"
+    (shadowedListing, _) <- gpg ["--with-colons", "--with-keygrip", "--list-keys", convert shadowed]
+    shadowedRecords <- parseRecords (TE.decodeUtf8Lenient (BL.toStrict shadowedListing))
+    shadowedKeygrip <-
+      maybe
+        (throwM (FingerprintNotFound "shadowed@example.com"))
+        pure
+        (headMay [field 10 r | r <- shadowedRecords, r.kind == "grp"])
+    -- `addkey`の13番で、keygripを指して既存の鍵を副鍵に足す。
+    -- 能力の切り替えは何もせずに抜け、有効期限は無しにする。
+    void
+      ( gpgWith
+          ( BL.fromStrict
+              (TE.encodeUtf8 (T.unlines ["addkey", "13", shadowedKeygrip, "Q", "0", "save"]))
+          )
+          (shadowedTime <> ["--expert", "--command-fd", "0", "--edit-key", convert shadowing])
+      )
+    -- フィンガープリントで書き出すと副鍵にも一致して両方の証明書が出るので、ユーザIDで書き出す。
+    let shadowedFile = home </> "shadowed.gpg"
+        shadowingFile = home </> "shadowing.gpg"
+    (shadowedExported, _) <- gpg ["--export", "shadowed@example.com"]
+    writeBinaryFile shadowedFile (BL.toStrict shadowedExported)
+    (shadowingExported, _) <- gpg ["--export", "shadowing@example.com"]
+    writeBinaryFile shadowingFile (BL.toStrict shadowingExported)
     pure
       Generated
         { file
@@ -184,6 +231,9 @@ generateKeyring home = do
         , uidlessFile
         , disguisedFile
         , revokingFile
+        , shadowedFile
+        , shadowed
+        , shadowingFile
         }
 
 -- | 公開鍵の書き出しのバイト列から、最初の副鍵のパケットを取り出し、主鍵のパケットのタグに書き換える。

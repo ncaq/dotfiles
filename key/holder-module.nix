@@ -14,6 +14,9 @@
     `null`はholderが決まっていない環境で、鍵を1つも持っていないものとして扱う
   - `local.keyHolder.keys`: 持っている鍵の一覧。読み取り専用
   - `local.keyHolder.capabilities`: 持っている鍵の能力の論理和。読み取り専用
+  - `local.keyHolder.signerFor`: メールアドレスから、そのアドレスとして署名する時に使う鍵を引く関数。読み取り専用。
+    署名の能力だけで判断すると、別の証明書の鍵を持つ環境で持っていない鍵を指してしまうため。
+    どの証明書のユーザIDにも無いアドレスは書き間違いとして評価を止める
   - `local.keyHolder.keysByHolder`: `holders.json`の全てのholderの名前から、持っている鍵の一覧を引く。読み取り専用。
     他の環境からの接続や署名を受け入れる側が、受け入れるholderを名前で選んで使う。
     鍵の能力だけで受け入れると、
@@ -83,6 +86,17 @@ in
         `certify`と`sign`と`encrypt`と`authenticate`の真偽値。
       '';
     };
+    signerFor = lib.mkOption {
+      type = lib.types.raw;
+      readOnly = true;
+      description = ''
+        メールアドレスを受け取り、そのアドレスとして署名する時に使う鍵を返す関数。
+        `{ primaryKey, key }`か、該当する鍵を持っていなければ`null`。
+        どの証明書のユーザIDにも無いアドレスを渡すと、
+        `null`を返さずに書き間違いとして評価を止める。
+        アドレスは正規化せずに比べるので、大文字小文字だけが違うアドレスも止まる。
+      '';
+    };
     keysByHolder = lib.mkOption {
       type = lib.types.attrsOf (lib.types.listOf lib.types.attrs);
       readOnly = true;
@@ -97,6 +111,7 @@ in
     local.keyHolder = {
       keys = holders.keysOf cfg.name;
       capabilities = holders.capabilitiesOf cfg.name;
+      signerFor = holders.signerFor cfg.name;
       keysByHolder = lib.genAttrs holders.holderNames holders.keysOf;
     };
     warnings = lib.optional (cfg.name != null && !(lib.elem cfg.name holders.holderNames)) ''

@@ -6,16 +6,16 @@
   ...
 }:
 let
-  # 持っている鍵のうち署名の能力のあるものから、作成日時が最も新しいものを選ぶ。
-  # 副鍵を更新する間は新旧の両方を持っていることがあり、新しい方で署名したいから。
-  # 署名の能力のある鍵を持っていない環境では、署名の設定を何も書かない。
+  email = "ncaq@ncaq.net";
+
+  # コミットに書くメールアドレスに紐付く鍵のうち、作成日時が最も新しいものを選ぶ。
+  # 選び方は`key/mk-holders.nix`の`signerFor`に書いている。
+  # 該当する鍵を持っていない環境では、署名の設定を何も書かない。
   # 署名を既定にしたままだとコミットのたびに鍵が見つからずに失敗するので。
   # 署名しないと明示もしないのは、
   # GitHub Codespacesのように環境が自前の署名の仕組みをシステムの設定で用意している時に、
   # ユーザの設定で打ち消さないため。
-  signingKey = lib.foldl' (
-    newest: key: if newest == null || key.created.unix > newest.created.unix then key else newest
-  ) null (lib.filter (key: key.capabilities.sign) config.local.keyHolder.keys);
+  signer = config.local.keyHolder.signerFor email;
 in
 {
   imports = [ inputs.git-hooks.modules.homeManager.default ];
@@ -26,7 +26,7 @@ in
       # home-managerは`null`の項目に対応する設定を書かない。
       # `format`も`gpg.openpgp.program`を書いてシステムの`gpg.program`より優先させるので`null`にする。
       signing =
-        if signingKey == null then
+        if signer == null then
           {
             format = null;
             key = null;
@@ -36,13 +36,13 @@ in
           {
             format = "openpgp";
             # 末尾の`!`でgpgに他の副鍵を選ばせず、この鍵で署名させる。
-            key = "${signingKey.fingerprint}!";
+            key = "${signer.key.fingerprint}!";
             signByDefault = true;
           };
       settings = {
         user = {
           name = "ncaq";
-          email = "ncaq@ncaq.net";
+          inherit email;
         };
         color.ui = true;
         core = {

@@ -9,6 +9,7 @@
 # - 載っていない名前ではwarningが出て、鍵を持たないものとして扱うこと
 # - `null`ではwarningが出ず、鍵を持たないものとして扱うこと
 # - `keysByHolder`で自分以外のholderの鍵も引けること
+# - `signerFor`が自分の名前で引いた署名の鍵を返し、署名の鍵を持たない名前と`null`では`null`を返すこと
 #
 # 実際の鍵の運用でテストが変わらないように、
 # `mk-holders.nix`で作った架空の証明書を`local.keyHolder.holders`に渡す。
@@ -19,6 +20,7 @@ let
   mkKey = fingerprint: capabilities: {
     inherit fingerprint;
     revoked = false;
+    created.unix = 0;
     capabilities = {
       certify = false;
       sign = false;
@@ -31,6 +33,12 @@ let
     certificates = [
       {
         primaryKey = mkKey "PRIMARY" { certify = true; };
+        userIds = [
+          {
+            userId = "owner <owner@example.com>";
+            revoked = false;
+          }
+        ];
         subkeys = [
           (mkKey "AUTH" { authenticate = true; })
           (mkKey "SIGN" { sign = true; })
@@ -69,7 +77,21 @@ let
   };
   fingerprints = map (key: key.fingerprint);
 
+  signerFingerprints =
+    config:
+    let
+      signer = config.local.keyHolder.signerFor "owner@example.com";
+    in
+    if signer == null then
+      null
+    else
+      [
+        signer.primaryKey.fingerprint
+        signer.key.fingerprint
+      ];
+
   known = evaluate "host";
+  signing = evaluate "agent";
   unknown = evaluate "no-such-holder";
   unset = evaluate null;
 in
@@ -90,6 +112,14 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   unknown.local.keyHolder.keys == [ ] && unknown.local.keyHolder.capabilities == none
 ) "載っていない名前が鍵を持っていることになっています";
+assert lib.assertMsg (
+  signerFingerprints signing == [
+    "PRIMARY"
+    "SIGN"
+  ]
+) "`signerFor`で署名の鍵を持つholderの鍵が引けません";
+assert lib.assertMsg (signerFingerprints known == null) "`signerFor`が署名の鍵を持たないholderで鍵を返しました";
+assert lib.assertMsg (signerFingerprints unset == null) "`signerFor`が`null`で鍵を返しました";
 assert lib.assertMsg (unset.warnings == [ ]) "`null`でwarningが出ました";
 assert lib.assertMsg (
   unset.local.keyHolder.keys == [ ] && unset.local.keyHolder.capabilities == none

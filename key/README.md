@@ -312,9 +312,12 @@ gpg --check-signatures "$other"
 
 `--check-signatures`の出力に自分の主鍵による`sig!`があることを確かめてから、
 書き出して鍵束から消します。
-証明が失敗していれば書き出しへ進みません。
-`$other`の鍵が鍵束に無いまま書き出すと、
-何も出力されずに`*-public-key.asc`が空のファイルで上書きされるためです。
+パスフレーズの誤りなどで証明が失敗していれば、書き出しへ進みません。
+そのまま書き出すと、
+`*-public-key.asc`が自分の主鍵の証明の無い公開鍵で上書きされ、
+続く`--delete-keys`で鍵束からも消えるためです。
+`$other`の指定を誤っていれば、
+何も出力されずに空のファイルで上書きされます。
 
 ```zsh
 gpg --export --armor "$other" > ~/dotfiles/key/$name-public-key.asc

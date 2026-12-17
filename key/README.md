@@ -3,12 +3,16 @@
 ## 前提知識
 
 鍵のフィンガープリントや鍵IDやkeygripは、
-[ncaq-public-key.asc](./ncaq-public-key.asc)から`gpg-earendel`で生成した
-[ncaq-public-key.json](./ncaq-public-key.json)を唯一の情報源にしています。
+このディレクトリの`*-public-key.json`を唯一の情報源にしています。
+どれも同じ名前の`*-public-key.asc`から`gpg-earendel`で生成したものです。
 Nixのモジュールも以下の手順も、
 値を書き写さずにJSONから読みます。
 
-以下の手順では主鍵のフィンガープリントを`fingerprint`という変数に入れておきます。
+自分の主鍵の証明書は[ncaq-public-key.asc](./ncaq-public-key.asc)です。
+それ以外の証明書は、
+後で書く独立した主鍵を持つ環境のものです。
+
+以下の手順では自分の主鍵のフィンガープリントを`fingerprint`という変数に入れておきます。
 
 ```zsh
 fingerprint=$(jq -r '.certificates[0].primaryKey.fingerprint' ~/dotfiles/key/ncaq-public-key.json)
@@ -31,8 +35,13 @@ gpg-vaultユーザとして行います。
 
 ## 鍵の構成
 
+自分の主鍵の副鍵は以下の通りです。
+
 - 暗号副鍵: 全端末で共通
 - 署名副鍵: 全端末で共通(認証機能も付与)
+
+共通の副鍵を配らない環境は、
+[独立した主鍵を持つ環境](#独立した主鍵を持つ環境)の通り自分の主鍵とは別の主鍵を持ちます。
 
 どの環境がどの鍵の秘密鍵を持っているかは`holders.json`に書いています。
 モジュールからは`holder-module.nix`の`local.keyHolder`オプションで読みます。
@@ -226,6 +235,155 @@ SSH認証に使う副鍵はholderが持っている鍵の能力から自動で�
 その後`./install.sh`を実行して、
 端末の鍵を更新してください。
 
+## 独立した主鍵を持つ環境
+
+コーディングエージェントのVMのように、
+共通の副鍵を配りたくないけれど署名はさせたい環境には、
+自分の主鍵とは別の主鍵を持たせます。
+
+自分の主鍵の副鍵にしないのは、
+副鍵を作るには主鍵と副鍵の秘密鍵を同じ場所に揃える必要があり、
+オフラインに隔離した主鍵か環境の中の秘密鍵のどちらかを動かすことになるためです。
+代わりに環境の主鍵のユーザIDを自分の主鍵で証明して、
+信頼の輪に入れます。
+
+このような環境はどれもイレギュラーで、
+ある環境で通用したやり方が他の環境でも通用するとは限りません。
+以下は指針なので、
+迎え入れるたびに環境に合わせて見直してください。
+
+### 鍵の形
+
+- 秘密鍵は環境の中で生成し、環境の外へ出しません
+- 主鍵は証明書の発行専用(cert)にして、署名副鍵を別に作ります。
+  自分の主鍵と同じ構成にすると運用を揃えられるためです
+- 無人で署名するのでパスフレーズは付けず、
+  代わりに有効期限を短めにします
+- ユーザIDのメールアドレスは自分のものと揃え、
+  名前のコメントで環境を見分けます
+
+メールアドレスを揃えるのは、
+エディタの機能でコミットしてもアドレスを変えないのと同じで、
+道具が何であれ人間の判断で人間の名前で出すものだからです。
+コメントは鍵束の中で見分けやすくするためだけのものです。
+人間が作ったものと区別したい時は、
+主鍵のフィンガープリントで見分けます。
+
+### 迎え入れる手順
+
+環境の中で書き出した公開鍵を`key/<名前>-public-key.asc`に置きます。
+環境の主鍵のフィンガープリントは、
+持ってきたファイルからではなく環境の中で`gpg --fingerprint`を実行して控えます。
+
+```zsh
+name=<名前>
+other=<環境の中で控えた主鍵のフィンガープリント>
+```
+
+USBメモリの鍵束に取り込む前に、
+持ってきたファイルの主鍵のフィンガープリントが`$other`と一致することを確かめます。
+持ってくる途中ですり替えられていても`gpg --import`は成功するので、
+ここで照合して、一致しなければ先へ進みません。
+
+```zsh
+gpg --show-keys --with-fingerprint ~/dotfiles/key/$name-public-key.asc
+```
+
+自分の主鍵が保存されているUSBメモリをマウントし、
+`GNUPGHOME`を設定します。
+
+```zsh
+export GNUPGHOME=/mnt/<USBメモリ>/.gnupg
+gpgconf --kill gpg-agent
+```
+
+公開鍵を取り込み、
+自分の主鍵でユーザIDを証明して書き出します。
+他のサービスからも見えるように、
+`lsign`ではなく書き出せる証明にします。
+NixOSホストではgpg-vaultを使うので通常ユーザのPATHにpinentryが無く、
+`--pinentry-mode loopback`でgpg自身にパスフレーズを入力します。
+
+```zsh
+gpg --import ~/dotfiles/key/$name-public-key.asc
+gpg --pinentry-mode loopback --default-key "$fingerprint" --quick-sign-key "$other"
+gpg --check-signatures "$other"
+```
+
+`--check-signatures`の出力に自分の主鍵による`sig!`があることを確かめてから、
+書き出して鍵束から消します。
+パスフレーズの誤りなどで証明が失敗していれば、書き出しへ進みません。
+そのまま書き出すと、
+`*-public-key.asc`が自分の主鍵の証明の無い公開鍵で上書きされ、
+続く`--delete-keys`で鍵束からも消えるためです。
+`$other`の指定を誤っていれば、
+何も出力されずに空のファイルで上書きされます。
+
+```zsh
+gpg --export --armor "$other" > ~/dotfiles/key/$name-public-key.asc
+gpg --batch --yes --delete-keys "$other"
+```
+
+`GNUPGHOME`を元に戻してUSBメモリをアンマウントします。
+
+```zsh
+unset GNUPGHOME
+gpgconf --kill gpg-agent
+```
+
+JSONを生成します。
+`--verify-with`に自分の公開鍵を渡さないと、
+自分の主鍵による証明を検証できず、
+証明の`check`が`good`として記録されません。
+
+```zsh
+nix run ~/dotfiles#gpg-earendel -- json \
+  --verify-with ~/dotfiles/key/ncaq-public-key.asc \
+  ~/dotfiles/key/$name-public-key.asc
+```
+
+その上で以下を更新します。
+
+- `holders.json`に環境のholderを足し、主鍵と署名副鍵のフィンガープリントを書く
+- 環境の構成で`local.keyHolder.name`にholderの名前を設定する
+- `home/core/gpg.nix`の`publicKeys`に公開鍵を足す
+
+GitHubに公開鍵を登録します。
+登録しないと、
+その環境の署名付きコミットがGitHubで`Unverified`になります。
+
+```zsh
+gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
+```
+
+### 公開鍵を作り直す時
+
+副鍵の期限を延ばしたり入れ替えたりした公開鍵は、
+環境の中で書き出し直します。
+環境の中の鍵束に自分の主鍵の証明が入っていなければ、
+書き出し直したものには証明が含まれません。
+その場合は迎え入れる手順と同じく自分の主鍵で証明し直してください。
+
+JSONを生成し直す時も、
+必ず`--verify-with`に自分の公開鍵を渡してください。
+
+GitHubの公開鍵も登録し直します。
+今は手動で、
+古い鍵を消してから登録します。
+
+```zsh
+gh gpg-key list
+gh gpg-key delete "$(jq -r '.certificates[0].primaryKey.keyId' ~/dotfiles/key/$name-public-key.json)" --yes
+gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
+```
+
+### 公開鍵の登録先
+
+公開鍵はGitHubだけに登録します。
+keys.openpgp.orgはメールアドレスひとつに鍵ひとつなので、
+同じアドレスの鍵を登録すると、
+アドレスで検索した時に暗号化に使えない環境の鍵が自分の鍵と入れ替わってしまうためです。
+
 ## 公開鍵の更新先
 
 [ncaq-public-key.asc](./ncaq-public-key.asc)
@@ -254,6 +412,10 @@ keybase pgp update
 ```
 
 ### [keys.openpgp.org](https://keys.openpgp.org/upload)
+
+自分の主鍵の公開鍵だけを送ります。
+独立した主鍵を持つ環境の公開鍵は、
+[公開鍵の登録先](#公開鍵の登録先)の理由で送りません。
 
 ```zsh
 gpg --keyserver keys.openpgp.org --send-keys "$fingerprint"

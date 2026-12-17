@@ -1,0 +1,235 @@
+{
+  "certificates": [
+    {
+      "primaryKey": {
+        "fingerprint": "DEE997BD51862127BDFE58810632780F5D5269F2",
+        "keyId": "0632780F5D5269F2",
+        "keygrip": "7593F8BBDDFF144E62F9D62516CF2DCA67A42241",
+        "revoked": false,
+        "algorithm": {
+          "id": 1,
+          "name": "RSA"
+        },
+        "curve": null,
+        "length": 4096,
+        "created": {
+          "unix": 1797488222,
+          "iso": "2026-12-17T06:17:02Z"
+        },
+        "expires": {
+          "unix": 1860560222,
+          "iso": "2028-12-16T06:17:02Z"
+        },
+        "capabilities": {
+          "certify": true,
+          "sign": false,
+          "encrypt": false,
+          "authenticate": false
+        },
+        "ssh": null,
+        "authorizedKey": null,
+        "keyData": [
+          {
+            "index": 0,
+            "bits": 4096,
+            "value": "B0BDAA9F8BE145CE12D2229B63F01752EC8850F0291ADBC931D525DA105B2DFB8814FF30A650432B276E2D82134F3A6B3BDC34168CBD1B69DBF9EF5954AE65C6A3DB2A384A666A0D6EEC6A2B67BE051D3E1B4CC5DBF2EFE13B5BD3B9A55C9D0F4B9609771D03C0724D860092F8D664E4A9B70A50B7A490BC8D8D3B659406640BF59F8C1403BED283CADC7F30CEB03461E70A646E9DF95456339B6A42E302B4F15CA3167311E64E9FB622E55137C899C5D8C8324F092DB3D7CE0B8FAE4D94AFE50E4D8A4646CE0A750CCB1C9BE09C592D1AD788CF753177A32C9F63D4D4942D0D2A34CE30F7EB4609635AC414CF182F22E5FF3E77F63950DAB86EB0EF9835C24AB7572122C4CD1ECED8A7F217BDE75C188C6F13E734818CFAA6F8303CE0054BDD9F67564FF28372809DA67A11E7F1B8020F6E30B890FD58C824BE027E918D4FF7636A6FFEE85A63B8229A8D653BE24FDCDA651DE819E0E0EF261A4742A2FA90E22420F12405447E3DC317BEB74C925B8528CD9276B30B46C8E4A1D3216791688889C87E21B9B1B5AEF0906A25D3A4642D539F950A2707CBCCD8DC914C8E6AC6C77FF67ABAA12B546F6A73409F49B6B35080CD0FF3BF7834564ADB227CD57CEC23AC4C343BA8C0D8A00D526B242698C9FF1C293A330C7DDEA8767E9EACA4433C2271A6E841F1916869A0FD7AECC417A3921842EC70107D621236BD73AD9C696DA1"
+          },
+          {
+            "index": 1,
+            "bits": 17,
+            "value": "010001"
+          }
+        ],
+        "signatures": []
+      },
+      "userIds": [
+        {
+          "userId": "ncaq (Muse) <ncaq@ncaq.net>",
+          "hash": "9DD1889F48770BFE92762DBC2495066CFCCDF89B",
+          "primary": true,
+          "revoked": false,
+          "created": {
+            "unix": 1797488222,
+            "iso": "2026-12-17T06:17:02Z"
+          },
+          "expires": null,
+          "preferences": {
+            "symmetric": [
+              {
+                "id": 9,
+                "name": "AES256"
+              },
+              {
+                "id": 8,
+                "name": "AES192"
+              },
+              {
+                "id": 7,
+                "name": "AES128"
+              }
+            ],
+            "hash": [
+              {
+                "id": 10,
+                "name": "SHA512"
+              },
+              {
+                "id": 9,
+                "name": "SHA384"
+              },
+              {
+                "id": 8,
+                "name": "SHA256"
+              }
+            ],
+            "compression": [
+              {
+                "id": 2,
+                "name": "ZLIB"
+              },
+              {
+                "id": 3,
+                "name": "BZip2"
+              },
+              {
+                "id": 1,
+                "name": "ZIP"
+              },
+              {
+                "id": 0,
+                "name": "Uncompressed"
+              }
+            ],
+            "aead": [],
+            "features": {
+              "aead": false,
+              "modificationDetection": true
+            },
+            "keyserverNoModify": true
+          },
+          "signatures": [
+            {
+              "class": {
+                "id": 19,
+                "name": "positiveCertification"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 1,
+                "name": "RSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "0632780F5D5269F2",
+              "issuerFingerprint": "DEE997BD51862127BDFE58810632780F5D5269F2",
+              "issuerUserId": "ncaq (Muse) <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1797488222,
+                "iso": "2026-12-17T06:17:02Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            },
+            {
+              "class": {
+                "id": 16,
+                "name": "genericCertification"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 22,
+                "name": "EdDSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "42248C7D0FB73D57",
+              "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1797489039,
+                "iso": "2026-12-17T06:30:39Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        }
+      ],
+      "subkeys": [
+        {
+          "fingerprint": "63D44AECC95FC025FA723415898990864DE17EDD",
+          "keyId": "898990864DE17EDD",
+          "keygrip": "B7E9E8ADA1DEF006C8B3D18C0E15E34E3F4554E3",
+          "revoked": false,
+          "algorithm": {
+            "id": 1,
+            "name": "RSA"
+          },
+          "curve": null,
+          "length": 4096,
+          "created": {
+            "unix": 1797488224,
+            "iso": "2026-12-17T06:17:04Z"
+          },
+          "expires": {
+            "unix": 1829024224,
+            "iso": "2027-12-17T06:17:04Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": true,
+            "encrypt": false,
+            "authenticate": false
+          },
+          "ssh": null,
+          "authorizedKey": null,
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 4096,
+              "value": "9C5658312C9FA4401E5D2BE14D211944B3382ACDB8CD9FE314D2CD08E42252F5384EA058C5732B2A218173B7A9146387F36AC612988E97DE1C5509522F5A93D797EDF2FBF08C2E08AA76CB31345A490670A94737188161120B3507011A0FAD925D3435C2FCAF6D88855AE5137B38E89FB4BBCF0ADA5089EFE7FA7B7748E0A993BA386EFAE6A8950ACDEF23AC7877E29E750A97322ECE7FBF717625D82994C5962A834AF6AF036C0457EDD7B19375B55749D760BECCD0DA9BC6BE6B9EDD84703C932FE34C008E56789E6B08CD12F172AAEC50F8ABA2CAE7F6DE74FA32683BB703D5D7B3C28857AA8C44DC939AC047A2FEE8F20AF399BABA44F454B53B072FF4C07A62F2CADB22635CC3CC0144FCF348CA00EFB22B98154C42A8A449F1B33AF87651A88CFC2952AB741E3D1ACA155ABB2A6D6C64EDE54178E271979C85AFB38AD82D1213D92471D88EB7B3BF52FBD0184821CE989412F830F74A758746D18A47F037DBE611CFC7B55961B9EC0FD669B1BDA6F2AF12818F3690747254D59B3E9ECCE5B84AD1F4EB53F85A3B2B8C0A39035B3B1F56CB0E76542DFDB39B721872D5A679683B4983C7809E79733381FA2598DA12BA12F24C8EFEDE3450A84AEFE987E286F63991B1C011202CBE9BE0EC1BCF0D0A7C9EA36A32AC28D47C32FD897A396BF9EBDF5F08342DDDDB62FC9D2EBACAA2261493DB520B3D8C5449F36078EA026B"
+            },
+            {
+              "index": 1,
+              "bits": 17,
+              "value": "010001"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 1,
+                "name": "RSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "0632780F5D5269F2",
+              "issuerFingerprint": "DEE997BD51862127BDFE58810632780F5D5269F2",
+              "issuerUserId": "ncaq (Muse) <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1797488224,
+                "iso": "2026-12-17T06:17:04Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

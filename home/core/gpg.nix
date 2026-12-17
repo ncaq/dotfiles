@@ -26,6 +26,10 @@ in
             trust = "ultimate";
             source = (import ../../key).publicKeyFile;
           }
+          {
+            trust = "full";
+            source = ../../key/muse-public-key.asc;
+          }
         ];
       };
       # 空の`common.conf`を置いて`use-keyboxd`を有効にさせません。

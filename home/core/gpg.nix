@@ -26,10 +26,16 @@ in
             trust = "ultimate";
             source = (import ../../key).publicKeyFile;
           }
-          # Museの鍵の有効性は上の主鍵による証明で決まるので、所有者信用は与えません。
-          # 与えるとMuseの主鍵が証明した他の鍵まで有効になってしまうためです。
-          { source = ../../key/muse-public-key.asc; }
+          # Museの鍵は上の主鍵で証明して信頼の輪に入れているので、`full`で信用します。
+          {
+            trust = "full";
+            source = ../../key/muse-public-key.asc;
+          }
         ];
+        # 適用のたびに`trustdb.gpg`を宣言から作り直し、宣言していない信用を残しません。
+        # 既定の`true`では信用を足すだけで消さないので、
+        # 宣言から外したり下げたりした信用が端末に残り続けるためです。
+        mutableTrust = false;
       };
       # 空の`common.conf`を置いて`use-keyboxd`を有効にさせません。
       # 有効だとkeyboxdが`pubring.db`のロックを抱え続け、

@@ -48,10 +48,10 @@ in
     (lib.mkIf (!lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ])) {
       # 単体のhome-managerを使う環境向けの設定です。
       # NixOSではgpg-vaultが使われていることは前提にします。
-      # Museの環境のUbuntuのように、
-      # systemdのuser unitが動かない環境や、
-      # Nix-on-DroidなどTermux系統はこの設定を使います。
-      # systemdのユニットは使われずシェルの初期化でagentが起動します。
+      # NixOS以外の一般のLinuxと、
+      # Museの環境のUbuntuやNix-on-DroidなどTermux系統はこの設定を使います。
+      # systemdのuser unitが動かない環境では、
+      # シェルの初期化でagentが起動します。
       #
       # pinentryは使わず、パスフレーズが要る時はgpg自身に端末で入力させます。
       # 普段使う副鍵にはパスフレーズを付けておらず、
@@ -66,6 +66,11 @@ in
           lib.filter (key: key.capabilities.authenticate) config.local.keyHolder.keys
         );
       };
+      # home-managerの`sshAuthSock`モジュールが入れる`set-SSH_AUTH_SOCK.service`は、
+      # 同じく`default.target`で起動する`emacs.service`などより前に並ばないので、
+      # ユーザマネージャの起動時に読まれる`environment.d`でも伝えます。
+      # systemdのuser unitが動かない環境では使われないだけです。
+      systemd.user.sessionVariables.SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh";
       # 非gracefulなシャットダウンで、
       # gpgがagentを自動起動する時に作るsentinel lockが残り、
       # `importGpgKeys`がagentに接続できなくなることがあるので消します。

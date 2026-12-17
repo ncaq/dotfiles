@@ -18,14 +18,14 @@ in
   "31b-q4_k_m" = fetchHuggingFace {
     owner = "pfnet";
     repo = "plamo-3-translate-31b-GGUF";
-    rev = "7d170d025221a9301f2eec5e38cb3d2361814339";
+    rev = "6e56ce3dca54c85d05abdadee5fb5471809ebd72";
     file = "plamo-3-translate-31b-Q4_K_M.gguf";
     hash = "sha256-R3iMPrcbgwkZqEVAIjgd6UOkPt+rZdrZ50KZcCjR+d8=";
   };
   "8b-q4_k_m" = fetchHuggingFace {
     owner = "pfnet";
     repo = "plamo-3-translate-8b-GGUF";
-    rev = "724c63780fbdbd821c86d7b3378a630b10176246";
+    rev = "ac627e5679d01c716bddea731fa310a1b57f1d43";
     file = "plamo-3-translate-8b-Q4_K_M.gguf";
     hash = "sha256-lOXT+RtCH3yJAN2qwnsRoZ90QUJslUu7JaL9YKFkAYc=";
   };
@@ -33,7 +33,7 @@ in
   "2b-q4_k_m" = fetchHuggingFace {
     owner = "pfnet";
     repo = "plamo-3-translate-2b-GGUF";
-    rev = "caf0267797e8a4ae418e7d8c480746be2ea6040c";
+    rev = "784723518cc5a92bdca184a79b4b9934c9543b2d";
     file = "plamo-3-translate-2b-Q4_K_M.gguf";
     hash = "sha256-H/2Qc6/McONczJQkKKorc9eqK56neb9QS3dTaeAnbBM=";
   };
@@ -41,7 +41,7 @@ in
   "0.8b-q4_0" = fetchHuggingFace {
     owner = "pfnet";
     repo = "plamo-3-translate-0.8b-GGUF";
-    rev = "7de4409f84a9d70e3a5e87b81e84883d49f77b58";
+    rev = "437115d67f543bcf630eac1cdc0735f8cdee4b2e";
     file = "plamo-3-translate-0.8b-Q4_0.gguf";
     hash = "sha256-M97tKCL3md5NFbsDvqGsQO+n1mPZI57lTMf2X1q5KRc=";
   };

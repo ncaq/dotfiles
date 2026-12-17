@@ -167,7 +167,7 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     writeBinaryFile notKey "not a key\n"
     result <- try (runSimpleNoLogEnv (readKeyring [] notKey))
     over _Left (\case GpgFailed args _ _ -> Just args; _ -> Nothing) result
-      `shouldBe` Left (Just ["--with-colons", "--import-options", "show-only", "--import", notKey])
+      `shouldBe` Left (Just ["--import", notKey])
  where
   withLoaded :: (MonadThrow m, MonadUnliftIO m) => (Loaded -> m ()) -> m ()
   withLoaded action = withSystemTempDirectory "gpg-earendel-test" \home -> do

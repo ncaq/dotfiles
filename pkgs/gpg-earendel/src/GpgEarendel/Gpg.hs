@@ -15,7 +15,7 @@ module GpgEarendel.Gpg
 
 import Data.ByteString.Lazy qualified as BL
 import Data.Text.Encoding qualified as TE
-import GpgEarendel.Certificate (Keyring (..))
+import GpgEarendel.Certificate (Certificate (..), Keyring (..), PublicKey (..))
 import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Listing (Lookup (..), parseCertificates, parseUserIdDetails)
 import GpgEarendel.Ssh (parseSshKey)
@@ -57,15 +57,22 @@ readKeyring
 readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
   environment <- gpgEnvironment
   let gpg = runGpg environment home
-      -- 取り込まずに、ファイルにある証明書の主鍵のフィンガープリントを引く。
-      primaryFingerprintsOf file = do
-        records <-
-          gpg ["--with-colons", "--import-options", "show-only", "--import", file] >>= parseRecords
-        pure [field 10 r | (p, r) <- zip records (drop 1 records), p.kind == "pub", r.kind == "fpr"]
-  targets <- primaryFingerprintsOf path
+      primaryFingerprints records =
+        [field 10 r | (p, r) <- zip records (drop 1 records), p.kind == "pub", r.kind == "fpr"]
+  -- 読む対象は、ファイルの中身ではなく、空の鍵束へ実際に取り込まれた証明書にする。
+  -- `--import`はユーザIDの無い証明書のように使えないものを捨てるが、
+  -- `--import-options show-only`はそれも一覧に出すので、
+  -- そちらから取ると鍵束に無い主鍵を一覧しようとして失敗する。
   void (gpg ["--import", path])
+  targets <- primaryFingerprints <$> (gpg ["--with-colons", "--list-keys"] >>= parseRecords)
   for_ verifiers \verifier -> do
-    overlaps <- filter (`elem` targets) <$> primaryFingerprintsOf verifier
+    -- 検証のためのファイルは取り込む前に、ファイルにある全ての主鍵と比べる。
+    -- 取り込まれないものまで比べて止まるのは、安全な側に倒れるだけである。
+    overlaps <-
+      filter (`elem` targets) . primaryFingerprints
+        <$> ( gpg ["--with-colons", "--import-options", "show-only", "--import", verifier]
+                >>= parseRecords
+            )
     unless (null overlaps) do
       throwM (VerifierOverlaps verifier overlaps)
     void (gpg ["--import", verifier])
@@ -90,7 +97,14 @@ readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
             gpg ["--export-ssh-key", convert fingerprint <> "!"] >>= parseSshKey
         }
       listing
-  pure Keyring{certificates}
+  -- `--check-sigs`は渡したフィンガープリントを副鍵にも一致させ、その副鍵を持つ証明書を丸ごと出す。
+  -- 検証のための証明書の副鍵と同じフィンガープリントの主鍵が読む対象にあると、
+  -- 検証のための証明書まで出てくるので、読む対象の主鍵の証明書だけに絞る。
+  pure
+    Keyring
+      { certificates =
+          filter (\(c :: Certificate) -> c.primaryKey.fingerprint `elem` targets) certificates
+      }
 
 -- | gpgを呼ぶ環境変数。
 --

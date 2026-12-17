@@ -280,6 +280,11 @@ let
       signerRevokedUserId = signerFingerprints "owner" "old@example.com" == null;
       # 鍵を持たない環境では署名しない。
       signerNullHolder = signerFingerprints null "owner@example.com" == null;
+      # どの証明書にも無いアドレスは書き間違いとして評価を止める。
+      # 大文字小文字だけが違うアドレスも、黙って署名しなくなるのではなく止める。
+      signerUnknownAddress =
+        !(builtins.tryEval (signers.signerFor null "nobody@example.com")).success
+        && !(builtins.tryEval (signers.signerFor "owner" "Owner@example.com")).success;
       # 公開鍵のJSONに無いフィンガープリントは書き間違いとして評価を止める。
       unknownKey =
         !(builtins.tryEval

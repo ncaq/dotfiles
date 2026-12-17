@@ -301,8 +301,10 @@ gpgconf --kill gpg-agent
 自分の主鍵でユーザIDを証明して書き出します。
 他のサービスからも見えるように、
 `lsign`ではなく書き出せる証明にします。
-NixOSホストではgpg-vaultを使うので通常ユーザのPATHにpinentryが無く、
+pinentryはどの環境にも入れていないので、
 `--pinentry-mode loopback`でgpg自身にパスフレーズを入力します。
+USBメモリの`GNUPGHOME`には`gpg.conf`の設定が効かないので、
+オプションで明示します。
 
 ```zsh
 gpg --import ~/dotfiles/key/$name-public-key.asc

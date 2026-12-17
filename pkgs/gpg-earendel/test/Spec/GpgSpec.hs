@@ -154,7 +154,7 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     it "鍵の素材は、4096ビットの法と、公開指数の65537を読む" do
       certificate <- secondCertificate
       -- 法は最上位のビットが立っているので、16進数でちょうど1024桁になる。
-      fmap (\k -> fmap (\d -> (d.index, d.bits, T.length d.value)) k.keyData) (publicKeys certificate)
+      [[(d.index, d.bits, T.length d.value) | d <- k.keyData] | k <- publicKeys certificate]
         `shouldBe` replicate 4 [(0, 4096, 1024), (1, 17, 6)]
       fmap (\k -> (.value) <$> k.keyData ^? ix 1) (publicKeys certificate)
         `shouldBe` replicate 4 (Just "010001")
@@ -166,8 +166,8 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     it "自分の鍵で作った署名はRSAの署名として読む" do
       certificate <- secondCertificate
       let signatures = certificateSignatures certificate
-      (null signatures, L.nub (fmap (.algorithm) signatures))
-        `shouldBe` (False, [publicKeyAlgorithm 1])
+      (null signatures, filter (/= publicKeyAlgorithm 1) (fmap (.algorithm) signatures))
+        `shouldBe` (False, [])
   it "別の主鍵の証明は、その主鍵の公開鍵が無ければ発行者の名前無しのmissingKeyとして読む" do
     Loaded{generated, certifiedAlone} <- getContext loaded
     fmap (.primaryKey.fingerprint) certifiedAlone.certificates `shouldBe` [generated.certified]

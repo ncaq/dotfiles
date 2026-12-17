@@ -8,15 +8,13 @@
 let
   inherit (lib.hm.dag) entryBetween;
   inherit (config.programs.gpg) homedir;
-  # NixOSでは秘密鍵を`nixos/core/gpg-vault.nix`のgpg-vaultユーザのagentが持ちます。
-  # コーディングエージェントなどによる秘密鍵ファイルのうっかり流出を防ぐためです。
-  # gpgとsshをそのagentへ向ける設定もNixOSの側が置くので、
-  # ここでは自分のgpg-agentを起動しないことだけを決めます。
-  useVault = lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ]);
 in
 {
   config = lib.mkMerge [
     {
+      # 共通部分の設定です。
+      # NixOSではそちら側で設定の大半を行うので、
+      # home-manager側では多くの設定は行いません。
       programs.gpg = {
         enable = true;
         publicKeys = [
@@ -47,15 +45,18 @@ in
         packages = [ pkgs.paperkey ];
       };
     }
-    (lib.mkIf (!useVault) {
+    (lib.mkIf (!lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ])) {
+      # 単体のhome-managerを使う環境向けの設定です。
+      # NixOSではgpg-vaultが使われていることは前提にします。
+      # UbuntuなどのNixOS以外のディストリビューションで構築した場合や、
+      # Nix-on-DroidなどTermux系統はこの設定を使います。
+      # systemdのユニットは使われずシェルの初期化でagentが起動します。
+      #
       # pinentryは使わず、パスフレーズが要る時はgpg自身に端末で入力させます。
       # 普段使う副鍵にはパスフレーズを付けておらず、
       # パスフレーズを入力するのは主鍵のUSBメモリを使う時のような手作業の時だけなので、
       # pinentryのGUIや端末のプログラムを入れる必要がありません。
-      # gpg-vaultを使う環境では制限付きのソケットが`loopback`への切り替えを拒否するので設定しません。
       programs.gpg.settings.pinentry-mode = "loopback";
-      # Termuxでもこの設定を使います。
-      # systemdのユニットは使われず、シェルの初期化でagentが起動します。
       services.gpg-agent = {
         enable = true;
         enableSshSupport = true;
@@ -68,7 +69,7 @@ in
       # 同じく`default.target`で起動する`emacs.service`などより前に並ばないので、
       # ユーザマネージャの起動時に読まれる`environment.d`でも伝えます。
       systemd.user.sessionVariables.SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh";
-      # WSLの終了などの非gracefulなシャットダウンで、
+      # 非gracefulなシャットダウンで、
       # gpgがagentを自動起動する時に作るsentinel lockが残り、
       # `importGpgKeys`がagentに接続できなくなることがあるので消します。
       home.activation.cleanGpgStaleLocks = entryBetween [ "importGpgKeys" ] [ "createGpgHomedir" ] ''

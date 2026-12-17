@@ -7,7 +7,8 @@
 
   どの副鍵を使うかは、ここでは決めない。
   副鍵は環境ごとに持っているものが違い得るので、
-  `holder-module.nix`の`local.keyHolder.keys`から能力で選ぶ。
+  署名の副鍵は`holder-module.nix`の`local.keyHolder.signerFor`でメールアドレスから選び、
+  SSH認証などの副鍵は`local.keyHolder.keys`から能力で選ぶ。
 */
 let
   inherit (builtins.fromJSON (builtins.readFile ./ncaq-public-key.json)) certificates;

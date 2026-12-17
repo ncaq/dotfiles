@@ -73,7 +73,4 @@ assert lib.assertMsg (nspawnIfname "ve-niks3-private" == "ve-niks3-preMOW") "16�
 assert lib.assertMsg (
   nspawnIfname "ve-github-runner-dotfiles-x64" == "ve-github-retAS"
 ) "dotfilesのランナの名前が実機と違います";
-assert lib.assertMsg (
-  nspawnIfname "ve-github-runner-cdn-ncaq-net-x64" == "ve-github-rmifz"
-) "cdn.ncaq.netのランナの名前が実機と違います";
 nspawnIfname

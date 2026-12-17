@@ -57,12 +57,6 @@
         # github.comそのもの。
         ipv4 = true;
       };
-      github-runner-cdn-ncaq-net-x64 = {
-        host6 = "fdf2:a855:5a3f:100::50";
-        guest6 = "fdf2:a855:5a3f:100::51";
-        # github.comそのもの。
-        ipv4 = true;
-      };
       garage = {
         host6 = "fdf2:a855:5a3f:100::60";
         guest6 = "fdf2:a855:5a3f:100::61";
@@ -84,10 +78,6 @@
         guest6 = "fdf2:a855:5a3f:100::91";
         # web検索で開く任意のページ。
         ipv4 = true;
-      };
-      cdn = {
-        host6 = "fdf2:a855:5a3f:100::100";
-        guest6 = "fdf2:a855:5a3f:100::101";
       };
       samba = {
         host6 = "fdf2:a855:5a3f:100::110";

@@ -36,6 +36,10 @@ firstCertificate = do
     certificate : _ -> pure certificate
     [] -> expectationFailure "証明書がありません"
 
+-- | 検証のための公開鍵のファイルを`loadVerifiers`で読んでから、公開鍵のファイルを読む。
+readWith :: (MonadUnliftIO m) => [FilePath] -> FilePath -> m Keyring
+readWith verifiers path = runSimpleNoLogEnv (loadVerifiers verifiers >>= (`readKeyring` path))
+
 -- | 証明書のユーザIDに付いた、自分以外の主鍵による署名の、検証の結果と発行者。
 otherCertifications :: Keyring -> [(SignatureCheck, Maybe Text, Maybe Text)]
 otherCertifications keyring =
@@ -147,37 +151,38 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
       `shouldBe` [(Good, Just generated.first, Just True)]
   it "ユーザIDが無く鍵束に取り込まれない証明書は、読む対象にしない" do
     Loaded{generated} <- getContext loaded
-    keyring <- runSimpleNoLogEnv (readKeyring [] generated.uidlessFile)
+    keyring <- readWith [] generated.uidlessFile
     keyring.certificates `shouldBe` []
   it "主鍵に見せかけた検証のための証明書の副鍵があっても、検証のための証明書は書き出さない" do
     Loaded{generated} <- getContext loaded
-    keyring <- runSimpleNoLogEnv (readKeyring [generated.file] generated.disguisedFile)
+    keyring <- readWith [generated.file] generated.disguisedFile
     fmap (.primaryKey.fingerprint) keyring.certificates `shouldBe` [generated.certified]
-  it "検証のためのファイルにある読む対象の失効証明書は、読む対象に合わせない" do
+  it "検証のためのファイルにある読む対象の失効証明書は、読む対象に合わせずに止める" do
+    -- `loadVerifiers`が空の鍵束へ取り込むと、合わさる先の無い失効証明書でgpgが失敗する。
     Loaded{generated} <- getContext loaded
-    keyring <- runSimpleNoLogEnv (readKeyring [generated.revokingFile] generated.certifiedFile)
-    fmap (\c -> (c.primaryKey.fingerprint, c.primaryKey.revoked)) keyring.certificates
-      `shouldBe` [(generated.certified, False)]
+    result <- try (readWith [generated.revokingFile] generated.certifiedFile)
+    over _Left (\case GpgFailed args _ _ -> Just args; _ -> Nothing) (void result)
+      `shouldBe` Left (Just ["--import", generated.revokingFile])
   it "検証のためのファイルに読む対象と同じ証明書があれば止める" do
     Loaded{generated} <- getContext loaded
-    result <- try (runSimpleNoLogEnv (readKeyring [generated.file] generated.file))
+    result <- try (readWith [generated.file] generated.file)
     over
       _Left
-      (\case VerifierOverlaps path fingerprints -> Just (path, fingerprints); _ -> Nothing)
+      (\case VerifierOverlaps fingerprints -> Just fingerprints; _ -> Nothing)
       result
-      `shouldBe` Left (Just (generated.file, [generated.first, generated.second]))
+      `shouldBe` Left (Just [generated.first, generated.second])
   it "鍵ではないファイルはgpgの失敗として伝える" do
     Loaded{generated} <- getContext loaded
     let notKey = takeDirectory generated.file </> "not-a-key.txt"
     writeBinaryFile notKey "not a key\n"
-    result <- try (runSimpleNoLogEnv (readKeyring [] notKey))
+    result <- try (readWith [] notKey)
     over _Left (\case GpgFailed args _ _ -> Just args; _ -> Nothing) result
       `shouldBe` Left (Just ["--import", notKey])
  where
   withLoaded :: (MonadThrow m, MonadUnliftIO m) => (Loaded -> m ()) -> m ()
   withLoaded action = withSystemTempDirectory "gpg-earendel-test" \home -> do
     generated <- generateKeyring home
-    keyring <- runSimpleNoLogEnv (readKeyring [] generated.file)
-    certifiedAlone <- runSimpleNoLogEnv (readKeyring [] generated.certifiedFile)
-    certifiedVerified <- runSimpleNoLogEnv (readKeyring [generated.file] generated.certifiedFile)
+    keyring <- readWith [] generated.file
+    certifiedAlone <- readWith [] generated.certifiedFile
+    certifiedVerified <- readWith [generated.file] generated.certifiedFile
     action Loaded{generated, keyring, certifiedAlone, certifiedVerified}

@@ -8,7 +8,7 @@ module GpgEarendel.Cli
   , parserInfo
   ) where
 
-import GpgEarendel.Gpg (readKeyring)
+import GpgEarendel.Gpg (loadVerifiers, readKeyring)
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import Himari
 import Options.Applicative
@@ -38,7 +38,7 @@ run argv = do
   case operation of
     Json verifiers path -> do
       output <- maybe (throwM (SameOutputPath path)) pure (jsonPath path)
-      keyring <- readKeyring verifiers path
+      keyring <- loadVerifiers verifiers >>= (`readKeyring` path)
       writeBinaryFile output (encodeKeyring keyring)
       logInfoN (convert output <> "を書き出しました")
 

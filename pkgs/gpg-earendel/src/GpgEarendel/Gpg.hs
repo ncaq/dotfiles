@@ -10,6 +10,9 @@
 -- 書き出すのは読む対象のファイルにある証明書だけにする。
 module GpgEarendel.Gpg
   ( GpgError (..)
+  , Verifiers
+  , noVerifiers
+  , loadVerifiers
   , readKeyring
   ) where
 
@@ -27,8 +30,8 @@ data GpgError
     GpgFailed [String] ExitCode Text
   | -- | gpgの出力がUTF-8として読めない。
     InvalidOutput [String]
-  | -- | 検証のためのファイルに、読む対象と同じ証明書がある。
-    VerifierOverlaps FilePath [Text]
+  | -- | 検証のための証明書に、読む対象と同じ主鍵の証明書がある。
+    VerifierOverlaps [Text]
   deriving stock (Eq, Show)
 
 instance Exception GpgError where
@@ -41,41 +44,82 @@ instance Exception GpgError where
         <> "\n"
         <> convert message
     InvalidOutput args -> "gpgの出力がUTF-8として読めません: gpg " <> unwords args
-    VerifierOverlaps path fingerprints ->
-      path
-        <> "には読む対象と同じ証明書があります: "
+    VerifierOverlaps fingerprints ->
+      "検証のための証明書に読む対象と同じものがあります: "
         <> unwords (fmap convert fingerprints)
+
+-- | 署名を検証するためだけに使う証明書。
+--
+-- 構築子は公開せず、`loadVerifiers`で作る。
+-- 公開鍵のファイルには、主鍵を伴わない単独の失効証明書や署名のように、
+-- 取り込むと鍵束にある別の証明書へ合わさるものも入れられる。
+-- そのまま読む対象と同じ鍵束へ取り込むと、
+-- 読む対象の証明書に検証のためのファイルの失効や署名が付いて書き出されてしまう。
+-- 一度別の空の鍵束へ取り込んで書き出し直し、
+-- 主鍵に結び付いた証明書だけにしてから使う。
+data Verifiers = Verifiers
+  { fingerprints :: [Text]
+  -- ^ 主鍵のフィンガープリント。
+  , exported :: ByteString
+  -- ^ 全ての証明書を書き出したもの。
+  }
+
+-- | 検証のための証明書を使わない。
+noVerifiers :: Verifiers
+noVerifiers = Verifiers{fingerprints = [], exported = ""}
+
+-- | 公開鍵のファイルを、検証のための証明書として読む。
+--
+-- 全てのファイルを空の鍵束へ取り込み、取り込まれた証明書を書き出し直す。
+-- 合わさる先の無い失効証明書があると、gpgは取り込みに失敗するので、そこで止まる。
+-- 黙って捨てられる署名やユーザIDの無い証明書は、書き出し直したものには入らない。
+loadVerifiers :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [FilePath] -> m Verifiers
+loadVerifiers [] = pure noVerifiers
+loadVerifiers paths = withSystemTempDirectory "gpg-earendel-verifiers" \home -> do
+  environment <- gpgEnvironment
+  let gpg = runGpgBytes environment home
+  for_ paths \path -> void (gpg ["--import", path])
+  fingerprints <- listPrimaryFingerprints environment home
+  exported <-
+    if null fingerprints
+      then pure ""
+      else gpg (["--export"] <> fmap convert fingerprints)
+  pure Verifiers{fingerprints, exported}
+
+-- | 鍵束にある証明書の主鍵のフィンガープリントを、鍵束の順に引く。
+listPrimaryFingerprints
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [(String, String)] -> FilePath -> m [Text]
+listPrimaryFingerprints environment home = do
+  records <- runGpg environment home ["--with-colons", "--list-keys"] >>= parseRecords
+  pure [field 10 r | (p, r) <- zip records (drop 1 records), p.kind == "pub", r.kind == "fpr"]
 
 -- | 公開鍵のファイルを読む。
 --
--- `verifiers`の公開鍵のファイルは、`path`の署名を検証するためだけに鍵束へ取り込み、書き出さない。
--- `path`と同じ証明書が`verifiers`にあると評価を止める。
+-- `verifiers`の証明書は、`path`の署名を検証するためだけに鍵束へ取り込み、書き出さない。
+-- `path`と同じ主鍵の証明書が`verifiers`にあると評価を止める。
 -- 同じ証明書は取り込んだ時に1つに合わさり、
 -- `verifiers`の側にだけある署名や失効までが`path`のものとして書き出されてしまうためである。
 readKeyring
-  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [FilePath] -> FilePath -> m Keyring
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Verifiers -> FilePath -> m Keyring
 readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
   environment <- gpgEnvironment
   let gpg = runGpg environment home
-      primaryFingerprints records =
-        [field 10 r | (p, r) <- zip records (drop 1 records), p.kind == "pub", r.kind == "fpr"]
   -- 読む対象は、ファイルの中身ではなく、空の鍵束へ実際に取り込まれた証明書にする。
   -- `--import`はユーザIDの無い証明書のように使えないものを捨てるが、
   -- `--import-options show-only`はそれも一覧に出すので、
   -- そちらから取ると鍵束に無い主鍵を一覧しようとして失敗する。
   void (gpg ["--import", path])
-  targets <- primaryFingerprints <$> (gpg ["--with-colons", "--list-keys"] >>= parseRecords)
-  for_ verifiers \verifier -> do
-    -- 検証のためのファイルは取り込む前に、ファイルにある全ての主鍵と比べる。
-    -- 取り込まれないものまで比べて止まるのは、安全な側に倒れるだけである。
-    overlaps <-
-      filter (`elem` targets) . primaryFingerprints
-        <$> ( gpg ["--with-colons", "--import-options", "show-only", "--import", verifier]
-                >>= parseRecords
-            )
-    unless (null overlaps) do
-      throwM (VerifierOverlaps verifier overlaps)
-    void (gpg ["--import", verifier])
+  targets <- listPrimaryFingerprints environment home
+  -- `verifiers`は主鍵に結び付いた証明書だけなので、主鍵を比べれば重なりを正確に見つけられる。
+  let overlaps = filter (`elem` targets) verifiers.fingerprints
+  unless (null overlaps) do
+    throwM (VerifierOverlaps overlaps)
+  unless (null verifiers.fingerprints) do
+    -- 鍵束のディレクトリに書いて取り込む。
+    -- ディレクトリはこの関数が作ったものなので、名前がぶつからない。
+    let verifiersFile = home </> "verifiers.gpg"
+    writeBinaryFile verifiersFile verifiers.exported
+    void (gpg ["--import", verifiersFile])
   -- 一覧は引数の順ではなく鍵束の順に並ぶ。
   -- `path`を先に取り込んでいるので、検証のための鍵が無い時と同じ順になる。
   -- 証明書が無い時に引数を空にすると全ての鍵が並ぶので、一覧を引かない。
@@ -119,10 +163,7 @@ gpgEnvironment = do
         : filter (\(name, _) -> name `notElem` ["LC_ALL", "LANGUAGE"]) environment
     )
 
--- | 一時的な鍵束でgpgを呼んで、標準出力を返す。
---
--- `--no-autostart`を付けて、gpg-agentを起動させない。
--- 公開鍵だけを扱うのでagentは要らず、起動させると一時的なディレクトリを消した後に残ってしまう。
+-- | 一時的な鍵束でgpgを呼んで、標準出力を文字列として返す。
 runGpg
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => [(String, String)]
@@ -130,14 +171,25 @@ runGpg
   -> [String]
   -> m Text
 runGpg environment home args = do
+  out <- runGpgBytes environment home args
+  either (const (throwM (InvalidOutput args))) pure (TE.decodeUtf8' out)
+
+-- | 一時的な鍵束でgpgを呼んで、標準出力をそのまま返す。
+--
+-- `--no-autostart`を付けて、gpg-agentを起動させない。
+-- 公開鍵だけを扱うのでagentは要らず、起動させると一時的なディレクトリを消した後に残ってしまう。
+runGpgBytes
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
+  => [(String, String)]
+  -> FilePath
+  -> [String]
+  -> m ByteString
+runGpgBytes environment home args = do
   let fullArgs = ["--batch", "--no-autostart", "--homedir", home] <> args
   logDebugN ("gpg " <> convert (unwords fullArgs))
   (code, out, err) <- readProcess (Process.setEnv environment (proc "gpg" fullArgs))
   case code of
-    ExitSuccess -> decode out
+    ExitSuccess -> pure (BL.toStrict out)
     -- エラーの文は人が読むためのものなので、UTF-8として読めないバイトがあっても置き換えて読む。
     -- 厳密に読むと、本来の失敗の原因が出力を読めないことに置き換わってしまう。
     ExitFailure _ -> throwM (GpgFailed args code (TE.decodeUtf8Lenient (BL.toStrict err)))
- where
-  decode bytes =
-    either (const (throwM (InvalidOutput args))) pure (TE.decodeUtf8' (BL.toStrict bytes))

@@ -48,7 +48,8 @@ in
     (lib.mkIf (!lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ])) {
       # 単体のhome-managerを使う環境向けの設定です。
       # NixOSではgpg-vaultが使われていることは前提にします。
-      # UbuntuなどのNixOS以外のディストリビューションで構築した場合や、
+      # Museの環境のUbuntuのように、
+      # systemdのuser unitが動かない環境や、
       # Nix-on-DroidなどTermux系統はこの設定を使います。
       # systemdのユニットは使われずシェルの初期化でagentが起動します。
       #

@@ -13,7 +13,8 @@
   - `signerFor holder address`: holderがメールアドレス`address`として署名する時に使う鍵。
     `{ primaryKey, key }`で、`key`が署名する鍵、`primaryKey`がその証明書の主鍵。
     失効していないユーザIDに`address`を持つ証明書の鍵だけから、作成日時が最も新しいものを選ぶ。
-    該当する鍵を持っていなければ`null`
+    該当する鍵を持っていなければ`null`。
+    どの証明書のユーザIDにも無いアドレスは書き間違いとして評価を止める
 
   ファイルを読む`holders.nix`と分けているのは、
   テストで実際の鍵に頼らずに架空の証明書を渡せるようにするため。
@@ -120,7 +121,16 @@ let
                 )
               );
           signers = builtins.concatMap signersIn (builtins.filter (hasAddress address) certificates);
+          # 鍵を持たない環境の`null`と、アドレスの書き間違いを見分ける。
+          # アドレスの大文字小文字は正規化しない。
+          # メールアドレスの型はNixに無く、ローカル部の大文字小文字は区別され得るので、
+          # 手で正規化するより、どの証明書にも無いアドレスとして止める方が確実。
+          # 失効したユーザIDのアドレスは書き間違いではないので、止めずに`null`にする。
+          known = builtins.any (
+            certificate: builtins.any (userId: addressOf userId.userId == address) certificate.userIds
+          ) certificates;
         in
+        assert known || throw "アドレス`${address}`をユーザIDに持つ証明書が公開鍵のJSONにありません";
         # 副鍵を更新する間は新旧の両方を持っていることがあり、新しい方で署名したいから。
         builtins.foldl' (
           newest: signer:

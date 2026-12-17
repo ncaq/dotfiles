@@ -37,13 +37,15 @@ in
         # 宣言から外したり下げたりした信用が端末に残り続けるためです。
         mutableTrust = false;
       };
-      # 空の`common.conf`を置いて`use-keyboxd`を有効にさせません。
-      # 有効だとkeyboxdが`pubring.db`のロックを抱え続け、
-      # rootで動く`sops-install-secrets`がユーザのkeyringを読めずに復号に失敗します。
-      # keyboxdの設定は`gpg.conf`ではなく`common.conf`から読まれます。
-      home.file."${homedir}/common.conf".text = "";
-      # 最終復旧手段として秘密鍵を印刷するためのパッケージ。
-      home.packages = [ pkgs.paperkey ];
+      home = {
+        # 空の`common.conf`を置いて`use-keyboxd`を有効にさせません。
+        # この環境では公開鍵が少なく恩恵が薄い一方、
+        # 非gracefulな終了で`pubring.db`のロックが残りうるので、
+        # `keyboxd`は使わない。
+        file."${homedir}/common.conf".text = "";
+        # 最終復旧手段として秘密鍵を印刷するためのパッケージ。
+        packages = [ pkgs.paperkey ];
+      };
     }
     (lib.mkIf (!useVault) {
       # pinentryは使わず、パスフレーズが要る時はgpg自身に端末で入力させます。

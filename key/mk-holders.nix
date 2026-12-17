@@ -196,6 +196,8 @@ let
             subkeys = [
               (mkSigner "OWNER-OLD" 1)
               (mkSigner "OWNER-NEW" 2)
+              # 最も新しいが失効しているので選ばれない。
+              (mkSigner "OWNER-REVOKED" 5 // { revoked = true; })
             ];
           }
           {
@@ -213,6 +215,7 @@ let
           owner.keys = [
             "OWNER-OLD"
             "OWNER-NEW"
+            "OWNER-REVOKED"
           ];
           agent.keys = [ "AGENT" ];
           shared.keys = [ "SHARED" ];
@@ -266,7 +269,7 @@ let
       unknownHolder = sample.keysOf "unknown" == [ ] && sample.capabilitiesOf "unknown" == none;
       # holderが決まっていない環境も鍵を持っていない。
       nullHolder = sample.keysOf null == [ ] && sample.capabilitiesOf null == none;
-      # アドレスに紐付く証明書の鍵のうち、最も新しいもので署名する。
+      # アドレスに紐付く証明書の鍵のうち、失効していない最も新しいもので署名する。
       signerNewest =
         signerFingerprints "owner" "owner@example.com" == [
           "OWNER"

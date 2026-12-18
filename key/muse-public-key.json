@@ -139,7 +139,7 @@
                 "name": "genericCertification"
               },
               "exportable": true,
-              "check": "missingKey",
+              "check": "good",
               "algorithm": {
                 "id": 22,
                 "name": "EdDSA"
@@ -150,7 +150,7 @@
               },
               "issuerKeyId": "42248C7D0FB73D57",
               "issuerFingerprint": "7DDE3BC405DC58D94BF661D342248C7D0FB73D57",
-              "issuerUserId": null,
+              "issuerUserId": "ncaq <ncaq@ncaq.net>",
               "created": {
                 "unix": 1797489039,
                 "iso": "2026-12-17T06:30:39Z"

@@ -30,8 +30,10 @@ import Himari
 
 -- | `nix flake archive --json`の出力の1つのflakeのうち、使う部分。
 data ArchivedFlake = ArchivedFlake
-  { path :: Text
+  { path :: Maybe Text
   -- ^ ソースのstoreパス。
+  -- 同じリポジトリを指す相対パスのinputは自分のstoreパスを持たないので、
+  -- Nixの`src/nix/flake.cc`の`CmdFlakeArchive`は`path`を出さずに`inputs`だけを出す。
   , inputs :: Map Text ArchivedFlake
   -- ^ inputの名前と、そのinput。inputのinputも同じ形で入れ子になる。
   }
@@ -39,18 +41,20 @@ data ArchivedFlake = ArchivedFlake
 
 instance FromJSON ArchivedFlake where
   parseJSON = withObject "ArchivedFlake" \o ->
-    ArchivedFlake <$> o .: "path" <*> (fromMaybe mempty <$> o .:? "inputs")
+    ArchivedFlake <$> o .:? "path" <*> (fromMaybe mempty <$> o .:? "inputs")
 
 -- | `nix flake archive --json`の出力から、入れ子のものも含めたinputのソースのstoreパスを取り出す。
 --
 -- このflake自身のソースは含めない。
+-- `path`の無いinputは飛ばして、そのinputのinputは辿る。
 inputPaths :: Value -> Either String [Text]
 inputPaths value = case fromJSON value of
   Success flake -> Right (nubOrd (descendants flake))
   Error err -> Left err
  where
   descendants :: ArchivedFlake -> [Text]
-  descendants flake = concat [input.path : descendants input | input <- toList flake.inputs]
+  descendants flake =
+    concat [toList input.path <> descendants input | input <- toList flake.inputs]
 
 -- | 作業ディレクトリのflakeのinputのソースのうち、niks3のサーバにまだ無いものを登録する。
 --

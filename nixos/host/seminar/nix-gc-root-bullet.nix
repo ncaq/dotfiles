@@ -205,8 +205,12 @@ in
         # 本体が終わるまで待って、その結果をこのユニットの結果にします。
         # 本体が失敗した時は、本体の失敗と同じく再試行しません。
         ExecStart = "${systemctl} start --wait ${serviceName}.service";
-        # 本体と同じだけ待ちます。
-        TimeoutStartSec = "4h";
+        # 時間の上限は本体の`TimeoutStartSec`だけにします。
+        # このユニットの時間は負荷の検査から数え始めるので、
+        # 同じ上限を掛けると本体より先に時間切れになりえて、
+        # 待つのをやめるだけで本体は動き続け、結果が本体と食い違います。
+        # 本体が時間切れになれば、`systemctl start --wait`も失敗で返ります。
+        TimeoutStartSec = "infinity";
       };
   };
 

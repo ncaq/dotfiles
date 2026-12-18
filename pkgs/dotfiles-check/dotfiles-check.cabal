@@ -63,7 +63,9 @@ library
     DotfilesCheck.CachedOutput
     DotfilesCheck.Cli
     DotfilesCheck.Failure
+    DotfilesCheck.FlakeInput
     DotfilesCheck.Memory
+    DotfilesCheck.Niks3
     DotfilesCheck.Output
     DotfilesCheck.Plan
     DotfilesCheck.System
@@ -108,7 +110,9 @@ test-suite dotfiles-check-test
     Spec.ArgumentsSpec
     Spec.CachedOutputSpec
     Spec.CliSpec
+    Spec.FlakeInputSpec
     Spec.MemorySpec
+    Spec.Niks3Spec
     Spec.PlanSpec
 
   build-tool-depends:

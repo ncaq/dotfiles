@@ -1,7 +1,9 @@
 -- | 想定している失敗の型。
 module DotfilesCheck.Failure
   ( CachedOutputFailure (..)
+  , FlakeInputFailure (..)
   , MemoryFailure (..)
+  , Niks3Failure (..)
   ) where
 
 import Himari
@@ -20,17 +22,35 @@ instance Exception MemoryFailure where
 data CachedOutputFailure
   = -- | `nix-fast-build`の結果ファイルを読めなかった。ファイルのパスとaesonの説明。
     ResultFileUnreadable FilePath String
-  | -- | 結果ファイルの出力がstoreパスとして読めなかった。
-    StorePathUnreadable Text
-  | -- | narinfoを問い合わせて、あるとも無いとも言えない応答が返った。URLとステータスコード。
-    NarinfoUnexpectedStatus Text Int
   deriving stock (Eq, Show)
 
 instance Exception CachedOutputFailure where
   displayException = \case
     ResultFileUnreadable path err ->
       "nix-fast-buildの結果ファイルを読めませんでした: " <> path <> ": " <> err
+
+-- | flakeのinputのソースを登録できなかった。
+newtype FlakeInputFailure
+  = -- | `nix flake archive --json`の出力を読めなかった。aesonの説明。
+    ArchiveOutputUnreadable String
+  deriving stock (Eq, Show)
+
+instance Exception FlakeInputFailure where
+  displayException = \case
+    ArchiveOutputUnreadable err ->
+      "nix flake archive --jsonの出力を読めませんでした: " <> err
+
+-- | niks3のサーバに登録済みかを確かめられなかった。
+data Niks3Failure
+  = -- | 登録するものがstoreパスとして読めなかった。
+    StorePathUnreadable Text
+  | -- | narinfoを問い合わせて、あるとも無いとも言えない応答が返った。URLとステータスコード。
+    NarinfoUnexpectedStatus Text Int
+  deriving stock (Eq, Show)
+
+instance Exception Niks3Failure where
+  displayException = \case
     StorePathUnreadable path ->
-      "結果ファイルの出力がstoreパスとして読めませんでした: " <> convert path
+      "登録するものがstoreパスとして読めませんでした: " <> convert path
     NarinfoUnexpectedStatus url status ->
       "narinfoの問い合わせに想定外の応答が返りました: " <> convert url <> ": " <> show status

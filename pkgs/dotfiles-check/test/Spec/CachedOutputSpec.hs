@@ -1,7 +1,7 @@
 -- | キャッシュ済みとして飛ばした属性の出力の取り出しのテスト。
 module Spec.CachedOutputSpec (tests) where
 
-import DotfilesCheck.CachedOutput (cachedOutputs, narinfoUrl)
+import DotfilesCheck.CachedOutput (cachedOutputs)
 import Himari
 import Test.Sandwich
 
@@ -83,16 +83,3 @@ tests = do
       cachedOutputs [here|{"results": []}|] `shouldBe` Right []
     it "形の違うJSONは失敗にする" do
       isLeft (cachedOutputs [here|{"result": []}|]) `shouldBe` True
-  describe "narinfoUrl" do
-    it "storeパスのハッシュからnarinfoのURLを作る" do
-      narinfoUrl "https://cache.example.com/" "/nix/store/22222222222222222222222222222222-a"
-        `shouldBe` Just "https://cache.example.com/22222222222222222222222222222222.narinfo"
-    it "末尾にスラッシュの無いURLでも同じURLを作る" do
-      narinfoUrl "https://cache.example.com" "/nix/store/22222222222222222222222222222222-a"
-        `shouldBe` Just "https://cache.example.com/22222222222222222222222222222222.narinfo"
-    it "storeパスとして読めないものは扱わない" do
-      narinfoUrl "https://cache.example.com/" "/tmp/22222222222222222222222222222222-a"
-        `shouldBe` Nothing
-      narinfoUrl "https://cache.example.com/" "/nix/store/2222-a" `shouldBe` Nothing
-      narinfoUrl "https://cache.example.com/" "/nix/store/22222222222222222222222222222222"
-        `shouldBe` Nothing

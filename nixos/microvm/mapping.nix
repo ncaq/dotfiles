@@ -30,8 +30,6 @@
   };
 
   config = {
-    networking.nat.internalInterfaces = [ "vm-*" ]; # microVM TAP interfaces
-
     assertions =
       let
         inherit (localLib.duplicates) findDuplicates formatDuplicates;

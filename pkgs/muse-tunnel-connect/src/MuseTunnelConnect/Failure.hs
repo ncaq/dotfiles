@@ -41,10 +41,13 @@ instance Exception ConfigFailure where
 
 -- | トンネルを開けなかったか、開いた後に中継を続けられなかった。
 data TunnelFailure
-  = -- | プロキシのホストからアドレスを1つも引けなかった。
-    NoAddress
-  | -- | プロキシに接続できなかった。入出力の例外の表示を持つ。
+  = -- | プロキシのホストからアドレスを引けなかった。名前解決の例外の表示を持つ。
+    Unresolvable Text
+  | -- | 引けたどのアドレスにも接続できなかった。最後に試したアドレスの入出力の例外の表示を持つ。
     Unreachable Text
+  | -- | 接続した後、CONNECTのリクエストの送信か応答の受信で入出力に失敗した。
+    -- 入出力の例外の表示を持つ。
+    HandshakeFailed Text
   | -- | 接続かCONNECTの応答を待ち切れなかった。
     TimedOut
   | -- | CONNECTの応答のヘッダが終わる前にプロキシが接続を閉じた。
@@ -61,8 +64,9 @@ data TunnelFailure
 
 instance Exception TunnelFailure where
   displayException = \case
-    NoAddress -> "プロキシのアドレスを引けませんでした"
+    Unresolvable reason -> "プロキシのアドレスを引けませんでした: " <> convert reason
     Unreachable reason -> "プロキシに接続できませんでした: " <> convert reason
+    HandshakeFailed reason -> "プロキシとのCONNECTのやり取りに失敗しました: " <> convert reason
     TimedOut -> "プロキシの応答を待ち切れませんでした"
     ProxyClosed -> "プロキシがCONNECTに応答せずに接続を閉じました"
     OversizedResponse -> "CONNECTの応答のヘッダが長すぎます"

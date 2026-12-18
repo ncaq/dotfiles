@@ -74,7 +74,7 @@ library
     himari >=1.1.6 && <1.2,
     megaparsec >=9.6 && <9.9,
     modern-uri >=0.3.6 && <0.4,
-    network >=3.2 && <3.3,
+    network >=3.2.3 && <3.3,
     text >=2.1 && <2.2,
 
 executable muse-tunnel-connect

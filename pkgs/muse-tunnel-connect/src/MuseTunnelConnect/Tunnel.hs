@@ -5,6 +5,7 @@ module MuseTunnelConnect.Tunnel
   ) where
 
 import Data.ByteString qualified as B
+import Data.List.NonEmpty (NonEmpty ((:|)), nonEmpty)
 import Himari
 import MuseTunnelConnect.Destination (Destination)
 import MuseTunnelConnect.Failure (TunnelFailure (..))
@@ -50,7 +51,7 @@ tunnel
 tunnel streams port proxy destination =
   bracket (within (connectProxy (resolvableName proxy.host) port)) (liftIO . close) \socket -> do
     leftover <-
-      within . handleIO (throwM . Unreachable . convert . displayException) $ do
+      within . handleIO (throwM . HandshakeFailed . convert . displayException) $ do
         liftIO (sendAll socket (connectRequest destination proxy.credentials))
         receiveEstablished socket
     handleIO (throwM . Interrupted . convert . displayException) (relay streams socket leftover)
@@ -65,24 +66,27 @@ within action = timeout handshakeTimeout action >>= maybe (throwM TimedOut) pure
 
 -- | プロキシのホストを引いて、得られたアドレスへ順に接続を試し、最初に繋がったソケットを返す。
 --
+-- ホストを引けなければ`Unresolvable`を投げる。
 -- 全て繋がらなければ、最後のアドレスの失敗を`Unreachable`として投げる。
 connectProxy :: (MonadThrow m, MonadUnliftIO m) => Text -> PortNumber -> m Socket
-connectProxy host port =
-  handleIO (throwM . Unreachable . convert . displayException) do
-    addresses <-
-      liftIO
-        ( getAddrInfo
-            (Just defaultHints{addrSocketType = Stream})
-            (Just (convert host))
-            (Just (show port))
-            :: IO [AddrInfo]
-        )
-    connectFirst addresses
+connectProxy host port = do
+  -- `getAddrInfo`は1つも引けない時に例外を投げるので、空でない列として受け取れる。
+  addresses <-
+    handleIO
+      (throwM . Unresolvable . convert . displayException)
+      ( liftIO
+          ( getAddrInfo
+              (Just defaultHints{addrSocketType = Stream})
+              (Just (convert host))
+              (Just (show port))
+              :: IO (NonEmpty AddrInfo)
+          )
+      )
+  connectFirst addresses
  where
-  connectFirst = \case
-    [] -> throwM NoAddress
-    [address] -> connectTo address
-    address : rest -> tryIO (connectTo address) >>= either (const (connectFirst rest)) pure
+  connectFirst (address :| rest) = case nonEmpty rest of
+    Nothing -> handleIO (throwM . Unreachable . convert . displayException) (connectTo address)
+    Just others -> tryIO (connectTo address) >>= either (const (connectFirst others)) pure
   connectTo address =
     liftIO
       ( bracketOnError

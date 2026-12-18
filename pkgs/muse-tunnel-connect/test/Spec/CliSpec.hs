@@ -9,7 +9,7 @@ import Fixture
 import Himari
 import MuseTunnelConnect.Cli (runWith)
 import MuseTunnelConnect.Tunnel (Streams (..))
-import Network.Socket (PortNumber)
+import Network.Socket (PortNumber, SocketOption (Linger), StructLinger (..), setSockOpt)
 import Network.Socket.ByteString (sendAll)
 import System.Process qualified as Process
 import Test.Sandwich
@@ -107,6 +107,28 @@ tests = describe "runWith" do
       result `shouldBe` Left (ExitFailure 1)
       -- 理由の後ろにはOSの表示が続くので、前置きだけを比べる。
       (isPrefixOf "プロキシに接続できませんでした: " <$> logs) `shouldBe` [True]
+  it "プロキシのホストを引けなければ、接続の失敗とは別の理由を出して1で終わる" do
+    finishing . withPipes $ \pipes -> do
+      (result, logs) <-
+        runCapturing
+          ( runWith
+              3130
+              pipes.streams
+              -- `.invalid`は、解決できないことが決まっているトップレベルドメインである。
+              (variables [("HTTPS_PROXY", "http://proxy.invalid:8080")])
+              ["forgejo.example", "22"]
+          )
+      result `shouldBe` Left (ExitFailure 1)
+      (isPrefixOf "プロキシのアドレスを引けませんでした: " <$> logs) `shouldBe` [True]
+  it "接続した後にプロキシが切ったら、接続の失敗とは別の理由を出して1で終わる" do
+    let serve connection = do
+          void (receiveHead connection)
+          -- 送り残しを待たずに閉じる設定にすると、閉じた時に相手へRSTが送られる。
+          setSockOpt connection Linger StructLinger{sl_onoff = 1, sl_linger = 0}
+    finishing . withPipes $ \pipes -> withProxy serve \port -> do
+      (result, logs) <- runTo port pipes
+      result `shouldBe` Left (ExitFailure 1)
+      (isPrefixOf "プロキシとのCONNECTのやり取りに失敗しました: " <$> logs) `shouldBe` [True]
   it "HTTPS_PROXYが無ければ理由を出して1で終わる" do
     finishing . withPipes $ \pipes -> do
       (result, logs) <-

@@ -11,7 +11,8 @@ module DotfilesCheck.Cli
 import Data.Text qualified as T
 import DotfilesCheck.Arguments (Invocation (..), evaluatesOnly, fastBuildArguments, niks3Server)
 import DotfilesCheck.CachedOutput (pushCachedOutputs)
-import DotfilesCheck.Failure (CachedOutputFailure, MemoryFailure)
+import DotfilesCheck.Failure (CachedOutputFailure, FlakeInputFailure, MemoryFailure, Niks3Failure)
+import DotfilesCheck.FlakeInput (pushFlakeInputs)
 import DotfilesCheck.Memory (readMemoryLimit)
 import DotfilesCheck.Output (Output (..), outputFlag, outputName, selectOutputs)
 import DotfilesCheck.Plan (planEvaluation)
@@ -65,9 +66,10 @@ checkWithPublicToken options = do
 -- 失敗した時は、説明は`nix-fast-build`自身が既に出しているので、
 -- 残りの出力を処理せずに、その終了コードをそのまま伝える。
 --
--- 登録先がある時は、`nix-fast-build`がキャッシュ済みとして飛ばした属性も、
+-- 登録先がある時は、flakeのinputのソースを`pushFlakeInputs`で登録する。
+-- `nix-fast-build`がキャッシュ済みとして飛ばした属性も、
 -- 終わった後に`pushCachedOutputs`で登録する。
--- `--dry-run`で評価だけを行う時は、この登録も行わない。
+-- `--dry-run`で評価だけを行う時は、キャッシュ済みの出力の登録は行わない。
 -- それ以外の想定している失敗は理由をログに出して`ExitFailure 1`にする。
 check :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Options -> m ()
 check options = do
@@ -75,6 +77,11 @@ check options = do
     plan <- planEvaluation <$> readMemoryLimit <*> (fromIntegral <$> liftIO getNumProcessors)
     niks3 <- niks3Server <$> lookupEnv "NIKS3_SERVER_URL" <*> lookupEnv "NIKS3_AUTH_TOKEN_FILE"
     pure (plan, niks3)
+  -- inputはどの出力にも共通なので、出力を処理する前に1回だけ登録する。
+  -- ビルドが失敗してもinputは載るように先に行う。
+  -- inputの登録は属性のビルドとは関わらないので、`--dry-run`の時も行う。
+  for_ niks3 $
+    handle (report @Niks3Failure) . handle (report @FlakeInputFailure) . pushFlakeInputs
   for_ options.outputs \output -> do
     let fastBuild resultFile = do
           let arguments =
@@ -98,7 +105,8 @@ check options = do
       Just server -> withSystemTempDirectory "dotfiles-check" \directory -> do
         let resultFile = directory </> "result.json"
         fastBuild (Just resultFile)
-        handle (report @CachedOutputFailure) (pushCachedOutputs server resultFile)
+        handle (report @Niks3Failure) . handle (report @CachedOutputFailure) $
+          pushCachedOutputs server resultFile
  where
   report :: (Exception e, MonadLogger m, MonadThrow m) => e -> m a
   report failure = do

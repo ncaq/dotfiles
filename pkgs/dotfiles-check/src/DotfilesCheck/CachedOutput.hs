@@ -13,7 +13,6 @@
 -- 手元で`--push-public`を付けた時に、seminarのモデルを含む100GiBを超えるクロージャまで取得してしまう。
 module DotfilesCheck.CachedOutput
   ( cachedOutputs
-  , narinfoUrl
   , pushCachedOutputs
   ) where
 
@@ -21,8 +20,8 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Containers.ListUtils (nubOrd)
 import Data.Text qualified as T
 import DotfilesCheck.Failure (CachedOutputFailure (..))
+import DotfilesCheck.Niks3 (missingPaths, pushPaths)
 import Himari
-import Network.HTTP.Simple
 
 -- | `nix-fast-build`の結果ファイルの1つの結果のうち、使う部分。
 data BuildResult = BuildResult
@@ -59,27 +58,13 @@ cachedOutputs = fmap select . eitherDecode
       , path <- toList result.outputs
       ]
 
--- | バイナリキャッシュのURLと、storeパスから、そのパスのnarinfoのURLを作る。
---
--- storeパスとして読めない時は`Nothing`にする。
-narinfoUrl :: Text -> Text -> Maybe Text
-narinfoUrl cache path = do
-  name <- T.stripPrefix "/nix/store/" path
-  let digest = T.takeWhile (/= '-') name
-  guard (T.length digest == 32 && T.length name > 33)
-  pure (T.dropWhileEnd (== '/') cache <> "/" <> digest <> ".narinfo")
-
 -- | 結果ファイルを読んで、キャッシュ済みとして飛ばした属性の出力のうち、
 -- niks3のサーバにまだ無いものを取得して登録する。
---
--- niks3のサーバはバイナリキャッシュも同じURLで配っているので、narinfoもそこへ問い合わせる。
--- 登録には`niks3 push`を使い、宛先と認証は`nix-fast-build`と同じ環境変数から読ませる。
 pushCachedOutputs :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Text -> FilePath -> m ()
 pushCachedOutputs server resultFile = do
   content <- liftIO (BL.readFile resultFile)
   paths <- either (throwM . ResultFileUnreadable resultFile) pure (cachedOutputs content)
-  absences <- pooledMapConcurrentlyN 16 isMissing paths
-  let missing = [path | (path, absent) <- zip paths absences, absent]
+  missing <- missingPaths server paths
   if null missing
     then
       logInfoN
@@ -92,17 +77,7 @@ pushCachedOutputs server resultFile = do
             <> T.show (length missing)
             <> "個を取得して登録します"
         )
-      run "nix-store" ("--realise" : missing)
-      run "niks3" ("push" : missing)
- where
-  isMissing path = do
-    url <- maybe (throwM (StorePathUnreadable path)) pure (narinfoUrl server path)
-    request <- setRequestMethod "HEAD" <$> parseRequest (convert url)
-    status <- getResponseStatusCode <$> httpNoBody request
-    case status of
-      200 -> pure False
-      404 -> pure True
-      _ -> throwM (NarinfoUnexpectedStatus url status)
-  run command arguments = do
-    code <- runProcess (setStdout nullStream (proc command (convert <$> arguments)))
-    unless (code == ExitSuccess) (throwM code)
+      code <-
+        runProcess (setStdout nullStream (proc "nix-store" (convert <$> "--realise" : missing)))
+      unless (code == ExitSuccess) (throwM code)
+      pushPaths missing

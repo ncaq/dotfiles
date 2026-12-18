@@ -228,6 +228,73 @@
               "revocationReason": null
             }
           ]
+        },
+        {
+          "fingerprint": "57403E1E9975B589430049FCBB8125DAC943AD11",
+          "keyId": "BB8125DAC943AD11",
+          "keygrip": "B3A7F0A27414F84610E1F1D998DD421CB4BFA814",
+          "revoked": false,
+          "algorithm": {
+            "id": 1,
+            "name": "RSA"
+          },
+          "curve": null,
+          "length": 4096,
+          "created": {
+            "unix": 1797562690,
+            "iso": "2026-12-18T02:58:10Z"
+          },
+          "expires": {
+            "unix": 1829098690,
+            "iso": "2027-12-18T02:58:10Z"
+          },
+          "capabilities": {
+            "certify": false,
+            "sign": false,
+            "encrypt": false,
+            "authenticate": true
+          },
+          "ssh": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDTRAjfXjoz7WF03gQkOJipq6ZLWhyDCrxQZqgKXtrd9sGUkkNVmXYdi1MkoLT3ul0iI3/2DFyQtKu//p7i8hGvbbW1jSEkWOdlF625p26uviiBttmHpMQ1fDM1NC7PiNjW0ZxQtmBxOyI6K9vOcc0yEqIG4k71MoStFmZfk8mmtgSFa3ZYxZqmtxHJp/Uc09fGc2MG/V/yDV0EEqmNS/YemycuJYc6pbDmuFAfOniHpaWbgkNcyATIcItDDnJUIxYiFQAz8dUsfQp3vPnPMCKsmWGidMXWn/Kj0lJroK7fkOg54gWyxhEh6vJTsh65Kl1OYCAH81+4u0OMB9mu0Ald3Za5axMHfGoHMlDt8tayYg+VO5E/vuBhSM5UGooTuDnUDnTxpkLmoHek94RASkUlU4Uo1tvi+m1x5SQfHrYGkXWn9Gdn2vksIAp7vsFUllSzQ9NM0dwO07/nZe556DL9UCbReww6YuaMMnFky1QlYuN0LKhRAVAidbOkCMozHS2UAROKnRC9v29xHX581W5VJMlLSU3v0IsZLK0i1ksELQcnz6Jkj4WAIKFfLWpcmHiY4IfiigFAhQ31XH1PJ+9PPvXE6xlfIVh9qg/4MOUkwPEAIpbxWjdy0RfVwbW/htDR0FopjHiwYgEZJ4zlo498XQywuLCqrHXmtJzApYPNTw== openpgp:0xC943AD11",
+          "authorizedKey": "expiry-time=\"20271218025810Z\" ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDTRAjfXjoz7WF03gQkOJipq6ZLWhyDCrxQZqgKXtrd9sGUkkNVmXYdi1MkoLT3ul0iI3/2DFyQtKu//p7i8hGvbbW1jSEkWOdlF625p26uviiBttmHpMQ1fDM1NC7PiNjW0ZxQtmBxOyI6K9vOcc0yEqIG4k71MoStFmZfk8mmtgSFa3ZYxZqmtxHJp/Uc09fGc2MG/V/yDV0EEqmNS/YemycuJYc6pbDmuFAfOniHpaWbgkNcyATIcItDDnJUIxYiFQAz8dUsfQp3vPnPMCKsmWGidMXWn/Kj0lJroK7fkOg54gWyxhEh6vJTsh65Kl1OYCAH81+4u0OMB9mu0Ald3Za5axMHfGoHMlDt8tayYg+VO5E/vuBhSM5UGooTuDnUDnTxpkLmoHek94RASkUlU4Uo1tvi+m1x5SQfHrYGkXWn9Gdn2vksIAp7vsFUllSzQ9NM0dwO07/nZe556DL9UCbReww6YuaMMnFky1QlYuN0LKhRAVAidbOkCMozHS2UAROKnRC9v29xHX581W5VJMlLSU3v0IsZLK0i1ksELQcnz6Jkj4WAIKFfLWpcmHiY4IfiigFAhQ31XH1PJ+9PPvXE6xlfIVh9qg/4MOUkwPEAIpbxWjdy0RfVwbW/htDR0FopjHiwYgEZJ4zlo498XQywuLCqrHXmtJzApYPNTw== openpgp:0xC943AD11",
+          "keyData": [
+            {
+              "index": 0,
+              "bits": 4096,
+              "value": "D34408DF5E3A33ED6174DE04243898A9ABA64B5A1C830ABC5066A80A5EDADDF6C19492435599761D8B5324A0B4F7BA5D22237FF60C5C90B4ABBFFE9EE2F211AF6DB5B58D212458E76517ADB9A76EAEBE2881B6D987A4C4357C3335342ECF88D8D6D19C50B660713B223A2BDBCE71CD3212A206E24EF53284AD16665F93C9A6B604856B7658C59AA6B711C9A7F51CD3D7C6736306FD5FF20D5D0412A98D4BF61E9B272E25873AA5B0E6B8501F3A7887A5A59B82435CC804C8708B430E7254231622150033F1D52C7D0A77BCF9CF3022AC9961A274C5D69FF2A3D2526BA0AEDF90E839E205B2C61121EAF253B21EB92A5D4E602007F35FB8BB438C07D9AED0095DDD96B96B13077C6A073250EDF2D6B2620F953B913FBEE06148CE541A8A13B839D40E74F1A642E6A077A4F784404A4525538528D6DBE2FA6D71E5241F1EB6069175A7F46767DAF92C200A7BBEC1549654B343D34CD1DC0ED3BFE765EE79E832FD5026D17B0C3A62E68C327164CB542562E3742CA85101502275B3A408CA331D2D9401138A9D10BDBF6F711D7E7CD56E5524C94B494DEFD08B192CAD22D64B042D0727CFA2648F858020A15F2D6A5C987898E087E28A0140850DF55C7D4F27EF4F3EF5C4EB195F21587DAA0FF830E524C0F1002296F15A3772D117D5C1B5BF86D0D1D05A298C78B0620119278CE5A38F7C5D0CB0B8B0AAAC75E6B49CC0A583CD4F"
+            },
+            {
+              "index": 1,
+              "bits": 17,
+              "value": "010001"
+            }
+          ],
+          "signatures": [
+            {
+              "class": {
+                "id": 24,
+                "name": "subkeyBinding"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 1,
+                "name": "RSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "0632780F5D5269F2",
+              "issuerFingerprint": "DEE997BD51862127BDFE58810632780F5D5269F2",
+              "issuerUserId": "ncaq (Muse) <ncaq@ncaq.net>",
+              "created": {
+                "unix": 1797562690,
+                "iso": "2026-12-18T02:58:10Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
         }
       ]
     }

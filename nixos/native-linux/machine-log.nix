@@ -102,7 +102,7 @@ let
   # microVMの分はcloud-hypervisorがvsockのポートへの接続を繋ぐ先で、
   # 作業ディレクトリの`<vsockのソケット>_<ポート>`になる。
   # vsockのソケットの名前はmicrovm.nixの既定の`notify.vsock`で、
-  # それに頼っていることは`nixos/host/seminar/microvm-log.nix`で確かめている。
+  # それに頼っていることは`nixos/microvm/log.nix`で確かめている。
   socketPathOf =
     name:
     if config.containers ? ${name} then

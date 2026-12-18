@@ -3,6 +3,7 @@
 
   ここはオプションと検査だけを持ち、値はコンテナを持つホストやモジュールが宣言する。
   `nixos/container/template.nix`が、コンテナと同じ名前の宣言を引いてコンテナへ割り当てる。
+  vsock CIDのようなmicroVMだけの割り当ては`nixos/microvm/mapping.nix`が持つ。
 */
 {
   lib,

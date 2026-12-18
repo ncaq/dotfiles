@@ -14,7 +14,7 @@
 # NixOSの`iptables`コマンドはnf_tablesを使うiptables-nftなので、
 # microVMの中のプログラムが`iptables`を呼んでも影響しません。
 #
-# コンテナの分と別のファイルにしているのは、
+# コンテナの分と別の層にしているのは、
 # `microvm.vms`のオプションがmicroVMのホストモジュールを取り込んだホストにしか無いためです。
 { lib, ... }:
 {

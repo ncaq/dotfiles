@@ -14,6 +14,7 @@ NixOSのシステム設定です。
 - `gaming/`: ゲームをするホスト向けの設定
 - `host/`: ホストごとの設定
 - `laptop/`: ラップトップPCに固有の設定。据え置きのデスクトップPCには適用しない
+- `microvm/`: microVMを動かすホスト向けの、全てのmicroVMに共通の設定。microvm.nixのホストモジュールもここで取り込む。`native-linux/`の上に重ねる
 - `native-linux/`: ネイティブLinux環境(WSLではない)の設定
 - `ollama/`: Ollamaを動かすホスト向けの設定
 - `server/`: サーバに固有の設定。クライアントPCには適用しない
@@ -27,6 +28,8 @@ home-managerは`client`を見てGUIの設定を読み込みます。
 NixOS Containerの定義の定型は、
 `container/template.nix`が既定値と`containers.<name>.local`の宣言から生成します。
 個々のコンテナの定義には、そのコンテナに固有のことだけを書きます。
+microVMも同じく、全てのmicroVMに共通の設定は`microvm/`に置き、
+個々のmicroVMの定義にはそのmicroVMに固有のことだけを書きます。
 コンテナとmicroVMで共用する出口の制限やログの受け取りやアドレスの割り当ては、
 `native-linux/`の`machine-*.nix`にあります。
 

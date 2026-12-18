@@ -4,7 +4,7 @@
   ゲストとホストの両方が使う値を`journalForward`として他のモジュールへ渡す。
 
   ゲストの設定へ入れるのは、コンテナへは`machine-log.nix`が、
-  microVMへは`nixos/host/seminar/microvm-log.nix`が行う。
+  microVMへは`nixos/microvm/log.nix`が行う。
   ホストで受けるのは`machine-log.nix`で、読み方もそちらに書いている。
 
   コンテナは`ephemeral`でmicroVMのルートはtmpfsなので、

@@ -2,7 +2,7 @@
 # 送り方と理由は`nixos/native-linux/journal-forward.nix`に、
 # ホストでの受け方と読み方は`nixos/native-linux/machine-log.nix`に書いています。
 #
-# コンテナの分と別のファイルにしているのは、
+# コンテナの分と別の層にしているのは、
 # `microvm.vms`のオプションがmicroVMのホストモジュールを取り込んだホストにしか無いためです。
 { lib, journalForward, ... }:
 let

@@ -103,6 +103,11 @@ in
       HOME = "%C/${serviceName}";
       NIX_SSL_CERT_FILE = caBundle;
       GIT_SSL_CAINFO = caBundle;
+      # Nixの評価器のGC(bdwgc)は、CPUの数を`/proc/stat`から数えます。
+      # `ProcSubset = "pid"`で見せないので、
+      # 警告を出して並列の回収を使わなくなります。
+      # この変数があれば`/proc/stat`を読まずにその数を使います。
+      GC_NPROCS = toString config.local.cpuThreads;
     };
     serviceConfig = hardening.network // {
       Type = "oneshot";

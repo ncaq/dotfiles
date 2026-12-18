@@ -28,6 +28,12 @@
   書き方の例は`nixos/host/seminar/caddy.nix`にある。
   ホストからコンテナへの接続はoutputフックで、これも対象外。
 
+  ホスト自身のプロセスの出口をoutputフックで絞るための`local.internetOnlyOutputRules`も、
+  落とす範囲を揃えるためにここで定義している。
+  このファイルはそれを使わず、
+  使う側(`nixos/host/seminar/github-runner/build-egress.nix`や`nixos/host/seminar/nix-gc-root-bullet.nix`)が、
+  自分のテーブルで絞りたいプロセスのパケットだけをそのルールへjumpさせる。
+
   # 独立したテーブルにしている理由
 
   NixOSのfirewallの`extraForwardRules`ではなく専用のテーブルにしているのは、

@@ -1,4 +1,4 @@
-# `container-socket-activation.nix`が作るproxyの`ExecStart`が、
+# `socket-activation.nix`が作るproxyの`ExecStart`が、
 # 転送先のIPv6アドレスを角括弧で囲まずに書いていることを確かめる。
 # `ExecStart`は共通の`socketProxyd`が組み立てるので、
 # ここで見られるのは`socketProxyd`自身が角括弧を足していないことまで。
@@ -9,7 +9,7 @@
 # 囲んでも評価は通り、中継だけが失敗する。
 #
 # その`ExecStart`で実際に中継できることは、
-# `container-socket-activation.test.nix`がproxyを動かして見ている。
+# `socket-activation.test.nix`がproxyを動かして見ている。
 #
 # モジュールだけを`lib.evalModules`で読み込み、
 # 参照している他のオプションは最小の形で用意する。
@@ -73,7 +73,7 @@ let
       # ホストでは`specialArgs`から届く引数を、モジュールだけを読むここでも渡す。
       specialArgs = { inherit (localLib) hardening; };
       modules = [
-        ./container-socket-activation.nix
+        ./socket-activation.nix
         ./socket-proxyd.nix
         stub
         {

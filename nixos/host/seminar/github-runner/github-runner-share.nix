@@ -14,35 +14,9 @@ let
       cachix
       inputs.niks3.packages.${pkgs.stdenv.hostPlatform.system}.niks3
     ];
-  # runnerが使うTypeScriptコードをビルドしてGitHub Actionsで利用できるようにします。
-  # 吐き出されるコードはピュアなJavaScriptなのでアーキテクチャ非依存です。
-  github-runner = pkgs.buildNpmPackage {
-    pname = "github-runner";
-    version = "0.0.0";
-    src = ./.;
-    npmDeps = pkgs.importNpmLock { npmRoot = ./.; };
-    inherit (pkgs.importNpmLock) npmConfigHook;
-    dontNpmInstall = true;
-    installPhase = ''
-      runHook preInstall
-      cp -r dist $out
-      runHook postInstall
-    '';
-  };
-  # ジョブ開始フックを実行する`.sh`ラッパ。
-  # `ACTIONS_RUNNER_HOOK_JOB_STARTED`に`.js`を直接指定すると、
-  # github-runner 2.334.0では`.js`フックのセットアップが、
-  # .NET由来のパスエラー("Second path fragment must not be a drive or UNC name")で失敗します。
-  # GitHubが公式にサポートするフック形式は`.sh`と`.ps1`のみなので、
-  # nixpkgsのnodeでjsを実行する`.sh`ラッパ経由で呼び出します。
-  # これによりランナ内蔵nodeのパス解決にも依存しなくなります。
-  jobStartedHook = lib.getExe (
-    pkgs.writeShellApplication {
-      name = "job-started-hook.sh";
-      runtimeInputs = with pkgs; [ nodejs ];
-      text = ''exec node ${github-runner}/job-started-hook.js "$@"'';
-    }
-  );
+  # ジョブ開始前に信頼できないPRを拒否するフック。
+  # `.sh`のラッパにしている理由は`pkgs/github-runner-job-started-hook/package.nix`に書いています。
+  jobStartedHook = lib.getExe pkgs.github-runner-job-started-hook;
   # リポジトリの管理権限を持つPATで、
   # 1時間で切れるランナの登録トークンを発行してファイルに置きます。
   # PATはホストのrootだけが持ち、

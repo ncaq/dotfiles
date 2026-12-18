@@ -1,4 +1,4 @@
-# `container-template.nix`が宣言から導く設定を確かめる。
+# `template.nix`が宣言から導く設定を確かめる。
 #
 # 実機のコンテナは全て正しく宣言しているので、
 # 条件を取り違えたりフィルタを書き換えたりして導き方が崩れても、
@@ -14,13 +14,13 @@
 # - vethのアドレスを持つコンテナだけに、ホスト側のvethの`.network`を作り、`postStart`を空にすること
 # - ホスト側のvethを設定するコンテナが`extraVeths`を持つ時に、表明が落ちること
 #
-# `container-template.nix`だけを`lib.evalModules`で読み込み、
+# `template.nix`だけを`lib.evalModules`で読み込み、
 # 参照している他のオプションは最小の形で用意する。
 { lib }:
 let
   stub = {
     options = {
-      # `container-template.nix`がホストへ入れる設定を受けるだけ。
+      # `template.nix`がホストへ入れる設定を受けるだけ。
       users = lib.mkOption {
         type = lib.types.anything;
         default = { };
@@ -58,7 +58,7 @@ let
         type = lib.types.str;
         default = "Asia/Tokyo";
       };
-      # `machine-mapping.nix`のうち、読むものだけ。
+      # `nixos/isolate/machine-mapping.nix`のうち、読むものだけ。
       machineAddresses = lib.mkOption {
         type = lib.types.attrsOf (lib.types.attrsOf (lib.types.nullOr lib.types.str));
         default = { };
@@ -138,7 +138,7 @@ let
     declarations:
     (lib.evalModules {
       modules = [
-        ./container-template.nix
+        ./template.nix
         stub
         declarations
       ];

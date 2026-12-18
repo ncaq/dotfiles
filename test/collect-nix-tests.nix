@@ -29,8 +29,8 @@
   属性名:
     `nix-test-`に、リポジトリのルートからの相対パスの`.test.nix`を除いて、
     `/`と`.`を`-`へ置き換えたものを付ける。
-    例えば`nixos/native-linux/networking.container-dns.test.nix`は、
-    `nix-test-nixos-native-linux-networking-container-dns`になる。
+    例えば`nixos/container/socket-activation.exec-start.test.nix`は、
+    `nix-test-nixos-container-socket-activation-exec-start`になる。
 
   なぜ`checks`へ載せるか:
     実装のファイルから読み込まれないテストは、

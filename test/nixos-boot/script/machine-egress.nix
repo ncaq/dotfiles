@@ -1,4 +1,4 @@
-# コンテナとmicroVMからの転送の許可リスト(`nixos/native-linux/machine-egress.nix`)が、
+# コンテナとmicroVMからの転送の許可リスト(`nixos/isolate/machine-egress.nix`)が、
 # 実際に読み込まれていて、宣言した通りの形になっていることを確認します。
 # この境界はテーブルが消えても残りのルールセットは問題なく読み込まれるので静かに消えます。
 #

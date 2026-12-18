@@ -1,10 +1,10 @@
-# 実機が宣言した`nixos/native-linux/container-socket-activation.nix`のproxyが、
+# 実機が宣言した`nixos/container/socket-activation.nix`のproxyが、
 # コンテナの宣言と噛み合っていることを確認します。
 # proxy自体の振る舞い(待ち受けるアドレスと中継)は、
-# モジュールのテスト(`nixos/native-linux/container-socket-activation.test.nix`)で見ています。
+# モジュールのテスト(`nixos/container/socket-activation.test.nix`)で見ています。
 #
 # proxyを宣言したコンテナは、ブート時には起動しない設定になります。
-# その設定は`container-template.nix`の既定値との優先度の組み合わせで決まるので、
+# その設定は`nixos/container/template.nix`の既定値との優先度の組み合わせで決まるので、
 # どちらかを書き換えると、GPUを掴むコンテナがブート時に起動するようになります。
 # テストVMではコンテナが起動できないので、それでも評価とブートは通ったまま退行します。
 #

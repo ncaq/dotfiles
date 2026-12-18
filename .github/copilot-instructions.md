@@ -332,4 +332,4 @@ machine-log mcp-nixos -f
 中のjournalのフィールドが残っているので、
 `machine-log forgejo _SYSTEMD_UNIT=forgejo.service`のように絞り込めます。
 
-仕組みは`nixos/native-linux/machine-log.nix`に書いています。
+仕組みは`nixos/isolate/machine-log.nix`に書いています。

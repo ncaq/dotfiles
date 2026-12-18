@@ -2,7 +2,8 @@
   コンテナとmicroVMのアドレスと、ホストと揃えるサービスユーザのIDの割り当て。
 
   ここはオプションと検査だけを持ち、値はコンテナを持つホストやモジュールが宣言する。
-  `container-template.nix`が、コンテナと同じ名前の宣言を引いてコンテナへ割り当てる。
+  `nixos/container/template.nix`が、コンテナと同じ名前の宣言を引いてコンテナへ割り当てる。
+  vsock CIDのようなmicroVMだけの割り当ては`nixos/microvm/mapping.nix`が持つ。
 */
 {
   lib,
@@ -90,10 +91,8 @@ in
         # ホストにはLANの/64しか無くprefix delegationも無いので、
         # IPv4と同じくmasqueradeで出すしかない(`lib/machine-address4.nix`)。
         enableIPv6 = true;
-        internalInterfaces = [ "ve-*" ]; # container veth interfaces
+        # 転送を通すホスト側のインタフェースは、マシンの種類ごとの層が足す。
       };
-      # NetworkManagerがコンテナのvethを管理しようとして競合するのを防ぐ。
-      networkmanager.unmanaged = [ "interface-name:ve-*" ];
     };
 
     assertions =

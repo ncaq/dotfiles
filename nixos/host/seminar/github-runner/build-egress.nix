@@ -12,7 +12,7 @@
 
   ビルドはnix-daemonが動的に割り当てたUIDで動くので、
   そのUIDが出すパケットをoutputのフックで絞る。
-  絞り方は`local.internetOnlyOutputRules`(`nixos/native-linux/machine-egress.nix`)で、
+  絞り方は`local.internetOnlyOutputRules`(`nixos/isolate/machine-egress.nix`)で、
   何を落とすかと理由もそちらに書いている。
   fixed-output derivationのサンドボックスにはホストの`/etc/resolv.conf`が写されていて、
   builderの名前解決はそこで通すsystemd-resolvedのスタブへの問い合わせになる。

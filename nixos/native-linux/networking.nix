@@ -1,34 +1,10 @@
-{ lib, localLib, ... }:
+{ localLib, ... }:
 let
   inherit (localLib) publicDns;
-  # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの形。
-  # IPv6のサーバを先に並べ、IPv4を持つ時だけIPv4のサーバを後ろに足す。
-  encryptedDns =
-    hasIpv4:
-    map (server: "${server.address}#${server.name}") (
-      publicDns.ipv6 ++ lib.optionals hasIpv4 publicDns.ipv4
-    );
+  # IPv6のサーバを先に並べ、IPv4のサーバを後ろに足す。
+  encryptedDns = publicDns.toResolved (publicDns.ipv6 ++ publicDns.ipv4);
 in
 {
-  # コンテナのsystemd-resolvedもホストと同じ公開DNSを使う。
-  # コンテナはDNSサーバを教わらないので、フォールバックの一覧がそのまま使われる。
-  # 何も書かないとsystemdに組み込まれた一覧になり、IPv4のサーバが先に並ぶ。
-  # IPv4を持たないコンテナからはIPv4のサーバに届かないので外す。
-  options.containers = lib.mkOption {
-    type = lib.types.attrsOf (
-      lib.types.submodule (
-        { config, ... }:
-        let
-          # 自分のネットワークを持たないコンテナはホストのIPv4をそのまま使える。
-          hasIpv4 = !config.privateNetwork || config.localAddress != null;
-        in
-        {
-          config.config.services.resolved.settings.Resolve.FallbackDNS = encryptedDns hasIpv4;
-        }
-      )
-    );
-  };
-
   config = {
     networking = {
       networkmanager = {
@@ -41,7 +17,7 @@ in
       # NetworkManagerが既定で有効にするが、
       # モデムを持つホストは無いので動かさない。
       modemmanager.enable = false;
-      nameservers = encryptedDns true;
+      nameservers = encryptedDns;
     };
 
     # ホストがオンラインかどうかは`NetworkManager-wait-online.service`だけで決める。
@@ -75,7 +51,7 @@ in
           # DNS over TLSで暗号化して、DNSSECも手元で検証します。
           # exit nodeを使っている間だけは全ての問い合わせがTailscaleへ流れます。
           DNSOverTLS = "true";
-          FallbackDNS = encryptedDns true;
+          FallbackDNS = encryptedDns;
           # LLMNRはDNSで引けなかった名前をリンクローカルにマルチキャストで問い合わせて、
           # 名乗り出た相手を認証無しに信じる仕組みなので、
           # 同じLANにいる攻撃者が任意の名前を自分に向けられる(Responder系の攻撃)。

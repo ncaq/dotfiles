@@ -2,11 +2,11 @@
   ホスト側のsocketで受けた接続を`systemd-socket-proxyd`で転送先へ中継するサービスの`serviceConfig`を作る関数を、
   `socketProxyd`として他のモジュールへ渡す。
 
-  `container-socket-activation.nix`のオンデマンド起動の中継と、
+  `socket-activation.nix`のオンデマンド起動の中継と、
   `nixos/host/seminar/samba.nix`の常に起動するコンテナへの中継で共用して、
   片方だけ直した写しが残らないようにする。
   転送先のIPv6アドレスは角括弧で囲まずに書く必要がある。
-  関数自身が角括弧を足さないことは`container-socket-activation.exec-start.test.nix`が見ていて、
+  関数自身が角括弧を足さないことは`socket-activation.exec-start.test.nix`が見ていて、
   呼び出し側が角括弧付きのアドレスを渡さないことは関数の中の`assert`が評価の時に見る。
 
   ```nix

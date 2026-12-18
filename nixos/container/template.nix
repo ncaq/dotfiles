@@ -24,7 +24,7 @@
     ホストと同じ言語と同じ設定項目でルールを書けて、
     `extraInputRules`のようなnftablesのバックエンドにしか無い設定項目も、
     コンテナごとにバックエンドを切り替えずに使える。
-    nftablesを前提にした書き方の注意は`nftables.nix`に書いている。
+    nftablesを前提にした書き方の注意は`nixos/native-linux/nftables.nix`に書いている。
     `pick`のユーザ名前空間の中でも、
     コンテナが自分のネットワーク名前空間に持つルールセットは読み込める。
     nftablesのモジュールが入れる`ip_tables`の読み込み禁止は、
@@ -50,7 +50,7 @@
   アドレスを持つコンテナは、名前解決をコンテナの中のsystemd-resolvedに任せる。
   ホストの`resolv.conf`が指すのはホストのloopbackのスタブで、
   自分のネットワークを持つコンテナからは届かない。
-  フォールバックのDNSサーバは`networking.nix`が揃えている。
+  フォールバックのDNSサーバは`dns.nix`が揃えている。
 
   `networking.useHostResolvConf`を切るのは、
   nixpkgsのresolvedのモジュールが有効なままだと評価を止めるため。
@@ -83,7 +83,8 @@
   ここで宣言する`.network`が先に一致するので、
   systemdに同梱の`80-container-ve.network`はこれらのvethには使われない。
   あちらが有効にするDHCPサーバやmasqueradeには頼っていない。
-  外へ出る経路は`machine-mapping.nix`がNATモジュールで作っている。
+  外へ出る経路は、`nixos/isolate/machine-mapping.nix`が有効にするNATモジュールで作っている。
+  vethをNATの内側に入れるのは`machines.nix`。
 
   # `local.hostInterface`
 

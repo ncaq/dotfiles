@@ -8,11 +8,14 @@ NixOSのシステム設定です。
 `flake.nix`がこれらからホストの構成を組み立てるための関数です。
 
 - `client/`: 人が直接操作するクライアントPC向けのGUIなどの設定。サーバには適用しない
+- `container/`: NixOS Containerを動かすホスト向けの、全てのコンテナに共通の設定。`isolate/`の上に重ねる
 - `core/`: 全てのNixOSホストに共通の設定
 - `desktop/`: 据え置きのデスクトップPCに固有の設定。ラップトップPCには適用しない
 - `gaming/`: ゲームをするホスト向けの設定
 - `host/`: ホストごとの設定
+- `isolate/`: コンテナとmicroVMを種類を問わずに扱う設定。出口の制限やログの受け取りやアドレスの割り当て。`native-linux/`の上に重ねる
 - `laptop/`: ラップトップPCに固有の設定。据え置きのデスクトップPCには適用しない
+- `microvm/`: microVMを動かすホスト向けの、全てのmicroVMに共通の設定。microvm.nixのホストモジュールもここで取り込む。`isolate/`の上に重ねる
 - `native-linux/`: ネイティブLinux環境(WSLではない)の設定
 - `ollama/`: Ollamaを動かすホスト向けの設定
 - `server/`: サーバに固有の設定。クライアントPCには適用しない
@@ -24,8 +27,14 @@ WSLのホストが読み込むのは`core/`と`wsl/`だけです。
 home-managerは`client`を見てGUIの設定を読み込みます。
 
 NixOS Containerの定義の定型は、
-`native-linux/container-template.nix`が既定値と`containers.<name>.local`の宣言から生成します。
+`container/template.nix`が既定値と`containers.<name>.local`の宣言から生成します。
 個々のコンテナの定義には、そのコンテナに固有のことだけを書きます。
+microVMも同じく、全てのmicroVMに共通の設定は`microvm/`に置き、
+個々のmicroVMの定義にはそのmicroVMに固有のことだけを書きます。
+コンテナとmicroVMで共用する出口の制限やログの受け取りやアドレスの割り当ては`isolate/`にあり、
+種類を問わずに扱うために`local.machines`の一覧だけを読みます。
+コンテナとmicroVMの層は、それぞれ自分のマシンをその一覧に登録します。
+仕組みは`isolate/machines.nix`に書いてあります。
 
 各ディレクトリの`default.nix`は`importDirModules`で中の`.nix`を全て読み込むので、
 ファイルを足すだけで有効になります。

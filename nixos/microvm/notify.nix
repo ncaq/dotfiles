@@ -102,7 +102,7 @@ let
           assertion = lib.versionAtLeast config.microvm.cloud-hypervisor.package.version "53";
           message = ''
             cloud-hypervisorが53より古いので、microVMの起動完了の通知の中継が通知の終わりを知れません。
-            `nixos/host/seminar/microvm-notify.nix`を見直してください。
+            `nixos/microvm/notify.nix`を見直してください。
           '';
         }
       ];

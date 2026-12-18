@@ -1,6 +1,6 @@
 # コンテナとmicroVMの中のログを、マシンの名前だけで読むコマンド。
 #
-# `nixos/native-linux/machine-log.nix`が、そのホストのマシンの一覧を`override`で渡して入れる。
+# `nixos/isolate/machine-log.nix`が、そのホストのマシンの一覧を`override`で渡して入れる。
 # なぜコマンドにしているかと、ログがどこへ入るかは、そちらの冒頭に書いてある。
 #
 # ```console

@@ -1,6 +1,6 @@
 # テストVMでも起動するコンテナの中で、
 # firewallのルールセットが実際に読み込まれていることを確認します。
-# コンテナのfirewallのバックエンドは`nixos/native-linux/container-template.nix`がnftablesにしていて、
+# コンテナのfirewallのバックエンドは`nixos/container/template.nix`がnftablesにしていて、
 # コンテナの中の`nftables.service`がルールセットを読み込みます。
 # 読み込みに失敗してもコンテナは何も絞らないまま動き続けて、ホストからの接続もそのまま通るので、
 # コンテナへ繋いで確かめる他のトピックは通ったまま退行します。

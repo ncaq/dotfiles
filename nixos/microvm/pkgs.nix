@@ -16,8 +16,8 @@
 # 上流がoverlayを`stratovirt`の時だけ足すようになれば、このファイルは要らなくなります。
 # https://github.com/ncaq/dotfiles/issues/1759
 #
-# コンテナの分は`nixos/native-linux/container-template.nix`です。
-# 別のファイルにしているのは、
+# コンテナの分は`nixos/container/template.nix`です。
+# 別の層にしているのは、
 # `microvm.vms`のオプションがmicroVMのホストモジュールを取り込んだホストにしか無いためです。
 { lib, config, ... }:
 let
@@ -33,7 +33,7 @@ in
       assertion = stratovirtVms == [ ];
       message = ''
         ハイパーバイザが`stratovirt`のmicroVMがあります: ${lib.concatStringsSep ", " stratovirtVms}
-        `nixos/host/seminar/microvm-pkgs.nix`がmicrovm.nixの`stratovirt`用のoverlayを消しているので、見直してください。
+        `nixos/microvm/pkgs.nix`がmicrovm.nixの`stratovirt`用のoverlayを消しているので、見直してください。
       '';
     }
   ];

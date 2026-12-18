@@ -1,5 +1,5 @@
 {
-  "name": "github-runner",
+  "name": "github-runner-job-started-hook",
   "version": "0.0.0",
   "private": true,
   "type": "module",

@@ -153,7 +153,7 @@ in
       #
       # `extraInputRules`はnftables backendでしか適用されず、
       # iptables backendでは何の警告もなく無視される。
-      # 全てのコンテナのbackendは`container-template.nix`がnftablesにしている。
+      # 全てのコンテナのbackendは`nixos/container/template.nix`がnftablesにしている。
       networking.firewall.extraInputRules = ''
         ip6 saddr ${addr.host6} tcp dport ${toString port} accept
       '';

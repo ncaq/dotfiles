@@ -1,4 +1,4 @@
-# `container-socket-activation.nix`が作るproxyを確認します。
+# `socket-activation.nix`が作るproxyを確認します。
 #
 # 待ち受けは、IPv6のloopbackに加えて、
 # 既定の接続先を`127.0.0.1`で持つ外部のツールのためにIPv4のloopbackでも意図して残しています。
@@ -8,7 +8,7 @@
 # `systemd-socket-proxyd`が角括弧付きの書き方を名前として引いて失敗するからです。
 # 直感に反するので、「直す」つもりで囲むと壊れます。
 # 囲まずに書いていること自体は、モジュールだけで決まるので、
-# `container-socket-activation.exec-start.test.nix`が見ています。
+# `socket-activation.exec-start.test.nix`が見ています。
 #
 # systemd-nspawnのコンテナの中で、
 # モジュールだけを読み込んでproxyを1つ宣言したマシンを動かします。
@@ -40,7 +40,7 @@ testers.runNixOSTest {
     { pkgs, ... }:
     {
       imports = [
-        ./container-socket-activation.nix
+        ./socket-activation.nix
         ./socket-proxyd.nix
       ];
       containers.demo = {
@@ -62,7 +62,7 @@ testers.runNixOSTest {
 
   testScript =
     { containers, ... }:
-    localLib.nixosTestScript.fromFile ./container-socket-activation.test.py {
+    localLib.nixosTestScript.fromFile ./socket-activation.test.py {
       symbols = [
         "machine"
         "subtest"

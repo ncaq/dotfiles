@@ -1,12 +1,13 @@
 /**
   名前解決に使う公開DNSサーバの一覧を、アドレスファミリごとに分けたもの。
 
-  型: { ipv6 :: [{ address :: String; name :: String; }]; ipv4 :: [{ address :: String; name :: String; }]; }
+  型: { ipv6 :: [Server]; ipv4 :: [Server]; toResolved :: [Server] -> [String]; }
+  ただし`Server`は`{ address :: String; name :: String; }`。
 
   以下が同じ一覧を使う。
 
   - ホストのsystemd-resolved(`nixos/native-linux/networking.nix`)
-  - コンテナのsystemd-resolvedのフォールバック(同じファイルで全コンテナへ入れる)
+  - コンテナのsystemd-resolvedのフォールバック(`nixos/container/dns.nix`)
   - microVMのsystemd-networkd(`lib/microvm-tap.nix`)
 
   それぞれに書くと、
@@ -25,6 +26,8 @@
 
   `name`はDNS over TLSでサーバの証明書を確かめる名前。
   systemd-resolvedには`"<address>#<name>"`の形で渡す。
+  その形にする`toResolved`もここに置いて、
+  ホストとコンテナで組み立て方が食い違わないようにする。
 
   tailnetの端末が使うDNSサーバは、
   infra.ncaq.netの`tailscale/dns.tf`に同じ方針で別に書いている。
@@ -70,4 +73,7 @@
       name = "dns.google";
     }
   ];
+
+  # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの形にする。
+  toResolved = map (server: "${server.address}#${server.name}");
 }

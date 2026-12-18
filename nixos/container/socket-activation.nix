@@ -118,7 +118,7 @@ in
             '';
           };
 
-          # `container-template.nix`の既定値より強く、個々のコンテナの宣言よりは弱くする。
+          # `template.nix`の既定値より強く、個々のコンテナの宣言よりは弱くする。
           config.autoStart = lib.mkIf (config.local.socketActivation != null) (lib.mkOverride 900 false);
         }
       )

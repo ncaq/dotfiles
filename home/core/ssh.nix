@@ -2,7 +2,6 @@
   pkgs,
   lib,
   config,
-  osConfig ? null,
   ...
 }:
 {
@@ -31,10 +30,11 @@
       // lib.optionalAttrs
         (
           config.local.keyHolder.capabilities.authenticate
-          && !lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ])
+          && config.services.gpg-agent.enable
+          && config.services.gpg-agent.enableSshSupport
         )
         {
-          # 認証副鍵を持ちgpg-vaultを使わない環境では、
+          # 認証副鍵を持ちgpg-agentのSSHサポートが有効な環境では、
           # systemdのuser unitが動かず`SSH_AUTH_SOCK`が伝わらないことがあるので、
           # gpg-agentのソケットを直接指します。
           # 条件はuser unitが動くかどうかまでは見ていません。

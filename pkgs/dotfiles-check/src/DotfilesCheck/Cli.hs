@@ -11,7 +11,7 @@ module DotfilesCheck.Cli
 import Data.Text qualified as T
 import DotfilesCheck.Arguments (Invocation (..), evaluatesOnly, fastBuildArguments, niks3Server)
 import DotfilesCheck.CachedOutput (pushCachedOutputs)
-import DotfilesCheck.Failure (CachedOutputFailure, FlakeInputFailure, MemoryFailure, Niks3Failure)
+import DotfilesCheck.Failure (CachedOutputFailure, MemoryFailure, Niks3Failure)
 import DotfilesCheck.FlakeInput (pushFlakeInputs)
 import DotfilesCheck.Memory (readMemoryLimit)
 import DotfilesCheck.Output (Output (..), outputFlag, outputName, selectOutputs)
@@ -67,6 +67,7 @@ checkWithPublicToken options = do
 -- 残りの出力を処理せずに、その終了コードをそのまま伝える。
 --
 -- 登録先がある時は、flakeのinputのソースを`pushFlakeInputs`で登録する。
+-- その失敗だけは、全ての出力を処理した後で`ExitFailure 1`にする。
 -- `nix-fast-build`がキャッシュ済みとして飛ばした属性も、
 -- 終わった後に`pushCachedOutputs`で登録する。
 -- `--dry-run`で評価だけを行う時は、キャッシュ済みの出力の登録は行わない。
@@ -80,8 +81,20 @@ check options = do
   -- inputはどの出力にも共通なので、出力を処理する前に1回だけ登録する。
   -- ビルドが失敗してもinputは載るように先に行う。
   -- inputの登録は属性のビルドとは関わらないので、`--dry-run`の時も行う。
-  for_ niks3 $
-    handle (report @Niks3Failure) . handle (report @FlakeInputFailure) . pushFlakeInputs
+  -- 登録は付随的な処理なので、失敗してもビルドは止めずに続けて、全ての出力を処理した後で失敗にする。
+  -- niks3のサーバの一時的な障害でも評価とビルドの結果は確かめられて、登録の失敗も見落とされない。
+  -- `nix flake archive`や`niks3 push`の終了コードやHTTPの例外もまとめて拾うために、`tryAny`を使う。
+  inputsPushed <- case niks3 of
+    Nothing -> pure True
+    Just server ->
+      tryAny (pushFlakeInputs server) >>= \case
+        Right () -> pure True
+        Left failure -> do
+          logErrorN
+            ( "flakeのinputの登録に失敗しました。ビルドは続けます: "
+                <> convert (displayException failure)
+            )
+          pure False
   for_ options.outputs \output -> do
     let fastBuild resultFile = do
           let arguments =
@@ -107,6 +120,9 @@ check options = do
         fastBuild (Just resultFile)
         handle (report @Niks3Failure) . handle (report @CachedOutputFailure) $
           pushCachedOutputs server resultFile
+  unless inputsPushed do
+    logErrorN "ビルドは終わりましたが、flakeのinputの登録に失敗していたので失敗にします"
+    throwM (ExitFailure 1)
  where
   report :: (Exception e, MonadLogger m, MonadThrow m) => e -> m a
   report failure = do

@@ -20,7 +20,12 @@
 #
 # # 権限
 #
-# 外から取ってきたflakeを評価するので、rootではなく`DynamicUser`で動かします。
+# 評価するのは自分のmasterなので信頼していて、
+# masterに入った時点でどのみちホストへデプロイされます。
+# それでも権限を絞るのは、多層防護と、
+# 評価やスクリプトが誤動作した時にホストやネットワークを巻き込まないためです。
+#
+# rootではなく`DynamicUser`で動かします。
 # `trusted-users`に入らないので、
 # nix-daemonからはCIのランナと同じ信頼されないクライアントとして扱われ、
 # ストアやnix-daemonの設定を変える権限を持ちません。
@@ -31,6 +36,16 @@
 # ホストの`/etc`や`/var`は見えません。
 # nixpkgsの`confinement`のchrootと同じ程度に絞りますが、
 # 同じ定型のハードニングと並べて書けるように`TemporaryFileSystem`で隠します。
+#
+# 出口はインターネットだけに絞ります。
+# 要るのはGitHubからの取得と名前解決だけで、
+# キャッシュからの取得はnix-daemonが自分で行うので絞られません。
+# 絞り方はNixのビルドと同じ`local.internetOnlyOutputRules`で、
+# 本体の動的なユーザが出すパケットだけをoutputのフックでそこへ回します。
+# 動的なユーザのUIDは起動のたびに変わるので、
+# systemdの`NFTSet`で起動した時に集合へ入れさせて、止まった時に外させます。
+# systemdは集合の操作の失敗を無視するので、
+# 万一入らなかった時は絞られないまま動きます。
 #
 # 負荷の検査と再試行は、本体を起動する別のユニットに分けます。
 # 理由はそのユニットの定義の前に書いています。
@@ -45,6 +60,11 @@ let
   serviceName = "nix-gc-root-bullet";
   # 負荷を見てから本体を起動するユニット。
   startServiceName = "${serviceName}-when-idle";
+  # 出口を絞るnftablesのテーブルと、本体の動的なユーザのUIDを入れる集合の名前。
+  # systemdの`NFTSet`はハイフンを含む名前を受け付けずに、
+  # ユニットを読む時に警告を出すだけで無視するので、アンダースコアで区切ります。
+  egressTable = "nix_gc_root_bullet_egress";
+  egressUsers = "users";
   # 稼働中のsystemdと同じパッケージの`systemctl`。
   systemctl = lib.getExe' config.systemd.package "systemctl";
   # `github:`の型で取るとGitHubのアーカイブが元になり、
@@ -154,6 +174,8 @@ in
       UMask = "0077";
       # 待ち受けはしません。
       SocketBindDeny = "any";
+      # 出口を絞る集合へ、起動した時の動的なユーザのUIDを入れさせます。
+      NFTSet = "user:inet:${egressTable}:${egressUsers}";
       SystemCallErrorNumber = "EPERM";
       # 普段は差分の取得だけで数分で終わります。
       # 初回やモデルの入れ替えの後は大きなファイルを取得するので余裕を持たせますが、
@@ -198,4 +220,31 @@ in
       Persistent = true;
     };
   };
+
+  # 本体の動的なユーザが出すパケットだけを、インターネットへの出口に絞ります。
+  networking.nftables.tables.${egressTable} = {
+    family = "inet";
+    content = ''
+      ${config.local.privateNetworkSets}
+      set ${egressUsers} {
+        typeof meta skuid
+      }
+
+      chain output {
+        type filter hook output priority filter; policy accept;
+        meta skuid @${egressUsers} jump restrict
+      }
+
+      chain restrict {
+        ${config.local.internetOnlyOutputRules}
+      }
+    '';
+  };
+
+  assertions = [
+    {
+      assertion = config.services.resolved.enable;
+      message = "${serviceName}: 名前解決をsystemd-resolvedのスタブ宛だけ通しているので、systemd-resolvedが要ります";
+    }
+  ];
 }

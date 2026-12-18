@@ -137,6 +137,13 @@ let
 
   nftSet = list: lib.concatMapStringsSep ", " (x: ''"${x}"'') list;
 
+  # systemd-resolvedのスタブが待ち受けるアドレス。
+  # 127.0.0.54は上流へそのまま転送するスタブ。
+  resolvedStubs = [
+    "127.0.0.53"
+    "127.0.0.54"
+  ];
+
   # インタフェースのパターン1つ分のルールの行のリスト。
   renderGroup =
     group:
@@ -195,6 +202,46 @@ in
       インターネットではない宛先の範囲を表す、nftablesの集合の定義。
       `private-networks`と`private-networks6`の2つで、テーブルの中にそのまま書く。
       信用しないコードの出口を絞る他のテーブルが、同じ範囲を使うために読む。
+    '';
+  };
+
+  # ホスト自身のプロセスが出すパケットを、outputのフックでインターネットだけに絞るルール。
+  #
+  # 落とす範囲は`local.machineEgress`の`internet`と同じで、
+  # 自宅LANのグローバルなIPv6アドレスをnexthopで見分けるのも同じ。
+  # 加えて、転送では要らなかった以下の宛先を落とす。
+  # 転送のフックには元々現れないが、ホスト自身が出すパケットでは届いてしまう。
+  #
+  # - ホスト自身のアドレス。
+  #   loopbackもvethのホスト側アドレスも、ホストのグローバルなアドレスもここに入る
+  # - ブロードキャストとマルチキャスト。
+  #   ルータを越えずに自宅LANのセグメントへ届くので、
+  #   mDNSやSSDPで自宅LANの機器へ話しかけられる
+  #
+  # systemd-resolvedのスタブだけは通す。
+  # 名前解決はスタブへの問い合わせになるためで、
+  # スタブは`/etc/hosts`の内部の名前も答えるが、その先へは繋げない。
+  # 使うホストではsystemd-resolvedが要るので、読む側のassertionで確かめる。
+  #
+  # 抽象名前空間のUNIXドメインソケットへの接続は、nftablesでは止められない。
+  # 抽象名前空間のソケットはファイルシステムではなくネットワーク名前空間に属するので、
+  # ホストのネットワーク名前空間で動くプロセスからは見える。
+  # 読む側はその前提を自分のコメントに書く。
+  options.local.internetOnlyOutputRules = lib.mkOption {
+    type = lib.types.lines;
+    readOnly = true;
+    default = ''
+      ip daddr { ${lib.concatStringsSep ", " resolvedStubs} } meta l4proto { tcp, udp } th dport 53 accept comment "systemd-resolved stub"
+      fib daddr type { local, broadcast, multicast } counter drop comment "host itself, broadcast and multicast"
+      ip daddr @private-networks counter drop comment "private networks"
+      ip6 daddr @private-networks6 counter drop comment "private networks (IPv6)"
+      meta nfproto ipv6 rt ip6 nexthop != fe80::/10 counter drop comment "LAN (IPv6)"
+      accept comment "internet"
+    '';
+    description = ''
+      ホスト自身のプロセスの出口をインターネットだけに絞る、nftablesのチェインの中身。
+      `local.privateNetworkSets`の集合を使うので、同じテーブルにそれも書く。
+      outputのフックで絞りたいプロセスのパケットだけを、このルールのチェインへjumpさせる。
     '';
   };
 

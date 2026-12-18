@@ -12,21 +12,10 @@
 
   ビルドはnix-daemonが動的に割り当てたUIDで動くので、
   そのUIDが出すパケットをoutputのフックで絞る。
-  落とす範囲は`local.machineEgress`の`internet`と同じで、理由もそちらに書いている。
-  自宅LANのグローバルなIPv6アドレスをnexthopで見分けるのも同じ。
-  加えて、あちらでは要らなかった以下の宛先を落とす。
-  転送のフックには元々現れないが、ホスト自身が出すパケットでは届いてしまう。
-
-  - ホスト自身のアドレス。
-    loopbackもvethのホスト側アドレスも、ホストのグローバルなアドレスもここに入る
-  - ブロードキャストとマルチキャスト。
-    ルータを越えずに自宅LANのセグメントへ届くので、
-    mDNSやSSDPで自宅LANの機器へ話しかけられる
-
-  systemd-resolvedのスタブだけは通す。
+  絞り方は`local.internetOnlyOutputRules`(`nixos/native-linux/machine-egress.nix`)で、
+  何を落とすかと理由もそちらに書いている。
   fixed-output derivationのサンドボックスにはホストの`/etc/resolv.conf`が写されていて、
-  builderの名前解決はスタブへの問い合わせになる。
-  スタブは`/etc/hosts`の内部の名前も答えるが、その先へは繋げない。
+  builderの名前解決はそこで通すsystemd-resolvedのスタブへの問い合わせになる。
 
   # 効く範囲
 
@@ -57,12 +46,6 @@ let
   # Nixの既定値が変わっていないことをブートテストで確かめる。
   startId = 872415232;
   idCount = 8388608;
-  # systemd-resolvedのスタブが待ち受けるアドレス。
-  # 127.0.0.54は上流へそのまま転送するスタブ。
-  resolvedStubs = [
-    "127.0.0.53"
-    "127.0.0.54"
-  ];
 in
 {
   options.local.nixBuildUids = lib.mkOption {
@@ -89,12 +72,7 @@ in
         }
 
         chain build {
-          ip daddr { ${lib.concatStringsSep ", " resolvedStubs} } meta l4proto { tcp, udp } th dport 53 accept comment "systemd-resolved stub"
-          fib daddr type { local, broadcast, multicast } counter drop comment "host itself, broadcast and multicast"
-          ip daddr @private-networks counter drop comment "private networks"
-          ip6 daddr @private-networks6 counter drop comment "private networks (IPv6)"
-          meta nfproto ipv6 rt ip6 nexthop != fe80::/10 counter drop comment "LAN (IPv6)"
-          accept comment "internet"
+          ${config.local.internetOnlyOutputRules}
         }
       '';
     };

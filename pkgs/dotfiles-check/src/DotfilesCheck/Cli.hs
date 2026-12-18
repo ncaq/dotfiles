@@ -81,7 +81,7 @@ check options = do
   -- inputはどの出力にも共通なので、出力を処理する前に1回だけ登録する。
   -- ビルドが失敗してもinputは載るように先に行う。
   -- inputの登録は属性のビルドとは関わらないので、`--dry-run`の時も行う。
-  -- 登録は付随的な処理なので、失敗してもビルドは止めずに続けて、全ての出力を処理した後で失敗にする。
+  -- 登録は付随的な処理なので、失敗してもチェックは止めずに続けて、全ての出力を処理した後で失敗にする。
   -- niks3のサーバの一時的な障害でも評価とビルドの結果は確かめられて、登録の失敗も見落とされない。
   -- `nix flake archive`や`niks3 push`の終了コードやHTTPの例外もまとめて拾うために、`tryAny`を使う。
   inputsPushed <- case niks3 of
@@ -91,7 +91,7 @@ check options = do
         Right () -> pure True
         Left failure -> do
           logErrorN
-            ( "flakeのinputの登録に失敗しました。ビルドは続けます: "
+            ( "flakeのinputの登録に失敗しました。チェックは続けます: "
                 <> convert (displayException failure)
             )
           pure False
@@ -121,7 +121,7 @@ check options = do
         handle (report @Niks3Failure) . handle (report @CachedOutputFailure) $
           pushCachedOutputs server resultFile
   unless inputsPushed do
-    logErrorN "ビルドは終わりましたが、flakeのinputの登録に失敗していたので失敗にします"
+    logErrorN "チェックは終わりましたが、flakeのinputの登録に失敗していたので失敗にします"
     throwM (ExitFailure 1)
  where
   report :: (Exception e, MonadLogger m, MonadThrow m) => e -> m a

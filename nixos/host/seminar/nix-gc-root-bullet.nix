@@ -17,6 +17,18 @@
 # 繋げるとその日のGCまで止まるためです。
 # 更新の途中でGCと重なっても、
 # 取得中のパスはNixの一時的なrootで守られるので消されません。
+#
+# # 権限
+#
+# 外から取ってきたflakeを評価するので、rootではなく`DynamicUser`で動かします。
+# `trusted-users`に入らないので、
+# nix-daemonからはCIのランナと同じ信頼されないクライアントとして扱われ、
+# ストアやnix-daemonの設定を変える権限を持ちません。
+# GCのrootを`--out-link`で登録することは、信頼されなくてもできます。
+#
+# ファイルシステムはnixpkgsの`confinement`でchrootに閉じ込めて、
+# 下の`serviceConfig`で挙げるものだけを見せます。
+# ホストの`/etc`や`/var`は見えません。
 {
   config,
   lib,
@@ -35,6 +47,8 @@ let
   repository = "git+https://github.com/ncaq/dotfiles";
   fetchOptions = "shallow=1&lfs=1";
   attribute = "nixosConfigurations.bullet.config.system.build.toplevel";
+  # chrootの中のNixとgitがTLSの検証に使う証明書。
+  caBundle = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
   update = pkgs.writeShellApplication {
     name = serviceName;
     # Nixはgitの型のflakeを取得する時に`git`のコマンドを呼びます。
@@ -52,17 +66,15 @@ let
         exit 0
       fi
       echo "master($rev)のbulletの構成をrootにします"
-      # `--max-jobs 0`でローカルでのビルドを禁じて、キャッシュにあるものだけを取得します。
-      # masterが進んだ直後でCIがまだキャッシュへ登録していない時は、
-      # seminarでbulletの構成をビルドし始めずに失敗して、古いrootのまま次の回に回します。
+      # 評価の途中で要るものも、ローカルではビルドさせずにキャッシュから取らせます。
+      toplevel=$(nix eval --max-jobs 0 --raw "${repository}?rev=$rev&${fetchOptions}#${attribute}.outPath")
+      # derivationではなく出力のstoreパスを指定すると、Nixはビルドせずにキャッシュから取ります。
       # NixOSの構成のtoplevelや`etc`のような軽いderivationは`allowSubstitutes = false`で、
-      # キャッシュにあってもローカルでビルドしようとするので、
-      # `always-allow-substitutes`でキャッシュから取らせます。
-      nix build \
-        --max-jobs 0 \
-        --option always-allow-substitutes true \
-        --out-link "$state/nixos-bullet" \
-        "${repository}?rev=$rev&${fetchOptions}#${attribute}"
+      # derivationを指定するとキャッシュにあってもローカルでビルドしようとしますが、
+      # 出力のstoreパスならその指定に関わらず取れます。
+      # masterが進んだ直後でCIがまだキャッシュへ登録していない時は、
+      # 取れずに失敗して、古いrootのまま次の回に回します。
+      nix build --out-link "$state/nixos-bullet" "$toplevel"
       printf '%s\n' "$rev" > "$state/rev"
     '';
   };
@@ -73,13 +85,17 @@ in
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
     environment = {
-      # `ProtectSystem = "strict"`の下ではstoreへ直接書けないので、
-      # rootでもnix-daemon経由で操作します。
       NIX_REMOTE = "daemon";
-      # `ProtectHome`でrootのホームへ書けないので、
-      # 取得と評価のキャッシュの書き先をCacheDirectoryへ向けます。
+      # 取得と評価のキャッシュの書き先です。
       # `%C`はsystemdの指定子で、キャッシュのルートの`/var/cache`に展開されます。
       XDG_CACHE_HOME = "%C/${serviceName}";
+      NIX_SSL_CERT_FILE = caBundle;
+      GIT_SSL_CAINFO = caBundle;
+    };
+    confinement = {
+      enable = true;
+      # シェルスクリプトは`writeShellApplication`のshebangのbashで動くので、`/bin/sh`は要りません。
+      binSh = null;
     };
     # GCと同じように、負荷が高い時は始めずに時間を置いて確かめ直します。
     serviceConfig =
@@ -88,14 +104,45 @@ in
       // {
         Type = "oneshot";
         ExecStart = lib.getExe update;
+        DynamicUser = true;
         StateDirectory = serviceName;
         CacheDirectory = serviceName;
+        # chrootの中に見せるもの。
+        BindReadOnlyPaths = [
+          # 評価で読むflakeのソースは実行の途中でストアに入るので、
+          # `confinement`が見せる実行ファイルのクロージャだけでは足りません。
+          # ストアは元から誰でも読めるので、全体を見せても読めるものは増えません。
+          "/nix/store"
+          # ホストのnix-daemonへの接続。
+          "/nix/var/nix/daemon-socket"
+          # ホストと同じsubstituterの一覧と、flakeを使う設定を読ませます。
+          # 信頼されないクライアントの一覧は、
+          # nix-daemonが自分も持っているものだけに絞って使うので、同じものを送ります。
+          # 秘密は`!include`で読むファイルに分けてあり、chrootの中には無いので読まれません。
+          "${config.environment.etc."nix/nix.conf".source}:/etc/nix/nix.conf"
+          # systemd-resolvedのスタブへ問い合わせます。
+          "/run/systemd/resolve/stub-resolv.conf:/etc/resolv.conf"
+        ];
+        # 書き込めるのは`StateDirectory`と`CacheDirectory`だけで、
+        # 実行できるのはストアのものだけです。
+        NoExecPaths = [ "/" ];
+        ExecPaths = [ "/nix/store" ];
+        # 他のプロセスを見せません。
+        # 負荷の検査が`/proc/loadavg`を読むので、`ProcSubset = "pid"`は使えません。
+        ProtectProc = "invisible";
+        PrivateIPC = true;
+        KeyringMode = "private";
+        UMask = "0077";
+        # 待ち受けはしません。
+        SocketBindDeny = "any";
+        SystemCallErrorNumber = "EPERM";
         # 普段は差分の取得だけで数分で終わります。
         # 初回やモデルの入れ替えの後は大きなファイルを取得するので余裕を持たせますが、
         # 毎日動くので、次の回に重なるほど長くは待ちません。
         # 途中で止められても古いrootは残ります。
         TimeoutStartSec = "4h";
         # 急ぐものではないので、同居するCIや公開サービスへリソースを譲ります。
+        # 取得はnix-daemonが行うので、ここで下げられるのは評価だけです。
         Nice = 19;
         CPUSchedulingPolicy = "idle";
         IOSchedulingClass = "idle";

@@ -44,8 +44,10 @@ instance FromJSON ArchivedFlake where
 -- | `nix flake archive --json`の出力から、入れ子のものも含めたinputのソースのstoreパスを取り出す。
 --
 -- このflake自身のソースは含めない。
-inputPaths :: LazyByteString -> Either String [Text]
-inputPaths = fmap (nubOrd . descendants) . eitherDecode
+inputPaths :: Value -> Either String [Text]
+inputPaths value = case fromJSON value of
+  Success flake -> Right (nubOrd (descendants flake))
+  Error err -> Left err
  where
   descendants :: ArchivedFlake -> [Text]
   descendants flake = concat [input.path : descendants input | input <- toList flake.inputs]
@@ -58,7 +60,7 @@ pushFlakeInputs :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Text -> m (
 pushFlakeInputs server = do
   (code, out) <- readProcessStdout (proc "nix" ["flake", "archive", "--json"])
   unless (code == ExitSuccess) (throwM code)
-  paths <- either (throwM . ArchiveOutputUnreadable) pure (inputPaths out)
+  paths <- either (throwM . ArchiveOutputUnreadable) pure (eitherDecode out >>= inputPaths)
   missing <- missingPaths server paths
   if null missing
     then logInfoN ("flakeの" <> T.show (length paths) <> "個のinputは、全て登録済みです")

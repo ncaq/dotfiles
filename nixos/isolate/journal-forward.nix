@@ -3,7 +3,7 @@
   構造化されたフィールドを保ったままホストへ送る仕組みのうち、
   ゲストとホストの両方が使う値を`journalForward`として他のモジュールへ渡す。
 
-  ゲストの設定へ入れるのは、コンテナへは`machine-log.nix`が、
+  ゲストの設定へ入れるのは、コンテナへは`nixos/container/log.nix`が、
   microVMへは`nixos/microvm/log.nix`が行う。
   ホストで受けるのは`machine-log.nix`で、読み方もそちらに書いている。
 
@@ -88,6 +88,12 @@
     # `systemd-journal-remote`の既定のTCPのポートに合わせているが、vsockなので意味は無い。
     # microvm.nixが起動の通知に使う8888とは別にしておけば良い。
     vsockPort = 19532;
+
+    # マシンごとに書くjournalの上限。
+    # ホストの受け手が書くマシンごとのディレクトリの上限と、
+    # microVMのコンソールを入れるnamespaceの上限を同じ値にする。
+    # namespaceは何も書かないとファイルシステムの10%(最大4G)まで使う。
+    maxUse = "1G";
 
     # ゲストのjournaldに、全てのエントリを`address`へ送らせる。
     # `address`の書式は`journald.conf(5)`の`ForwardToSocket=`のもの。

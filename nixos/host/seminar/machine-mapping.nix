@@ -1,6 +1,6 @@
 # seminarのコンテナとmicroVMへの、アドレスとIDの割り当て。
 # オプションと重複の検査は、
-# コンテナと共用するものは`nixos/native-linux/machine-mapping.nix`が、
+# コンテナと共用するものは`nixos/isolate/machine-mapping.nix`が、
 # microVMだけのものは`nixos/microvm/mapping.nix`が持っている。
 {
   config = {

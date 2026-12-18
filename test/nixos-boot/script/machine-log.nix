@@ -1,5 +1,5 @@
 # コンテナとmicroVMの中のjournalが構造を保ったままホストへ届いていて、
-# `machine-log`(`nixos/native-linux/machine-log.nix`)で読めることを確認します。
+# `machine-log`(`nixos/isolate/machine-log.nix`)で読めることを確認します。
 # ゲストのjournaldの設定が外れても、評価とブートは通ったまま、
 # ホストにログが残らない状態へ静かに戻ります。
 # 障害が起きて読もうとした時に初めて気付くことになります。

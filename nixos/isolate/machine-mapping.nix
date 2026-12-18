@@ -91,10 +91,8 @@ in
         # ホストにはLANの/64しか無くprefix delegationも無いので、
         # IPv4と同じくmasqueradeで出すしかない(`lib/machine-address4.nix`)。
         enableIPv6 = true;
-        internalInterfaces = [ "ve-*" ]; # container veth interfaces
+        # 転送を通すホスト側のインタフェースは、マシンの種類ごとの層が足す。
       };
-      # NetworkManagerがコンテナのvethを管理しようとして競合するのを防ぐ。
-      networkmanager.unmanaged = [ "interface-name:ve-*" ];
     };
 
     assertions =

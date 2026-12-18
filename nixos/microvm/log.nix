@@ -1,11 +1,33 @@
 # 全てのmicroVMの中のjournalを、vsockでホストへ送らせます。
-# 送り方と理由は`nixos/native-linux/journal-forward.nix`に、
-# ホストでの受け方と読み方は`nixos/native-linux/machine-log.nix`に書いています。
+# 送り方と理由は`nixos/isolate/journal-forward.nix`に、
+# ホストでの受け方と読み方は`nixos/isolate/machine-log.nix`に書いています。
+#
+# ホストの受け手は、cloud-hypervisorがvsockのポートへの接続を繋ぐ先の、
+# VMの作業ディレクトリの`<vsockのソケット>_<ポート>`で待ちます。
+#
+# # コンソール
+#
+# ゲストのjournaldはもうコンソールへ書きませんが、
+# コンソールにはカーネルの出力とブートの表示が流れます。
+# これらはマシンと同じ名前のjournalのnamespaceに入り、
+# `journalctl --namespace`で読みます。
+# `machine-log`では読めません。
+#
+# microVMのコンソールもゲストが好きに書ける経路なので、
+# 受け手をマシンごとに分けているのと同じ理由で、
+# VMごとのnamespaceへ分けて既定のjournalを押し出せないようにしています。
 #
 # コンテナの分と別の層にしているのは、
 # `microvm.vms`のオプションがmicroVMのホストモジュールを取り込んだホストにしか無いためです。
-{ lib, journalForward, ... }:
+{
+  lib,
+  config,
+  journalForward,
+  ...
+}:
 let
+  vmNames = lib.attrNames config.microvm.vms;
+
   # ホスト(CID 2)の決まったポートへ送らせます。
   #
   # ホストの受け手は、cloud-hypervisorがこの接続を繋ぐ先の、
@@ -67,6 +89,47 @@ in
           forwardJournal
           virtioConsole
         ];
+      }
+    );
+  };
+
+  config = lib.mkIf (vmNames != [ ]) {
+    # vsockのソケットの名前はmicrovm.nixの既定の`notify.vsock`で、
+    # それに頼っていることは上の`forwardJournal`で確かめています。
+    local.machines = lib.genAttrs vmNames (name: {
+      logSocket = "${config.microvm.stateDir}/${name}/notify.vsock_${toString journalForward.vsockPort}";
+    });
+
+    environment.etc = lib.genAttrs' vmNames (
+      name:
+      lib.nameValuePair "systemd/journald@${name}.conf" {
+        text = ''
+          [Journal]
+          Storage=persistent
+          SystemMaxUse=${journalForward.maxUse}
+        '';
+      }
+    );
+
+    systemd.services = {
+      # namespaceのjournaldは`ForwardToKMsg=`が無効でも起動時に`/dev/kmsg`を書き込み用に開きますが、
+      # 上流のユニットは`DevicePolicy=closed`で許していないので、
+      # 起動のたびに`Failed to open /dev/kmsg`を警告として出します。
+      # 書き込みを許すのではなく`/dev`ごと最小のものに差し替えて`/dev/kmsg`を無くします。
+      # 無い時はコンテナの中と同じ扱いになり、journaldはデバッグのログしか出しません。
+      # namespaceのjournaldは`/dev/kmsg`を読まず、自分のログも既定のjournalへ送るので、
+      # 開けなくても失うものはありません。
+      "systemd-journald@".serviceConfig.PrivateDevices = true;
+    }
+    // lib.genAttrs' vmNames (
+      name:
+      lib.nameValuePair "microvm@${name}" {
+        # `microvm@`はテンプレートなので、このVMの分だけを追加の設定として重ねます。
+        overrideStrategy = "asDropin";
+        serviceConfig.LogNamespace = name;
+        # 最初のエントリから受けられるように、VMより先にソケットを用意します。
+        wants = [ "machine-log-receiver@${name}.socket" ];
+        after = [ "machine-log-receiver@${name}.socket" ];
       }
     );
   };

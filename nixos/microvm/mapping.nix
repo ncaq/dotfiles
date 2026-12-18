@@ -1,6 +1,6 @@
 # microVMごとのIDの割り当てのオプションと、重複の検査。
 # 実際の割り当ては、microVMを持つホストの`machine-mapping.nix`が書く。
-# コンテナと共用するアドレスなどの割り当ては`nixos/native-linux/machine-mapping.nix`が持っている。
+# コンテナと共用するアドレスなどの割り当ては`nixos/isolate/machine-mapping.nix`が持っている。
 {
   lib,
   config,

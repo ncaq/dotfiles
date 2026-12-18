@@ -58,7 +58,7 @@ let
         type = lib.types.str;
         default = "Asia/Tokyo";
       };
-      # `nixos/native-linux/machine-mapping.nix`のうち、読むものだけ。
+      # `nixos/isolate/machine-mapping.nix`のうち、読むものだけ。
       machineAddresses = lib.mkOption {
         type = lib.types.attrsOf (lib.types.attrsOf (lib.types.nullOr lib.types.str));
         default = { };

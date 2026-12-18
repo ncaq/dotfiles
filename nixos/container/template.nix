@@ -83,7 +83,8 @@
   ここで宣言する`.network`が先に一致するので、
   systemdに同梱の`80-container-ve.network`はこれらのvethには使われない。
   あちらが有効にするDHCPサーバやmasqueradeには頼っていない。
-  外へ出る経路は`nixos/native-linux/machine-mapping.nix`がNATモジュールで作っている。
+  外へ出る経路は、`nixos/isolate/machine-mapping.nix`が有効にするNATモジュールで作っている。
+  vethをNATの内側に入れるのは`machines.nix`。
 
   # `local.hostInterface`
 

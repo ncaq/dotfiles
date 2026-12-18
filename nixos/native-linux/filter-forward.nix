@@ -9,7 +9,7 @@
   # seminarのexit nodeがその例。
   #
   # `internalInterfaces`からの転送はこのacceptで全て通るが、
-  # その手前で`nixos/native-linux/machine-egress.nix`がマシンごとの許可リストに絞っている。
+  # その手前で`nixos/isolate/machine-egress.nix`がマシンごとの許可リストに絞っている。
   #
   # コンテナを持つのはseminarとbulletだが、全てのネイティブLinuxホストで有効にする。
   # 転送を必要とするものが無いホストで転送が通る理由が無く、

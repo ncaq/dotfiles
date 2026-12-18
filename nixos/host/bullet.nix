@@ -9,6 +9,7 @@
     nixos-hardware.nixosModules.common-pc-ssd
 
     ../native-linux
+    ../isolate
     ../container
 
     ../client

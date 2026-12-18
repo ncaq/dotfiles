@@ -116,14 +116,8 @@ let
   ) byInterface;
 
   # 宣言を要求するマシンの一覧。
-  # アドレスを持たないコンテナ(postgresqlなど)はそもそも転送されるパケットを出せないので要求しない。
-  # IPv6だけを持つコンテナもあるので、どちらかを持っていれば対象にする。
-  # microVMのホストモジュールを取り込んでいないホストでは`config.microvm`自体が無い。
-  networkedContainers = lib.attrNames (
-    lib.filterAttrs (_: c: c.localAddress != null || c.localAddress6 != null) config.containers
-  );
-  vms = lib.attrNames (config.microvm.vms or { });
-  expected = networkedContainers ++ vms;
+  # どのマシンが転送されるパケットを出せるかは、登録した層が`networked`で決めている。
+  expected = lib.attrNames (lib.filterAttrs (_: m: m.networked) config.local.machines);
   undeclared = lib.subtractLists (lib.attrNames cfg) expected;
   unknown = lib.subtractLists expected (lib.attrNames cfg);
 
@@ -260,9 +254,14 @@ in
             interface = lib.mkOption {
               type = lib.types.str;
               default =
-                config.containers.${name}.local.hostInterface
-                  or (throw "local.machineEgress.${name}: 同じ名前のコンテナが無いので`interface`を導けません");
-              defaultText = lib.literalMD "同じ名前のコンテナの`containers.<name>.local.hostInterface`";
+                let
+                  derived = config.local.machines.${name}.interface or null;
+                in
+                if derived != null then
+                  derived
+                else
+                  throw "local.machineEgress.${name}: マシンの種類からインタフェースを導けないので`interface`を明示してください";
+              defaultText = lib.literalMD "同じ名前のマシンの`local.machines.<name>.interface`";
               description = ''
                 このマシンからのパケットが入ってくるホスト側のインタフェース名。
                 nftablesの`iifname`に渡すので末尾の`*`でワイルドカードにできる。

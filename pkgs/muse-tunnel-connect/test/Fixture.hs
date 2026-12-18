@@ -3,7 +3,7 @@ module Fixture
   ( variables
   , proxyUrl
   , withProxy
-  , closedPort
+  , withClosedPort
   , receiveHead
   , echo
   ) where
@@ -47,17 +47,25 @@ withProxy serve action =
       liftIO (socketPort listener) >>= action
  where
   openListener =
-    bracketOnError (socket AF_INET6 Stream defaultProtocol) close \listener -> do
-      bind listener (SockAddrInet6 0 0 (0, 0, 0, 1) 0)
+    bracketOnError openBound close \listener -> do
       -- himariが再exportしている`MonadWriter`の`listen`と衝突するので、修飾して呼ぶ。
       Socket.listen listener 1
       pure listener
 
--- | 誰も待ち受けていないポート。接続は拒否される。
+-- | ループバックの空いているポートにbindしたソケットを開く。まだ待ち受けてはいない。
+openBound :: IO Socket
+openBound =
+  bracketOnError (socket AF_INET6 Stream defaultProtocol) close \bound -> do
+    bind bound (SockAddrInet6 0 0 (0, 0, 0, 1) 0)
+    pure bound
+
+-- | 誰も待ち受けていないポートを渡す。接続は拒否される。
 --
--- 偽のプロキシを立てて、止めた後のポートを使う。
-closedPort :: (MonadUnliftIO m) => m PortNumber
-closedPort = withProxy (const (pure ())) pure
+-- bindだけして待ち受けないソケットを、渡した処理の間は閉じずに持つ。
+-- 閉じた後のポートを使うと、接続するまでの間に他のテストやプロセスが同じ番号を掴むことがある。
+withClosedPort :: (MonadUnliftIO m) => (PortNumber -> m a) -> m a
+withClosedPort action =
+  bracket (liftIO openBound) (liftIO . close) \bound -> liftIO (socketPort bound) >>= action
 
 -- | リクエストのヘッダが終わるまで受信して、受信したバイト列を返す。
 receiveHead :: Socket -> IO ByteString

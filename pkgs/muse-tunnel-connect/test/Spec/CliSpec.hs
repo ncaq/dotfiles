@@ -4,7 +4,7 @@
 module Spec.CliSpec (tests) where
 
 import Data.ByteString qualified as B
-import Data.Text (isInfixOf)
+import Data.Text (isInfixOf, isPrefixOf)
 import Fixture
 import Himari
 import MuseTunnelConnect.Cli (runWith)
@@ -102,11 +102,11 @@ tests = describe "runWith" do
       result `shouldBe` Left (ExitFailure 1)
       logs `shouldBe` ["プロキシがCONNECTに応答せずに接続を閉じました"]
   it "プロキシに接続できなければ理由を出して1で終わる" do
-    finishing . withPipes $ \pipes -> do
-      port <- closedPort
+    finishing . withPipes $ \pipes -> withClosedPort \port -> do
       (result, logs) <- runTo port pipes
       result `shouldBe` Left (ExitFailure 1)
-      length logs `shouldBe` 1
+      -- 理由の後ろにはOSの表示が続くので、前置きだけを比べる。
+      (isPrefixOf "プロキシに接続できませんでした: " <$> logs) `shouldBe` [True]
   it "HTTPS_PROXYが無ければ理由を出して1で終わる" do
     finishing . withPipes $ \pipes -> do
       (result, logs) <-

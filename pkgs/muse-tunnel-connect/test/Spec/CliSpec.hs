@@ -8,6 +8,7 @@ import Data.Text (isInfixOf, isPrefixOf)
 import Fixture
 import Himari
 import MuseTunnelConnect.Cli (runWith)
+import MuseTunnelConnect.Settings (Settings (..), defaultSettings)
 import MuseTunnelConnect.Tunnel (Streams (..))
 import Network.Socket (PortNumber, SocketOption (Linger), StructLinger (..), setSockOpt)
 import Network.Socket.ByteString (sendAll)
@@ -48,9 +49,18 @@ withPipes action =
 
 -- | 揃っている設定で、偽のプロキシのポートに対して実行する。
 runTo :: (MonadIO m) => PortNumber -> Pipes -> m (Either ExitCode (), [Text])
-runTo port pipes =
+runTo port = runWithin Settings{port, connectTimeout = 5000000, responseTimeout = 5000000}
+
+-- | 上限の時間も指定して、揃っている環境変数と引数で実行する。
+runWithin :: (MonadIO m) => Settings -> Pipes -> m (Either ExitCode (), [Text])
+runWithin settings pipes =
   runCapturing
-    (runWith port pipes.streams (variables [("HTTPS_PROXY", proxyUrl)]) ["forgejo.example", "22"])
+    ( runWith
+        settings
+        pipes.streams
+        (variables [("HTTPS_PROXY", proxyUrl)])
+        ["forgejo.example", "22"]
+    )
 
 -- | 止まったままにならないように、10秒で打ち切って失敗にする。
 finishing :: (MonadFail m, MonadUnliftIO m) => m a -> m a
@@ -112,7 +122,7 @@ tests = describe "runWith" do
       (result, logs) <-
         runCapturing
           ( runWith
-              3130
+              defaultSettings
               pipes.streams
               -- `.invalid`は、解決できないことが決まっているトップレベルドメインである。
               (variables [("HTTPS_PROXY", "http://proxy.invalid:8080")])
@@ -129,10 +139,30 @@ tests = describe "runWith" do
       (result, logs) <- runTo port pipes
       result `shouldBe` Left (ExitFailure 1)
       (isPrefixOf "プロキシとのCONNECTのやり取りに失敗しました: " <$> logs) `shouldBe` [True]
+  it "プロキシが応答を返さなければ、上限の時間で理由を出して1で終わる" do
+    -- リクエストを受け取ったまま、テストが終わるまで何も返さない。
+    let serve connection = receiveHead connection *> threadDelay 10000000
+    finishing . withPipes $ \pipes -> withProxy serve \port -> do
+      (result, logs) <-
+        runWithin Settings{port, connectTimeout = 5000000, responseTimeout = 200000} pipes
+      result `shouldBe` Left (ExitFailure 1)
+      logs `shouldBe` ["プロキシの応答を待ち切れませんでした"]
+  it "トンネルを開いた後は、上限の時間より長く何も流れなくても中継を切らない" do
+    let serve connection = do
+          void (receiveHead connection)
+          sendAll connection "HTTP/1.1 200 OK\r\n\r\n"
+          -- 応答の上限の0.2秒より長く黙ってから送る。
+          threadDelay 1000000
+          sendAll connection "late"
+    finishing . withPipes $ \pipes -> withProxy serve \port -> do
+      runWithin Settings{port, connectTimeout = 5000000, responseTimeout = 200000} pipes
+        >>= (`shouldBe` (Right (), []))
+      liftIO (B.hGet pipes.fromOutput 4) >>= (`shouldBe` "late")
   it "HTTPS_PROXYが無ければ理由を出して1で終わる" do
     finishing . withPipes $ \pipes -> do
       (result, logs) <-
-        runCapturing (runWith 3130 pipes.streams (variables []) ["forgejo.example", "22"])
+        runCapturing
+          (runWith defaultSettings pipes.streams (variables []) ["forgejo.example", "22"])
       result `shouldBe` Left (ExitFailure 1)
       logs `shouldBe` ["環境変数HTTPS_PROXYが必要です"]
   it "HTTPS_PROXYが読めなくても、値をログに出さない" do
@@ -140,7 +170,7 @@ tests = describe "runWith" do
       (result, logs) <-
         runCapturing
           ( runWith
-              3130
+              defaultSettings
               pipes.streams
               (variables [("HTTPS_PROXY", "user:secret@proxy")])
               ["forgejo.example", "22"]
@@ -151,6 +181,11 @@ tests = describe "runWith" do
     finishing . withPipes $ \pipes -> do
       (result, logs) <-
         runCapturing
-          (runWith 3130 pipes.streams (variables [("HTTPS_PROXY", proxyUrl)]) ["forgejo.example"])
+          ( runWith
+              defaultSettings
+              pipes.streams
+              (variables [("HTTPS_PROXY", proxyUrl)])
+              ["forgejo.example"]
+          )
       result `shouldBe` Left (ExitFailure 1)
       logs `shouldBe` ["引数は宛先のホストとポートの2つです: [\"forgejo.example\"]"]

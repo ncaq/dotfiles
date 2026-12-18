@@ -12,6 +12,7 @@ import MuseTunnelConnect.Failure (TunnelFailure (..))
 import MuseTunnelConnect.Proxy (ProxyServer (..), resolvableName)
 import MuseTunnelConnect.Request (connectRequest)
 import MuseTunnelConnect.Response (Progress (..), progress)
+import MuseTunnelConnect.Settings (Settings (..))
 import Network.Socket
   ( AddrInfo (..)
   , PortNumber
@@ -43,26 +44,28 @@ data Streams = Streams
 -- トンネルを開けなかった時と、中継の途中で入出力に失敗した時は、`TunnelFailure`を投げる。
 tunnel
   :: (MonadThrow m, MonadUnliftIO m)
-  => Streams
-  -> PortNumber
+  => Settings
+  -> Streams
   -> ProxyServer
   -> Destination
   -> m ()
-tunnel streams port proxy destination =
-  bracket (within (connectProxy (resolvableName proxy.host) port)) (liftIO . close) \socket -> do
-    leftover <-
-      within . handleIO (throwM . HandshakeFailed . convert . displayException) $ do
-        liftIO (sendAll socket (connectRequest destination proxy.credentials))
-        receiveEstablished socket
-    handleIO (throwM . Interrupted . convert . displayException) (relay streams socket leftover)
+tunnel settings streams proxy destination =
+  bracket
+    (within settings.connectTimeout (connectProxy (resolvableName proxy.host) settings.port))
+    (liftIO . close)
+    \socket -> do
+      leftover <-
+        within settings.responseTimeout
+          . handleIO (throwM . HandshakeFailed . convert . displayException)
+          $ do
+            liftIO (sendAll socket (connectRequest destination proxy.credentials))
+            receiveEstablished socket
+      -- 上限は中継には掛けない。理由は`Settings`の`responseTimeout`に書いている。
+      handleIO (throwM . Interrupted . convert . displayException) (relay streams socket leftover)
 
--- | 接続とCONNECTの応答を待つ上限のマイクロ秒。
-handshakeTimeout :: Int
-handshakeTimeout = 30 * 1000000
-
--- | 上限の時間までに終わらなければ`TimedOut`を投げる。
-within :: (MonadThrow m, MonadUnliftIO m) => m a -> m a
-within action = timeout handshakeTimeout action >>= maybe (throwM TimedOut) pure
+-- | 上限のマイクロ秒までに終わらなければ`TimedOut`を投げる。
+within :: (MonadThrow m, MonadUnliftIO m) => Int -> m a -> m a
+within limit action = timeout limit action >>= maybe (throwM TimedOut) pure
 
 -- | プロキシのホストを引いて、得られたアドレスへ順に接続を試し、最初に繋がったソケットを返す。
 --

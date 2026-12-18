@@ -65,6 +65,7 @@ library
     MuseTunnelConnect.Proxy
     MuseTunnelConnect.Request
     MuseTunnelConnect.Response
+    MuseTunnelConnect.Settings
     MuseTunnelConnect.Tunnel
 
   build-depends:

@@ -57,18 +57,15 @@ tunnel settings streams proxy destination =
     )
     (liftIO . close)
     \socket -> do
-      leftover <-
-        within settings.responseTimeout
+      established <-
+        timeout settings.responseTimeout
           . handleIO (throwM . HandshakeFailed . convert . displayException)
           $ do
             liftIO (sendAll socket (connectRequest destination proxy.credentials))
             receiveEstablished socket
+      leftover <- maybe (throwM ResponseTimedOut) pure established
       -- 上限は中継には掛けない。理由は`Settings`の`responseTimeout`に書いている。
       handleIO (throwM . Interrupted . convert . displayException) (relay streams socket leftover)
-
--- | CONNECTの応答を待つ処理が、上限のマイクロ秒までに終わらなければ`ResponseTimedOut`を投げる。
-within :: (MonadThrow m, MonadUnliftIO m) => Int -> m a -> m a
-within limit action = timeout limit action >>= maybe (throwM ResponseTimedOut) pure
 
 -- | プロキシのホストとポートから、接続を試すアドレスの列を引く。
 --

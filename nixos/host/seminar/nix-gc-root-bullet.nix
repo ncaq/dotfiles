@@ -29,12 +29,11 @@
 # ファイルシステムは空の読み取り専用のtmpfsを`/`に被せて、
 # 下の`serviceConfig`で挙げるものだけを見せます。
 # ホストの`/etc`や`/var`は見えません。
+# nixpkgsの`confinement`のchrootと同じ程度に絞りますが、
+# 同じ定型のハードニングと並べて書けるように`TemporaryFileSystem`で隠します。
 #
-# nixpkgsの`confinement`のchrootは使いません。
-# chrootは先頭に`+`を付けたコマンドにも掛かるので、
-# 再試行の回数を確かめる`ExecCondition`の`systemctl`がホストのsystemdと話せず、
-# 回数の上限が黙って効かなくなります。
-# `TemporaryFileSystem`はマウント名前空間で隠すので、`+`のコマンドには掛かりません。
+# 負荷の検査と再試行は、本体を起動する別のユニットに分けます。
+# 理由はそのユニットの定義の前に書いています。
 {
   config,
   lib,
@@ -44,6 +43,10 @@
 }:
 let
   serviceName = "nix-gc-root-bullet";
+  # 負荷を見てから本体を起動するユニット。
+  startServiceName = "${serviceName}-when-idle";
+  # 稼働中のsystemdと同じパッケージの`systemctl`。
+  systemctl = lib.getExe' config.systemd.package "systemctl";
   # `github:`の型で取るとGitHubのアーカイブが元になり、
   # Git LFSのファイルが実体ではなくポインタのまま入るので、
   # CIがビルドしたものとは別の構成になってキャッシュに当たりません。
@@ -101,63 +104,86 @@ in
       NIX_SSL_CERT_FILE = caBundle;
       GIT_SSL_CAINFO = caBundle;
     };
-    # GCと同じように、負荷が高い時は始めずに時間を置いて確かめ直します。
+    serviceConfig = hardening.network // {
+      Type = "oneshot";
+      ExecStart = lib.getExe update;
+      DynamicUser = true;
+      StateDirectory = serviceName;
+      CacheDirectory = serviceName;
+      TemporaryFileSystem = [ "/:ro" ];
+      # `/`に被せたtmpfsが隠す`/proc`、`/sys`、`/dev`を名前空間の中に作り直します。
+      MountAPIVFS = true;
+      PrivateUsers = true;
+      # tmpfsの上に見せるもの。
+      BindReadOnlyPaths = [
+        # 評価で読むflakeのソースは実行の途中でストアに入るので、
+        # 実行ファイルのクロージャだけでは足りません。
+        # ストアは元から誰でも読めるので、全体を見せても読めるものは増えません。
+        "/nix/store"
+        # ホストのnix-daemonへの接続。
+        "/nix/var/nix/daemon-socket"
+        # ホストと同じsubstituterの一覧と、flakeを使う設定を読ませます。
+        # 信頼されないクライアントの一覧は、
+        # nix-daemonが自分も持っているものだけに絞って使うので、同じものを送ります。
+        # 秘密は`!include`で読むファイルに分けてあり、それは見せないので読まれません。
+        "${config.environment.etc."nix/nix.conf".source}:/etc/nix/nix.conf"
+        # systemd-resolvedのスタブへ問い合わせます。
+        "/run/systemd/resolve/stub-resolv.conf:/etc/resolv.conf"
+      ];
+      # 書き込めるのは`StateDirectory`と`CacheDirectory`だけで、
+      # 実行できるのはストアのものだけです。
+      NoExecPaths = [ "/" ];
+      ExecPaths = [ "/nix/store" ];
+      # 他のプロセスと、プロセス以外の`/proc`の情報を見せません。
+      ProtectProc = "invisible";
+      ProcSubset = "pid";
+      # systemd 261で入った圧力の監視は、
+      # `/`をtmpfsで隠した名前空間を作る時にcgroupの`io.pressure`を探して失敗するので、
+      # 有効にも無効にもせずに飛ばします。
+      # このサービスは圧力を見ないので要りません。
+      CPUPressureWatch = "skip";
+      IOPressureWatch = "skip";
+      MemoryPressureWatch = "skip";
+      PrivateIPC = true;
+      KeyringMode = "private";
+      UMask = "0077";
+      # 待ち受けはしません。
+      SocketBindDeny = "any";
+      SystemCallErrorNumber = "EPERM";
+      # 普段は差分の取得だけで数分で終わります。
+      # 初回やモデルの入れ替えの後は大きなファイルを取得するので余裕を持たせますが、
+      # 毎日動くので、次の回に重なるほど長くは待ちません。
+      # 途中で止められても古いrootは残ります。
+      TimeoutStartSec = "4h";
+      # 急ぐものではないので、同居するCIや公開サービスへリソースを譲ります。
+      # 取得はnix-daemonが行うので、ここで下げられるのは評価だけです。
+      Nice = 19;
+      CPUSchedulingPolicy = "idle";
+      IOSchedulingClass = "idle";
+    };
+  };
+
+  # GCと同じように、負荷が高い時は始めずに時間を置いて確かめ直してから、本体を起動します。
+  # 再試行の回数を確かめる`ExecCondition`はホストのsystemdに問い合わせるので、
+  # `/`をtmpfsで隠した本体のユニットには置けません。
+  # 先頭に`+`を付けたコマンドにも、tmpfsは掛かったまま`/proc`だけが作り直されず、
+  # `systemctl`がchrootの中にいると判断して問い合わせないためです。
+  systemd.services.${startServiceName} = {
+    description = "Start ${serviceName}.service when the host is idle";
     serviceConfig =
-      hardening.network
+      hardening.unixSocket
       // config.local.nixStoreMaintenance.retryServiceConfig
       // {
         Type = "oneshot";
-        ExecStart = lib.getExe update;
-        DynamicUser = true;
-        StateDirectory = serviceName;
-        CacheDirectory = serviceName;
-        TemporaryFileSystem = [ "/:ro" ];
-        # `/`に被せたtmpfsが隠す`/proc`、`/sys`、`/dev`を名前空間の中に作り直します。
-        MountAPIVFS = true;
-        PrivateUsers = true;
-        # tmpfsの上に見せるもの。
-        BindReadOnlyPaths = [
-          # 評価で読むflakeのソースは実行の途中でストアに入るので、
-          # 実行ファイルのクロージャだけでは足りません。
-          # ストアは元から誰でも読めるので、全体を見せても読めるものは増えません。
-          "/nix/store"
-          # ホストのnix-daemonへの接続。
-          "/nix/var/nix/daemon-socket"
-          # ホストと同じsubstituterの一覧と、flakeを使う設定を読ませます。
-          # 信頼されないクライアントの一覧は、
-          # nix-daemonが自分も持っているものだけに絞って使うので、同じものを送ります。
-          # 秘密は`!include`で読むファイルに分けてあり、それは見せないので読まれません。
-          "${config.environment.etc."nix/nix.conf".source}:/etc/nix/nix.conf"
-          # systemd-resolvedのスタブへ問い合わせます。
-          "/run/systemd/resolve/stub-resolv.conf:/etc/resolv.conf"
-        ];
-        # 書き込めるのは`StateDirectory`と`CacheDirectory`だけで、
-        # 実行できるのはストアのものだけです。
-        NoExecPaths = [ "/" ];
-        ExecPaths = [ "/nix/store" ];
-        # 他のプロセスを見せません。
-        # 負荷の検査が`/proc/loadavg`を読むので、`ProcSubset = "pid"`は使えません。
-        ProtectProc = "invisible";
-        PrivateIPC = true;
-        KeyringMode = "private";
-        UMask = "0077";
-        # 待ち受けはしません。
-        SocketBindDeny = "any";
-        SystemCallErrorNumber = "EPERM";
-        # 普段は差分の取得だけで数分で終わります。
-        # 初回やモデルの入れ替えの後は大きなファイルを取得するので余裕を持たせますが、
-        # 毎日動くので、次の回に重なるほど長くは待ちません。
-        # 途中で止められても古いrootは残ります。
+        # 本体が終わるまで待って、その結果をこのユニットの結果にします。
+        # 本体が失敗した時は、本体の失敗と同じく再試行しません。
+        ExecStart = "${systemctl} start --wait ${serviceName}.service";
+        # 本体と同じだけ待ちます。
         TimeoutStartSec = "4h";
-        # 急ぐものではないので、同居するCIや公開サービスへリソースを譲ります。
-        # 取得はnix-daemonが行うので、ここで下げられるのは評価だけです。
-        Nice = 19;
-        CPUSchedulingPolicy = "idle";
-        IOSchedulingClass = "idle";
       };
   };
 
-  systemd.timers.${serviceName} = {
+  systemd.timers.${startServiceName} = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
       # GC(`pkgs/nix-store-maintenance/module.nix`の08:00)の1時間前に動かします。

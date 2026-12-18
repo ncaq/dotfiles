@@ -2,6 +2,7 @@
 module MuseTunnelConnect.Tunnel
   ( Streams (..)
   , tunnel
+  , connectFirst
   ) where
 
 import Data.ByteString qualified as B
@@ -51,7 +52,9 @@ tunnel
   -> m ()
 tunnel settings streams proxy destination =
   bracket
-    (within settings.connectTimeout (connectProxy (resolvableName proxy.host) settings.port))
+    ( resolveProxy (resolvableName proxy.host) settings.port
+        >>= connectFirst settings.connectTimeout
+    )
     (liftIO . close)
     \socket -> do
       leftover <-
@@ -67,30 +70,41 @@ tunnel settings streams proxy destination =
 within :: (MonadThrow m, MonadUnliftIO m) => Int -> m a -> m a
 within limit action = timeout limit action >>= maybe (throwM TimedOut) pure
 
--- | プロキシのホストを引いて、得られたアドレスへ順に接続を試し、最初に繋がったソケットを返す。
+-- | プロキシのホストとポートから、接続を試すアドレスの列を引く。
 --
--- ホストを引けなければ`Unresolvable`を投げる。
--- 全て繋がらなければ、最後のアドレスの失敗を`Unreachable`として投げる。
-connectProxy :: (MonadThrow m, MonadUnliftIO m) => Text -> PortNumber -> m Socket
-connectProxy host port = do
-  -- `getAddrInfo`は1つも引けない時に例外を投げるので、空でない列として受け取れる。
-  addresses <-
-    handleIO
-      (throwM . Unresolvable . convert . displayException)
-      ( liftIO
-          ( getAddrInfo
-              (Just defaultHints{addrSocketType = Stream})
-              (Just (convert host))
-              (Just (show port))
-              :: IO (NonEmpty AddrInfo)
-          )
-      )
-  connectFirst addresses
+-- `getAddrInfo`は1つも引けない時に例外を投げるので、空でない列として受け取れる。
+-- 引けなければ`Unresolvable`を投げる。
+resolveProxy :: (MonadThrow m, MonadUnliftIO m) => Text -> PortNumber -> m (NonEmpty AddrInfo)
+resolveProxy host port =
+  handleIO
+    (throwM . Unresolvable . convert . displayException)
+    ( liftIO
+        ( getAddrInfo
+            (Just defaultHints{addrSocketType = Stream})
+            (Just (convert host))
+            (Just (show port))
+        )
+    )
+
+-- | アドレスへ順に接続を試し、最初に繋がったソケットを返す。
+--
+-- 上限のマイクロ秒はアドレスごとに掛ける。
+-- 全体に掛けると、最初のアドレスへの接続が返らない時に、
+-- 次のアドレスを試さないまま時間を使い切ってしまう。
+--
+-- 全て繋がらなければ、最後のアドレスの結果を失敗として投げる。
+-- 拒否されたなら`Unreachable`で、上限を超えたなら`TimedOut`である。
+connectFirst :: (MonadThrow m, MonadUnliftIO m) => Int -> NonEmpty AddrInfo -> m Socket
+connectFirst limit (address :| rest) =
+  timeout limit (tryIO connectTo) >>= \case
+    Just (Right socket) -> pure socket
+    attempt -> case (nonEmpty rest, attempt) of
+      (Just others, _) -> connectFirst limit others
+      (Nothing, Just (Left exception)) ->
+        throwM (Unreachable (convert (displayException exception)))
+      (Nothing, _) -> throwM TimedOut
  where
-  connectFirst (address :| rest) = case nonEmpty rest of
-    Nothing -> handleIO (throwM . Unreachable . convert . displayException) (connectTo address)
-    Just others -> tryIO (connectTo address) >>= either (const (connectFirst others)) pure
-  connectTo address =
+  connectTo =
     liftIO
       ( bracketOnError
           (openSocket address)

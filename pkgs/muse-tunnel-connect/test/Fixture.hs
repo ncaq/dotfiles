@@ -4,14 +4,18 @@ module Fixture
   , proxyUrl
   , withProxy
   , withClosedPort
+  , loopbackAddress
   , receiveHead
   , echo
   ) where
 
 import Data.ByteString qualified as B
+import Data.List.NonEmpty qualified as NE
 import Himari
 import Network.Socket
-  ( Family (AF_INET6)
+  ( AddrInfo (..)
+  , AddrInfoFlag (AI_NUMERICHOST)
+  , Family (AF_INET6)
   , PortNumber
   , SockAddr (SockAddrInet6)
   , Socket
@@ -19,7 +23,9 @@ import Network.Socket
   , accept
   , bind
   , close
+  , defaultHints
   , defaultProtocol
+  , getAddrInfo
   , socket
   , socketPort
   )
@@ -66,6 +72,17 @@ openBound =
 withClosedPort :: (MonadUnliftIO m) => (PortNumber -> m a) -> m a
 withClosedPort action =
   bracket (liftIO openBound) (liftIO . close) \bound -> liftIO (socketPort bound) >>= action
+
+-- | ループバックの指定のポートを指す、接続先のアドレス。
+loopbackAddress :: (MonadIO m) => PortNumber -> m AddrInfo
+loopbackAddress port =
+  liftIO
+    ( NE.head
+        <$> getAddrInfo
+          (Just defaultHints{addrFlags = [AI_NUMERICHOST], addrSocketType = Stream})
+          (Just "::1")
+          (Just (show port))
+    )
 
 -- | リクエストのヘッダが終わるまで受信して、受信したバイト列を返す。
 receiveHead :: Socket -> IO ByteString

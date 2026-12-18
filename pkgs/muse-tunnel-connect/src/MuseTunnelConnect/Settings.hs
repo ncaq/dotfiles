@@ -11,7 +11,7 @@ data Settings = Settings
   { port :: PortNumber
   -- ^ プロキシに接続するポート。
   , connectTimeout :: Int
-  -- ^ プロキシへの接続を待つ上限のマイクロ秒。
+  -- ^ プロキシへの接続を待つ上限のマイクロ秒。アドレスごとに掛ける。
   , responseTimeout :: Int
   -- ^ CONNECTのリクエストを送ってから、応答のヘッダが終わるまでを待つ上限のマイクロ秒。
   --
@@ -28,6 +28,6 @@ defaultSettings :: Settings
 defaultSettings =
   Settings
     { port = 3130
-    , connectTimeout = 30 * 1000000
+    , connectTimeout = 10 * 1000000
     , responseTimeout = 30 * 1000000
     }

@@ -20,6 +20,11 @@ data ConfigFailure
     --
     -- 値は認証情報を含むことがあるので持たない。
     InvalidProxyUrl
+  | -- | 環境変数`HTTPS_PROXY`のスキームが`http`ではない。そのスキーム。無ければ`Nothing`。
+    --
+    -- tailnet用のプロキシへは平文のTCPで繋いで認証情報を送るので、
+    -- TLSで話すプロキシを指している時は送らずに止める。
+    UnsupportedProxyScheme (Maybe Text)
   deriving stock (Eq, Show)
 
 instance Exception ConfigFailure where
@@ -30,6 +35,9 @@ instance Exception ConfigFailure where
     InvalidDestinationPort port -> "宛先のポートとして読めません: " <> convert port
     MissingProxy -> "環境変数HTTPS_PROXYが必要です"
     InvalidProxyUrl -> "環境変数HTTPS_PROXYをURLとして読めません"
+    UnsupportedProxyScheme scheme ->
+      "環境変数HTTPS_PROXYのスキームはhttpだけに対応しています: "
+        <> maybe "スキームがありません" convert scheme
 
 -- | トンネルを開けなかったか、開いた後に中継を続けられなかった。
 data TunnelFailure

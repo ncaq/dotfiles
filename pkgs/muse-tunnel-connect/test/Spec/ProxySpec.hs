@@ -55,6 +55,17 @@ tests = do
       \url ->
         it (convert url <> "は失敗にする") do
           fromUrl url `shouldThrow` (== InvalidProxyUrl)
+    it "スキームの大文字と小文字は区別しない" do
+      proxy <- expected "proxy.example" Nothing
+      fromUrl "HTTP://proxy.example:8080" >>= (`shouldBe` proxy)
+    -- 平文のTCPで認証情報を送るので、TLSで話すプロキシを指していたら送らずに止める。
+    for_
+      [ ("https://user:password@proxy.example:8080", Just "https")
+      , ("//proxy.example", Nothing)
+      ]
+      \(url, scheme) ->
+        it (convert url <> "はスキームがhttpではないので失敗にする") do
+          fromUrl url `shouldThrow` (== UnsupportedProxyScheme scheme)
   describe "resolvableName" do
     it "ホスト名はそのまま返す" do
       mkHost "proxy.example" >>= ((`shouldBe` "proxy.example") . resolvableName)

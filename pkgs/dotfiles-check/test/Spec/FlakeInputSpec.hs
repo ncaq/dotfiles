@@ -40,6 +40,19 @@ tests = do
           , "/nix/store/44444444444444444444444444444444-source"
           , "/nix/store/33333333333333333333333333333333-source"
           ]
+    it "pathの無い相対パスのinputは飛ばして、その下のinputは取り出す" do
+      inputPaths
+        [aesonQQ|{
+          "inputs": {
+            "sub": {
+              "inputs": {
+                "e": {"inputs": {}, "path": "/nix/store/55555555555555555555555555555555-source"}
+              }
+            }
+          },
+          "path": "/nix/store/00000000000000000000000000000000-source"
+        }|]
+        `shouldBe` Right ["/nix/store/55555555555555555555555555555555-source"]
     it "inputが無ければ何も取り出さない" do
       inputPaths [aesonQQ|{"path": "/nix/store/00000000000000000000000000000000-source"}|]
         `shouldBe` Right []

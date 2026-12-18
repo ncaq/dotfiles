@@ -34,10 +34,17 @@
           && !lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ])
         )
         {
-          # systemdのuser unitが動かない環境では`SSH_AUTH_SOCK`が伝わらないので、
+          # 認証副鍵を持ちgpg-vaultを使わない環境では、
+          # systemdのuser unitが動かず`SSH_AUTH_SOCK`が伝わらないことがあるので、
           # gpg-agentのソケットを直接指します。
-          # gpg-vault環境ではソケットの場所が別で、
-          # `SSH_AUTH_SOCK`も正しく伝わるため対象にしません。
+          # 条件はuser unitが動くかどうかまでは見ていません。
+          # `/run/user/<uid>`がある環境ではソケットが
+          # `$XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh`に置かれるため、
+          # このパスでは届かなくなります。
+          # home-managerにソケットのパスを示すオプションは無いので、
+          # そうした環境がholderを名乗るようになったら条件かパスを見直してください。
+          # 転送されたagentもこのホストでは使われなくなりますが、
+          # agent転送は許可していないので問題ありません。
           IdentityAgent = "${config.programs.gpg.homedir}/S.gpg-agent.ssh";
         };
     };

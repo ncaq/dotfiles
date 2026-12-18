@@ -35,6 +35,10 @@ ASCIIに対応する全角形(Fullwidth Forms)は使用禁止。
 一貫性のため`default.nix`はなるべくこの形だけにして、
 モジュールが他のモジュールを明示的にimportするのは避けます。
 
+例外として、`nixos/`の層は前提にする層を`prerequisite.nix`でimportします。
+ホストには前提から辿れない層だけを書きます。
+詳しくは`nixos/README.md`に書いています。
+
 何が除外されるかなどの詳しい動作は`lib/import-dir-modules.nix`に書いています。
 
 ## `lib/`の定義は`localLib`で受け取る

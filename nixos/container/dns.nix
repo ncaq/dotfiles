@@ -1,9 +1,6 @@
 { lib, localLib, ... }:
 let
   inherit (localLib) publicDns;
-  # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの形。
-  # ホストの設定(`nixos/native-linux/networking.nix`)と同じ形にする。
-  withName = map (server: "${server.address}#${server.name}");
 in
 {
   # コンテナのsystemd-resolvedもホストと同じ公開DNSを使う。
@@ -19,7 +16,7 @@ in
           hasIpv4 = !config.privateNetwork || config.localAddress != null;
         in
         {
-          config.config.services.resolved.settings.Resolve.FallbackDNS = withName (
+          config.config.services.resolved.settings.Resolve.FallbackDNS = publicDns.toResolved (
             publicDns.ipv6 ++ lib.optionals hasIpv4 publicDns.ipv4
           );
         }

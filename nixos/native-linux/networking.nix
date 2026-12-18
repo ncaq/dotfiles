@@ -1,10 +1,8 @@
 { localLib, ... }:
 let
   inherit (localLib) publicDns;
-  # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの形。
   # IPv6のサーバを先に並べ、IPv4のサーバを後ろに足す。
-  # コンテナの分は`nixos/container/dns.nix`が同じ形で入れている。
-  encryptedDns = map (server: "${server.address}#${server.name}") (publicDns.ipv6 ++ publicDns.ipv4);
+  encryptedDns = publicDns.toResolved (publicDns.ipv6 ++ publicDns.ipv4);
 in
 {
   config = {

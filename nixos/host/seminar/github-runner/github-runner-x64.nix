@@ -7,8 +7,8 @@
   microVMで動かしていた頃は、VMの中に別のnix-daemonとストアの層を持たせていて、
   細かいI/Oが遅く、デバッグと運用も重くなっていました。
 
-  コンテナの定型は`nixos/native-linux/container-template.nix`が、
-  ホスト側のユニットのハードニングは`nixos/native-linux/container-hardening.nix`が足します。
+  コンテナの定型は`nixos/container/template.nix`が、
+  ホスト側のユニットのハードニングは`nixos/container/hardening.nix`が足します。
   ここにはランナに固有のことだけを書きます。
 
   # 隔離

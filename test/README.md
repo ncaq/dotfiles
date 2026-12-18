@@ -127,5 +127,5 @@ systemdが読み取った後の値や、実際に読み込まれたルールセ�
 1ファイルが`checks`の1つの`nix-test-*`になります。
 
 - `nixos/native-linux/machine-mapping.nix`のテストは`nixos/native-linux/machine-mapping.test.nix`
-- トピックを分ける時は`nixos/native-linux/networking.container-dns.test.nix`のように`<実装の名前>.<トピック>.test.nix`
+- トピックを分ける時は`nixos/container/socket-activation.exec-start.test.nix`のように`<実装の名前>.<トピック>.test.nix`
 - `importDirModules`は`.test.nix`をモジュールとして読まない

@@ -6,7 +6,7 @@
   以下が同じ一覧を使う。
 
   - ホストのsystemd-resolved(`nixos/native-linux/networking.nix`)
-  - コンテナのsystemd-resolvedのフォールバック(同じファイルで全コンテナへ入れる)
+  - コンテナのsystemd-resolvedのフォールバック(`nixos/container/dns.nix`)
   - microVMのsystemd-networkd(`lib/microvm-tap.nix`)
 
   それぞれに書くと、

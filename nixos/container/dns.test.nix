@@ -1,6 +1,6 @@
 # コンテナのsystemd-resolvedのフォールバックのDNSが、
 # コンテナの持つアドレスファミリに合っていることを確かめる。
-# `nixos/native-linux/networking.nix`が全てのコンテナへ入れている設定です。
+# `nixos/container/dns.nix`が全てのコンテナへ入れている設定です。
 #
 # 条件を取り違えると、評価もブートも通ったまま次のどちらかになる。
 #
@@ -17,7 +17,7 @@
 # どのコンテナがIPv4を持つかの期待値は、実装の式を書き写さずにコンテナごとに手で決める。
 # 書き写すと、式を取り違えても期待値も同じように取り違えて通ってしまう。
 #
-# `networking.nix`だけを`lib.evalModules`で読み込み、
+# `dns.nix`だけを`lib.evalModules`で読み込み、
 # 参照している他のオプションは最小の形で用意する。
 { lib, localLib }:
 let
@@ -28,24 +28,7 @@ let
 
   stub = {
     options = {
-      # `networking.nix`がホストへ入れる設定を受けるだけ。
-      networking = lib.mkOption {
-        type = lib.types.anything;
-        default = { };
-      };
-      programs = lib.mkOption {
-        type = lib.types.anything;
-        default = { };
-      };
-      services = lib.mkOption {
-        type = lib.types.anything;
-        default = { };
-      };
-      systemd = lib.mkOption {
-        type = lib.types.anything;
-        default = { };
-      };
-      # `nixos-containers.nix`のうち、`networking.nix`が読むものと書くものだけ。
+      # `nixos-containers.nix`のうち、`dns.nix`が読むものと書くものだけ。
       containers = lib.mkOption {
         type = lib.types.attrsOf (
           lib.types.submodule {
@@ -74,7 +57,7 @@ let
     # ホストでは`specialArgs`から届く`localLib`を、モジュールだけを読むここでも渡す。
     specialArgs = { inherit localLib; };
     modules = [
-      ./networking.nix
+      ./dns.nix
       stub
       {
         containers = {

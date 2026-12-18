@@ -10,6 +10,7 @@
     microvm.nixosModules.host
 
     ../native-linux
+    ../container
 
     ../server
 

@@ -9,6 +9,7 @@
     nixos-hardware.nixosModules.common-pc-ssd
 
     ../native-linux
+    ../container
 
     ../client
     ../desktop

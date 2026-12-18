@@ -8,6 +8,7 @@ NixOSのシステム設定です。
 `flake.nix`がこれらからホストの構成を組み立てるための関数です。
 
 - `client/`: 人が直接操作するクライアントPC向けのGUIなどの設定。サーバには適用しない
+- `container/`: NixOS Containerを動かすホスト向けの、全てのコンテナに共通の設定。`native-linux/`の上に重ねる
 - `core/`: 全てのNixOSホストに共通の設定
 - `desktop/`: 据え置きのデスクトップPCに固有の設定。ラップトップPCには適用しない
 - `gaming/`: ゲームをするホスト向けの設定
@@ -24,8 +25,10 @@ WSLのホストが読み込むのは`core/`と`wsl/`だけです。
 home-managerは`client`を見てGUIの設定を読み込みます。
 
 NixOS Containerの定義の定型は、
-`native-linux/container-template.nix`が既定値と`containers.<name>.local`の宣言から生成します。
+`container/template.nix`が既定値と`containers.<name>.local`の宣言から生成します。
 個々のコンテナの定義には、そのコンテナに固有のことだけを書きます。
+コンテナとmicroVMで共用する出口の制限やログの受け取りやアドレスの割り当ては、
+`native-linux/`の`machine-*.nix`にあります。
 
 各ディレクトリの`default.nix`は`importDirModules`で中の`.nix`を全て読み込むので、
 ファイルを足すだけで有効になります。

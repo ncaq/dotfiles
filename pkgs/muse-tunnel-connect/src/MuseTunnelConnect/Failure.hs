@@ -48,8 +48,10 @@ data TunnelFailure
   | -- | 接続した後、CONNECTのリクエストの送信か応答の受信で入出力に失敗した。
     -- 入出力の例外の表示を持つ。
     HandshakeFailed Text
-  | -- | 接続かCONNECTの応答を待ち切れなかった。
-    TimedOut
+  | -- | 最後に試したアドレスへの接続が、上限の時間までに終わらなかった。
+    ConnectTimedOut
+  | -- | 接続した後、CONNECTの応答のヘッダが上限の時間までに終わらなかった。
+    ResponseTimedOut
   | -- | CONNECTの応答のヘッダが終わる前にプロキシが接続を閉じた。
     ProxyClosed
   | -- | CONNECTの応答のヘッダが上限の長さを超えても終わらなかった。
@@ -67,7 +69,8 @@ instance Exception TunnelFailure where
     Unresolvable reason -> "プロキシのアドレスを引けませんでした: " <> convert reason
     Unreachable reason -> "プロキシに接続できませんでした: " <> convert reason
     HandshakeFailed reason -> "プロキシとのCONNECTのやり取りに失敗しました: " <> convert reason
-    TimedOut -> "プロキシの応答を待ち切れませんでした"
+    ConnectTimedOut -> "プロキシへの接続を待ち切れませんでした"
+    ResponseTimedOut -> "プロキシのCONNECTの応答を待ち切れませんでした"
     ProxyClosed -> "プロキシがCONNECTに応答せずに接続を閉じました"
     OversizedResponse -> "CONNECTの応答のヘッダが長すぎます"
     MalformedResponse reason -> "CONNECTの応答を読めませんでした: " <> convert reason

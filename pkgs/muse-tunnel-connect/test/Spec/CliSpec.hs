@@ -146,7 +146,7 @@ tests = describe "runWith" do
       (result, logs) <-
         runWithin Settings{port, connectTimeout = 5000000, responseTimeout = 200000} pipes
       result `shouldBe` Left (ExitFailure 1)
-      logs `shouldBe` ["プロキシの応答を待ち切れませんでした"]
+      logs `shouldBe` ["プロキシのCONNECTの応答を待ち切れませんでした"]
   it "トンネルを開いた後は、上限の時間より長く何も流れなくても中継を切らない" do
     let serve connection = do
           void (receiveHead connection)

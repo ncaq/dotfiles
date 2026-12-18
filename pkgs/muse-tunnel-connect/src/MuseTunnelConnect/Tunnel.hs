@@ -66,9 +66,9 @@ tunnel settings streams proxy destination =
       -- 上限は中継には掛けない。理由は`Settings`の`responseTimeout`に書いている。
       handleIO (throwM . Interrupted . convert . displayException) (relay streams socket leftover)
 
--- | 上限のマイクロ秒までに終わらなければ`TimedOut`を投げる。
+-- | CONNECTの応答を待つ処理が、上限のマイクロ秒までに終わらなければ`ResponseTimedOut`を投げる。
 within :: (MonadThrow m, MonadUnliftIO m) => Int -> m a -> m a
-within limit action = timeout limit action >>= maybe (throwM TimedOut) pure
+within limit action = timeout limit action >>= maybe (throwM ResponseTimedOut) pure
 
 -- | プロキシのホストとポートから、接続を試すアドレスの列を引く。
 --
@@ -93,7 +93,7 @@ resolveProxy host port =
 -- 次のアドレスを試さないまま時間を使い切ってしまう。
 --
 -- 全て繋がらなければ、最後のアドレスの結果を失敗として投げる。
--- 拒否されたなら`Unreachable`で、上限を超えたなら`TimedOut`である。
+-- 拒否されたなら`Unreachable`で、上限を超えたなら`ConnectTimedOut`である。
 connectFirst :: (MonadThrow m, MonadUnliftIO m) => Int -> NonEmpty AddrInfo -> m Socket
 connectFirst limit (address :| rest) =
   timeout limit (tryIO connectTo) >>= \case
@@ -102,7 +102,7 @@ connectFirst limit (address :| rest) =
       (Just others, _) -> connectFirst limit others
       (Nothing, Just (Left exception)) ->
         throwM (Unreachable (convert (displayException exception)))
-      (Nothing, _) -> throwM TimedOut
+      (Nothing, _) -> throwM ConnectTimedOut
  where
   connectTo =
     liftIO

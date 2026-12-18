@@ -45,6 +45,7 @@
     // `noEmit`が`false`の場合の設定も残したいので常に記述します。
     "declaration": true, // 型定義ファイル(.d.ts)を生成できます。
     "declarationMap": true, // `.d.ts`からソースへのソースマップを生成できます。
+    "rootDir": "src", // ソースのディレクトリを指定できます。出力先の中の配置はここからの相対パスになります。
     "outDir": "dist", // 出力先ディレクトリを指定できます。
     "sourceMap": true, // 出力JSに対するソースマップ(.js.map)を生成できます。
     /*

@@ -25,6 +25,8 @@ data PublishError
     NotArmored FilePath
   | -- | サーバが受け取ったと答えた主鍵が、送ったものと違う。値は送ったものと、答えたもの。
     FingerprintMismatch Text Text
+  | -- | Keybaseにこの証明書が載っていない。
+    NotOnKeybase
   | -- | Keybaseが読む鍵束に、公開鍵のファイルにあるものが無い。値は無いものの種類。
     KeyringBehind [Novelty]
   | -- | 配れなかった組がある。
@@ -60,6 +62,10 @@ instance Exception PublishError where
         <> convert sent
         <> "、サーバが答えたもの: "
         <> convert answered
+    NotOnKeybase ->
+      "Keybaseにこの証明書が載っていません。"
+        <> "`keybase pgp update`は既に載っている証明書しか更新できないので、ここからは載せられません。"
+        <> "先に`keybase pgp select`で載せてください"
     KeyringBehind novelties ->
       "Keybaseが読む鍵束に、公開鍵のファイルにあるものがありません。"
         <> "Keybaseは鍵束から公開鍵を読むので、このままでは古いものを送ってしまいます。"

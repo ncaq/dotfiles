@@ -232,6 +232,13 @@ tests = do
           result <- try (toKeybase publishing dryRun)
           over _Left (\case KeyringBehind _ -> True; _ -> False) result `shouldBe` Left True
         onKeybase publishing `shouldReturn` Just older
+    it "Keybaseに証明書が載っていなければ、載せようとせずに止まる" do
+      withPublishing \publishing -> do
+        putInKeyring publishing publishing.newer
+        for_ [False, True] \dryRun -> do
+          result <- try (toKeybase publishing dryRun)
+          result `shouldBe` Left NotOnKeybase
+        onKeybase publishing `shouldReturn` Nothing
     it "鍵束に証明書が無ければ、送らずに止まる" do
       withPublishing \publishing -> do
         putOnKeybase publishing publishing.older

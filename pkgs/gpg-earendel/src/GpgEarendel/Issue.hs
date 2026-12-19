@@ -64,6 +64,8 @@ data IssueOptions = IssueOptions
   , output :: Maybe FilePath
   -- ^ holderの秘密鍵を書き出すファイル。
   , pinentry :: Maybe FilePath
+  , verifiers :: [FilePath]
+  -- ^ JSONを生成し直す時に、署名を検証するためだけに使う公開鍵のファイル。
   , holdersFile :: Maybe FilePath
   -- ^ `holders.json`のパス。無ければ公開鍵のファイルと同じディレクトリのものを使う。
   , publicKey :: FilePath
@@ -118,7 +120,7 @@ issue options = do
     -- 書きかけのファイルが残ると、次に読み込む時点で失敗して、`adopt`でのやり直しもできなくなる。
     let record keys = do
           exportPublic offline >>= writeBinaryFileDurableAtomic options.publicKey
-          certificate <- regenerateJson options.publicKey
+          certificate <- regenerateJson options.verifiers options.publicKey
           writeBinaryFileDurableAtomic
             holdersFile
             (encodeHolders (setKeys options.holder keys holders))

@@ -36,6 +36,7 @@ tests = do
                 , expiration = defaultExpiration
                 , output = Nothing
                 , pinentry = Nothing
+                , verifiers = []
                 , holdersFile = Nothing
                 , publicKey = "key/foo.asc"
                 }
@@ -63,6 +64,10 @@ tests = do
         , "1y"
         , "--output"
         , "secret.asc"
+        , "--verify-with"
+        , "a.asc"
+        , "--verify-with"
+        , "b.asc"
         , "--pinentry"
         , "pinentry-curses"
         , "--holders"
@@ -83,6 +88,7 @@ tests = do
                 , expiration = fromMaybe defaultExpiration (parseExpiration "1y")
                 , output = Just "secret.asc"
                 , pinentry = Just "pinentry-curses"
+                , verifiers = ["a.asc", "b.asc"]
                 , holdersFile = Just "other/holders.json"
                 , publicKey = "key/foo.asc"
                 }

@@ -35,6 +35,7 @@ issueOptions scratch holder =
     , expiration = defaultExpiration
     , output = Nothing
     , pinentry = Just scratch.pinentry
+    , verifiers = []
     , holdersFile = Nothing
     , publicKey = scratch.publicKey
     }
@@ -195,6 +196,34 @@ tests = do
         isStale result `shouldBe` True
         liftIO (B.readFile scratch.publicKey) `shouldReturn` original
         withAgent stale (offlineSubkeyCount stale) `shouldReturn` 1
+    it "検証のためのファイルを渡すと、別の主鍵による証明を検証できたものとしてJSONに残す" do
+      withScratch \scratch -> do
+        -- 別の主鍵で主鍵のユーザIDを証明して、その主鍵の公開鍵を別のファイルに置く。
+        let certifierFile = scratch.work </> "certifier.asc"
+            json = replaceExtension scratch.publicKey "json"
+            missing = "\"check\": \"missingKey\""
+        withAgent scratch do
+          void
+            ( offlineGpg
+                scratch.home
+                ["--quick-gen-key", "Certifier <certifier@example.com>", "ed25519", "cert", "1y"]
+            )
+          void
+            ( offlineGpg
+                scratch.home
+                ["-u", "certifier@example.com", "--quick-sign-key", convert scratch.primary]
+            )
+          certifier <- offlineGpg scratch.home ["--armor", "--export", "certifier@example.com"]
+          writeBinaryFile certifierFile (TE.encodeUtf8 certifier)
+          exported <- offlineGpg scratch.home ["--armor", "--export", convert scratch.primary]
+          writeBinaryFile scratch.publicKey (TE.encodeUtf8 exported)
+        runIssue (issueOptions scratch "old"){capabilities = [Sign]}
+        (T.isInfixOf missing . TE.decodeUtf8Lenient <$> liftIO (B.readFile json))
+          `shouldReturn` True
+        runIssue
+          (issueOptions scratch "old"){capabilities = [Authenticate], verifiers = [certifierFile]}
+        (T.isInfixOf missing . TE.decodeUtf8Lenient <$> liftIO (B.readFile json))
+          `shouldReturn` False
     it "パスフレーズを続けて誤ると、副鍵を足さずに止まる" do
       withScratch \scratch -> do
         result <-

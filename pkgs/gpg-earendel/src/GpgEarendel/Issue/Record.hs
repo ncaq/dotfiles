@@ -80,9 +80,14 @@ readOfflineCertificate offline = withSystemTempDirectory "gpg-earendel-offline" 
   readSingleCertificate path
 
 -- | 公開鍵のファイルから、隣のJSONを生成し直す。
-regenerateJson :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> m Certificate
-regenerateJson path = do
+--
+-- `verifiers`は、他の主鍵による証明のような、署名を検証するためだけに使う公開鍵のファイル。
+-- 渡さないと、他の主鍵による証明は検証できないものとして書き出される。
+-- `json`で生成した時と同じものを渡さないと、生成し直すだけで証明の検証結果が変わってしまう。
+regenerateJson
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [FilePath] -> FilePath -> m Certificate
+regenerateJson verifiers path = do
   output <- maybe (throwM (PublicKeyIsJson path)) pure (jsonPath path)
-  keyring <- loadVerifiers [] >>= (`readKeyring` path)
+  keyring <- loadVerifiers verifiers >>= (`readKeyring` path)
   writeBinaryFileDurableAtomic output (encodeKeyring keyring)
   singleCertificate path keyring

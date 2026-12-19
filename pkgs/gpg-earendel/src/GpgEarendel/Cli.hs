@@ -74,16 +74,7 @@ operationParser =
         "json"
         ( info
             ( Json
-                <$> many
-                  ( strOption
-                      ( long "verify-with"
-                          <> metavar "KEY_FILE"
-                          <> help
-                            ( "Public key file used only to verify signatures in FILE, "
-                                <> "such as certifications by another primary key. Can be repeated"
-                            )
-                      )
-                  )
+                <$> verifiersOption
                 <*> strArgument (metavar "FILE" <> help "Public key file such as key/foo.asc")
             )
             (progDesc "Write the public keys in FILE as JSON next to it")
@@ -167,6 +158,7 @@ issueParser = do
           )
       )
   pinentry <- pinentryOption
+  verifiers <- verifiersOption
   holdersFile <- holdersFileOption
   publicKey <- publicKeyArgument
   pure IssueOptions{..}
@@ -192,6 +184,22 @@ capabilityReader =
     "sign" -> Just Sign
     "auth" -> Just Authenticate
     _ -> Nothing
+
+-- | 署名を検証するためだけに使う公開鍵のファイル。
+--
+-- `json`と`issue`で同じ意味なので、同じ定義を使う。
+verifiersOption :: Parser [FilePath]
+verifiersOption =
+  many
+    ( strOption
+        ( long "verify-with"
+            <> metavar "KEY_FILE"
+            <> help
+              ( "Public key file used only to verify signatures in FILE, "
+                  <> "such as certifications by another primary key. Can be repeated"
+              )
+        )
+    )
 
 homeOption :: Parser FilePath
 homeOption =

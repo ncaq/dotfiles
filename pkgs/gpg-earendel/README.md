@@ -40,6 +40,9 @@ gpg-earendel issue \
 - その隣のJSON。`json`と同じものです
 - 同じディレクトリの`holders.json`。holderの鍵の後ろへ発行した副鍵を足します
 
+`holders.json`は細かい整形を合わせずに書き出すので、
+コミットの前に`nix fmt`で整形してください。
+
 holderが既に持っている鍵は外しません。
 古い鍵を外したい時は`holders.json`を手で書き換えてください。
 

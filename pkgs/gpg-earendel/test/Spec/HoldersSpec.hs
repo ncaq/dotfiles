@@ -23,9 +23,9 @@ encoded = T.lines . TE.decodeUtf8Lenient . encodeHolders
 tests :: TopSpec
 tests = do
   describe "encodeHolders" do
-    -- 期待する形は、prettierが整形し直しても変えないことを手で確かめたもの。
-    it "鍵が2つ以上で80桁に収まらない配列は、要素ごとに改行する" do
-      encoded (holdersOf [("b", [fingerprintA, fingerprintB]), ("a", [fingerprintB, fingerprintA])])
+    -- 細かい整形は`nix fmt`に任せるので、並び順だけを見る。
+    it "holderを名前の順に、鍵を書かれた順に、字下げして書き出す" do
+      encoded (holdersOf [("b", [fingerprintA]), ("a", [fingerprintB, fingerprintA])])
         `shouldBe` [ "{"
                    , "  \"holders\": {"
                    , "    \"a\": {"
@@ -36,28 +36,12 @@ tests = do
                    , "    },"
                    , "    \"b\": {"
                    , "      \"keys\": ["
-                   , "        \"" <> fingerprintA <> "\","
-                   , "        \"" <> fingerprintB <> "\""
+                   , "        \"" <> fingerprintA <> "\""
                    , "      ]"
                    , "    }"
                    , "  }"
                    , "}"
                    ]
-    it "80桁に収まる配列は1行にする" do
-      encoded (holdersOf [("one", [fingerprintA]), ("zero", [])])
-        `shouldBe` [ "{"
-                   , "  \"holders\": {"
-                   , "    \"one\": {"
-                   , "      \"keys\": [\"" <> fingerprintA <> "\"]"
-                   , "    },"
-                   , "    \"zero\": {"
-                   , "      \"keys\": []"
-                   , "    }"
-                   , "  }"
-                   , "}"
-                   ]
-    it "holderが無ければ空のオブジェクトにする" do
-      encoded (holdersOf []) `shouldBe` ["{", "  \"holders\": {}", "}"]
   describe "readHolders" do
     it "書き出したものを読み戻せる" do
       let file = holdersOf [("a", [fingerprintA, fingerprintB]), ("b", [fingerprintA])]

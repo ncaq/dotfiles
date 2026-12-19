@@ -4,6 +4,10 @@
 -- 同じ鍵束を使うと、先に終わった方が、もう片方がまだ使っているagentを止める。
 -- 同時に使うことはまず無いので、鍵束やファイルごとには分けずに、ユーザごとに1つのロックにする。
 -- 待たずに止まるのも、同時に走っていることに気付かせる方が、黙って待たせるよりよいためである。
+--
+-- ロックの取り方は`filelock`に任せる。
+-- GHCのハンドルを通さずにファイル記述子へ`flock`を掛けるので、
+-- 同じプロセスの中で取り合った時も、別のプロセスと取り合った時と同じく、取れなかったと分かる。
 module GpgEarendel.Lock
   ( LockError (..)
   , withLock
@@ -11,9 +15,8 @@ module GpgEarendel.Lock
   , globalLockPath
   ) where
 
-import GHC.IO.Handle.Lock (LockMode (ExclusiveLock), hTryLock)
 import Himari
-import System.IO.Error (isAlreadyInUseError)
+import System.FileLock (SharedExclusive (Exclusive), withTryFileLock)
 
 newtype LockError
   = -- | 他の実行がロックを持っている。値はロックのファイル。
@@ -27,28 +30,30 @@ instance Exception LockError where
 
 -- | ユーザごとに1つのロックのファイル。
 --
--- ログインしている間だけあればよいので、`XDG_RUNTIME_DIR`に置く。
--- 無い環境では一時ディレクトリに置く。
+-- ユーザの状態のディレクトリ(`~/.local/state/gpg-earendel`)に置く。
+-- `XDG_RUNTIME_DIR`は`sudo -u`や`su`の後のように無いことがあり、
+-- 代わりに`/tmp`へ置くと、全てのユーザで1つのファイルを取り合うことになる。
+-- 他のユーザが作ったファイルは開けず、開けても他のユーザの実行に止められる。
+-- 置き場所を1つに決めておけば、環境によって別のロックを取ってしまうことも無い。
 globalLockPath :: (MonadIO m) => m FilePath
-globalLockPath = do
-  runtime <- lookupEnv "XDG_RUNTIME_DIR"
-  directory <- maybe getTemporaryDirectory pure (mfilter (not . null) runtime)
-  pure (directory </> "gpg-earendel.lock")
+globalLockPath = (</> "lock") <$> getXdgDirectory XdgState "gpg-earendel"
 
 -- | ユーザごとのロックを取っている間だけ`action`を実行する。
 withGlobalLock :: (MonadThrow m, MonadUnliftIO m) => m a -> m a
-withGlobalLock action = globalLockPath >>= (`withLock` action)
+withGlobalLock action = do
+  path <- globalLockPath
+  createDirectoryIfMissing True (takeDirectory path)
+  withLock path action
 
 -- | `path`のファイルのロックを取っている間だけ`action`を実行する。
 --
 -- 取れなければ待たずに`AlreadyRunning`で止まる。
 -- ロックはファイルを閉じると外れるので、途中で止まっても残らない。
 -- ファイルそのものは残すが、中身は使わない。
+--
+-- `action`の中の失敗は、そのまま外へ伝える。
+-- ロックを取れなかったことと取り違えないように、取れたかどうかは戻り値で受け取る。
 withLock :: (MonadThrow m, MonadUnliftIO m) => FilePath -> m a -> m a
 withLock path action =
-  -- 同じプロセスの中で既に開いていると、GHCがロックを試す前に開くのを断る。
-  handleJust (guard . isAlreadyInUseError) (const (throwM (AlreadyRunning path))) do
-    withBinaryFile path AppendMode \lockFile -> do
-      locked <- liftIO (hTryLock lockFile ExclusiveLock)
-      unless locked (throwM (AlreadyRunning path))
-      action
+  withRunInIO (\run -> withTryFileLock path Exclusive (const (run action)))
+    >>= maybe (throwM (AlreadyRunning path)) pure

@@ -93,6 +93,7 @@ library
     base >=4.20.0.0 && <4.23,
     bytestring >=0.12 && <0.13,
     containers >=0.7 && <0.9,
+    filelock >=0.1 && <0.2,
     himari >=1.1.6 && <1.2,
     megaparsec >=9.6 && <9.9,
     optparse-applicative >=0.18 && <0.20,

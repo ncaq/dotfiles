@@ -6,6 +6,7 @@
   base,
   bytestring,
   containers,
+  filelock,
   himari,
   lib,
   megaparsec,
@@ -25,6 +26,7 @@ mkDerivation {
     base
     bytestring
     containers
+    filelock
     himari
     megaparsec
     optparse-applicative

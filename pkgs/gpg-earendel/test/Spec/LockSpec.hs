@@ -4,6 +4,7 @@ module Spec.LockSpec (tests) where
 import Fixture (shouldReturn)
 import GpgEarendel.Lock
 import Himari
+import System.IO.Error (alreadyInUseErrorType, isAlreadyInUseError, mkIOError)
 import Test.Sandwich
 
 tests :: TopSpec
@@ -26,6 +27,13 @@ tests = do
         failed <- try (withLock path (throwM (AlreadyRunning "inner")))
         failed `shouldBe` (Left (AlreadyRunning "inner") :: Either LockError ())
         withLock path (pure ()) `shouldReturn` ()
+    it "実行の中の失敗は、ロックを取れなかったことにせずにそのまま伝える" do
+      -- 使用中を表す入出力の失敗も、他の実行があるという失敗に取り違えない。
+      withSystemTempDirectory "gpg-earendel-lock-test" \directory -> do
+        let path = directory </> "lock"
+            busy = mkIOError alreadyInUseErrorType "inner" Nothing (Just "inner")
+        failed <- try (withLock path (throwM busy))
+        over _Left isAlreadyInUseError failed `shouldBe` (Left True :: Either Bool ())
     it "別のファイルのロックは同時に取れる" do
       withSystemTempDirectory "gpg-earendel-lock-test" \directory -> do
         result <- withLock (directory </> "a") (withLock (directory </> "b") (pure True))

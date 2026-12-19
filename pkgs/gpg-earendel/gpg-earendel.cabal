@@ -62,15 +62,25 @@ library
     GpgEarendel.Certificate
     GpgEarendel.Cli
     GpgEarendel.Colon
+    GpgEarendel.Export
     GpgEarendel.Gpg
     GpgEarendel.Holders
     GpgEarendel.Issue
+    GpgEarendel.Issue.Error
+    GpgEarendel.Issue.Record
     GpgEarendel.Json
     GpgEarendel.Listing
     GpgEarendel.Named
     GpgEarendel.Offline
+    GpgEarendel.Offline.Error
+    GpgEarendel.Offline.Key
+    GpgEarendel.Offline.Run
+    GpgEarendel.Offline.Session
     GpgEarendel.Parser
     GpgEarendel.Pinentry
+    GpgEarendel.Pinentry.Assuan
+    GpgEarendel.Pinentry.Passphrase
+    GpgEarendel.Pinentry.Terminal
     GpgEarendel.Preference
     GpgEarendel.Ssh
     GpgEarendel.Status

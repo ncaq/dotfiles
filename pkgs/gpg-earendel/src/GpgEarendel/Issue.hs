@@ -1,7 +1,6 @@
--- | 副鍵の発行と、holderへ配る秘密鍵の書き出し。
+-- | 副鍵の発行。
 --
 -- 主鍵の鍵束で副鍵を足し、公開鍵のファイルとそのJSONと`holders.json`へ書き残す。
--- どのholderに何を配るかは`holders.json`が決め、秘密鍵の書き出しはそれに従う。
 --
 -- # 途中で止まった時
 --
@@ -10,28 +9,20 @@
 -- 足してから書き残すまでの間に止まると、どのholderにも載っていない副鍵が主鍵の鍵束に残る。
 -- 次に発行する時にそれを見つけたら、新しく足さずに止まり、
 -- `adopt`でholderへ割り当てるか、失効させるかを人に決めさせる。
+--
+-- - `GpgEarendel.Issue.Record`: 公開鍵のファイルと主鍵の鍵束にある証明書の、読み取りと突き合わせ
+-- - `GpgEarendel.Issue.Error`: 失敗
+-- - `GpgEarendel.Export`: 秘密鍵の書き出し
 module GpgEarendel.Issue
   ( IssueOptions (..)
-  , ExportOptions (..)
-  , IssueError (..)
   , issue
-  , export
-  , staleSubkeys
-  , normalizeFingerprint
   ) where
 
-import Data.Char (isSpace)
 import Data.Containers.ListUtils (nubOrd)
 import Data.List qualified as L
 import Data.Set qualified as Set
-import Data.Text qualified as T
-import GpgEarendel.Certificate
-  ( Capabilities (..)
-  , Certificate (..)
-  , Keyring (..)
-  , PublicKey (..)
-  )
-import GpgEarendel.Gpg (loadVerifiers, readKeyring)
+import GpgEarendel.Certificate (Capabilities (..), Certificate (..), PublicKey (..))
+import GpgEarendel.Export (exportHeld, refuseExisting)
 import GpgEarendel.Holders
   ( encodeHolders
   , heldFingerprints
@@ -40,15 +31,18 @@ import GpgEarendel.Holders
   , readHolders
   , setKeys
   )
-import GpgEarendel.Json (encodeKeyring, jsonPath)
-import GpgEarendel.Offline
-  ( Offline
-  , OfflineError (..)
-  , addSubkey
-  , exportPublic
-  , exportSecretSubkeys
-  , withOffline
+import GpgEarendel.Issue.Error (IssueError (..))
+import GpgEarendel.Issue.Record
+  ( fingerprintsOf
+  , liveSubkeys
+  , normalizeFingerprint
+  , readOfflineCertificate
+  , readSingleCertificate
+  , regenerateJson
+  , staleSubkeys
   )
+import GpgEarendel.Json (jsonPath)
+import GpgEarendel.Offline (addSubkey, exportPublic, withOffline)
 import GpgEarendel.Pinentry (defaultPrograms)
 import GpgEarendel.Subkey (Algorithm, Capability, Expiration, usageArgument)
 import Himari
@@ -76,90 +70,6 @@ data IssueOptions = IssueOptions
   -- ^ `key/ncaq-public-key.asc`のような公開鍵のファイル。
   }
   deriving stock (Eq, Show)
-
-data ExportOptions = ExportOptions
-  { home :: FilePath
-  , holder :: Text
-  , output :: FilePath
-  , pinentry :: Maybe FilePath
-  , holdersFile :: Maybe FilePath
-  , publicKey :: FilePath
-  }
-  deriving stock (Eq, Show)
-
-data IssueError
-  = -- | 発行も割り当ても頼まれていない。
-    NothingToIssue
-  | -- | 同じ能力が2回書かれている。
-    DuplicatedCapability Capability
-  | -- | 公開鍵のファイルの証明書が1つではない。
-    NotSingleCertificate FilePath Int
-  | -- | 公開鍵のファイルが既にJSONである。
-    PublicKeyIsJson FilePath
-  | -- | holderが`holders.json`に載っていない。
-    UnknownHolder Text
-  | -- | 公開鍵のファイルにある副鍵の状態が、主鍵の鍵束より新しい。
-    StaleOffline [Text]
-  | -- | 主鍵の鍵束に、どのholderにも載っていない副鍵がある。
-    Undistributed [Text]
-  | -- | 割り当てるように頼まれた鍵が、主鍵の鍵束の失効していない副鍵に無い。
-    AdoptNotFound [Text]
-  | -- | 失効していない暗号の副鍵が無い。
-    NoEncryptionSubkey
-  | -- | holderが、主鍵の鍵束から書き出せる副鍵を持っていない。
-    NothingToExport Text
-  deriving stock (Eq, Show)
-
-instance Exception IssueError where
-  displayException = \case
-    NothingToIssue ->
-      "することがありません。--capabilityか--with-encryptか--adoptを指定してください"
-    DuplicatedCapability capability ->
-      "同じ能力の副鍵を一度に2つは発行しません: " <> usageArgument capability
-    NotSingleCertificate path count ->
-      path <> "の証明書が1つではありません: " <> show count <> "個"
-    PublicKeyIsJson path -> path <> "はJSONです。公開鍵のファイルを指定してください"
-    UnknownHolder holder ->
-      convert holder
-        <> "はholders.jsonに載っていません。新しく足すなら--create-holderを付けてください"
-    StaleOffline fingerprints ->
-      "公開鍵のファイルにある副鍵の状態が、主鍵の鍵束にありません。"
-        <> "このまま書き出すと公開鍵のファイルが古い状態に戻ります: "
-        <> unwords (fmap convert fingerprints)
-    Undistributed fingerprints ->
-      "主鍵の鍵束に、どのholderにも載っていない副鍵があります。"
-        <> "前の発行が途中で止まったのかもしれません。"
-        <> "--adoptでholderへ割り当てるか、失効させてください: "
-        <> unwords (fmap convert fingerprints)
-    AdoptNotFound fingerprints ->
-      "主鍵の鍵束の失効していない副鍵にありません: " <> unwords (fmap convert fingerprints)
-    NoEncryptionSubkey -> "失効していない暗号の副鍵がありません"
-    NothingToExport holder ->
-      convert holder <> "は、主鍵の鍵束から書き出せる副鍵を持っていません"
-
--- | フィンガープリントを、gpgが出す空白の無い大文字の形に揃える。
-normalizeFingerprint :: Text -> Text
-normalizeFingerprint = T.toUpper . T.filter (not . isSpace)
-
--- | 公開鍵のファイルにある副鍵のうち、主鍵の鍵束の状態の方が古いもの。
---
--- 主鍵の鍵束に無い副鍵と、公開鍵のファイルでは失効しているのに主鍵の鍵束では失効していない副鍵。
--- 主鍵の鍵束から書き出して公開鍵のファイルを上書きすると、その副鍵や失効が消えてしまう。
-staleSubkeys :: Certificate -> Certificate -> [Text]
-staleSubkeys published offline =
-  [ key.fingerprint
-  | key <- published.subkeys
-  , case find (\(k :: PublicKey) -> k.fingerprint == key.fingerprint) offline.subkeys of
-      Nothing -> True
-      Just offlineKey -> key.revoked && not offlineKey.revoked
-  ]
-
--- | 失効していない副鍵。
-liveSubkeys :: Certificate -> [PublicKey]
-liveSubkeys certificate = filter (\(k :: PublicKey) -> not k.revoked) certificate.subkeys
-
-fingerprintsOf :: [PublicKey] -> [Text]
-fingerprintsOf = fmap (\(k :: PublicKey) -> k.fingerprint)
 
 -- | 副鍵を発行してholderへ割り当て、公開鍵のファイルとそのJSONと`holders.json`を書き換える。
 issue :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => IssueOptions -> m ()
@@ -222,75 +132,3 @@ issue options = do
         options.capabilities
     logInfoN (convert options.publicKey <> "とそのJSONと" <> convert holdersFile <> "を書き換えました")
     for_ options.output \output -> exportHeld offline options.holder output keys certificate
-
--- | holderが持っている副鍵の秘密鍵を、主鍵の鍵束からファイルへ書き出す。
-export :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ExportOptions -> m ()
-export options = do
-  refuseExisting options.output
-  let holdersFile = fromMaybe (holdersPath options.publicKey) options.holdersFile
-  published <- readSingleCertificate options.publicKey
-  holders <- readHolders holdersFile
-  keys <- maybe (throwM (UnknownHolder options.holder)) pure (keysOf options.holder holders)
-  pinentry <- maybe defaultPrograms (pure . pure) options.pinentry
-  withOffline options.home pinentry published.primaryKey.fingerprint \offline -> do
-    certificate <- readOfflineCertificate offline
-    exportHeld offline options.holder options.output keys certificate
-
--- | 秘密鍵を書き出す先が既にあれば止まる。
---
--- 書き出す直前にも`exportSecretSubkeys`が確かめるが、
--- パスフレーズを聞いたり副鍵を足したりする前に気付けるように、最初にも確かめる。
-refuseExisting :: (MonadIO m, MonadThrow m) => FilePath -> m ()
-refuseExisting output = do
-  exists <- doesPathExist output
-  when exists (throwM (OutputExists output))
-
--- | `keys`のうち、主鍵の鍵束の失効していない副鍵であるものの秘密鍵を書き出す。
---
--- holderは他の証明書の鍵や主鍵も持ち得るが、それらはこの鍵束から副鍵として書き出せないので除く。
--- 失効した副鍵も、配っても使えないので除く。
-exportHeld
-  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
-  => Offline
-  -> Text
-  -> FilePath
-  -> [Text]
-  -> Certificate
-  -> m ()
-exportHeld offline holder output keys certificate = do
-  let live = fingerprintsOf (liveSubkeys certificate)
-      (targets, skipped) = L.partition (`elem` live) keys
-  for_ skipped \key ->
-    logWarnN (key <> "は主鍵の鍵束の失効していない副鍵ではないので書き出しません")
-  when (null targets) (throwM (NothingToExport holder))
-  exportSecretSubkeys offline output targets
-  logInfoN (convert output <> "へ" <> holder <> "の秘密鍵を書き出しました: " <> T.unwords targets)
-  logInfoN "書き出した秘密鍵は主鍵と同じパスフレーズで保護されています"
-
--- | 公開鍵のファイルを読んで、ただ1つの証明書を返す。
-readSingleCertificate
-  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> m Certificate
-readSingleCertificate path = do
-  keyring <- loadVerifiers [] >>= (`readKeyring` path)
-  singleCertificate path keyring
-
-singleCertificate :: (MonadThrow m) => FilePath -> Keyring -> m Certificate
-singleCertificate path keyring = case keyring.certificates of
-  [certificate] -> pure certificate
-  certificates -> throwM (NotSingleCertificate path (length certificates))
-
--- | 主鍵の鍵束にある証明書を読む。
-readOfflineCertificate
-  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Offline -> m Certificate
-readOfflineCertificate offline = withSystemTempDirectory "gpg-earendel-offline" \directory -> do
-  let path = directory </> "public-key.asc"
-  exportPublic offline >>= writeBinaryFile path
-  readSingleCertificate path
-
--- | 公開鍵のファイルから、隣のJSONを生成し直す。
-regenerateJson :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> m Certificate
-regenerateJson path = do
-  output <- maybe (throwM (PublicKeyIsJson path)) pure (jsonPath path)
-  keyring <- loadVerifiers [] >>= (`readKeyring` path)
-  writeBinaryFile output (encodeKeyring keyring)
-  singleCertificate path keyring

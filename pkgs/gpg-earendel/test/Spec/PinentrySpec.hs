@@ -7,6 +7,8 @@ module Spec.PinentrySpec (tests) where
 import Data.List.NonEmpty (NonEmpty (..))
 import Fixture (shouldReturn)
 import GpgEarendel.Pinentry
+import GpgEarendel.Pinentry.Assuan (unescapeData)
+import GpgEarendel.Pinentry.Passphrase (unPassphrase)
 import Himari
 import Test.Sandwich
 

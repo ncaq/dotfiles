@@ -2,7 +2,8 @@
 module Spec.CliSpec (tests) where
 
 import GpgEarendel.Cli (Operation (..), parserInfo)
-import GpgEarendel.Issue (ExportOptions (..), IssueOptions (..))
+import GpgEarendel.Export (ExportOptions (..))
+import GpgEarendel.Issue (IssueOptions (..))
 import GpgEarendel.Json (jsonPath)
 import GpgEarendel.Subkey
 import Himari

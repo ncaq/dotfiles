@@ -8,8 +8,9 @@ module GpgEarendel.Cli
   , parserInfo
   ) where
 
+import GpgEarendel.Export (ExportOptions (..), export)
 import GpgEarendel.Gpg (loadVerifiers, readKeyring)
-import GpgEarendel.Issue (ExportOptions (..), IssueOptions (..), export, issue)
+import GpgEarendel.Issue (IssueOptions (..), issue)
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import GpgEarendel.Subkey
   ( Capability (..)

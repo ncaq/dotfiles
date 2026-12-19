@@ -7,8 +7,10 @@ module Spec.IssueSpec (tests) where
 import Data.Text qualified as T
 import Fixture (shouldReturn)
 import GpgEarendel.Colon (Record (..), field, parseRecords)
+import GpgEarendel.Export (ExportOptions (..), export)
 import GpgEarendel.Holders
-import GpgEarendel.Issue
+import GpgEarendel.Issue (IssueOptions (..), issue)
+import GpgEarendel.Issue.Error (IssueError (..))
 import GpgEarendel.Offline (OfflineError (..))
 import GpgEarendel.Pinentry (PinentryError (..))
 import GpgEarendel.Subkey

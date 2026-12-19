@@ -3,18 +3,9 @@ module GpgEarendel.Issue.Error
   ( IssueError (..)
   ) where
 
-import GpgEarendel.Status (Novelty (..))
+import GpgEarendel.Status (Novelty (..), noveltyName)
 import GpgEarendel.Subkey (Capability, usageArgument)
 import Himari
-
--- | 人に伝える時の、新しかったものの種類の名前。
-noveltyName :: Novelty -> String
-noveltyName = \case
-  NewCertificate -> "証明書"
-  NewUserIds -> "ユーザID"
-  NewSignatures -> "署名や失効"
-  NewSubkeys -> "副鍵"
-  NewSecretKeys -> "秘密鍵"
 
 data IssueError
   = -- | 発行も割り当ても頼まれていない。

@@ -14,15 +14,18 @@ module GpgEarendel.Gpg
   , loadVerifiers
   , readKeyring
   , importOnto
+  , noveltiesOver
   , gpgEnvironment
   ) where
 
 import Data.ByteString.Lazy qualified as BL
+import Data.Containers.ListUtils (nubOrd)
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Certificate (Certificate (..), Keyring (..), PublicKey (..))
 import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Listing (Lookup (..), parseCertificates, parseUserIdDetails)
 import GpgEarendel.Ssh (parseSshKey)
+import GpgEarendel.Status (Novelty, Status (..), importNovelties, parseStatuses)
 import Himari
 import System.Process.Typed qualified as Process
 
@@ -164,6 +167,16 @@ importOnto base path = withSystemTempDirectory "gpg-earendel-import" \home -> do
   writeBinaryFile baseFile base
   void (runGpg environment home ["--import", baseFile])
   runGpg environment home ["--status-fd", "1", "--import", path]
+
+-- | `path`のファイルにあって、`base`の証明書には無いものの種類。
+--
+-- 空なら、`base`は`path`にあるものを全て持っている。
+-- `base`の側にだけあるものは数えない。
+noveltiesOver
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m [Novelty]
+noveltiesOver base path = do
+  statuses <- importOnto base path >>= parseStatuses
+  pure (nubOrd (concat [importNovelties reason | Imported reason <- statuses]))
 
 -- | gpgを呼ぶ環境変数。
 --

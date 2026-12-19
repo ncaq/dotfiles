@@ -48,12 +48,15 @@ newtype Algorithm = Algorithm Text
 --
 -- gpgが知っている名前かどうかまでは確かめず、名前として使える文字だけからなることを確かめる。
 -- 知っている名前の一覧はgpgの版によって変わるためである。
--- `brainpoolP256r1`のように大文字を含む名前もある。
+-- `brainpoolP256r1`のように大文字を含む名前や、`future-default`のようにハイフンを含む名前もある。
+-- ハイフンで始まるものは、gpgがオプションとして読んでしまうので断る。
 parseAlgorithm :: Text -> Maybe Algorithm
-parseAlgorithm = parseMaybe (Algorithm <$> name)
+parseAlgorithm = parseMaybe (Algorithm . fst <$> match name)
  where
-  name :: Parser Text
-  name = takeWhile1P (Just "英数字") (\c -> isAsciiLower c || isAsciiUpper c || isDigit c)
+  name :: Parser ()
+  name = void (satisfy alphanumeric *> takeWhileP (Just "英数字かハイフン") continuing)
+  alphanumeric c = isAsciiLower c || isAsciiUpper c || isDigit c
+  continuing c = alphanumeric c || c == '-'
 
 algorithmArgument :: Algorithm -> String
 algorithmArgument (Algorithm name) = convert name

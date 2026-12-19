@@ -15,7 +15,7 @@ import GpgEarendel.Publish.Declaration
 import GpgEarendel.Publish.Error (PublishError (..))
 import GpgEarendel.Publish.GitHub (Registered (..), decodeRegistered, publishToGitHub)
 import GpgEarendel.Publish.Keybase (publishToKeybase)
-import GpgEarendel.Publish.KeysOpenpgpOrg (publishToKeysOpenpgpOrg)
+import GpgEarendel.Publish.KeysOpenpgpOrg (publishToKeysOpenpgpOrg, unconfirmed)
 import GpgEarendel.Publish.Type (Outcome (..), Target (..))
 import Himari
 import PublishFixture
@@ -220,6 +220,17 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         -- 戻すための登録は試していない。
         readIORef publishing.gitHub.calls
           `shouldReturn` ["list", "remove 1", "add test-public-key.asc"]
+  describe "unconfirmed" do
+    it "確認すれば引けるようになるアドレスだけを選び、失効したアドレスは選ばない" do
+      unconfirmed
+        ( Map.fromList
+            [ ("pending@example.com", "pending")
+            , ("published@example.com", "published")
+            , ("revoked@example.com", "revoked")
+            , ("unpublished@example.com", "unpublished")
+            ]
+        )
+        `shouldBe` ["pending@example.com", "unpublished@example.com"]
   describe "publishToKeysOpenpgpOrg" do
     it "載っていなければ送り、もう一度実行しても送らない" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do

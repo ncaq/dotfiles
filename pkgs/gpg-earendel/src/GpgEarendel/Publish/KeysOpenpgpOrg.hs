@@ -19,6 +19,7 @@
 -- サーバが公開鍵ではないものを返した時は、gpgが取り込みに失敗するので、送らずに失敗として伝える。
 module GpgEarendel.Publish.KeysOpenpgpOrg
   ( Uploaded (..)
+  , unconfirmed
   , publishToKeysOpenpgpOrg
   ) where
 
@@ -71,15 +72,24 @@ publishToKeysOpenpgpOrg base dryRun target = do
           logInfoN
             ("keys.openpgp.orgに無いもの: " <> convert (unwords (fmap noveltyName novelties)))
         uploaded <- upload base target keytext
-        let unpublished = Map.keys (Map.filter (/= "published") uploaded.status)
-        unless (null unpublished) do
+        let waiting = unconfirmed uploaded.status
+        unless (null waiting) do
           logWarnN
             ( "keys.openpgp.orgで確認されていないメールアドレスがあります。"
                 <> "https://keys.openpgp.org/upload から公開鍵を送って確認のメールを受け取るまで、"
                 <> "これらのアドレスでは引けません: "
-                <> T.unwords unpublished
+                <> T.unwords waiting
             )
         pure Updated
+
+-- | 確認が済んでいないメールアドレス。引数はアドレスごとの状態。
+--
+-- 状態は`unpublished`と`published`と`revoked`と`pending`の4つで、
+-- 確認すれば引けるようになるのは、まだ確認のメールを頼んでいない`unpublished`と、
+-- 確認のメールを送った後の`pending`だけである。
+-- `revoked`はユーザIDを失効させたアドレスで、確認しても変わらないので含めない。
+unconfirmed :: Map Text Text -> [Text]
+unconfirmed = Map.keys . Map.filter (`elem` ["unpublished", "pending"])
 
 -- | 主鍵のフィンガープリントで、載っている公開鍵を引く。載っていなければ`Nothing`。
 fetch :: (MonadIO m, MonadThrow m) => String -> Text -> m (Maybe ByteString)

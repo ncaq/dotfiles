@@ -152,13 +152,14 @@ USBメモリを使えない場面はまだ遭遇していませんが、
 `gpg-earendel`で副鍵を発行します。
 
 ```zsh
+usb=/mnt/<USBメモリ>
 holder=<副鍵を配るholderの名前>
 nix run ~/dotfiles#gpg-earendel -- issue \
-  --homedir /mnt/<USBメモリ>/.gnupg \
+  --homedir "$usb/.gnupg" \
   --holder "$holder" \
   --capability sign \
   --capability auth \
-  --output /mnt/<USBメモリ>/$holder-subkeys-secret.asc \
+  --output "$usb/$holder-subkeys-secret.asc" \
   ~/dotfiles/key/ncaq-public-key.asc
 ```
 
@@ -183,9 +184,9 @@ USBメモリの鍵束のagentは終わる時に止まります。
 
 ```zsh
 nix run ~/dotfiles#gpg-earendel -- export \
-  --homedir /mnt/<USBメモリ>/.gnupg \
+  --homedir "$usb/.gnupg" \
   --holder "$holder" \
-  --output /mnt/<USBメモリ>/$holder-subkeys-secret.asc \
+  --output "$usb/$holder-subkeys-secret.asc" \
   ~/dotfiles/key/ncaq-public-key.asc
 ```
 
@@ -199,7 +200,11 @@ nix run ~/dotfiles#gpg-earendel -- export \
 
 ### 端末にimport
 
-副鍵をimportします。
+副鍵を配る端末にUSBメモリを繋いで、
+副鍵生成で書き出したファイルをimportします。
+発行したのとは別の端末で実行することが多いので、
+ファイルの場所は変数に頼らずに書きます。
+
 通常ユーザのgpgからの秘密鍵のimportはvaultのagentが拒否するので、
 gpg-vaultユーザとして実行します。
 秘密鍵は`/var/lib/gpg-vault/.gnupg/private-keys-v1.d/`に保存されます。
@@ -208,8 +213,12 @@ gpg-vaultユーザからファイルが読めなくても良いように、
 
 ```zsh
 sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
-  gpg --pinentry-mode loopback --import < subkeys-secret.asc
+  gpg --pinentry-mode loopback --import \
+  < /mnt/<USBメモリ>/<holderの名前>-subkeys-secret.asc
 ```
+
+importした後は、
+USBメモリから書き出したファイルを消します。
 
 パスフレーズを削除します。
 vaultのagentはgpg-vaultユーザで動いており、

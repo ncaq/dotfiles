@@ -6,7 +6,6 @@ import GpgEarendel.Export (ExportOptions (..))
 import GpgEarendel.Issue (IssueOptions (..))
 import GpgEarendel.Json (jsonPath)
 import GpgEarendel.Publish (PublishOptions (..))
-import GpgEarendel.Publish.Type (defaultServices)
 import GpgEarendel.Subkey
 import Himari
 import Options.Applicative (defaultPrefs, execParserPure, getParseResult)
@@ -112,22 +111,10 @@ tests = do
     it "publishは宣言のファイルだけを受け取り、送り先も証明書も選ばせない" do
       parsed ["publish", "key/certificates.json"]
         `shouldBe` Just
-          ( Publish
-              PublishOptions
-                { dryRun = False
-                , services = defaultServices
-                , declaration = "key/certificates.json"
-                }
-          )
+          (Publish PublishOptions{dryRun = False, declaration = "key/certificates.json"})
       parsed ["publish", "--dry-run", "key/certificates.json"]
         `shouldBe` Just
-          ( Publish
-              PublishOptions
-                { dryRun = True
-                , services = defaultServices
-                , declaration = "key/certificates.json"
-                }
-          )
+          (Publish PublishOptions{dryRun = True, declaration = "key/certificates.json"})
     for_
       [ []
       , ["publish"]

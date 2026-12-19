@@ -5,7 +5,9 @@
 -- 鍵束を一時的なものへ差し替えることはしない。
 -- gpgを呼ぶのは常駐している側で、こちらから環境変数で差し替えても届かないためである。
 module GpgEarendel.Publish.Keybase
-  ( publishToKeybase
+  ( KeybaseClient (..)
+  , keybaseClient
+  , publishToKeybase
   ) where
 
 import Data.ByteString qualified as B
@@ -17,48 +19,57 @@ import GpgEarendel.Publish.Type (Outcome (..), Target (..))
 import GpgEarendel.Status (Novelty (..), noveltyName)
 import Himari
 
+-- | Keybaseに載せた公開鍵への操作。引数はどれも主鍵のフィンガープリント。
+--
+-- 本物は`keybaseClient`で、テストでは偽のものへ差し替える。
+data KeybaseClient m = KeybaseClient
+  { published :: Text -> m (Maybe ByteString)
+  -- ^ Keybaseに載っている公開鍵。載っていなければ`Nothing`。
+  , keyring :: Text -> m (Maybe ByteString)
+  -- ^ Keybaseが読む鍵束にある公開鍵。鍵束に無ければ`Nothing`。
+  , update :: Text -> m ()
+  -- ^ 鍵束にある公開鍵を、Keybaseへ送る。
+  }
+
+-- | `keybase`と、普段の鍵束の`gpg`を呼ぶ本物の操作。
+keybaseClient :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> KeybaseClient m
+keybaseClient keybase =
+  KeybaseClient
+    { published = \fingerprint ->
+        nonEmpty' <$> runTool keybase ["pgp", "export", "-q", lower fingerprint]
+    , -- 鍵束に無い鍵を書き出させても、gpgは何も出さずに成功する。
+      keyring = \fingerprint ->
+        nonEmpty' <$> runTool "gpg" ["--batch", "--no-autostart", "--export", convert fingerprint]
+    , update = \fingerprint -> void (runTool keybase ["pgp", "update", lower fingerprint])
+    }
+ where
+  -- Keybaseはフィンガープリントを小文字で表す。
+  lower = convert . T.toLower
+  nonEmpty' bytes = if B.null bytes then Nothing else Just bytes
+
 -- | 鍵束にある公開鍵を、Keybaseへ送る。
 publishToKeybase
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
-  => FilePath
-  -> Maybe FilePath
-  -- ^ Keybaseが公開鍵を読む鍵束。`Nothing`なら普段の鍵束。
-  -> Bool
-  -> Target
-  -> m Outcome
-publishToKeybase keybase keyringHome dryRun target = do
-  -- Keybaseはフィンガープリントを小文字で表す。
-  let fingerprint = convert (T.toLower target.fingerprint)
-  current <- runTool keybase ["pgp", "export", "-q", fingerprint]
-  -- 載っていなければ何も出ない。
+  => KeybaseClient m -> Bool -> Target -> m Outcome
+publishToKeybase client dryRun target = do
   missing <-
-    if B.null current
-      then pure [NewCertificate]
-      else noveltiesOver current target.path
+    client.published target.fingerprint
+      >>= maybe (pure [NewCertificate]) (`noveltiesOver` target.path)
   if null missing
     then pure AlreadyCurrent
     else do
-      refuseBehind keyringHome target
+      refuseBehind client target
       if dryRun
         then pure WouldUpdate
         else do
           logInfoN ("Keybaseに無いもの: " <> convert (unwords (fmap noveltyName missing)))
-          Updated <$ runTool keybase ["pgp", "update", fingerprint]
+          Updated <$ client.update target.fingerprint
 
 -- | 鍵束に、公開鍵のファイルにあるものが無ければ止まる。
 refuseBehind
-  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Maybe FilePath -> Target -> m ()
-refuseBehind keyringHome target = do
-  -- 鍵束に無い鍵を書き出させても、gpgは何も出さずに成功する。
-  exported <-
-    runTool
-      "gpg"
-      ( ["--batch", "--no-autostart"]
-          <> foldMap (\home -> ["--homedir", home]) keyringHome
-          <> ["--export", convert target.fingerprint]
-      )
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => KeybaseClient m -> Target -> m ()
+refuseBehind client target = do
   behind <-
-    if B.null exported
-      then pure [NewCertificate]
-      else noveltiesOver exported target.path
+    client.keyring target.fingerprint
+      >>= maybe (pure [NewCertificate]) (`noveltiesOver` target.path)
   unless (null behind) (throwM (KeyringBehind behind))

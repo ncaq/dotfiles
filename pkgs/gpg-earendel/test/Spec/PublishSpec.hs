@@ -1,43 +1,60 @@
 -- | 公開鍵の配布のテスト。
 --
 -- 送り先は全て偽のものなので、本物の送り先との噛み合わせはここでは確かめられない。
+-- `gh`と`keybase`へ渡す引数の組み立ても、ここでは通らない。
 module Spec.PublishSpec (tests) where
 
+import Data.ByteString qualified as B
 import Data.Map.Strict qualified as Map
 import Data.Text.Encoding qualified as TE
 import Fixture (shouldReturn)
-import GpgEarendel.Publish (PublishOptions (..), publish, publishAll)
+import GpgEarendel.Publish (PublishOptions (..), publishAllWith, publishWith)
 import GpgEarendel.Publish.Declaration
 import GpgEarendel.Publish.Error (PublishError (..))
-import GpgEarendel.Publish.GitHub (Registered (..), publishToGitHub)
+import GpgEarendel.Publish.GitHub (Registered (..), decodeRegistered, publishToGitHub)
 import GpgEarendel.Publish.Keybase (publishToKeybase)
 import GpgEarendel.Publish.KeysOpenpgpOrg (publishToKeysOpenpgpOrg)
-import GpgEarendel.Publish.Type (Outcome (..), Services (..), Target (..))
+import GpgEarendel.Publish.Type (Outcome (..), Target (..))
 import Himari
 import PublishFixture
 import Test.Sandwich
 
+-- | どこにも繋がらないURL。keys.openpgp.orgへ配らないテストで使う。
+unreachable :: String
+unreachable = "http://127.0.0.1:1"
+
 toGitHub :: (MonadUnliftIO m) => Publishing -> Bool -> m Outcome
 toGitHub publishing dryRun =
-  runSimpleNoLogEnv (publishToGitHub publishing.services.gh dryRun publishing.target)
+  runSimpleNoLogEnv
+    (publishToGitHub (fakeGitHubClient publishing.gitHub) dryRun publishing.target)
 
 toKeybase :: (MonadUnliftIO m) => Publishing -> Bool -> m Outcome
 toKeybase publishing dryRun =
   runSimpleNoLogEnv
-    ( publishToKeybase
-        publishing.services.keybase
-        publishing.services.keyringHome
-        dryRun
-        publishing.target
-    )
+    (publishToKeybase (fakeKeybaseClient publishing.keybase) dryRun publishing.target)
 
 toKeyserver :: (MonadUnliftIO m) => Publishing -> Keyserver -> Bool -> m Outcome
 toKeyserver publishing keyserver dryRun =
   runSimpleNoLogEnv (publishToKeysOpenpgpOrg keyserver.url dryRun publishing.target)
 
 -- | 偽のGitHubに登録されている鍵の、名前と公開鍵。
-registered :: (MonadIO m, MonadThrow m) => Publishing -> m [(Maybe Text, Maybe Text)]
-registered publishing = fmap (\(r :: Registered) -> (r.name, r.rawKey)) <$> githubKeys publishing
+registered :: (MonadIO m) => Publishing -> m [(Maybe Text, Maybe Text)]
+registered publishing =
+  fmap (\(r :: Registered) -> (r.name, r.rawKey)) <$> readIORef publishing.gitHub.keys
+
+-- | 公開鍵のファイルを、偽のKeybaseに載せておく。
+putOnKeybase :: (MonadIO m) => Publishing -> FilePath -> m ()
+putOnKeybase publishing file =
+  liftIO (B.readFile file) >>= writeIORef publishing.keybase.published . Just
+
+-- | 公開鍵のファイルを、偽のKeybaseが読む鍵束へ入れておく。
+putInKeyring :: (MonadIO m) => Publishing -> FilePath -> m ()
+putInKeyring publishing file =
+  liftIO (B.readFile file) >>= writeIORef publishing.keybase.keyring . Just
+
+-- | 偽のKeybaseに載っている公開鍵。
+onKeybase :: (MonadIO m) => Publishing -> m (Maybe Text)
+onKeybase publishing = fmap TE.decodeUtf8Lenient <$> readIORef publishing.keybase.published
 
 -- | 1つの証明書だけを書いた`certificates.json`の中身。`fields`は証明書の宣言の中身。
 declaring :: Text -> Text -> ByteString
@@ -74,50 +91,54 @@ tests = do
       reading "\"destinations\": [\"gitlab\"]" `shouldReturn` Left True
     it "知らないキーがあれば、捨てずに止まる" do
       reading "\"destinations\": [], \"note\": \"x\"" `shouldReturn` Left True
+  describe "decodeRegistered" do
+    it "GitHubの応答から、使うものだけを読む" do
+      decodeRegistered
+        ( "[{\"id\": 3, \"key_id\": \"3262EFF25BA0D270\", \"name\": \"a.asc\", \"raw_key\": \"x\""
+            <> ", \"emails\": []}"
+            <> ", {\"id\": 4, \"key_id\": \"0123456789ABCDEF\", \"name\": null, \"raw_key\": null}]"
+        )
+        `shouldBe` Right
+          [ Registered{id = 3, keyId = "3262EFF25BA0D270", name = Just "a.asc", rawKey = Just "x"}
+          , Registered{id = 4, keyId = "0123456789ABCDEF", name = Nothing, rawKey = Nothing}
+          ]
   describe "publishToGitHub" do
     it "登録されていなければ登録し、もう一度実行しても何も頼まない" do
       withPublishing \publishing -> do
         newer <- readText publishing.newer
         toGitHub publishing False `shouldReturn` Updated
         registered publishing `shouldReturn` [(Just "test-public-key.asc", Just newer)]
-        githubCalls publishing
-          `shouldReturn` ["GET user/gpg_keys?per_page=100", "POST user/gpg_keys"]
+        readIORef publishing.gitHub.calls `shouldReturn` ["list", "add test-public-key.asc"]
         toGitHub publishing False `shouldReturn` AlreadyCurrent
-        githubCalls publishing
-          `shouldReturn` [ "GET user/gpg_keys?per_page=100"
-                         , "POST user/gpg_keys"
-                         , "GET user/gpg_keys?per_page=100"
-                         ]
+        readIORef publishing.gitHub.calls
+          `shouldReturn` ["list", "add test-public-key.asc", "list"]
     it "古いものが登録されていれば、消してから登録し直す" do
       withPublishing \publishing -> do
         registerOnGitHub publishing publishing.older
         newer <- readText publishing.newer
         toGitHub publishing False `shouldReturn` Updated
         registered publishing `shouldReturn` [(Just "test-public-key.asc", Just newer)]
-        githubCalls publishing
-          `shouldReturn` [ "GET user/gpg_keys?per_page=100"
-                         , "DELETE user/gpg_keys/1"
-                         , "POST user/gpg_keys"
-                         ]
+        readIORef publishing.gitHub.calls
+          `shouldReturn` ["list", "remove 1", "add test-public-key.asc"]
     it "--dry-runなら、古いものが登録されていても何も変えない" do
       withPublishing \publishing -> do
         registerOnGitHub publishing publishing.older
         older <- readText publishing.older
         toGitHub publishing True `shouldReturn` WouldUpdate
         registered publishing `shouldReturn` [(Just "before", Just older)]
-        githubCalls publishing `shouldReturn` ["GET user/gpg_keys?per_page=100"]
+        readIORef publishing.gitHub.calls `shouldReturn` ["list"]
     it "登録に失敗したら、消した古いものを登録し直して失敗を伝える" do
       withPublishing \publishing -> do
         registerOnGitHub publishing publishing.older
         older <- readText publishing.older
-        writeBinaryFile (publishing.state </> "refuse-once") ""
+        writeIORef publishing.gitHub.refusal RefusingOnce
         result <- try (toGitHub publishing False)
         over _Left (\case GitHubRestored _ -> True; _ -> False) result `shouldBe` Left True
         registered publishing `shouldReturn` [(Just "before", Just older)]
     it "登録し直しにも失敗したら、GitHubに公開鍵が無いことを伝える" do
       withPublishing \publishing -> do
         registerOnGitHub publishing publishing.older
-        writeBinaryFile (publishing.state </> "refuse") ""
+        writeIORef publishing.gitHub.refusal Refusing
         result <- try (toGitHub publishing False)
         over _Left (\case GitHubLost _ _ -> True; _ -> False) result `shouldBe` Left True
         registered publishing `shouldReturn` []
@@ -155,27 +176,22 @@ tests = do
     it "鍵束が公開鍵のファイルと同じなら送り、もう一度実行しても送らない" do
       withPublishing \publishing -> do
         putOnKeybase publishing publishing.older
-        importToKeyring publishing publishing.newer
+        putInKeyring publishing publishing.newer
+        newer <- readText publishing.newer
         toKeybase publishing False `shouldReturn` Updated
+        onKeybase publishing `shouldReturn` Just newer
+        -- 送っていないことを、鍵束を空にしても結果が変わらないことで確かめる。
+        writeIORef publishing.keybase.keyring Nothing
         toKeybase publishing False `shouldReturn` AlreadyCurrent
-        -- 送っていないことを、鍵束を消しても結果が変わらないことで確かめる。
-        runSimpleNoLogEnv
-          ( publishToKeybase
-              publishing.services.keybase
-              (Just "/nonexistent")
-              False
-              publishing.target
-          )
-          `shouldReturn` AlreadyCurrent
     it "鍵束が古ければ、送らずに止まる" do
       withPublishing \publishing -> do
         putOnKeybase publishing publishing.older
-        importToKeyring publishing publishing.older
+        putInKeyring publishing publishing.older
         older <- readText publishing.older
         for_ [False, True] \dryRun -> do
           result <- try (toKeybase publishing dryRun)
           over _Left (\case KeyringBehind _ -> True; _ -> False) result `shouldBe` Left True
-        readText (onKeybase publishing) `shouldReturn` older
+        onKeybase publishing `shouldReturn` Just older
     it "鍵束に証明書が無ければ、送らずに止まる" do
       withPublishing \publishing -> do
         putOnKeybase publishing publishing.older
@@ -184,28 +200,24 @@ tests = do
     it "--dry-runなら送らない" do
       withPublishing \publishing -> do
         putOnKeybase publishing publishing.older
-        importToKeyring publishing publishing.newer
+        putInKeyring publishing publishing.newer
         older <- readText publishing.older
         toKeybase publishing True `shouldReturn` WouldUpdate
-        readText (onKeybase publishing) `shouldReturn` older
+        onKeybase publishing `shouldReturn` Just older
   describe "publish" do
     it "1つの送り先が失敗しても残りへ配り、最後に失敗を伝える" do
       withPublishing \publishing -> do
         -- Keybaseは鍵束が空なので失敗する。その後ろのGitHubへは配られる。
         putOnKeybase publishing publishing.older
         writeDeclaration publishing "[\"keybase\", \"github\"]"
-        let options =
-              PublishOptions
-                { dryRun = False
-                , services = publishing.services
-                , declaration = publishing.declaration
-                }
-        results <- runSimpleNoLogEnv (publishAll options)
+        let options = PublishOptions{dryRun = False, declaration = publishing.declaration}
+            services = servicesOf publishing unreachable
+        results <- runSimpleNoLogEnv (publishAllWith services options)
         fmap fst results `shouldBe` [("test", Keybase), ("test", GitHub)]
         fmap (\case (_, Failed _) -> True; _ -> False) results `shouldBe` [True, False]
-        result <- try (runSimpleNoLogEnv (publish options))
+        result <- try (runSimpleNoLogEnv (publishWith services options))
         result `shouldBe` Left (PublishFailed [("test", Keybase)])
-        length <$> githubKeys publishing `shouldReturn` 1
+        length <$> readIORef publishing.gitHub.keys `shouldReturn` 1
     it "公開鍵のファイルを読めなければ、何も送らずに止まる" do
       withPublishing \publishing -> do
         writeDeclaration publishing "[\"github\"]"
@@ -213,13 +225,10 @@ tests = do
         result <-
           tryAny
             ( runSimpleNoLogEnv
-                ( publishAll
-                    PublishOptions
-                      { dryRun = False
-                      , services = publishing.services
-                      , declaration = publishing.declaration
-                      }
+                ( publishAllWith
+                    (servicesOf publishing unreachable)
+                    PublishOptions{dryRun = False, declaration = publishing.declaration}
                 )
             )
         isLeft result `shouldBe` True
-        githubCalls publishing `shouldReturn` []
+        readIORef publishing.gitHub.calls `shouldReturn` []

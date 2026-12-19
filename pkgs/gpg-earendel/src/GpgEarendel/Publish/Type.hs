@@ -2,8 +2,6 @@
 module GpgEarendel.Publish.Type
   ( Target (..)
   , Outcome (..)
-  , Services (..)
-  , defaultServices
   ) where
 
 import Himari
@@ -31,26 +29,3 @@ data Outcome
   | -- | 失敗した。値は人に伝える文。
     Failed String
   deriving stock (Eq, Show)
-
--- | 送り先と話すのに使うもの。
---
--- 既定のものは`defaultServices`で、テストでは偽のものへ差し替える。
-data Services = Services
-  { gh :: FilePath
-  -- ^ GitHub CLI。認証と権限の管理を任せる。
-  , keybase :: FilePath
-  , keysOpenpgpOrg :: String
-  -- ^ keys.openpgp.orgのURLの、パスより前の部分。
-  , keyringHome :: Maybe FilePath
-  -- ^ Keybaseが公開鍵を読む鍵束。`Nothing`なら普段の鍵束。
-  }
-  deriving stock (Eq, Show)
-
-defaultServices :: Services
-defaultServices =
-  Services
-    { gh = "gh"
-    , keybase = "keybase"
-    , keysOpenpgpOrg = "https://keys.openpgp.org"
-    , keyringHome = Nothing
-    }

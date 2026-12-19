@@ -1,18 +1,19 @@
 -- | 公開鍵の配布のテストのための、使い捨ての公開鍵と偽の送り先。
 --
 -- 本物の送り先へは繋がない。
--- GitHubは偽の`gh`、Keybaseは偽の`keybase`、keys.openpgp.orgは手元で立てるHTTPサーバで代える。
+-- GitHubとKeybaseは状態を`IORef`に持つ偽の操作、keys.openpgp.orgは手元で立てるHTTPサーバで代える。
 module PublishFixture
   ( Publishing (..)
+  , FakeGitHub (..)
+  , FakeKeybase (..)
+  , Refusal (..)
   , Keyserver (..)
   , withPublishing
   , withKeyserver
+  , servicesOf
+  , fakeGitHubClient
+  , fakeKeybaseClient
   , registerOnGitHub
-  , githubKeys
-  , githubCalls
-  , importToKeyring
-  , putOnKeybase
-  , onKeybase
   , readText
   ) where
 
@@ -22,8 +23,10 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Gpg (gpgEnvironment)
-import GpgEarendel.Publish.GitHub (Registered)
-import GpgEarendel.Publish.Type (Services (..), Target (..))
+import GpgEarendel.Publish (Services (..))
+import GpgEarendel.Publish.GitHub (GitHubClient (..), Registered (..))
+import GpgEarendel.Publish.Keybase (KeybaseClient (..))
+import GpgEarendel.Publish.Type (Target (..))
 import Himari
 import Network.HTTP.Types (status200, status404, status503)
 import Network.Wai qualified as Wai
@@ -40,18 +43,46 @@ data Publishing = Publishing
   -- ^ 署名の副鍵を足した後の公開鍵のファイル。
   , declaration :: FilePath
   -- ^ `newer`と同じディレクトリの`certificates.json`。中身はテストが書く。
-  , services :: Services
-  -- ^ 偽の`gh`と偽の`keybase`。keys.openpgp.orgはどこにも繋がらないURLにしてある。
-  , state :: FilePath
-  -- ^ 偽の送り先が状態を置くディレクトリ。
-  -- `refuse-once`を置くと偽の`gh`は次の登録を1回だけ断り、`refuse`を置くと断り続ける。
+  , gitHub :: FakeGitHub
+  , keybase :: FakeKeybase
+  }
+
+-- | 偽のGitHubの状態。
+data FakeGitHub = FakeGitHub
+  { keys :: IORef [Registered]
+  -- ^ 登録されている鍵。
+  , calls :: IORef [Text]
+  -- ^ 頼まれた操作。頼まれた順に並ぶ。
+  , refusal :: IORef Refusal
+  -- ^ 登録を断るか。
+  , nextId :: IORef Int
+  , keyId :: Text
+  -- ^ 登録された鍵に付ける主鍵の鍵ID。テストが登録する公開鍵は1つの証明書のものだけである。
+  }
+
+-- | 偽のGitHubが登録を断るか。
+data Refusal
+  = Accepting
+  | -- | 次の1回だけ断る。
+    RefusingOnce
+  | Refusing
+  deriving stock (Eq, Show)
+
+-- | 偽のKeybaseの状態。
+data FakeKeybase = FakeKeybase
+  { published :: IORef (Maybe ByteString)
+  -- ^ Keybaseに載っている公開鍵。
+  , keyring :: IORef (Maybe ByteString)
+  -- ^ Keybaseが読む鍵束にある公開鍵。
   }
 
 data PublishFixtureError
   = -- | 作ったはずの主鍵が一覧に無い。
     PrimaryNotFound
-  | -- | 偽の`gh`が置いた鍵の一覧を読めない。
-    InvalidKeys String
+  | -- | 偽のGitHubが登録を断った。
+    RegistrationRefused
+  | -- | 偽のKeybaseが読む鍵束に公開鍵が無い。
+    KeyringEmpty
   deriving stock (Eq, Show)
 
 instance Exception PublishFixtureError
@@ -60,16 +91,13 @@ instance Exception PublishFixtureError
 withPublishing :: (MonadThrow m, MonadUnliftIO m) => (Publishing -> m a) -> m a
 withPublishing action = withSystemTempDirectory "gpg-earendel-publish-test" \root -> do
   let home = root </> "home"
-      keyring = root </> "keyring"
       key = root </> "key"
-      store = root </> "state"
       older = key </> "older.asc"
       newer = key </> "test-public-key.asc"
-  for_ [home, keyring, key, store] createDirectory
-  for_ [home, keyring] \directory ->
-    setPermissions
-      directory
-      (setOwnerSearchable True (setOwnerWritable True (setOwnerReadable True emptyPermissions)))
+  for_ [home, key] createDirectory
+  setPermissions
+    home
+    (setOwnerSearchable True (setOwnerWritable True (setOwnerReadable True emptyPermissions)))
   environment <- gpgEnvironment
   let gpgconf verb =
         runProcess_
@@ -92,180 +120,86 @@ withPublishing action = withSystemTempDirectory "gpg-earendel-publish-test" \roo
     void (addDirectly home primary "ed25519" "sign")
     export newer
     pure primary
-  writeBinaryFile (store </> "keys.json") "[]\n"
-  writeBinaryFile (store </> "next-id") "1\n"
-  gh <- writeScript (root </> "gh") (fakeGh store)
-  keybase <- writeScript (root </> "keybase") (fakeKeybase store keyring)
+  let keyId = T.takeEnd 16 fingerprint
+  gitHub <- do
+    keys <- newIORef []
+    calls <- newIORef []
+    refusal <- newIORef Accepting
+    nextId <- newIORef 1
+    pure FakeGitHub{keys, calls, refusal, nextId, keyId}
+  keybase <- do
+    published <- newIORef Nothing
+    keyring <- newIORef Nothing
+    pure FakeKeybase{published, keyring}
   action
     Publishing
-      { target =
-          Target
-            { name = "test"
-            , path = newer
-            , fingerprint
-            , keyId = T.takeEnd 16 fingerprint
-            }
+      { target = Target{name = "test", path = newer, fingerprint, keyId}
       , older
       , newer
       , declaration = key </> "certificates.json"
-      , services =
-          Services
-            { gh
-            , keybase
-            , keysOpenpgpOrg = "http://127.0.0.1:1"
-            , keyringHome = Just keyring
-            }
-      , state = store
+      , gitHub
+      , keybase
       }
 
-writeScript :: (MonadIO m) => FilePath -> [Text] -> m FilePath
-writeScript path content = do
-  writeBinaryFile path (TE.encodeUtf8 (T.unlines content))
-  permissions <- getPermissions path
-  setPermissions path (setOwnerExecutable True permissions)
-  pure path
+-- | 偽のGitHubと偽のKeybaseへ繋ぐ。keys.openpgp.orgのURLは呼ぶ側が決める。
+servicesOf :: (MonadIO m, MonadThrow m) => Publishing -> String -> Services m
+servicesOf publishing keysOpenpgpOrg =
+  Services
+    { gitHub = fakeGitHubClient publishing.gitHub
+    , keybase = fakeKeybaseClient publishing.keybase
+    , keysOpenpgpOrg
+    }
 
--- | `gh api`のうち、GPG鍵の一覧と登録と削除だけに応える偽の`gh`。
---
--- 登録されている鍵は`keys.json`に、本物の`GET /user/gpg_keys`と同じ形で置く。
--- 呼ばれた操作は`calls`に1行ずつ書き足す。
-fakeGh :: FilePath -> [Text]
-fakeGh store =
-  [ "#!/bin/sh"
-  , "set -eu"
-  , "state=" <> quoted store
-  , "[ \"$1\" = api ] || exit 64"
-  , "shift"
-  , "method=GET"
-  , "path="
-  , "name="
-  , "file="
-  , "while [ $# -gt 0 ]; do"
-  , "  case \"$1\" in"
-  , "    --method) method=$2; shift 2 ;;"
-  , "    -f) name=${2#name=}; shift 2 ;;"
-  , "    -F) file=${2#armored_public_key=@}; shift 2 ;;"
-  , "    *) path=$1; shift ;;"
-  , "  esac"
-  , "done"
-  , "echo \"$method $path\" >> \"$state/calls\""
-  , "case \"$method $path\" in"
-  , "  'GET user/gpg_keys?per_page=100')"
-  , "    cat \"$state/keys.json\""
-  , "    ;;"
-  , "  'DELETE user/gpg_keys/'*)"
-  , "    jq --argjson id \"${path##*/}\" 'map(select(.id != $id))' \"$state/keys.json\" \\"
-  , "      > \"$state/keys.tmp\""
-  , "    mv \"$state/keys.tmp\" \"$state/keys.json\""
-  , "    ;;"
-  , "  'POST user/gpg_keys')"
-  , "    if [ -e \"$state/refuse-once\" ]; then"
-  , "      rm \"$state/refuse-once\""
-  , "      echo 'refused once' >&2"
-  , "      exit 1"
-  , "    fi"
-  , "    if [ -e \"$state/refuse\" ]; then"
-  , "      echo 'refused' >&2"
-  , "      exit 1"
-  , "    fi"
-  , "    mkdir -p -m 700 \"$state/gnupg\""
-  , "    key_id=$("
-  , "      gpg --batch --no-autostart --homedir \"$state/gnupg\" \\"
-  , "        --show-keys --with-colons \"$file\" \\"
-  , "        | grep '^pub' | cut -d: -f5"
-  , "    )"
-  , "    id=$(cat \"$state/next-id\")"
-  , "    echo $((id + 1)) > \"$state/next-id\""
-  , "    jq --argjson id \"$id\" --arg key_id \"$key_id\" --arg name \"$name\" \\"
-  , "      --rawfile raw \"$file\" \\"
-  , "      '. + [{id: $id, key_id: $key_id, name: $name, raw_key: $raw}]' \\"
-  , "      \"$state/keys.json\" > \"$state/keys.tmp\""
-  , "    mv \"$state/keys.tmp\" \"$state/keys.json\""
-  , "    ;;"
-  , "  *)"
-  , "    echo \"unexpected: $method $path\" >&2"
-  , "    exit 64"
-  , "    ;;"
-  , "esac"
-  ]
+fakeGitHubClient :: (MonadIO m, MonadThrow m) => FakeGitHub -> GitHubClient m
+fakeGitHubClient fake =
+  GitHubClient
+    { list = called "list" *> readIORef fake.keys
+    , remove = \key -> do
+        called ("remove " <> convert (show key))
+        modifyIORef' fake.keys (filter (\(r :: Registered) -> r.id /= key))
+    , add = \title armored -> do
+        called ("add " <> title)
+        readIORef fake.refusal >>= \case
+          Accepting -> pure ()
+          RefusingOnce -> writeIORef fake.refusal Accepting *> throwM RegistrationRefused
+          Refusing -> throwM RegistrationRefused
+        key <- atomicModifyIORef' fake.nextId (\next -> (next + 1, next))
+        modifyIORef'
+          fake.keys
+          (<> [Registered{id = key, keyId = fake.keyId, name = Just title, rawKey = Just armored}])
+    }
+ where
+  called operation = modifyIORef' fake.calls (<> [operation])
 
--- | `pgp export`と`pgp update`だけに応える偽の`keybase`。
---
--- 載っている公開鍵は`keybase.asc`に置く。
--- 本物と同じく、`pgp update`は公開鍵をファイルからではなく鍵束から読む。
-fakeKeybase :: FilePath -> FilePath -> [Text]
-fakeKeybase store keyring =
-  [ "#!/bin/sh"
-  , "set -eu"
-  , "state=" <> quoted store
-  , "case \"$1 $2\" in"
-  , "  'pgp export')"
-  , "    if [ -e \"$state/keybase.asc\" ]; then cat \"$state/keybase.asc\"; fi"
-  , "    ;;"
-  , "  'pgp update')"
-  , "    gpg --batch --no-autostart --homedir "
-      <> quoted keyring
-      <> " --armor --export \"$3\" > \"$state/keybase.asc\""
-  , "    ;;"
-  , "  *)"
-  , "    echo \"unexpected: $*\" >&2"
-  , "    exit 64"
-  , "    ;;"
-  , "esac"
-  ]
+-- | 本物と同じく、更新は公開鍵をファイルからではなく鍵束から読む。
+fakeKeybaseClient :: (MonadIO m, MonadThrow m) => FakeKeybase -> KeybaseClient m
+fakeKeybaseClient fake =
+  KeybaseClient
+    { published = const (readIORef fake.published)
+    , keyring = const (readIORef fake.keyring)
+    , update =
+        const
+          ( readIORef fake.keyring
+              >>= maybe (throwM KeyringEmpty) (writeIORef fake.published . Just)
+          )
+    }
 
--- | シェルの単一引用符で囲む。一時的なディレクトリのパスに単一引用符は入らない。
-quoted :: FilePath -> Text
-quoted path = "'" <> convert path <> "'"
-
--- | 公開鍵のファイルを、偽のGitHubへ登録しておく。
+-- | 公開鍵のファイルを、偽のGitHubへ`before`という名前で登録しておく。
 registerOnGitHub :: (MonadIO m) => Publishing -> FilePath -> m ()
 registerOnGitHub publishing file = do
-  runProcess_
-    ( proc
-        publishing.services.gh
-        [ "api"
-        , "--method"
-        , "POST"
-        , "user/gpg_keys"
-        , "-f"
-        , "name=before"
-        , "-F"
-        , "armored_public_key=@" <> file
+  armored <- readText file
+  key <- atomicModifyIORef' publishing.gitHub.nextId (\next -> (next + 1, next))
+  modifyIORef'
+    publishing.gitHub.keys
+    ( <>
+        [ Registered
+            { id = key
+            , keyId = publishing.gitHub.keyId
+            , name = Just "before"
+            , rawKey = Just armored
+            }
         ]
     )
-  -- テストが見るのは配布が呼んだ操作だけなので、用意のための呼び出しは消す。
-  removeFile (publishing.state </> "calls")
-
--- | 偽のGitHubに登録されている鍵。
-githubKeys :: (MonadIO m, MonadThrow m) => Publishing -> m [Registered]
-githubKeys publishing =
-  liftIO (B.readFile (publishing.state </> "keys.json"))
-    >>= either (throwM . InvalidKeys) pure . eitherDecodeStrict
-
--- | 配布が偽の`gh`に頼んだ操作。
-githubCalls :: (MonadIO m) => Publishing -> m [Text]
-githubCalls publishing = do
-  let path = publishing.state </> "calls"
-  exists <- doesFileExist path
-  if exists then T.lines <$> readText path else pure []
-
--- | 公開鍵のファイルを、Keybaseが読む鍵束へ取り込む。
-importToKeyring :: (MonadIO m) => Publishing -> FilePath -> m ()
-importToKeyring publishing file =
-  for_ publishing.services.keyringHome \home ->
-    void
-      ( readProcess_
-          (proc "gpg" ["--batch", "--no-autostart", "--homedir", home, "--import", file])
-      )
-
--- | 公開鍵のファイルを、偽のKeybaseに載せておく。
-putOnKeybase :: (MonadIO m) => Publishing -> FilePath -> m ()
-putOnKeybase publishing file = copyFile file (publishing.state </> "keybase.asc")
-
--- | 偽のKeybaseに載っている公開鍵のファイル。
-onKeybase :: Publishing -> FilePath
-onKeybase publishing = publishing.state </> "keybase.asc"
 
 readText :: (MonadIO m) => FilePath -> m Text
 readText path = TE.decodeUtf8Lenient <$> liftIO (B.readFile path)

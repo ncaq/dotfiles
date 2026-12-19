@@ -10,7 +10,6 @@
   makeWrapper,
   gh,
   gnupg,
-  jq,
   pinentry-curses,
   pinentry-qt,
 }:
@@ -34,11 +33,7 @@ lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {
     buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];
     # テストは使い捨ての鍵をgpgに作らせて読む。
-    # 公開鍵の配布のテストは、偽の`gh`が登録された鍵の一覧をjqで書き換える。
-    testToolDepends = (old.testToolDepends or [ ]) ++ [
-      gnupg
-      jq
-    ];
+    testToolDepends = (old.testToolDepends or [ ]) ++ [ gnupg ];
     # 鍵の読み取りはgpgに任せるので、PATHへ足して包む。
     # pinentryは主鍵のパスフレーズを聞くのに使う。
     # 普段の環境にはpinentryを入れていないので、ここで揃える。

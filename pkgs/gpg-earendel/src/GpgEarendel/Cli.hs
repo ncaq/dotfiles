@@ -14,7 +14,6 @@ import GpgEarendel.Issue (IssueOptions (..), issue)
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import GpgEarendel.Lock (withGlobalLock)
 import GpgEarendel.Publish (PublishOptions (..), publish)
-import GpgEarendel.Publish.Type (defaultServices)
 import GpgEarendel.Subkey
   ( Capability (..)
   , algorithmArgument
@@ -123,7 +122,7 @@ publishParser = do
       ( metavar "FILE"
           <> help "File that declares certificates and destinations such as key/certificates.json"
       )
-  pure PublishOptions{dryRun, services = defaultServices, declaration}
+  pure PublishOptions{dryRun, declaration}
 
 issueParser :: Parser IssueOptions
 issueParser = do

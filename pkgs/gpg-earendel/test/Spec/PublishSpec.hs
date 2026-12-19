@@ -231,6 +231,13 @@ tests = do
           writeIORef keyserver.refusing True
           runSimpleNoLogEnv (publishToKeysOpenpgpOrg keyserver.url False target)
             `shouldReturn` AlreadyCurrent
+    it "サーバが返したものを取り込めなければ、比べられないものとして送る" do
+      withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
+        newer <- readText publishing.newer
+        writeIORef keyserver.stored (Just "not a key\n")
+        toKeyserver publishing keyserver True `shouldReturn` WouldUpdate
+        toKeyserver publishing keyserver False `shouldReturn` Updated
+        readIORef keyserver.stored `shouldReturn` Just newer
     it "--dry-runなら送らない" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         toKeyserver publishing keyserver True `shouldReturn` WouldUpdate

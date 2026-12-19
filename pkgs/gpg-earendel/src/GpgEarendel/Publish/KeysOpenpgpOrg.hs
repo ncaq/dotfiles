@@ -5,6 +5,13 @@
 --
 -- 送ったものは載っているものに合わさるので、何度送っても同じ結果になる。
 -- 送る前に載っているものと比べるのは、`--dry-run`で送る必要があるかを見せるためである。
+--
+-- サーバは送ったものをそのまま返さず、以下を除いて返す。
+--
+-- - 他の鍵による証明。比べる時に公開鍵のファイルの側からも除くので、違いとして数えない
+-- - 確認の済んでいないメールアドレスのユーザID。
+--   新しく足したユーザIDと見分けられないので除かずに比べ、確認が済むまで毎回送り直す。
+--   送るたびに確認が済んでいないことを知らせるので、気付かないまま放っておくことにはならない
 module GpgEarendel.Publish.KeysOpenpgpOrg
   ( Uploaded (..)
   , publishToKeysOpenpgpOrg
@@ -15,10 +22,10 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import GpgEarendel.Gpg (noveltiesOver)
+import GpgEarendel.Gpg (GpgError (..), ownNoveltiesOver)
 import GpgEarendel.Publish.Error (PublishError (..))
 import GpgEarendel.Publish.Type (Outcome (..), Target (..))
-import GpgEarendel.Status (noveltyName)
+import GpgEarendel.Status (Novelty, noveltyName)
 import Himari
 import Network.HTTP.Simple qualified as Http
 
@@ -46,7 +53,7 @@ publishToKeysOpenpgpOrg
 publishToKeysOpenpgpOrg base dryRun target = do
   current <- fetch base target.fingerprint
   -- 載っていなければ証明書ごと無いので、比べるまでもなく送る。
-  missing <- for current \armored -> noveltiesOver armored target.path
+  missing <- join <$> for current (compareWith target.path)
   if
     | missing == Just [] -> pure AlreadyCurrent
     | dryRun -> pure WouldUpdate
@@ -64,6 +71,21 @@ publishToKeysOpenpgpOrg base dryRun target = do
                 <> T.unwords unpublished
             )
         pure Updated
+
+-- | 公開鍵のファイルにあって、サーバが返した公開鍵には無いものの種類。比べられなければ`Nothing`。
+--
+-- 他の鍵による証明は、サーバが除いて返すので数えない。
+--
+-- 確認の済んだメールアドレスが1つも無いと、サーバはユーザIDの無い公開鍵を返す。
+-- gpgはそれを取り込めないので、比べられないものとして送る側に倒す。
+compareWith
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
+  => FilePath -> ByteString -> m (Maybe [Novelty])
+compareWith path served =
+  try (ownNoveltiesOver served path) >>= \case
+    Right missing -> pure (Just missing)
+    Left (GpgFailed{}) -> pure Nothing
+    Left failure -> throwM failure
 
 -- | 主鍵のフィンガープリントで、載っている公開鍵を引く。載っていなければ`Nothing`。
 fetch :: (MonadIO m, MonadThrow m) => String -> Text -> m (Maybe ByteString)

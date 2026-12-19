@@ -15,6 +15,7 @@ module GpgEarendel.Gpg
   , readKeyring
   , importOnto
   , noveltiesOver
+  , ownNoveltiesOver
   , gpgEnvironment
   ) where
 
@@ -161,12 +162,18 @@ readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
 -- 副鍵の有無だけでなく、ユーザIDや失効や他の鍵による証明まで、同じ仕組みで拾える。
 importOnto
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m Text
-importOnto base path = withSystemTempDirectory "gpg-earendel-import" \home -> do
+importOnto = importOntoWith []
+
+-- | `importOnto`の、`path`を取り込む時のgpgの引数を足せるもの。
+importOntoWith
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
+  => [String] -> ByteString -> FilePath -> m Text
+importOntoWith options base path = withSystemTempDirectory "gpg-earendel-import" \home -> do
   environment <- gpgEnvironment
   let baseFile = home </> "base.gpg"
   writeBinaryFile baseFile base
   void (runGpg environment home ["--import", baseFile])
-  runGpg environment home ["--status-fd", "1", "--import", path]
+  runGpg environment home (["--status-fd", "1"] <> options <> ["--import", path])
 
 -- | `path`のファイルにあって、`base`の証明書には無いものの種類。
 --
@@ -174,8 +181,22 @@ importOnto base path = withSystemTempDirectory "gpg-earendel-import" \home -> do
 -- `base`の側にだけあるものは数えない。
 noveltiesOver
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m [Novelty]
-noveltiesOver base path = do
-  statuses <- importOnto base path >>= parseStatuses
+noveltiesOver base path = importOnto base path >>= novelties
+
+-- | `noveltiesOver`の、他の鍵による証明を数えないもの。
+--
+-- 他の鍵による証明を除いて配る相手と比べるのに使う。
+-- `import-minimal`は、取り込む時にユーザIDごとの最新の自己署名だけを残して、他の署名を落とす。
+-- 副鍵と、副鍵の失効と、期限の更新は落とさないので、今まで通り数える。
+ownNoveltiesOver
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m [Novelty]
+ownNoveltiesOver base path =
+  importOntoWith ["--import-options", "import-minimal"] base path >>= novelties
+
+-- | 取り込みの状態の行から、新しかったものの種類を取り出す。
+novelties :: (MonadThrow m) => Text -> m [Novelty]
+novelties output = do
+  statuses <- parseStatuses output
   pure (nubOrd (concat [importNovelties reason | Imported reason <- statuses]))
 
 -- | gpgを呼ぶ環境変数。

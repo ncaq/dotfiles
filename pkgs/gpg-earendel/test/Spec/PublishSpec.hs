@@ -43,6 +43,11 @@ registered :: (MonadIO m) => Publishing -> m [(Maybe Text, Maybe Text)]
 registered publishing =
   fmap (\(r :: Registered) -> (r.name, r.rawKey)) <$> readIORef publishing.gitHub.keys
 
+-- | 偽のGitHubが、登録した時の公開鍵を返さないようにする。
+forgetRawKey :: (MonadIO m) => Publishing -> m ()
+forgetRawKey publishing =
+  modifyIORef' publishing.gitHub.keys (fmap (\(r :: Registered) -> r{rawKey = Nothing}))
+
 -- | 公開鍵のファイルを、偽のKeybaseに載せておく。
 putOnKeybase :: (MonadIO m) => Publishing -> FilePath -> m ()
 putOnKeybase publishing file =
@@ -158,6 +163,25 @@ tests = do
         result <- try (toGitHub publishing False)
         over _Left (\case GitHubLost _ _ -> True; _ -> False) result `shouldBe` Left True
         registered publishing `shouldReturn` []
+    it "登録した時の公開鍵が返らなければ、比べずに登録し直す" do
+      withPublishing \publishing -> do
+        registerOnGitHub publishing publishing.newer
+        forgetRawKey publishing
+        newer <- readText publishing.newer
+        toGitHub publishing True `shouldReturn` WouldUpdate
+        toGitHub publishing False `shouldReturn` Updated
+        registered publishing `shouldReturn` [(Just "test-public-key.asc", Just newer)]
+    it "登録した時の公開鍵が返らないまま登録に失敗したら、戻せないことを伝える" do
+      withPublishing \publishing -> do
+        registerOnGitHub publishing publishing.older
+        forgetRawKey publishing
+        writeIORef publishing.gitHub.refusal RefusingOnce
+        result <- try (toGitHub publishing False)
+        over _Left (\case GitHubLost _ _ -> True; _ -> False) result `shouldBe` Left True
+        registered publishing `shouldReturn` []
+        -- 戻すための登録は試していない。
+        readIORef publishing.gitHub.calls
+          `shouldReturn` ["list", "remove 1", "add test-public-key.asc"]
   describe "publishToKeysOpenpgpOrg" do
     it "載っていなければ送り、もう一度実行しても送らない" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do

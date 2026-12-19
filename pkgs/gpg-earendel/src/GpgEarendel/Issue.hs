@@ -11,8 +11,7 @@
 -- 次に発行する時にそれを見つけたら、新しく足さずに止まり、
 -- `adopt`でholderへ割り当てるか、失効させるかを人に決めさせる。
 module GpgEarendel.Issue
-  ( Capability (..)
-  , IssueOptions (..)
+  ( IssueOptions (..)
   , ExportOptions (..)
   , IssueError (..)
   , issue
@@ -51,23 +50,8 @@ import GpgEarendel.Offline
   , withOffline
   )
 import GpgEarendel.Pinentry (defaultPrograms)
+import GpgEarendel.Subkey (Algorithm, Capability, Expiration, usageArgument)
 import Himari
-
--- | 発行する副鍵に持たせる能力。
---
--- 1つの副鍵には1つの能力だけを持たせる。
--- 署名の鍵だけ、認証の鍵だけを配れるようにするためである。
--- 暗号の副鍵は送る側が宛先を選べるように全てのholderで共通にするので、ここでは発行しない。
-data Capability
-  = Sign
-  | Authenticate
-  deriving stock (Bounded, Enum, Eq, Ord, Show)
-
--- | `gpg --quick-add-key`に渡す用途の名前。
-usageOf :: Capability -> String
-usageOf = \case
-  Sign -> "sign"
-  Authenticate -> "auth"
 
 data IssueOptions = IssueOptions
   { home :: FilePath
@@ -81,8 +65,8 @@ data IssueOptions = IssueOptions
   -- ^ `holders.json`に載っていないholderを足す。
   , adopt :: [Text]
   -- ^ 新しく発行せずにholderへ割り当てる、主鍵の鍵束に既にある副鍵のフィンガープリント。
-  , algorithm :: String
-  , expire :: String
+  , algorithm :: Algorithm
+  , expiration :: Expiration
   , output :: Maybe FilePath
   -- ^ holderの秘密鍵を書き出すファイル。
   , pinentry :: Maybe FilePath
@@ -131,7 +115,7 @@ instance Exception IssueError where
     NothingToIssue ->
       "することがありません。--capabilityか--with-encryptか--adoptを指定してください"
     DuplicatedCapability capability ->
-      "同じ能力の副鍵を一度に2つは発行しません: " <> usageOf capability
+      "同じ能力の副鍵を一度に2つは発行しません: " <> usageArgument capability
     NotSingleCertificate path count ->
       path <> "の証明書が1つではありません: " <> show count <> "個"
     PublicKeyIsJson path -> path <> "はJSONです。公開鍵のファイルを指定してください"
@@ -228,10 +212,10 @@ issue options = do
     (keys, certificate) <-
       foldM
         ( \(keys, _) capability -> do
-            created <- addSubkey offline options.algorithm (usageOf capability) options.expire
+            created <- addSubkey offline options.algorithm capability options.expiration
             let keys' = keys <> [created]
             certificate <- record keys'
-            logInfoN (convert (usageOf capability) <> "の副鍵を発行しました: " <> created)
+            logInfoN (convert (usageArgument capability) <> "の副鍵を発行しました: " <> created)
             pure (keys', certificate)
         )
         (assigned, afterAssign)

@@ -9,8 +9,17 @@ module GpgEarendel.Cli
   ) where
 
 import GpgEarendel.Gpg (loadVerifiers, readKeyring)
-import GpgEarendel.Issue (Capability (..), ExportOptions (..), IssueOptions (..), export, issue)
+import GpgEarendel.Issue (ExportOptions (..), IssueOptions (..), export, issue)
 import GpgEarendel.Json (encodeKeyring, jsonPath)
+import GpgEarendel.Subkey
+  ( Capability (..)
+  , algorithmArgument
+  , defaultAlgorithm
+  , defaultExpiration
+  , expirationArgument
+  , parseAlgorithm
+  , parseExpiration
+  )
 import Himari
 import Options.Applicative
 
@@ -129,20 +138,22 @@ issueParser = do
           )
       )
   algorithm <-
-    strOption
+    option
+      (maybeReader (parseAlgorithm . convert))
       ( long "algorithm"
           <> metavar "ALGORITHM"
-          <> value "rsa4096"
-          <> showDefault
+          <> value defaultAlgorithm
+          <> showDefaultWith algorithmArgument
           <> help "Algorithm of the new subkeys"
       )
-  expire <-
-    strOption
+  expiration <-
+    option
+      (maybeReader (parseExpiration . convert))
       ( long "expire"
           <> metavar "EXPIRE"
-          <> value "2y"
-          <> showDefault
-          <> help "Expiration of the new subkeys, in the form gpg accepts"
+          <> value defaultExpiration
+          <> showDefaultWith expirationArgument
+          <> help "Expiration of the new subkeys, in the form gpg accepts, such as 2y or 2028-12-31"
       )
   output <-
     optional

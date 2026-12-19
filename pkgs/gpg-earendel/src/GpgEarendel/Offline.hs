@@ -35,6 +35,14 @@ import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Gpg (gpgEnvironment)
 import GpgEarendel.Pinentry (Passphrase, Prompt (..), askPassphrase, unPassphrase)
 import GpgEarendel.Status (Status (..), errorCode, parseStatuses)
+import GpgEarendel.Subkey
+  ( Algorithm
+  , Capability
+  , Expiration
+  , algorithmArgument
+  , expirationArgument
+  , usageArgument
+  )
 import Himari
 import System.Process.Typed qualified as Process
 
@@ -198,21 +206,21 @@ exportPublic offline =
 addSubkey
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => Offline
-  -> String
-  -- ^ `rsa4096`のようなアルゴリズム。
-  -> String
-  -- ^ `sign`のような用途。
-  -> String
-  -- ^ `2y`のような有効期限。
+  -> Algorithm
+  -> Capability
+  -> Expiration
   -> m Text
-addSubkey offline algorithm usage expire = do
+addSubkey offline algorithm capability expiration = do
   out <-
     runGpg
       (plainOf offline)
       (passphraseInput offline.passphrase)
       ( loopbackArgs
           <> ["--status-fd", "1", "--quick-add-key", convert offline.fingerprint]
-          <> [algorithm, usage, expire]
+          <> [ algorithmArgument algorithm
+             , usageArgument capability
+             , expirationArgument expiration
+             ]
       )
   statuses <- parseStatuses out
   case [created | KeyCreated created <- statuses] of

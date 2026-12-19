@@ -11,6 +11,7 @@ import GpgEarendel.Holders
 import GpgEarendel.Issue
 import GpgEarendel.Offline (OfflineError (..))
 import GpgEarendel.Pinentry (PinentryError (..))
+import GpgEarendel.Subkey
 import Himari
 import OfflineFixture
 import Test.Sandwich
@@ -25,8 +26,8 @@ issueOptions scratch holder =
     , withEncrypt = False
     , createHolder = False
     , adopt = []
-    , algorithm = "ed25519"
-    , expire = "2y"
+    , algorithm = fromMaybe defaultAlgorithm (parseAlgorithm "ed25519")
+    , expiration = defaultExpiration
     , output = Nothing
     , pinentry = Just scratch.pinentry
     , holdersFile = Nothing

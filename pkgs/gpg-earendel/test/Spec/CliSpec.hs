@@ -2,8 +2,9 @@
 module Spec.CliSpec (tests) where
 
 import GpgEarendel.Cli (Operation (..), parserInfo)
-import GpgEarendel.Issue (Capability (..), ExportOptions (..), IssueOptions (..))
+import GpgEarendel.Issue (ExportOptions (..), IssueOptions (..))
 import GpgEarendel.Json (jsonPath)
+import GpgEarendel.Subkey
 import Himari
 import Options.Applicative (defaultPrefs, execParserPure, getParseResult)
 import Test.Sandwich
@@ -30,8 +31,8 @@ tests = do
                 , withEncrypt = False
                 , createHolder = False
                 , adopt = []
-                , algorithm = "rsa4096"
-                , expire = "2y"
+                , algorithm = defaultAlgorithm
+                , expiration = defaultExpiration
                 , output = Nothing
                 , pinentry = Nothing
                 , holdersFile = Nothing
@@ -76,8 +77,9 @@ tests = do
                 , withEncrypt = True
                 , createHolder = True
                 , adopt = ["AAAA", "BBBB"]
-                , algorithm = "ed25519"
-                , expire = "1y"
+                , -- 読めなければ既定値になり、既定値とは違う値を渡しているので食い違う。
+                  algorithm = fromMaybe defaultAlgorithm (parseAlgorithm "ed25519")
+                , expiration = fromMaybe defaultExpiration (parseExpiration "1y")
                 , output = Just "secret.asc"
                 , pinentry = Just "pinentry-curses"
                 , holdersFile = Just "other/holders.json"

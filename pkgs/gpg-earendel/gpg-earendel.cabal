@@ -74,6 +74,7 @@ library
     GpgEarendel.Preference
     GpgEarendel.Ssh
     GpgEarendel.Status
+    GpgEarendel.Subkey
     GpgEarendel.Time
 
   build-depends:
@@ -126,6 +127,7 @@ test-suite gpg-earendel-test
     Spec.PreferenceSpec
     Spec.SshSpec
     Spec.StatusSpec
+    Spec.SubkeySpec
 
   build-tool-depends:
     sandwich:sandwich-discover

@@ -35,8 +35,14 @@ data KeybaseClient m = KeybaseClient
 keybaseClient :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> KeybaseClient m
 keybaseClient keybase =
   KeybaseClient
-    { published = \fingerprint ->
-        nonEmpty' <$> runTool keybase ["pgp", "export", "-q", lower fingerprint]
+    { -- 載っていない鍵を書き出させると、`keybase`は`No matching keys found`と言って失敗する。
+      -- 他の失敗と見分ける手掛かりは、この文しか無い。
+      published = \fingerprint ->
+        try (runTool keybase ["pgp", "export", "-q", lower fingerprint]) >>= \case
+          Right exported -> pure (nonEmpty' exported)
+          Left (ToolFailed _ _ _ message)
+            | "No matching keys found" `T.isInfixOf` message -> pure Nothing
+          Left failure -> throwM failure
     , -- 鍵束に無い鍵を書き出させても、gpgは何も出さずに成功する。
       keyring = \fingerprint ->
         nonEmpty' <$> runTool "gpg" ["--batch", "--no-autostart", "--export", convert fingerprint]
@@ -52,9 +58,11 @@ publishToKeybase
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => KeybaseClient m -> Bool -> Target -> m Outcome
 publishToKeybase client dryRun target = do
+  -- `keybase pgp update`は既に載っている証明書しか更新できない。
+  -- 載っていない証明書を載せるには`keybase pgp select`が要り、秘密鍵の扱いを人が決めることになる。
   missing <-
     client.published target.fingerprint
-      >>= maybe (pure [NewCertificate]) (`noveltiesOver` target.path)
+      >>= maybe (throwM NotOnKeybase) (`noveltiesOver` target.path)
   if null missing
     then pure AlreadyCurrent
     else do

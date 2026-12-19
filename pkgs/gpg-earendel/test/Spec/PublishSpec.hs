@@ -287,6 +287,13 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
           result <- try (toKeyserver publishing keyserver dryRun)
           over _Left (\case GpgFailed{} -> True; _ -> False) result `shouldBe` Left True
         readIORef keyserver.stored `shouldReturn` Just "not a key\n"
+    it "公開鍵のブロックの前に文が付いたファイルでも、送るのは公開鍵だけにする" do
+      withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
+        newer <- readText publishing.newer
+        let noted = takeDirectory publishing.newer </> "noted.asc"
+        writeBinaryFile noted (TE.encodeUtf8 ("a note that must not leave\n\n" <> newer))
+        fileToKeyserver publishing keyserver False noted `shouldReturn` Updated
+        readIORef keyserver.stored `shouldReturn` Just newer
     it "公開鍵のブロックではないファイルは、送らずに止まる" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         let secret = publishing.files.secret

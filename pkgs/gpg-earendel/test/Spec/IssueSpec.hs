@@ -262,6 +262,24 @@ tests = do
       withScratch \scratch -> do
         result <- try (runExport (exportOptions scratch "typo" (scratch.work </> "typo.asc")))
         result `shouldBe` Left (UnknownHolder "typo")
+    it "書き出す先のディレクトリが無いか書き込めなければ、副鍵を足す前に止まる" do
+      withScratch \scratch -> do
+        let missing = scratch.work </> "missing"
+            readOnly = scratch.work </> "read-only"
+        createDirectory readOnly
+        permissions <- getPermissions readOnly
+        setPermissions readOnly (setOwnerWritable False permissions)
+        for_ [missing, readOnly] \directory -> do
+          let output = directory </> "secret.asc"
+          issued <-
+            try
+              ( runIssue
+                  (issueOptions scratch "old"){capabilities = [Sign], output = Just output}
+              )
+          issued `shouldBe` Left (OutputDirectoryNotWritable directory)
+          exported <- try (runExport (exportOptions scratch "old" output))
+          exported `shouldBe` Left (OutputDirectoryNotWritable directory)
+        withAgent scratch (offlineSubkeyCount scratch) `shouldReturn` 1
     it "holderに載っていても、期限の切れた副鍵は書き出さない" do
       withScratch \scratch -> do
         expired <- withAgent scratch (addExpired scratch.home scratch.primary "ed25519" "sign")

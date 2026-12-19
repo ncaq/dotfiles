@@ -22,7 +22,7 @@ import Data.Containers.ListUtils (nubOrd)
 import Data.List qualified as L
 import Data.Set qualified as Set
 import GpgEarendel.Certificate (Capabilities (..), Certificate (..), PublicKey (..))
-import GpgEarendel.Export (exportHeld, refuseExisting)
+import GpgEarendel.Export (checkOutput, exportHeld)
 import GpgEarendel.Holders
   ( encodeHolders
   , heldFingerprints
@@ -84,7 +84,7 @@ issue options = do
     _ -> pure ()
   -- 副鍵を足してから書き残せないと分かるのでは遅いので、先に確かめる。
   when (isNothing (jsonPath options.publicKey)) (throwM (PublicKeyIsJson options.publicKey))
-  traverse_ refuseExisting options.output
+  traverse_ checkOutput options.output
   let holdersFile = fromMaybe (holdersPath options.publicKey) options.holdersFile
   published <- readSingleCertificate options.publicKey
   holders <- readHolders holdersFile

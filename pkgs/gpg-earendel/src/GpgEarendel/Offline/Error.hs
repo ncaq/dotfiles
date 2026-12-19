@@ -18,6 +18,8 @@ data OfflineError
     CreatedKeyNotReported Text
   | -- | 書き出す先が既にある。
     OutputExists FilePath
+  | -- | 書き出す先のディレクトリが無いか、書き込めない。
+    OutputDirectoryNotWritable FilePath
   | -- | 書き出したファイルにある副鍵が、頼んだものと違う。
     UnexpectedExport FilePath [Text] [Text]
   deriving stock (Eq, Show)
@@ -38,6 +40,8 @@ instance Exception OfflineError where
     CreatedKeyNotReported output ->
       "gpgが足した副鍵のフィンガープリントを知らせませんでした:\n" <> convert output
     OutputExists path -> path <> "は既にあります。上書きしないので、消すか別の名前にしてください"
+    OutputDirectoryNotWritable directory ->
+      directory <> "が無いか、書き込めません。秘密鍵を書き出せる場所を指定してください"
     UnexpectedExport path expected actual ->
       path
         <> "に書き出された副鍵が頼んだものと違います。頼んだもの: "

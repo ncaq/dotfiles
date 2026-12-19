@@ -6,7 +6,7 @@ module GpgEarendel.Export
   ( ExportOptions (..)
   , export
   , exportHeld
-  , refuseExisting
+  , checkOutput
   ) where
 
 import Data.List qualified as L
@@ -42,7 +42,7 @@ data ExportOptions = ExportOptions
 -- | holderが持っている副鍵の秘密鍵を、主鍵の鍵束からファイルへ書き出す。
 export :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ExportOptions -> m ()
 export options = do
-  refuseExisting options.output
+  checkOutput options.output
   let holdersFile = fromMaybe (holdersPath options.publicKey) options.holdersFile
   published <- readSingleCertificate options.publicKey
   holders <- readHolders holdersFile
@@ -54,14 +54,21 @@ export options = do
     now <- liftIO getCurrentTime
     exportHeld offline options.holder options.output keys (liveSubkeys now certificate)
 
--- | 秘密鍵を書き出す先が既にあれば止まる。
+-- | 秘密鍵を書き出せない先なら止まる。
 --
--- 書き出す直前にも`exportSecretSubkeys`が確かめるが、
+-- 既にあるファイルと、無いか書き込めないディレクトリの下を断る。
+-- 書き出す直前にも`exportSecretSubkeys`が上書きを確かめるが、
 -- パスフレーズを聞いたり副鍵を足したりする前に気付けるように、最初にも確かめる。
-refuseExisting :: (MonadIO m, MonadThrow m) => FilePath -> m ()
-refuseExisting output = do
+-- 副鍵を足した後で書き出せないと分かると、発行は済んでいるのに秘密鍵が手元に無い状態になる。
+checkOutput :: (MonadIO m, MonadThrow m) => FilePath -> m ()
+checkOutput output = do
   exists <- doesPathExist output
   when exists (throwM (OutputExists output))
+  let directory = takeDirectory output
+  directoryExists <- doesDirectoryExist directory
+  unless directoryExists (throwM (OutputDirectoryNotWritable directory))
+  permissions <- getPermissions directory
+  unless (writable permissions) (throwM (OutputDirectoryNotWritable directory))
 
 -- | `keys`のうち、主鍵の鍵束の今使える副鍵であるものの秘密鍵を書き出す。
 --

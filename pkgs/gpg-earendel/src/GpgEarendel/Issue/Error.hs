@@ -62,7 +62,8 @@ instance Exception IssueError where
         <> "--adoptでholderへ割り当てるか、失効させてください: "
         <> unwords (fmap convert fingerprints)
     AdoptNotFound fingerprints ->
-      "主鍵の鍵束の失効していない副鍵にありません: " <> unwords (fmap convert fingerprints)
-    NoEncryptionSubkey -> "失効していない暗号の副鍵がありません"
+      "主鍵の鍵束の、失効も期限切れもしていない副鍵にありません: "
+        <> unwords (fmap convert fingerprints)
+    NoEncryptionSubkey -> "失効も期限切れもしていない暗号の副鍵がありません"
     NothingToExport holder ->
       convert holder <> "は、主鍵の鍵束から書き出せる副鍵を持っていません"

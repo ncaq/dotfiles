@@ -174,10 +174,42 @@ nix run ~/dotfiles#gpg-earendel -- export \
 途中で止まった時の扱いなどの詳しい動作は、
 [pkgs/gpg-earendel/README.md](../pkgs/gpg-earendel/README.md)に書いています。
 
+### 古い副鍵を外す
+
 古い副鍵をholderから外す時は、
 [holders.json](./holders.json)を手で書き換えます。
 失効させた副鍵は消し忘れても持っていないものとして扱われますが、
 読みやすさのために消しておきます。
+
+期限の切れていない副鍵をどのholderからも外す時は、
+先に主鍵の鍵束で失効させます。
+失効も期限切れもしていない副鍵がどのholderにも載っていないと、
+`issue`は前の発行が途中で止まったものと見分けられずに止まるためです。
+期限の切れた副鍵は、
+失効させなくても`issue`を止めません。
+
+失効はまだ`gpg-earendel`が肩代わりしないので、
+gpgで行います。
+gpg-vaultの`no-autostart`はUSBメモリの鍵束にも効くので、
+agentを先に起動します。
+
+```zsh
+gpgconf --homedir "$usb/.gnupg" --launch gpg-agent
+gpg --homedir "$usb/.gnupg" --pinentry-mode loopback --edit-key "$fingerprint"
+```
+
+```console
+gpg> key <失効させる副鍵の番号>
+gpg> revkey
+gpg> save
+```
+
+```zsh
+gpgconf --homedir "$usb/.gnupg" --kill gpg-agent
+```
+
+失効は、
+次に`issue`を実行した時に[ncaq-public-key.asc](./ncaq-public-key.asc)へ書き出されます。
 
 ### 端末にimport
 

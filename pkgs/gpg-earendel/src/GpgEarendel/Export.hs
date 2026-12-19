@@ -51,7 +51,8 @@ export options = do
   withOffline options.home pinentry published.primaryKey.fingerprint \offline -> do
     refuseStale offline options.publicKey
     certificate <- readOfflineCertificate offline
-    exportHeld offline options.holder options.output keys certificate
+    now <- liftIO getCurrentTime
+    exportHeld offline options.holder options.output keys (liveSubkeys now certificate)
 
 -- | 秘密鍵を書き出す先が既にあれば止まる。
 --
@@ -62,23 +63,23 @@ refuseExisting output = do
   exists <- doesPathExist output
   when exists (throwM (OutputExists output))
 
--- | `keys`のうち、主鍵の鍵束の失効していない副鍵であるものの秘密鍵を書き出す。
+-- | `keys`のうち、主鍵の鍵束の今使える副鍵であるものの秘密鍵を書き出す。
 --
 -- holderは他の証明書の鍵や主鍵も持ち得るが、それらはこの鍵束から副鍵として書き出せないので除く。
--- 失効した副鍵も、配っても使えないので除く。
+-- 失効した副鍵と期限の切れた副鍵も、配っても使えないので除く。
 exportHeld
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => Offline
   -> Text
   -> FilePath
   -> [Text]
-  -> Certificate
+  -> [PublicKey]
+  -- ^ 主鍵の鍵束の、今使える副鍵。
   -> m ()
-exportHeld offline holder output keys certificate = do
-  let live = fingerprintsOf (liveSubkeys certificate)
-      (targets, skipped) = L.partition (`elem` live) keys
+exportHeld offline holder output keys live = do
+  let (targets, skipped) = L.partition (`elem` fingerprintsOf live) keys
   for_ skipped \key ->
-    logWarnN (key <> "は主鍵の鍵束の失効していない副鍵ではないので書き出しません")
+    logWarnN (key <> "は主鍵の鍵束の今使える副鍵ではないので書き出しません")
   when (null targets) (throwM (NothingToExport holder))
   exportSecretSubkeys offline output targets
   logInfoN (convert output <> "へ" <> holder <> "の秘密鍵を書き出しました: " <> T.unwords targets)

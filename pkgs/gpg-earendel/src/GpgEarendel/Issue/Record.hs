@@ -18,6 +18,7 @@ import GpgEarendel.Issue.Error (IssueError (..))
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import GpgEarendel.Offline (Offline, exportPublic)
 import GpgEarendel.Status (Status (..), importNovelties, parseStatuses)
+import GpgEarendel.Time (Time (..))
 import Himari
 
 -- | フィンガープリントを、gpgが出す空白の無い大文字の形に揃える。
@@ -42,9 +43,18 @@ refuseStale offline published = do
     [] -> pure ()
     novelties -> throwM (StaleOffline novelties)
 
--- | 失効していない副鍵。
-liveSubkeys :: Certificate -> [PublicKey]
-liveSubkeys certificate = filter (\(k :: PublicKey) -> not k.revoked) certificate.subkeys
+-- | `now`の時点で使える副鍵。失効しておらず、期限も切れていないもの。
+--
+-- 期限の切れた副鍵は、配っても割り当てても使えない。
+-- 未配布として発行を止める理由にもならないので、失効した副鍵と同じく無いものとして扱う。
+-- `mk-holders.nix`が期限を見ないのは純粋な評価で今の時刻を読めないからで、
+-- こちらは実行する時に動くので今の時刻と比べられる。
+liveSubkeys :: UTCTime -> Certificate -> [PublicKey]
+liveSubkeys now certificate =
+  filter (\(k :: PublicKey) -> not k.revoked && not (expired k)) certificate.subkeys
+ where
+  expired :: PublicKey -> Bool
+  expired key = any (\expires -> fromInteger expires.unix <= utcTimeToPOSIXSeconds now) key.expires
 
 fingerprintsOf :: [PublicKey] -> [Text]
 fingerprintsOf = fmap (\(k :: PublicKey) -> k.fingerprint)

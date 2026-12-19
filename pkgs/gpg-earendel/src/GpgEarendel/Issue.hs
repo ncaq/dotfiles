@@ -54,7 +54,7 @@ data IssueOptions = IssueOptions
   , capabilities :: [Capability]
   -- ^ 新しく発行する副鍵の能力。1つにつき副鍵を1つ発行する。
   , withEncrypt :: Bool
-  -- ^ 失効していない暗号の副鍵を全てholderへ割り当てる。
+  -- ^ 失効も期限切れもしていない暗号の副鍵を全てholderへ割り当てる。
   , createHolder :: Bool
   -- ^ `holders.json`に載っていないholderを足す。
   , adopt :: [Text]
@@ -95,7 +95,8 @@ issue options = do
   withOffline options.home pinentry published.primaryKey.fingerprint \offline -> do
     refuseStale offline options.publicKey
     before <- readOfflineCertificate offline
-    let live = liveSubkeys before
+    now <- liftIO getCurrentTime
+    let live = liveSubkeys now before
         held = heldFingerprints holders
     case adopt L.\\ fingerprintsOf live of
       [] -> pure ()
@@ -136,4 +137,5 @@ issue options = do
         (assigned, afterAssign)
         options.capabilities
     logInfoN (convert options.publicKey <> "とそのJSONと" <> convert holdersFile <> "を書き換えました")
-    for_ options.output \output -> exportHeld offline options.holder output keys certificate
+    for_ options.output \output ->
+      exportHeld offline options.holder output keys (liveSubkeys now certificate)

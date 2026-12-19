@@ -27,8 +27,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import GpgEarendel.Gpg (ownNoveltiesOver)
-import GpgEarendel.Publish.Armor (readArmoredPublicKey)
+import GpgEarendel.Gpg (exportPublicArmored, ownNoveltiesOver)
 import GpgEarendel.Publish.Error (PublishError (..))
 import GpgEarendel.Publish.Type (Outcome (..), Target (..))
 import GpgEarendel.Status (noveltyName)
@@ -57,9 +56,9 @@ data Uploaded = Uploaded
 publishToKeysOpenpgpOrg
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => String -> Bool -> Target -> m Outcome
 publishToKeysOpenpgpOrg base dryRun target = do
-  -- サーバに何かを頼む前に読んで、公開鍵のファイルでなければ何も頼まずに止まる。
-  -- 本文のJSONに文字列として入れるので、送れるのはASCII armorのものだけである。
-  keytext <- readArmoredPublicKey target.path
+  -- 送るのは、ファイルの中身そのものではなく、gpgが公開鍵として書き出し直したものにする。
+  -- サーバに何かを頼む前に書き出して、秘密鍵の入ったファイルなら何も頼まずに止まる。
+  keytext <- exportPublicArmored target.path
   current <- fetch base target.fingerprint
   -- 載っていなければ証明書ごと無いので、比べるまでもなく送る。
   -- 他の鍵による証明は、サーバが除いて返すので数えない。

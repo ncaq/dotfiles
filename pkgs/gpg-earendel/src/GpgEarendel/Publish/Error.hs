@@ -21,8 +21,6 @@ data PublishError
     ServerRefused String Int Text
   | -- | サーバの応答を読めない。
     InvalidServerResponse String String
-  | -- | 公開鍵のファイルがASCII armorではない。
-    NotArmored FilePath
   | -- | サーバが受け取ったと答えた主鍵が、送ったものと違う。値は送ったものと、答えたもの。
     FingerprintMismatch Text Text
   | -- | Keybaseにこの証明書が載っていない。
@@ -56,7 +54,6 @@ instance Exception PublishError where
     ServerRefused url code body ->
       url <> "が要求を断りました(" <> show code <> "): " <> convert body
     InvalidServerResponse url message -> url <> "の応答を読めません: " <> message
-    NotArmored path -> path <> "はASCII armorの公開鍵ではありません"
     FingerprintMismatch sent answered ->
       "サーバが受け取った主鍵が送ったものと違います。送ったもの: "
         <> convert sent

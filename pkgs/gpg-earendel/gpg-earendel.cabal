@@ -84,7 +84,6 @@ library
     GpgEarendel.Pinentry.Terminal
     GpgEarendel.Preference
     GpgEarendel.Publish
-    GpgEarendel.Publish.Armor
     GpgEarendel.Publish.Declaration
     GpgEarendel.Publish.Error
     GpgEarendel.Publish.GitHub

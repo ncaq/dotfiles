@@ -14,8 +14,7 @@ module GpgEarendel.Publish.GitHub
 
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import GpgEarendel.Gpg (noveltiesOver)
-import GpgEarendel.Publish.Armor (readArmoredPublicKey)
+import GpgEarendel.Gpg (exportPublicArmored, noveltiesOver)
 import GpgEarendel.Publish.Error (PublishError (..))
 import GpgEarendel.Publish.Tool (runTool)
 import GpgEarendel.Publish.Type (Outcome (..), Target (..))
@@ -87,8 +86,9 @@ publishToGitHub
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => GitHubClient m -> Bool -> Target -> m Outcome
 publishToGitHub client dryRun target = do
-  -- GitHubに何かを頼む前に読んで、公開鍵のファイルでなければ何も頼まずに止まる。
-  armored <- readArmoredPublicKey target.path
+  -- 登録するのは、ファイルの中身そのものではなく、gpgが公開鍵として書き出し直したものにする。
+  -- GitHubに何かを頼む前に書き出して、秘密鍵の入ったファイルなら何も頼まずに止まる。
+  armored <- exportPublicArmored target.path
   registered <- client.list
   case find (\(r :: Registered) -> T.toUpper r.keyId == T.toUpper target.keyId) registered of
     Nothing

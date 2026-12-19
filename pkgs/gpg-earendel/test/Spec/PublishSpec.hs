@@ -54,6 +54,17 @@ fileToKeyserver publishing keyserver dryRun path =
           }
     )
 
+-- | 公開鍵のブロックの後ろに秘密鍵のブロックを繋いだファイルを、このテストのディレクトリに書く。
+--
+-- 先頭だけを見ると公開鍵のファイルに見える。
+writeMixed :: (MonadIO m) => Publishing -> m FilePath
+writeMixed publishing = do
+  let mixed = takeDirectory publishing.newer </> "mixed.asc"
+  public <- liftIO (B.readFile publishing.files.newer)
+  secret <- liftIO (B.readFile publishing.files.secret)
+  writeBinaryFile mixed (public <> secret)
+  pure mixed
+
 -- | 偽のGitHubに登録されている鍵の、名前と公開鍵。
 registered :: (MonadIO m) => Publishing -> m [(Maybe Text, Maybe Text)]
 registered publishing =
@@ -173,27 +184,37 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         over _Left (\case GitHubRestored _ -> True; _ -> False) result `shouldBe` Left True
         registered publishing `shouldReturn` [(Just "before", Just older)]
     -- 宣言のファイルで、公開鍵のファイルと秘密鍵を書き出したファイルを取り違えた場合。
-    it "公開鍵のブロックではないファイルは、GitHubへ何も頼まずに止まる" do
+    it "秘密鍵の入ったファイルは、GitHubへ何も頼まずに止まる" do
       withPublishing \publishing -> do
-        let secret = publishing.files.secret
-        for_ [True, False] \dryRun -> do
-          result <-
-            try
-              ( runSimpleNoLogEnv
-                  ( publishToGitHub
-                      (fakeGitHubClient publishing.gitHub)
-                      dryRun
-                      Target
-                        { name = publishing.target.name
-                        , path = secret
-                        , fingerprint = publishing.target.fingerprint
-                        , keyId = publishing.target.keyId
-                        }
-                  )
-              )
-          result `shouldBe` Left (NotArmored secret)
+        mixed <- writeMixed publishing
+        for_ [publishing.files.secret, mixed] \file ->
+          for_ [True, False] \dryRun -> do
+            result <-
+              try
+                ( runSimpleNoLogEnv
+                    ( publishToGitHub
+                        (fakeGitHubClient publishing.gitHub)
+                        dryRun
+                        Target
+                          { name = publishing.target.name
+                          , path = file
+                          , fingerprint = publishing.target.fingerprint
+                          , keyId = publishing.target.keyId
+                          }
+                    )
+                )
+            result `shouldBe` Left (SecretKeyIncluded file)
         readIORef publishing.gitHub.calls `shouldReturn` []
         registered publishing `shouldReturn` []
+    it "公開鍵のブロックの前に文が付いたファイルでも、登録するのは公開鍵だけにする" do
+      withPublishing \publishing -> do
+        newer <- readText publishing.newer
+        -- 登録する時の名前はファイルの名前から付くので、同じ名前のまま前に文を足す。
+        writeBinaryFile
+          publishing.newer
+          (TE.encodeUtf8 ("a note that must not leave\n\n" <> newer))
+        toGitHub publishing False `shouldReturn` Updated
+        registered publishing `shouldReturn` [(Just "test-public-key.asc", Just newer)]
     it "登録し直しにも失敗したら、GitHubに公開鍵が無いことを伝える" do
       withPublishing \publishing -> do
         registerOnGitHub publishing publishing.older
@@ -294,12 +315,13 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         writeBinaryFile noted (TE.encodeUtf8 ("a note that must not leave\n\n" <> newer))
         fileToKeyserver publishing keyserver False noted `shouldReturn` Updated
         readIORef keyserver.stored `shouldReturn` Just newer
-    it "公開鍵のブロックではないファイルは、送らずに止まる" do
+    it "秘密鍵の入ったファイルは、送らずに止まる" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
-        let secret = publishing.files.secret
-        for_ [True, False] \dryRun -> do
-          result <- try (fileToKeyserver publishing keyserver dryRun secret)
-          result `shouldBe` Left (NotArmored secret)
+        mixed <- writeMixed publishing
+        for_ [publishing.files.secret, mixed] \file ->
+          for_ [True, False] \dryRun -> do
+            result <- try (fileToKeyserver publishing keyserver dryRun file)
+            result `shouldBe` Left (SecretKeyIncluded file)
         readIORef keyserver.stored `shouldReturn` Nothing
     it "--dry-runなら送らない" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do

@@ -38,8 +38,8 @@ import GpgEarendel.Issue.Record
   , normalizeFingerprint
   , readOfflineCertificate
   , readSingleCertificate
+  , refuseStale
   , regenerateJson
-  , staleSubkeys
   )
 import GpgEarendel.Json (jsonPath)
 import GpgEarendel.Offline (addSubkey, exportPublic, withOffline)
@@ -93,10 +93,8 @@ issue options = do
       | otherwise -> throwM (UnknownHolder options.holder)
   pinentry <- maybe defaultPrograms (pure . pure) options.pinentry
   withOffline options.home pinentry published.primaryKey.fingerprint \offline -> do
+    refuseStale offline options.publicKey
     before <- readOfflineCertificate offline
-    case staleSubkeys published before of
-      [] -> pure ()
-      stale -> throwM (StaleOffline stale)
     let live = liveSubkeys before
         held = heldFingerprints holders
     case adopt L.\\ fingerprintsOf live of

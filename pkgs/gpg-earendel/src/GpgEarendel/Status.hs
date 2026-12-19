@@ -8,8 +8,11 @@ module GpgEarendel.Status
   , StatusError (..)
   , parseStatuses
   , errorCode
+  , Novelty (..)
+  , importNovelties
   ) where
 
+import Data.Bits (testBit)
 import Data.Char (isAsciiUpper, isDigit)
 import Data.Text qualified as T
 import GpgEarendel.Parser
@@ -25,6 +28,9 @@ data Status
   | -- | 操作が失敗した。`ERROR`。値は失敗した場所と、`gpg-error`の番号。
     -- 番号の上位は失敗の出どころで、失敗の種類は`errorCode`で取り出す。
     Failed Text Int
+  | -- | 証明書を取り込んだ。`IMPORT_OK`。値は何が新しかったかを表すビットの和。
+    -- 0は何も変わらなかったことを表す。ビットの意味は`importNovelties`で取り出す。
+    Imported Int
   | -- | ここでは使わない行。値はキーワードと引数。
     Other Text [Text]
   deriving stock (Eq, Show)
@@ -44,6 +50,31 @@ instance Exception StatusError where
 errorCode :: Int -> Int
 errorCode = (`mod` 65536)
 
+-- | 取り込みで新しかったものの種類。
+data Novelty
+  = -- | 鍵束に無かった証明書。
+    NewCertificate
+  | NewUserIds
+  | -- | 失効や他の鍵による証明も、署名として数えられる。
+    NewSignatures
+  | NewSubkeys
+  | NewSecretKeys
+  deriving stock (Bounded, Enum, Eq, Ord, Show)
+
+-- | `IMPORT_OK`の理由のビットの和から、新しかったものの種類を取り出す。
+importNovelties :: Int -> [Novelty]
+importNovelties reason =
+  [ novelty
+  | (bit', novelty) <-
+      [ (0, NewCertificate)
+      , (1, NewUserIds)
+      , (2, NewSignatures)
+      , (3, NewSubkeys)
+      , (4, NewSecretKeys)
+      ]
+  , testBit reason bit'
+  ]
+
 -- | 状態の行だけからなる出力を読む。
 --
 -- 状態の行ではない行があれば失敗にする。
@@ -59,6 +90,8 @@ parseStatuses = parseText InvalidStatus (many (status <* (void eol <|> eof)))
       "KEY_CREATED" -> KeyCreated <$> (blank *> word *> blank *> hexText <* ended <* rest)
       -- `ERROR <場所> <番号> [<補足>]`。
       "ERROR" -> Failed <$> (blank *> word) <*> (blank *> decimal <* ended <* rest)
+      -- `IMPORT_OK <理由> [<フィンガープリント>]`。
+      "IMPORT_OK" -> Imported <$> (blank *> decimal <* ended <* rest)
       name -> Other name . T.words <$> rest
   blank = char ' '
   -- 引数がそこで終わっていること。

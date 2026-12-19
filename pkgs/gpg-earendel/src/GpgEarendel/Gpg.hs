@@ -13,6 +13,7 @@ module GpgEarendel.Gpg
   , Verifiers
   , loadVerifiers
   , readKeyring
+  , importOnto
   , gpgEnvironment
   ) where
 
@@ -149,6 +150,20 @@ readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
       { certificates =
           filter (\(c :: Certificate) -> c.primaryKey.fingerprint `elem` targets) certificates
       }
+
+-- | `base`の証明書だけを取り込んだ鍵束へ`path`のファイルを取り込み、gpgの状態の行を返す。
+--
+-- `path`に`base`には無いものがあるかを、gpg自身に判断させるのに使う。
+-- 取り込みで何かが足されれば、状態の行の`IMPORT_OK`がそれを知らせる。
+-- 副鍵の有無だけでなく、ユーザIDや失効や他の鍵による証明まで、同じ仕組みで拾える。
+importOnto
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m Text
+importOnto base path = withSystemTempDirectory "gpg-earendel-import" \home -> do
+  environment <- gpgEnvironment
+  let baseFile = home </> "base.gpg"
+  writeBinaryFile baseFile base
+  void (runGpg environment home ["--import", baseFile])
+  runGpg environment home ["--status-fd", "1", "--import", path]
 
 -- | gpgを呼ぶ環境変数。
 --

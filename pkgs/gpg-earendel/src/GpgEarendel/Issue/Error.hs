@@ -3,8 +3,18 @@ module GpgEarendel.Issue.Error
   ( IssueError (..)
   ) where
 
+import GpgEarendel.Status (Novelty (..))
 import GpgEarendel.Subkey (Capability, usageArgument)
 import Himari
+
+-- | 人に伝える時の、新しかったものの種類の名前。
+noveltyName :: Novelty -> String
+noveltyName = \case
+  NewCertificate -> "証明書"
+  NewUserIds -> "ユーザID"
+  NewSignatures -> "署名や失効"
+  NewSubkeys -> "副鍵"
+  NewSecretKeys -> "秘密鍵"
 
 data IssueError
   = -- | 発行も割り当ても頼まれていない。
@@ -17,8 +27,8 @@ data IssueError
     PublicKeyIsJson FilePath
   | -- | holderが`holders.json`に載っていない。
     UnknownHolder Text
-  | -- | 公開鍵のファイルにある副鍵の状態が、主鍵の鍵束より新しい。
-    StaleOffline [Text]
+  | -- | 公開鍵のファイルに、主鍵の鍵束には無いものがある。値は無いものの種類。
+    StaleOffline [Novelty]
   | -- | 主鍵の鍵束に、どのholderにも載っていない副鍵がある。
     Undistributed [Text]
   | -- | 割り当てるように頼まれた鍵が、主鍵の鍵束の失効していない副鍵に無い。
@@ -41,10 +51,11 @@ instance Exception IssueError where
     UnknownHolder holder ->
       convert holder
         <> "はholders.jsonに載っていません。新しく足すなら--create-holderを付けてください"
-    StaleOffline fingerprints ->
-      "公開鍵のファイルにある副鍵の状態が、主鍵の鍵束にありません。"
-        <> "このまま書き出すと公開鍵のファイルが古い状態に戻ります: "
-        <> unwords (fmap convert fingerprints)
+    StaleOffline novelties ->
+      "公開鍵のファイルにあるものが、主鍵の鍵束にありません。"
+        <> "主鍵の鍵束が古い写しではないかを確かめてください。"
+        <> "このまま進めると公開鍵のファイルが古い状態に戻ります。主鍵の鍵束に無いもの: "
+        <> unwords (fmap noveltyName novelties)
     Undistributed fingerprints ->
       "主鍵の鍵束に、どのholderにも載っていない副鍵があります。"
         <> "前の発行が途中で止まったのかもしれません。"

@@ -14,6 +14,7 @@ import GpgEarendel.Issue (IssueOptions (..), issue)
 import GpgEarendel.Issue.Error (IssueError (..))
 import GpgEarendel.Offline (OfflineError (..))
 import GpgEarendel.Pinentry (PinentryError (..))
+import GpgEarendel.Status (Novelty (..))
 import GpgEarendel.Subkey
 import Himari
 import OfflineFixture
@@ -161,7 +162,8 @@ tests = do
                 ["--command-fd", "0", "--edit-key", convert scratch.primary]
             )
         result <- try (runIssue (issueOptions scratch "old"){capabilities = [Authenticate]})
-        result `shouldBe` Left (StaleOffline (fmap fst (drop 1 keys)))
+        -- 副鍵と、それを主鍵に結び付ける署名が、主鍵の鍵束に無い。
+        result `shouldBe` Left (StaleOffline [NewSignatures, NewSubkeys])
         published scratch `shouldReturn` keys
     it "公開鍵のファイルにあるユーザIDが主鍵の鍵束に無ければ、上書きせずに止まる" do
       withScratch \scratch -> do

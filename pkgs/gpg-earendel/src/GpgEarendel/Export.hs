@@ -19,6 +19,7 @@ import GpgEarendel.Issue.Record
   , liveSubkeys
   , readOfflineCertificate
   , readSingleCertificate
+  , refuseStale
   )
 import GpgEarendel.Offline (Offline, OfflineError (..), exportSecretSubkeys, withOffline)
 import GpgEarendel.Pinentry (defaultPrograms)
@@ -48,6 +49,7 @@ export options = do
   keys <- maybe (throwM (UnknownHolder options.holder)) pure (keysOf options.holder holders)
   pinentry <- maybe defaultPrograms (pure . pure) options.pinentry
   withOffline options.home pinentry published.primaryKey.fingerprint \offline -> do
+    refuseStale offline options.publicKey
     certificate <- readOfflineCertificate offline
     exportHeld offline options.holder options.output keys certificate
 

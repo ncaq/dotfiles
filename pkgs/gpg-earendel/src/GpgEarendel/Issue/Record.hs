@@ -3,37 +3,44 @@ module GpgEarendel.Issue.Record
   ( readSingleCertificate
   , readOfflineCertificate
   , regenerateJson
-  , staleSubkeys
+  , refuseStale
   , liveSubkeys
   , fingerprintsOf
   , normalizeFingerprint
   ) where
 
 import Data.Char (isSpace)
+import Data.Containers.ListUtils (nubOrd)
 import Data.Text qualified as T
 import GpgEarendel.Certificate (Certificate (..), Keyring (..), PublicKey (..))
-import GpgEarendel.Gpg (loadVerifiers, readKeyring)
+import GpgEarendel.Gpg (importOnto, loadVerifiers, readKeyring)
 import GpgEarendel.Issue.Error (IssueError (..))
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import GpgEarendel.Offline (Offline, exportPublic)
+import GpgEarendel.Status (Status (..), importNovelties, parseStatuses)
 import Himari
 
 -- | フィンガープリントを、gpgが出す空白の無い大文字の形に揃える。
 normalizeFingerprint :: Text -> Text
 normalizeFingerprint = T.toUpper . T.filter (not . isSpace)
 
--- | 公開鍵のファイルにある副鍵のうち、主鍵の鍵束の状態の方が古いもの。
+-- | 公開鍵のファイルに、主鍵の鍵束には無いものがあれば止まる。
 --
--- 主鍵の鍵束に無い副鍵と、公開鍵のファイルでは失効しているのに主鍵の鍵束では失効していない副鍵。
--- 主鍵の鍵束から書き出して公開鍵のファイルを上書きすると、その副鍵や失効が消えてしまう。
-staleSubkeys :: Certificate -> Certificate -> [Text]
-staleSubkeys published offline =
-  [ key.fingerprint
-  | key <- published.subkeys
-  , case find (\(k :: PublicKey) -> k.fingerprint == key.fingerprint) offline.subkeys of
-      Nothing -> True
-      Just offlineKey -> key.revoked && not offlineKey.revoked
-  ]
+-- 主鍵の鍵束の古い写しを繋いだ時に起きる。
+-- そのまま主鍵の鍵束から書き出して公開鍵のファイルを上書きすると、
+-- 公開鍵のファイルにしか無い副鍵やユーザIDや失効が消えてしまう。
+-- 秘密鍵を書き出す時も、公開鍵のファイルでは失効している副鍵を、失効を知らないまま配り直してしまう。
+--
+-- 何が無いかは種類ごとに数え上げずに、gpgの取り込みに判断させる。
+-- 主鍵の鍵束の証明書だけがある鍵束へ公開鍵のファイルを取り込んで、何かが足されたら古いと分かる。
+refuseStale
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Offline -> FilePath -> m ()
+refuseStale offline published = do
+  base <- exportPublic offline
+  statuses <- importOnto base published >>= parseStatuses
+  case nubOrd (concat [importNovelties reason | Imported reason <- statuses]) of
+    [] -> pure ()
+    novelties -> throwM (StaleOffline novelties)
 
 -- | 失効していない副鍵。
 liveSubkeys :: Certificate -> [PublicKey]

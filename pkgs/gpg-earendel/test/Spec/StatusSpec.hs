@@ -44,12 +44,29 @@ tests = do
     it "ハンドルの付いたKEY_CREATEDも読む" do
       parseStatuses ("[GNUPG:] KEY_CREATED B " <> fingerprint <> " handle")
         `shouldBe` Just [KeyCreated fingerprint]
+    it "取り込みの行から、何が新しかったかを読む" do
+      statuses <-
+        parseStatuses
+          ( T.unlines
+              [ "[GNUPG:] IMPORT_OK 0 " <> fingerprint
+              , "[GNUPG:] IMPORT_OK 12 " <> fingerprint
+              , "[GNUPG:] IMPORT_RES 2 0 0 0 1 0 1 1 0 0 0 0 0 0 0"
+              ]
+          )
+      statuses
+        `shouldBe` [ Imported 0
+                   , Imported 12
+                   , Other "IMPORT_RES" (T.words "2 0 0 0 1 0 1 1 0 0 0 0 0 0 0")
+                   ]
+      [importNovelties reason | Imported reason <- statuses]
+        `shouldBe` [[], [NewSignatures, NewSubkeys]]
     it "空の出力は空として読む" do
       parseStatuses "" `shouldBe` Just []
     for_
       [ "gpg: Key generation failed: Bad passphrase\n"
       , "[GNUPG:] KEY_CREATED S not-a-fingerprint\n"
       , "[GNUPG:] ERROR key_generate not-a-number\n"
+      , "[GNUPG:] IMPORT_OK new " <> fingerprint <> "\n"
       , "[GNUPG:]\n"
       ]
       \input ->

@@ -162,7 +162,7 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
           `shouldReturn` ["list", "add test-public-key.asc", "list"]
     it "古いものが登録されていれば、消してから登録し直す" do
       withPublishing \publishing -> do
-        registerOnGitHub publishing publishing.older
+        registerOnGitHub publishing publishing.files.older
         newer <- readText publishing.newer
         toGitHub publishing False `shouldReturn` Updated
         registered publishing `shouldReturn` [(Just "test-public-key.asc", Just newer)]
@@ -170,15 +170,15 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
           `shouldReturn` ["list", "remove 1", "add test-public-key.asc"]
     it "--dry-runなら、古いものが登録されていても何も変えない" do
       withPublishing \publishing -> do
-        registerOnGitHub publishing publishing.older
-        older <- readText publishing.older
+        registerOnGitHub publishing publishing.files.older
+        older <- readText publishing.files.older
         toGitHub publishing True `shouldReturn` WouldUpdate
         registered publishing `shouldReturn` [(Just "before", Just older)]
         readIORef publishing.gitHub.calls `shouldReturn` ["list"]
     it "登録に失敗したら、消した古いものを登録し直して失敗を伝える" do
       withPublishing \publishing -> do
-        registerOnGitHub publishing publishing.older
-        older <- readText publishing.older
+        registerOnGitHub publishing publishing.files.older
+        older <- readText publishing.files.older
         writeIORef publishing.gitHub.refusal RefusingOnce
         result <- try (toGitHub publishing False)
         over _Left (\case GitHubRestored _ -> True; _ -> False) result `shouldBe` Left True
@@ -217,7 +217,7 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         registered publishing `shouldReturn` [(Just "test-public-key.asc", Just newer)]
     it "登録し直しにも失敗したら、GitHubに公開鍵が無いことを伝える" do
       withPublishing \publishing -> do
-        registerOnGitHub publishing publishing.older
+        registerOnGitHub publishing publishing.files.older
         writeIORef publishing.gitHub.refusal Refusing
         result <- try (toGitHub publishing False)
         over _Left (\case GitHubLost _ _ -> True; _ -> False) result `shouldBe` Left True
@@ -232,7 +232,7 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         registered publishing `shouldReturn` [(Just "test-public-key.asc", Just newer)]
     it "登録した時の公開鍵が返らないまま登録に失敗したら、戻せないことを伝える" do
       withPublishing \publishing -> do
-        registerOnGitHub publishing publishing.older
+        registerOnGitHub publishing publishing.files.older
         forgetRawKey publishing
         writeIORef publishing.gitHub.refusal RefusingOnce
         result <- try (toGitHub publishing False)
@@ -263,7 +263,7 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         toKeyserver publishing keyserver False `shouldReturn` AlreadyCurrent
     it "古いものが載っていれば送る" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
-        older <- readText publishing.older
+        older <- readText publishing.files.older
         newer <- readText publishing.newer
         writeIORef keyserver.stored (Just older)
         toKeyserver publishing keyserver False `shouldReturn` Updated
@@ -346,7 +346,7 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
   describe "publishToKeybase" do
     it "鍵束が公開鍵のファイルと同じなら送り、もう一度実行しても送らない" do
       withPublishing \publishing -> do
-        putOnKeybase publishing publishing.older
+        putOnKeybase publishing publishing.files.older
         putInKeyring publishing publishing.newer
         newer <- readText publishing.newer
         toKeybase publishing False `shouldReturn` Updated
@@ -356,9 +356,9 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         toKeybase publishing False `shouldReturn` AlreadyCurrent
     it "鍵束が古ければ、送らずに止まる" do
       withPublishing \publishing -> do
-        putOnKeybase publishing publishing.older
-        putInKeyring publishing publishing.older
-        older <- readText publishing.older
+        putOnKeybase publishing publishing.files.older
+        putInKeyring publishing publishing.files.older
+        older <- readText publishing.files.older
         for_ [False, True] \dryRun -> do
           result <- try (toKeybase publishing dryRun)
           over _Left (\case KeyringBehind _ -> True; _ -> False) result `shouldBe` Left True
@@ -372,21 +372,21 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         onKeybase publishing `shouldReturn` Nothing
     it "鍵束に証明書が無ければ、送らずに止まる" do
       withPublishing \publishing -> do
-        putOnKeybase publishing publishing.older
+        putOnKeybase publishing publishing.files.older
         result <- try (toKeybase publishing False)
         over _Left (\case KeyringBehind _ -> True; _ -> False) result `shouldBe` Left True
     it "--dry-runなら送らない" do
       withPublishing \publishing -> do
-        putOnKeybase publishing publishing.older
+        putOnKeybase publishing publishing.files.older
         putInKeyring publishing publishing.newer
-        older <- readText publishing.older
+        older <- readText publishing.files.older
         toKeybase publishing True `shouldReturn` WouldUpdate
         onKeybase publishing `shouldReturn` Just older
   describe "publish" do
     it "1つの送り先が失敗しても残りへ配り、最後に失敗を伝える" do
       withPublishing \publishing -> do
         -- Keybaseは鍵束が空なので失敗する。その後ろのGitHubへは配られる。
-        putOnKeybase publishing publishing.older
+        putOnKeybase publishing publishing.files.older
         writeDeclaration
           publishing
           [aesonQQ|{

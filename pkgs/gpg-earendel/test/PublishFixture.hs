@@ -40,7 +40,9 @@ import Test.Sandwich (HasLabel, Label (..), getContext)
 
 -- | 1つの証明書の、状態の違う書き出し。全てのテストで共有するので、書き換えない。
 --
--- 並べた順に手を加えていて、後ろのものは前のものにあるものを全て持っている。
+-- `older`から`certified`までは、並べた順に手を加えた公開鍵で、
+-- 後ろのものは前のものにあるものを全て持っている。
+-- `uidless`と`secret`はこの積み重ねには入らず、公開鍵として配れないものの例である。
 data Material = Material
   { fingerprint :: Text
   -- ^ 主鍵のフィンガープリント。
@@ -56,6 +58,7 @@ data Material = Material
   -- ^ `revoked`から、別の主鍵にユーザIDを証明させたもの。
   , uidless :: FilePath
   -- ^ `certified`から、ユーザIDを全て落としたもの。
+  -- ユーザIDもそれへの証明も持たないので、gpgは取り込まずに捨てる。
   , secret :: FilePath
   -- ^ 秘密鍵を書き出したもの。公開鍵のファイルと取り違えた場合に使う。
   }
@@ -67,9 +70,11 @@ material = Label
 data Publishing = Publishing
   { target :: Target
   -- ^ 配る公開鍵。ファイルは`newer`を指す。
-  , older :: FilePath
   , newer :: FilePath
+  -- ^ `files.newer`を、このテストだけのディレクトリへ写したもの。
+  -- 他のテストに響かないので、書き換えても消してもよい。
   , files :: Material
+  -- ^ 全てのテストで共有している公開鍵のファイル。書き換えない。
   , declaration :: FilePath
   -- ^ テストごとのディレクトリの`certificates.json`。中身はテストが書く。
   , gitHub :: FakeGitHub
@@ -218,7 +223,6 @@ withPublishing action = withSystemTempDirectory "gpg-earendel-publish-test" \roo
     Publishing
       { target =
           Target{name = "test", path = newer, fingerprint = files.fingerprint, keyId}
-      , older = files.older
       , newer
       , files
       , declaration = root </> "certificates.json"

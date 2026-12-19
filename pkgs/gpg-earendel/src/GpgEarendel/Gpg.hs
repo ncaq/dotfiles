@@ -13,6 +13,7 @@ module GpgEarendel.Gpg
   , Verifiers
   , loadVerifiers
   , readKeyring
+  , gpgEnvironment
   ) where
 
 import Data.ByteString.Lazy qualified as BL

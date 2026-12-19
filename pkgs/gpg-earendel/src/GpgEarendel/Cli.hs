@@ -9,6 +9,7 @@ module GpgEarendel.Cli
   ) where
 
 import GpgEarendel.Gpg (loadVerifiers, readKeyring)
+import GpgEarendel.Issue (Capability (..), ExportOptions (..), IssueOptions (..), export, issue)
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import Himari
 import Options.Applicative
@@ -18,6 +19,10 @@ data Operation
   = -- | 公開鍵のファイルを読んで、隣にJSONを書き出す。
     -- 前の引数は、署名を検証するためだけに使う公開鍵のファイル。
     Json [FilePath] FilePath
+  | -- | 副鍵を発行して、holderへ割り当てる。
+    Issue IssueOptions
+  | -- | holderが持っている副鍵の秘密鍵を書き出す。
+    Export ExportOptions
   deriving stock (Eq, Show)
 
 newtype CliError
@@ -41,6 +46,8 @@ run argv = do
       keyring <- loadVerifiers verifiers >>= (`readKeyring` path)
       writeBinaryFile output (encodeKeyring keyring)
       logInfoN (convert output <> "を書き出しました")
+    Issue options -> issue options
+    Export options -> export options
 
 parserInfo :: ParserInfo Operation
 parserInfo =
@@ -69,4 +76,144 @@ operationParser =
             )
             (progDesc "Write the public keys in FILE as JSON next to it")
         )
+        <> command
+          "issue"
+          ( info
+              (Issue <$> issueParser)
+              ( progDesc
+                  ( "Add subkeys in the keyring that holds the primary secret key, "
+                      <> "assign them to a holder, and update FILE, its JSON and holders.json"
+                  )
+              )
+          )
+        <> command
+          "export"
+          ( info
+              (Export <$> exportParser)
+              (progDesc "Write the secret subkeys that a holder has in holders.json to a file")
+          )
     )
+
+issueParser :: Parser IssueOptions
+issueParser = do
+  home <- homeOption
+  holder <- holderOption
+  capabilities <-
+    many
+      ( option
+          capabilityReader
+          ( long "capability"
+              <> metavar "sign|auth"
+              <> help
+                ( "Issue a new subkey with this capability. "
+                    <> "Each one becomes a separate subkey. Can be repeated"
+                )
+          )
+      )
+  withEncrypt <-
+    switch
+      ( long "with-encrypt"
+          <> help "Also assign every unrevoked encryption subkey, shared by all holders"
+      )
+  createHolder <-
+    switch (long "create-holder" <> help "Add the holder to holders.json if it is not there yet")
+  adopt <-
+    many
+      ( strOption
+          ( long "adopt"
+              <> metavar "FINGERPRINT"
+              <> help
+                ( "Assign this existing subkey to the holder instead of issuing a new one, "
+                    <> "such as one left by an interrupted run. Can be repeated"
+                )
+          )
+      )
+  algorithm <-
+    strOption
+      ( long "algorithm"
+          <> metavar "ALGORITHM"
+          <> value "rsa4096"
+          <> showDefault
+          <> help "Algorithm of the new subkeys"
+      )
+  expire <-
+    strOption
+      ( long "expire"
+          <> metavar "EXPIRE"
+          <> value "2y"
+          <> showDefault
+          <> help "Expiration of the new subkeys, in the form gpg accepts"
+      )
+  output <-
+    optional
+      ( strOption
+          ( long "output"
+              <> metavar "SECRET_FILE"
+              <> help "Also write the secret subkeys of the holder to this file, as export does"
+          )
+      )
+  pinentry <- pinentryOption
+  holdersFile <- holdersFileOption
+  publicKey <- publicKeyArgument
+  pure IssueOptions{..}
+
+exportParser :: Parser ExportOptions
+exportParser = do
+  home <- homeOption
+  holder <- holderOption
+  output <-
+    strOption
+      ( long "output"
+          <> metavar "SECRET_FILE"
+          <> help "File to write the secret subkeys to. Must not exist"
+      )
+  pinentry <- pinentryOption
+  holdersFile <- holdersFileOption
+  publicKey <- publicKeyArgument
+  pure ExportOptions{..}
+
+capabilityReader :: ReadM Capability
+capabilityReader =
+  maybeReader \case
+    "sign" -> Just Sign
+    "auth" -> Just Authenticate
+    _ -> Nothing
+
+homeOption :: Parser FilePath
+homeOption =
+  strOption
+    ( long "homedir"
+        <> metavar "DIR"
+        <> help "GnuPG home directory that holds the primary secret key, such as one on a USB drive"
+    )
+
+holderOption :: Parser Text
+holderOption =
+  strOption (long "holder" <> metavar "NAME" <> help "Name of the holder in holders.json")
+
+pinentryOption :: Parser (Maybe FilePath)
+pinentryOption =
+  optional
+    ( strOption
+        ( long "pinentry"
+            <> metavar "PROGRAM"
+            <> help
+              ( "Pinentry program that asks the passphrase of the primary key. "
+                  <> "Defaults to pinentry-qt with a display and pinentry-curses without"
+              )
+        )
+    )
+
+holdersFileOption :: Parser (Maybe FilePath)
+holdersFileOption =
+  optional
+    ( strOption
+        ( long "holders"
+            <> metavar "HOLDERS_FILE"
+            <> help "Path of holders.json. Defaults to the one next to FILE"
+        )
+    )
+
+publicKeyArgument :: Parser FilePath
+publicKeyArgument =
+  strArgument (metavar "FILE" <> help "Public key file of the certificate such as key/foo.asc")

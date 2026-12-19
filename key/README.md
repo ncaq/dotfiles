@@ -40,6 +40,12 @@ gpg-vaultユーザとして行います。
 - 暗号副鍵: 全端末で共通
 - 署名副鍵: 全端末で共通(認証機能も付与)
 
+これから発行する署名副鍵と認証副鍵は、
+holderごとに別のものにして、
+署名と認証も別の副鍵に分けます。
+今配っている共通の署名副鍵は、
+そのまま使い続けます。
+
 共通の副鍵を配らない環境は、
 [独立した主鍵を持つ環境](#独立した主鍵を持つ環境)の通り自分の主鍵とは別の主鍵を持ちます。
 
@@ -50,21 +56,31 @@ gpg-vaultユーザとして行います。
 sshを受け入れるholderは`nixos/core/ssh.nix`の`acceptedHolders`で名前を並べているので、
 新しいholderからsshを受け入れる時はそちらにも足してください。
 
-### 全副鍵を共通にしている理由
-
-#### 暗号鍵
+### 暗号副鍵を共通にしている理由
 
 データを送る側からするとどの暗号鍵に向けて暗号化すれば良いか分からなくなるため、
 普通の個人運用ではほぼメリットがありません。
 
-#### 署名鍵
+### 署名副鍵と認証副鍵をholderごとに分ける理由
 
-端末ごとに分けると管理が煩雑になります。
+holderごとに分けておけば、
+ある端末の鍵が漏れた時にその端末の副鍵だけを失効させられます。
+署名と認証を別の副鍵にしておけば、
+片方だけを配ることもできます。
 
-どうせ漏れたら全ての副鍵を失効させた方が安全なため、
-あまり分けるメリットがありません。
+以前は管理が煩雑になるので共通にしていました。
+今は`gpg-earendel`が発行と記録を肩代わりし、
+どのholderがどの鍵を持っているかも`holders.json`から機械的に引けるので、
+分けても手間が増えません。
 
-実用上のメリットより運用コストが上回ります。
+### 副鍵のアルゴリズムと有効期限
+
+これから発行する署名副鍵と認証副鍵は、
+2年で期限の切れるRSA 4096にします。
+対量子のアルゴリズムはOpenPGPの実装の足並みがまだ揃っておらず、
+楕円曲線は先が長くなさそうなためです。
+2年後に対量子のアルゴリズムへ移れることを見込んで、
+有効期限を短めにしています。
 
 ## 副鍵はパスフレーズなし
 
@@ -128,48 +144,53 @@ USBメモリを使えない場面はまだ遭遇していませんが、
 ### 副鍵生成
 
 主鍵が保存されているUSBメモリをマウントし、
-`GNUPGHOME`を設定。
+`gpg-earendel`で副鍵を発行します。
 
 ```zsh
-export GNUPGHOME=/mnt/<USBメモリ>/.gnupg
-gpgconf --kill gpg-agent
+holder=<副鍵を配るholderの名前>
+nix run ~/dotfiles#gpg-earendel -- issue \
+  --homedir /mnt/<USBメモリ>/.gnupg \
+  --holder "$holder" \
+  --capability sign \
+  --capability auth \
+  --output /mnt/<USBメモリ>/$holder-subkeys-secret.asc \
+  ~/dotfiles/key/ncaq-public-key.asc
 ```
 
-署名・認証副鍵を追加。
+署名副鍵と認証副鍵を1つずつ発行し、
+以下をまとめて行います。
+
+- [ncaq-public-key.asc](./ncaq-public-key.asc)とそのJSONを、発行した後の状態に書き換える
+- [holders.json](./holders.json)のholderの鍵へ、発行した副鍵を足す
+- holderが持っている副鍵の秘密鍵を`--output`のファイルへ書き出す
+
+新しいholderには`--create-holder`を、
+暗号副鍵も配るholderには`--with-encrypt`を付けます。
+片方の能力の副鍵だけを配る時は、
+その`--capability`だけを書きます。
+
+主鍵のパスフレーズはpinentryで聞かれます。
+`GNUPGHOME`を書き換える必要はありません。
+普段の鍵束とそのagentには触らず、
+USBメモリの鍵束のagentは終わる時に止まります。
+
+書き出しだけをやり直す時は`export`を使います。
 
 ```zsh
-gpg --quick-add-key "$fingerprint" ed25519 sign,auth 5y
+nix run ~/dotfiles#gpg-earendel -- export \
+  --homedir /mnt/<USBメモリ>/.gnupg \
+  --holder "$holder" \
+  --output /mnt/<USBメモリ>/$holder-subkeys-secret.asc \
+  ~/dotfiles/key/ncaq-public-key.asc
 ```
 
-鍵一覧を見て発行された副鍵を確認。
-普通は末尾に追加されています。
-副鍵のフィンガープリントをメモしておきます。
+途中で止まった時の扱いなどの詳しい動作は、
+[pkgs/gpg-earendel/README.md](../pkgs/gpg-earendel/README.md)に書いています。
 
-```zsh
-gpg --list-keys --with-subkey-fingerprint --full-timestrings "$fingerprint"
-```
-
-副鍵をエクスポート。
-暗号副鍵と署名認証副鍵の両方を含めます。
-
-```zsh
-gpg --export-secret-subkeys \
-  --armor <暗号副鍵のフィンガープリント>! <署名認証副鍵のフィンガープリント>! > \
-  subkeys-secret.asc
-```
-
-公開鍵をエクスポート。
-
-```zsh
-gpg --export --armor "$fingerprint" > ~/dotfiles/key/ncaq-public-key.asc
-```
-
-`GNUPGHOME`を元に戻してUSBメモリをアンマウント。
-
-```zsh
-unset GNUPGHOME
-gpgconf --kill gpg-agent
-```
+古い副鍵をholderから外す時は、
+[holders.json](./holders.json)を手で書き換えます。
+失効させた副鍵は消し忘れても持っていないものとして扱われますが、
+読みやすさのために消しておきます。
 
 ### 端末にimport
 
@@ -215,17 +236,8 @@ echo "test" | gpg --sign --armor
 
 ### dotfiles更新
 
-[ncaq-public-key.asc](./ncaq-public-key.asc)を更新したら、
-そこからJSONを生成し直します。
-
-```zsh
-nix run ~/dotfiles#gpg-earendel -- json ~/dotfiles/key/ncaq-public-key.asc
-```
-
-[holders.json](./holders.json)の各holderの鍵を、
-配った副鍵のフィンガープリントに書き換えます。
-失効させた副鍵は消し忘れても持っていないものとして扱われますが、
-読みやすさのために消しておきます。
+[ncaq-public-key.asc](./ncaq-public-key.asc)とそのJSONと[holders.json](./holders.json)は、
+`gpg-earendel issue`が書き換えています。
 
 gitやメールの署名に使う副鍵はholderが持っている鍵とメールアドレスから、
 SSH認証に使う副鍵はholderが持っている鍵の能力から自動で選ばれるので、

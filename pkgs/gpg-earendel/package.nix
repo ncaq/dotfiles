@@ -5,8 +5,12 @@
   lib,
   haskell,
   localHaskellPackages,
+  localLib,
+  testers,
   makeWrapper,
   gnupg,
+  pinentry-curses,
+  pinentry-qt,
 }:
 let
   # 動かすものだけをstoreへ入れる。
@@ -30,10 +34,32 @@ lib.pipe package [
     # テストは使い捨ての鍵をgpgに作らせて読む。
     testToolDepends = (old.testToolDepends or [ ]) ++ [ gnupg ];
     # 鍵の読み取りはgpgに任せるので、PATHへ足して包む。
+    # pinentryは主鍵のパスフレーズを聞くのに使う。
+    # 普段の環境にはpinentryを入れていないので、ここで揃える。
+    # 画面があればQtのもの、無ければcursesのものを使い、
+    # `--pinentry`で他のものを選べるように、gpgとは違って後ろへ足す。
     postInstall = (old.postInstall or "") + ''
       wrapProgram "$out/bin/gpg-earendel" \
-        --prefix PATH : ${lib.makeBinPath [ gnupg ]}
+        --prefix PATH : ${lib.makeBinPath [ gnupg ]} \
+        --suffix PATH : ${
+          lib.makeBinPath [
+            pinentry-qt
+            pinentry-curses
+          ]
+        }
     '';
   }))
   haskell.lib.compose.justStaticExecutables
+  # 本物のpinentryへの入力は、端末と画面の要るNixOS Testで確かめる。
+  # 配るもののstoreパスに関わらないように、`checkPhase`ではなく`passthru.tests`に置く。
+  (
+    package:
+    package.overrideAttrs (old: {
+      passthru = (old.passthru or { }) // {
+        tests = (old.passthru.tests or { }) // {
+          nixos = import ./nixos-test.nix { inherit localLib testers; };
+        };
+      };
+    })
+  )
 ]

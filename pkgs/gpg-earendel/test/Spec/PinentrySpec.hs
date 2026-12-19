@@ -1,0 +1,85 @@
+-- | pinentryとのやり取りのテスト。
+--
+-- 偽のpinentryを通した受け取りは`Spec.IssueSpec`でも確かめる。
+-- 本物のpinentryへの入力は、端末と画面の要るNixOS Test(`nixos-test.nix`)で確かめる。
+module Spec.PinentrySpec (tests) where
+
+import Data.List.NonEmpty (NonEmpty (..))
+import Fixture (shouldReturn)
+import GpgEarendel.Pinentry
+import Himari
+import Test.Sandwich
+
+-- | `script`を中身にした、実行できるファイルを書く。
+writeProgram :: (MonadIO m) => FilePath -> ByteString -> m ()
+writeProgram path script = do
+  writeBinaryFile path ("#!/bin/sh\n" <> script)
+  permissions <- getPermissions path
+  setPermissions path (setOwnerExecutable True permissions)
+
+-- | `GETPIN`に`secret`で応え、他の命令には`OK`を返すだけのpinentry。
+answering :: ByteString
+answering =
+  "echo OK\nwhile read -r line; do case \"$line\" in "
+    <> "GETPIN*) echo 'D secret'; echo OK;; *) echo OK;; esac; done\n"
+
+prompt :: Prompt
+prompt = Prompt{description = "テスト", errorMessage = Just "誤り"}
+
+-- | `programs`を順に試して受け取ったパスフレーズか、失敗。
+received :: (MonadUnliftIO m) => NonEmpty FilePath -> m (Either PinentryError ByteString)
+received programs = try (unPassphrase <$> runSimpleNoLogEnv (askPassphrase programs prompt))
+
+tests :: TopSpec
+tests = do
+  describe "unescapeData" do
+    for_
+      [ ("plain", "plain")
+      , ("100%25", "100%")
+      , ("a%0Ab%0Dc", "a\nb\rc")
+      , ("%e3%81%82", "\227\129\130")
+      , -- 16進数として読めないパーセントはそのまま残す。
+        ("50%", "50%")
+      , ("%zz%2", "%zz%2")
+      , ("", "")
+      ]
+      \(escaped, expected) ->
+        it (show escaped <> " -> " <> show expected) do
+          unescapeData escaped `shouldBe` expected
+  describe "askPassphrase" do
+    it "パスフレーズを受け取り、Showは中身を出さない" do
+      withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do
+        let program = directory </> "pinentry"
+        writeProgram program answering
+        passphrase <- runSimpleNoLogEnv (askPassphrase (program :| []) prompt)
+        (unPassphrase passphrase, show passphrase) `shouldBe` ("secret", "<passphrase>")
+    it "起動してすぐに終わるものや、見つからないものは飛ばして、次のものを使う" do
+      -- 画面へ繋げないQtのpinentryは、挨拶の前に失敗で終わる。
+      withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do
+        let dying = directory </> "dying"
+            missing = directory </> "missing"
+            program = directory </> "pinentry"
+        writeProgram dying "exit 1\n"
+        writeProgram program answering
+        received (dying :| [missing, program]) `shouldReturn` Right "secret"
+    it "どれも起動できなければ、最後のものを起動できないと伝える" do
+      withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do
+        let dying = directory </> "dying"
+            missing = directory </> "missing"
+        writeProgram dying "exit 1\n"
+        received (missing :| [dying]) `shouldReturn` Left (PinentryUnavailable dying)
+    it "起動できた後に失敗したものでは、次のものを試さない" do
+      withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do
+        let cancelling = directory </> "cancelling"
+            closing = directory </> "closing"
+            program = directory </> "pinentry"
+        writeProgram
+          cancelling
+          ( "echo OK\nwhile read -r line; do case \"$line\" in "
+              <> "GETPIN*) echo 'ERR 83886179 cancelled';; *) echo OK;; esac; done\n"
+          )
+        -- 挨拶をした後、最初の命令に応えずに終わる。
+        writeProgram closing "echo OK\nread -r line\nexit 1\n"
+        writeProgram program answering
+        received (cancelling :| [program]) `shouldReturn` Left InputCancelled
+        received (closing :| [program]) `shouldReturn` Left PinentryClosed

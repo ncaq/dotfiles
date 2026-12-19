@@ -15,6 +15,142 @@ GnuPGの鍵束の管理を助けるコマンドです。
 
 ## 使い方
 
+### `issue`
+
+主鍵の秘密鍵を置いている鍵束で副鍵を発行し、
+holderへ割り当てます。
+
+```console
+gpg-earendel issue \
+  --homedir /mnt/usb/.gnupg \
+  --holder bullet \
+  --capability sign \
+  --capability auth \
+  --output /mnt/usb/bullet.asc \
+  key/ncaq-public-key.asc
+```
+
+この例では署名の副鍵と認証の副鍵を1つずつ発行します。
+`--capability`は1つにつき副鍵を1つ発行するので、
+署名の鍵だけ、認証の鍵だけを配ることもできます。
+
+発行した後に以下を書き換えます。
+
+- 引数の公開鍵のファイル
+- その隣のJSON。`json`と同じものです
+- 同じディレクトリの`holders.json`。holderの鍵の後ろへ発行した副鍵を足します
+
+holderが既に持っている鍵は外しません。
+古い鍵を外したい時は`holders.json`を手で書き換えてください。
+
+`--output`を付けると、
+最後に`export`と同じようにholderの秘密鍵を書き出します。
+
+既定では2年で期限の切れるRSA 4096の副鍵を発行します。
+`--algorithm`と`--expire`で変えられます。
+
+#### 暗号の副鍵
+
+暗号の副鍵は発行しません。
+送る側がどの鍵へ暗号化すればよいか分からなくなるので、
+全てのholderで共通のものを使うためです。
+
+`--with-encrypt`を付けると、
+証明書にある失効していない暗号の副鍵を全てholderへ割り当てます。
+暗号の副鍵が複数ある時は全てが対象です。
+
+#### 新しいholder
+
+`holders.json`に載っていないholderを指定すると、
+書き間違いとして止まります。
+新しく足す時は`--create-holder`を付けてください。
+
+#### 途中で止まった時
+
+副鍵を足す操作は冪等ではなく、
+やり直すと副鍵がもう1つ増えます。
+そこで副鍵を1つ足すたびに、
+秘密鍵の書き出しより先にファイルへ書き残します。
+
+足してから書き残すまでの間に止まると、
+どのholderにも載っていない副鍵が主鍵の鍵束に残ります。
+次の`issue`はそれを見つけると新しく足さずに止まるので、
+`--adopt`にフィンガープリントを渡してholderへ割り当てるか、
+失効させてください。
+
+```console
+gpg-earendel issue \
+  --homedir /mnt/usb/.gnupg \
+  --holder bullet \
+  --adopt <フィンガープリント> \
+  key/ncaq-public-key.asc
+```
+
+公開鍵のファイルにある副鍵や失効が主鍵の鍵束に無い時も止まります。
+そのまま書き出すと、
+公開鍵のファイルが古い状態に戻ってしまうためです。
+
+#### パスフレーズ
+
+主鍵のパスフレーズはpinentryで1回だけ聞き、
+gpgへは`--pinentry-mode loopback`で渡します。
+画面があればQtの、
+無ければcursesのpinentryを使います。
+moshやtmuxの中のように、
+`DISPLAY`が残っていても画面へ繋がらない時は、
+Qtのpinentryが起動できないのでcursesのものへ切り替えます。
+`--pinentry`で他のプログラムを選べます。
+画面へ繋がる環境でcursesのものを使いたい時も、
+`--pinentry pinentry-curses`と指定します。
+
+gpg-agentにpinentryを呼ばせないのは、
+gpgが副鍵を足すたびにキャッシュを無視してパスフレーズを聞くためです。
+副鍵を1つ足すたびと秘密鍵を書き出すたびに入力することになります。
+
+受け取ったパスフレーズは、
+鍵束を書き換える前に正しいかを確かめます。
+誤っていれば聞き直します。
+
+#### 鍵束のagent
+
+`--homedir`の鍵束のagentを自分で起動し、
+終わる時に止めます。
+普段の鍵束とそのagentには触りません。
+
+自分で起動するのは、
+gpg-vaultが`/etc/gnupg/gpg.conf`に書いている`no-autostart`が、
+`--homedir`を変えたgpgにも効くためです。
+環境変数の`GNUPGHOME`を変えるだけでは、
+gpgが「agentが動いていない」と言って止まります。
+
+### `export`
+
+`holders.json`でholderが持っていることになっている副鍵の秘密鍵を、
+主鍵の鍵束からファイルへ書き出します。
+
+```console
+gpg-earendel export \
+  --homedir /mnt/usb/.gnupg \
+  --holder bullet \
+  --output /mnt/usb/bullet.asc \
+  key/ncaq-public-key.asc
+```
+
+何を配るかは`holders.json`が決めるので、
+何度実行しても同じ鍵を書き出します。
+`issue`の書き出しをやり直す時や、
+後から配り直す時に使います。
+
+書き出したファイルは本人しか読めない権限になります。
+既にあるファイルは上書きしません。
+
+書き出した秘密鍵は、
+主鍵と同じパスフレーズで保護されたままです。
+配った先でパスフレーズを外す手順は`key/README.md`に書いています。
+
+holderが持っている鍵のうち、
+他の証明書の鍵と主鍵と失効した副鍵は書き出しません。
+
 ### `json`
 
 公開鍵のファイルを読み、

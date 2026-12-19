@@ -63,10 +63,14 @@ library
     GpgEarendel.Cli
     GpgEarendel.Colon
     GpgEarendel.Gpg
+    GpgEarendel.Holders
+    GpgEarendel.Issue
     GpgEarendel.Json
     GpgEarendel.Listing
     GpgEarendel.Named
+    GpgEarendel.Offline
     GpgEarendel.Parser
+    GpgEarendel.Pinentry
     GpgEarendel.Preference
     GpgEarendel.Ssh
     GpgEarendel.Time
@@ -75,6 +79,7 @@ library
     aeson-pretty >=0.8 && <0.9,
     base >=4.20.0.0 && <4.23,
     bytestring >=0.12 && <0.13,
+    containers >=0.7 && <0.9,
     himari >=1.1.6 && <1.2,
     megaparsec >=9.6 && <9.9,
     optparse-applicative >=0.18 && <0.20,
@@ -108,11 +113,15 @@ test-suite gpg-earendel-test
   -- cabal-gild: discover ./test --exclude ./test/Main.hs
   other-modules:
     Fixture
+    OfflineFixture
     Spec
     Spec.CliSpec
     Spec.ColonSpec
     Spec.GpgSpec
+    Spec.HoldersSpec
+    Spec.IssueSpec
     Spec.ListingSpec
+    Spec.PinentrySpec
     Spec.PreferenceSpec
     Spec.SshSpec
 
@@ -122,6 +131,7 @@ test-suite gpg-earendel-test
   build-depends:
     base,
     bytestring,
+    containers,
     gpg-earendel,
     himari,
     megaparsec,

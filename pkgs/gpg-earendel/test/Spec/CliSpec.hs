@@ -2,6 +2,7 @@
 module Spec.CliSpec (tests) where
 
 import GpgEarendel.Cli (Operation (..), parserInfo)
+import GpgEarendel.Issue (Capability (..), ExportOptions (..), IssueOptions (..))
 import GpgEarendel.Json (jsonPath)
 import Himari
 import Options.Applicative (defaultPrefs, execParserPure, getParseResult)
@@ -18,9 +19,98 @@ tests = do
     it "jsonは検証のためのファイルを順に受け取る" do
       parsed ["json", "--verify-with", "a.asc", "key/foo.asc", "--verify-with", "b.asc"]
         `shouldBe` Just (Json ["a.asc", "b.asc"] "key/foo.asc")
-    for_ [[], ["json"], ["json", "a.asc", "b.asc"], ["generate"]] \argv ->
-      it ("引数が" <> show argv <> "なら受け付けない") do
-        parsed argv `shouldBe` Nothing
+    it "issueは既定でRSA 4096の2年の副鍵を発行する" do
+      parsed ["issue", "--homedir", "/mnt/usb/.gnupg", "--holder", "bullet", "key/foo.asc"]
+        `shouldBe` Just
+          ( Issue
+              IssueOptions
+                { home = "/mnt/usb/.gnupg"
+                , holder = "bullet"
+                , capabilities = []
+                , withEncrypt = False
+                , createHolder = False
+                , adopt = []
+                , algorithm = "rsa4096"
+                , expire = "2y"
+                , output = Nothing
+                , pinentry = Nothing
+                , holdersFile = Nothing
+                , publicKey = "key/foo.asc"
+                }
+          )
+    it "issueは能力と割り当てる鍵を繰り返して受け取る" do
+      parsed
+        [ "issue"
+        , "--homedir"
+        , "home"
+        , "--holder"
+        , "new"
+        , "--capability"
+        , "sign"
+        , "--capability"
+        , "auth"
+        , "--with-encrypt"
+        , "--create-holder"
+        , "--adopt"
+        , "AAAA"
+        , "--adopt"
+        , "BBBB"
+        , "--algorithm"
+        , "ed25519"
+        , "--expire"
+        , "1y"
+        , "--output"
+        , "secret.asc"
+        , "--pinentry"
+        , "pinentry-curses"
+        , "--holders"
+        , "other/holders.json"
+        , "key/foo.asc"
+        ]
+        `shouldBe` Just
+          ( Issue
+              IssueOptions
+                { home = "home"
+                , holder = "new"
+                , capabilities = [Sign, Authenticate]
+                , withEncrypt = True
+                , createHolder = True
+                , adopt = ["AAAA", "BBBB"]
+                , algorithm = "ed25519"
+                , expire = "1y"
+                , output = Just "secret.asc"
+                , pinentry = Just "pinentry-curses"
+                , holdersFile = Just "other/holders.json"
+                , publicKey = "key/foo.asc"
+                }
+          )
+    it "exportは書き出す先を必ず受け取る" do
+      parsed
+        ["export", "--homedir", "home", "--holder", "new", "--output", "secret.asc", "key/foo.asc"]
+        `shouldBe` Just
+          ( Export
+              ExportOptions
+                { home = "home"
+                , holder = "new"
+                , output = "secret.asc"
+                , pinentry = Nothing
+                , holdersFile = Nothing
+                , publicKey = "key/foo.asc"
+                }
+          )
+    for_
+      [ []
+      , ["json"]
+      , ["json", "a.asc", "b.asc"]
+      , ["generate"]
+      , ["issue", "--holder", "bullet", "key/foo.asc"]
+      , ["issue", "--homedir", "home", "key/foo.asc"]
+      , ["issue", "--homedir", "home", "--holder", "new", "--capability", "encrypt", "key/foo.asc"]
+      , ["export", "--homedir", "home", "--holder", "bullet", "key/foo.asc"]
+      ]
+      \argv ->
+        it ("引数が" <> show argv <> "なら受け付けない") do
+          parsed argv `shouldBe` Nothing
   describe "jsonPath" do
     for_
       [ ("key/ncaq-public-key.asc", Just "key/ncaq-public-key.json")

@@ -27,7 +27,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import GpgEarendel.Gpg (exportPublicArmored, ownNoveltiesOver)
+import GpgEarendel.Gpg (GpgError (..), exportPublicArmored, ownNoveltiesOver)
 import GpgEarendel.Publish.Error (PublishError (..))
 import GpgEarendel.Publish.Type (Outcome (..), Target (..))
 import GpgEarendel.Status (noveltyName)
@@ -59,10 +59,22 @@ publishToKeysOpenpgpOrg base dryRun target = do
   -- 送るのは、ファイルの中身そのものではなく、gpgが公開鍵として書き出し直したものにする。
   -- サーバに何かを頼む前に書き出して、秘密鍵の入ったファイルなら何も頼まずに止まる。
   keytext <- exportPublicArmored target.path
-  current <- fetch base target.fingerprint
+  let url = fingerprintUrl base target.fingerprint
+  current <- fetch url
   -- 載っていなければ証明書ごと無いので、比べるまでもなく送る。
   -- 他の鍵による証明は、サーバが除いて返すので数えない。
-  missing <- for current \served -> ownNoveltiesOver served target.path
+  missing <- for current \served ->
+    try (ownNoveltiesOver served target.path) >>= \case
+      Right found -> pure found
+      -- 公開鍵のファイルは上でgpgを通っているので、ここで取り込めないのはサーバが返した側である。
+      -- gpgの失敗のままでは、消えた一時的なファイルしか示さず、何がおかしかったのかが分からない。
+      Left (GpgFailed _ _ message) ->
+        throwM
+          ( InvalidServerResponse
+              url
+              ("gpgが公開鍵として取り込めないものが返りました\n" <> convert message)
+          )
+      Left failure -> throwM failure
   if
     | missing == Just [] -> pure AlreadyCurrent
     | dryRun -> pure WouldUpdate
@@ -90,11 +102,16 @@ publishToKeysOpenpgpOrg base dryRun target = do
 unconfirmed :: Map Text Text -> [Text]
 unconfirmed = Map.keys . Map.filter (`elem` ["unpublished", "pending"])
 
--- | 主鍵のフィンガープリントで、載っている公開鍵を引く。載っていなければ`Nothing`。
-fetch :: (MonadIO m, MonadThrow m) => String -> Text -> m (Maybe ByteString)
-fetch base fingerprint = do
-  -- フィンガープリントは大文字で、`0x`を付けない決まりになっている。
-  let url = base <> "/vks/v1/by-fingerprint/" <> convert (T.toUpper fingerprint)
+-- | 主鍵のフィンガープリントで、載っている公開鍵を引くURL。
+--
+-- フィンガープリントは大文字で、`0x`を付けない決まりになっている。
+fingerprintUrl :: String -> Text -> String
+fingerprintUrl base fingerprint =
+  base <> "/vks/v1/by-fingerprint/" <> convert (T.toUpper fingerprint)
+
+-- | `fingerprintUrl`のURLから、載っている公開鍵を引く。載っていなければ`Nothing`。
+fetch :: (MonadIO m, MonadThrow m) => String -> m (Maybe ByteString)
+fetch url = do
   response <- Http.parseRequest url >>= Http.httpBS . agent
   case Http.getResponseStatusCode response of
     200 -> pure (Just (Http.getResponseBody response))

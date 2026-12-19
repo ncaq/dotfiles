@@ -306,7 +306,13 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         writeIORef keyserver.stored (Just "not a key\n")
         for_ [True, False] \dryRun -> do
           result <- try (toKeyserver publishing keyserver dryRun)
-          over _Left (\case GpgFailed{} -> True; _ -> False) result `shouldBe` Left True
+          -- どのURLの応答がおかしかったのかが、失敗から分かる。
+          over _Left (\case InvalidServerResponse url _ -> url; _ -> "") result
+            `shouldBe` Left
+              ( keyserver.url
+                  <> "/vks/v1/by-fingerprint/"
+                  <> convert publishing.target.fingerprint
+              )
         readIORef keyserver.stored `shouldReturn` Just "not a key\n"
     it "公開鍵のブロックの前に文が付いたファイルでも、送るのは公開鍵だけにする" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do

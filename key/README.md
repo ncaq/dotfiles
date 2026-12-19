@@ -274,6 +274,8 @@ SSH認証に使う副鍵はholderが持っている鍵の能力から自動で�
 その後`./install.sh`を実行して、
 端末の鍵を更新してください。
 
+最後に[公開鍵の配布](#公開鍵の配布)を行ってください。
+
 ## 独立した主鍵を持つ環境
 
 コーディングエージェントのVMのように、
@@ -400,14 +402,12 @@ nix run ~/dotfiles#gpg-earendel -- json \
 - `holders.json`に環境のholderを足し、主鍵と署名副鍵のフィンガープリントを書く
 - 環境の構成で`local.keyHolder.name`にholderの名前を設定する
 - `home/core/gpg.nix`の`publicKeys`に公開鍵を足す
+- [certificates.json](./certificates.json)に証明書を足し、[公開鍵の登録先](#公開鍵の登録先)に従って送り先を書く
 
-GitHubに公開鍵を登録します。
+署名を検証するサービスに公開鍵を登録します。
 登録しないと、
-その環境の署名付きコミットがGitHubで`Unverified`になります。
-
-```zsh
-gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
-```
+その環境の署名付きコミットがそのサービスで未検証の扱いになります。
+[公開鍵の配布](#公開鍵の配布)を行ってください。
 
 ### 公開鍵を作り直す時
 
@@ -420,49 +420,63 @@ gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
 JSONを生成し直す時も、
 必ず`--verify-with`に自分の公開鍵を渡してください。
 
-GitHubの公開鍵も登録し直します。
-今は手動で、
-古い鍵を消してから登録します。
-
-```zsh
-gh gpg-key list
-gh gpg-key delete "$(jq -r '.certificates[0].primaryKey.keyId' ~/dotfiles/key/$name-public-key.json)" --yes
-gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
-```
+登録先の公開鍵も更新します。
+[公開鍵の配布](#公開鍵の配布)を行ってください。
 
 ### 公開鍵の登録先
 
-公開鍵はGitHubだけに登録します。
-keys.openpgp.orgはメールアドレスひとつに鍵ひとつなので、
+公開鍵は、
+メールアドレスから鍵を引くサーバには登録しません。
+keys.openpgp.orgのようなサーバはメールアドレスひとつに鍵ひとつなので、
 同じアドレスの鍵を登録すると、
 アドレスで検索した時に暗号化に使えない環境の鍵が自分の鍵と入れ替わってしまうためです。
 
-## 公開鍵の更新先
+登録するのは、
+コードホスティングのように、
+その環境の署名を検証するサービスだけです。
 
-[ncaq-public-key.asc](./ncaq-public-key.asc)
-を更新した場合、
-公開鍵の更新が必要です。
+[certificates.json](./certificates.json)の送り先に書いたところにしか配られないので、
+メールアドレスから鍵を引くサーバを送り先に書かなければ、
+そこへ送られることはありません。
+
+## 公開鍵の配布
+
+公開鍵のファイルを更新した場合、
+ネットワークサービスに載せている公開鍵の更新が必要です。
 
 dotfilesが展開されている端末では公開鍵は自動で更新されるので更新不要です。
 
-以下のネットワークサービスには手動反映が必要です。
+どの証明書をどのサービスへ配るかは[certificates.json](./certificates.json)に書いています。
+dotfilesをマージして`./install.sh`を実行した後に、
+以下を実行すると全ての証明書を全ての送り先へ配ります。
+
+```zsh
+nix run ~/dotfiles#gpg-earendel -- publish ~/dotfiles/key/certificates.json
+```
+
+既に同じものが載っている送り先には何もしないので、
+何度実行しても構いません。
+`--dry-run`を付けると、
+更新が要る送り先を調べるだけで何も送りません。
+
+`./install.sh`を先に実行するのは、
+Keybaseが公開鍵をファイルからではなく普段の鍵束から読むためです。
+鍵束が古ければ、
+Keybaseへは送らずに止まります。
+
+送り先ごとの詳しい動きは[gpg-earendelのREADME](../pkgs/gpg-earendel/README.md)に書いています。
 
 ### [GitHub](https://github.com/settings/keys)
 
-十分な権限をGitHub CLIに与えてください。
-できない場合はWeb UIで手動更新してください。
+`admin:gpg_key`の権限をGitHub CLIに与えてください。
 
 ```zsh
-gh gpg-key list
-gh gpg-key delete "$(jq -r '.certificates[0].primaryKey.keyId' ~/dotfiles/key/ncaq-public-key.json)" --yes
-gh gpg-key add ~/dotfiles/key/ncaq-public-key.asc --title ncaq-public-key.asc
+gh auth refresh --scopes admin:gpg_key
 ```
 
 ### [Keybase](https://keybase.io/)
 
-```zsh
-keybase pgp update
-```
+`keybase`にログインしておいてください。
 
 ### [keys.openpgp.org](https://keys.openpgp.org/upload)
 
@@ -470,11 +484,12 @@ keybase pgp update
 独立した主鍵を持つ環境の公開鍵は、
 [公開鍵の登録先](#公開鍵の登録先)の理由で送りません。
 
-```zsh
-gpg --keyserver keys.openpgp.org --send-keys "$fingerprint"
-```
-
 ### [ncaq/ncaq.net: https://ncaq.net/](https://github.com/ncaq/ncaq.net)
+
+ここだけは`publish`の対象外で、
+手動で反映します。
+放っておいても、
+月に一度の依存の自動更新で反映されます。
 
 dotfilesがマージされたあと、
 

@@ -13,6 +13,7 @@ import GpgEarendel.Gpg (loadVerifiers, readKeyring)
 import GpgEarendel.Issue (IssueOptions (..), issue)
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import GpgEarendel.Lock (withGlobalLock)
+import GpgEarendel.Publish (PublishOptions (..), publish)
 import GpgEarendel.Subkey
   ( Capability (..)
   , algorithmArgument
@@ -34,6 +35,8 @@ data Operation
     Issue IssueOptions
   | -- | holderが持っている副鍵の秘密鍵を書き出す。
     Export ExportOptions
+  | -- | 公開鍵を、宣言された送り先へ配る。
+    Publish PublishOptions
   deriving stock (Eq, Show)
 
 newtype CliError
@@ -60,6 +63,8 @@ run argv = do
     -- 鍵束と記録のファイルを書き換える操作は、読み取りから書き出しまでの全体を1つずつ走らせる。
     Issue options -> withGlobalLock (issue options)
     Export options -> withGlobalLock (export options)
+    -- GitHubの公開鍵は消してから登録し直すので、2つの実行が重なると互いの登録を消し合う。
+    Publish options -> withGlobalLock (publish options)
 
 parserInfo :: ParserInfo Operation
 parserInfo =
@@ -95,7 +100,29 @@ operationParser =
               (Export <$> exportParser)
               (progDesc "Write the secret subkeys that a holder has in holders.json to a file")
           )
+        <> command
+          "publish"
+          ( info
+              (Publish <$> publishParser)
+              ( progDesc
+                  ( "Send every public key declared in FILE to every destination declared for it, "
+                      <> "skipping destinations that already have everything"
+                  )
+              )
+          )
     )
+
+publishParser :: Parser PublishOptions
+publishParser = do
+  dryRun <-
+    switch
+      (long "dry-run" <> help "Only report which destinations need an update, without sending")
+  declaration <-
+    strArgument
+      ( metavar "FILE"
+          <> help "File that declares certificates and destinations such as key/certificates.json"
+      )
+  pure PublishOptions{dryRun, declaration}
 
 issueParser :: Parser IssueOptions
 issueParser = do

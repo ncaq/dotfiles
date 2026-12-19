@@ -10,6 +10,7 @@ module GpgEarendel.Status
   , errorCode
   , Novelty (..)
   , importNovelties
+  , noveltyName
   ) where
 
 import Data.Bits (testBit)
@@ -60,6 +61,15 @@ data Novelty
   | NewSubkeys
   | NewSecretKeys
   deriving stock (Bounded, Enum, Eq, Ord, Show)
+
+-- | 人に伝える時の、新しかったものの種類の名前。
+noveltyName :: Novelty -> String
+noveltyName = \case
+  NewCertificate -> "証明書"
+  NewUserIds -> "ユーザID"
+  NewSignatures -> "署名や失効"
+  NewSubkeys -> "副鍵"
+  NewSecretKeys -> "秘密鍵"
 
 -- | `IMPORT_OK`の理由のビットの和から、新しかったものの種類を取り出す。
 importNovelties :: Int -> [Novelty]

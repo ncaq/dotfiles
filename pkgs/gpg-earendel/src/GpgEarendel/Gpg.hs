@@ -13,16 +13,22 @@ module GpgEarendel.Gpg
   , Verifiers
   , loadVerifiers
   , readKeyring
+  , exportPublicArmored
   , importOnto
+  , noveltiesOver
+  , ownNoveltiesOver
   , gpgEnvironment
   ) where
 
 import Data.ByteString.Lazy qualified as BL
+import Data.Containers.ListUtils (nubOrd)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Certificate (Certificate (..), Keyring (..), PublicKey (..))
 import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Listing (Lookup (..), parseCertificates, parseUserIdDetails)
 import GpgEarendel.Ssh (parseSshKey)
+import GpgEarendel.Status (Novelty, Status (..), importNovelties, parseStatuses)
 import Himari
 import System.Process.Typed qualified as Process
 
@@ -33,6 +39,10 @@ data GpgError
     InvalidOutput [String]
   | -- | 検証のための証明書に、読む対象と同じ主鍵の証明書がある。
     VerifierOverlaps [Text]
+  | -- | 公開鍵のファイルのはずのものに、秘密鍵が入っている。
+    SecretKeyIncluded FilePath
+  | -- | 公開鍵のファイルのはずのものに、取り込める証明書が無い。
+    NoPublicKey FilePath
   deriving stock (Eq, Show)
 
 instance Exception GpgError where
@@ -48,6 +58,9 @@ instance Exception GpgError where
     VerifierOverlaps fingerprints ->
       "検証のための証明書に読む対象と同じものがあります: "
         <> unwords (fmap convert fingerprints)
+    SecretKeyIncluded path ->
+      path <> "に秘密鍵が入っています。公開鍵のファイルと取り違えていないかを確かめてください"
+    NoPublicKey path -> path <> "に、取り込める公開鍵の証明書がありません"
 
 -- | 署名を検証するためだけに使う証明書。
 --
@@ -151,6 +164,32 @@ readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
           filter (\(c :: Certificate) -> c.primaryKey.fingerprint `elem` targets) certificates
       }
 
+-- | 公開鍵のファイルを、gpgがASCII armorの公開鍵として書き出し直したもの。
+--
+-- 外の送り先へ渡す公開鍵は、ファイルの中身そのものではなく、これにする。
+-- ファイルの中身を自分で確かめるより、gpgが公開鍵として書き出したものだけを渡す方が確実である。
+-- 空の鍵束へ取り込んでから書き出すので、公開鍵のブロックの前後に付いた文は落ち、
+-- ASCII armorではないファイルもASCII armorになる。
+-- gpgが書き出したファイルなら、書き出し直しても元と同じものになる。
+--
+-- 秘密鍵が入っているファイルは断る。
+-- 書き出し直せば公開鍵の部分だけになるが、
+-- 公開鍵のファイルと秘密鍵を書き出したファイルを取り違えているので、黙って進めずに気付かせる。
+-- 秘密鍵は、一覧に`sec`と`ssb`の行として出る。
+exportPublicArmored
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> m Text
+exportPublicArmored path = withSystemTempDirectory "gpg-earendel-export" \home -> do
+  environment <- gpgEnvironment
+  let gpg = runGpg environment home
+  records <- gpg ["--show-keys", "--with-colons", path] >>= parseRecords
+  when (any (\(r :: Record) -> r.kind `elem` ["sec", "ssb"]) records) do
+    throwM (SecretKeyIncluded path)
+  void (gpg ["--import", path])
+  -- ユーザIDの無い証明書のように、取り込まれずに捨てられるものしか無いと、何も書き出されない。
+  exported <- gpg ["--armor", "--export"]
+  when (T.null exported) (throwM (NoPublicKey path))
+  pure exported
+
 -- | `base`の証明書だけを取り込んだ鍵束へ`path`のファイルを取り込み、gpgの状態の行を返す。
 --
 -- `path`に`base`には無いものがあるかを、gpg自身に判断させるのに使う。
@@ -158,12 +197,42 @@ readKeyring verifiers path = withSystemTempDirectory "gpg-earendel" \home -> do
 -- 副鍵の有無だけでなく、ユーザIDや失効や他の鍵による証明まで、同じ仕組みで拾える。
 importOnto
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m Text
-importOnto base path = withSystemTempDirectory "gpg-earendel-import" \home -> do
+importOnto = importOntoWith []
+
+-- | `importOnto`の、`path`を取り込む時のgpgの引数を足せるもの。
+importOntoWith
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
+  => [String] -> ByteString -> FilePath -> m Text
+importOntoWith options base path = withSystemTempDirectory "gpg-earendel-import" \home -> do
   environment <- gpgEnvironment
   let baseFile = home </> "base.gpg"
   writeBinaryFile baseFile base
   void (runGpg environment home ["--import", baseFile])
-  runGpg environment home ["--status-fd", "1", "--import", path]
+  runGpg environment home (["--status-fd", "1"] <> options <> ["--import", path])
+
+-- | `path`のファイルにあって、`base`の証明書には無いものの種類。
+--
+-- 空なら、`base`は`path`にあるものを全て持っている。
+-- `base`の側にだけあるものは数えない。
+noveltiesOver
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m [Novelty]
+noveltiesOver base path = importOnto base path >>= novelties
+
+-- | `noveltiesOver`の、他の鍵による証明を数えないもの。
+--
+-- 他の鍵による証明を除いて配る相手と比べるのに使う。
+-- `import-minimal`は、取り込む時にユーザIDごとの最新の自己署名だけを残して、他の署名を落とす。
+-- 副鍵と、副鍵の失効と、期限の更新は落とさないので、今まで通り数える。
+ownNoveltiesOver
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m [Novelty]
+ownNoveltiesOver base path =
+  importOntoWith ["--import-options", "import-minimal"] base path >>= novelties
+
+-- | 取り込みの状態の行から、新しかったものの種類を取り出す。
+novelties :: (MonadThrow m) => Text -> m [Novelty]
+novelties output = do
+  statuses <- parseStatuses output
+  pure (nubOrd (concat [importNovelties reason | Imported reason <- statuses]))
 
 -- | gpgを呼ぶ環境変数。
 --

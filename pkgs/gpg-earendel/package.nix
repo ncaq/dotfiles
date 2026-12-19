@@ -8,6 +8,7 @@
   localLib,
   testers,
   makeWrapper,
+  gh,
   gnupg,
   pinentry-curses,
   pinentry-qt,
@@ -38,6 +39,9 @@ lib.pipe package [
     # 普段の環境にはpinentryを入れていないので、ここで揃える。
     # 画面があればQtのもの、無ければcursesのものを使い、
     # `--pinentry`で他のものを選べるように、gpgとは違って後ろへ足す。
+    # `gh`は公開鍵をGitHubへ配るのに使う。
+    # 認証を済ませた普段のものがあればそれを使うように、後ろへ足す。
+    # `keybase`は常駐しているサービスと同じ版でないと話せないので、ここでは揃えずに普段のものを使う。
     postInstall = (old.postInstall or "") + ''
       wrapProgram "$out/bin/gpg-earendel" \
         --prefix PATH : ${lib.makeBinPath [ gnupg ]} \
@@ -45,6 +49,7 @@ lib.pipe package [
           lib.makeBinPath [
             pinentry-qt
             pinentry-curses
+            gh
           ]
         }
     '';

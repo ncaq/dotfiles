@@ -10,14 +10,12 @@ module GpgEarendel.Issue.Record
   ) where
 
 import Data.Char (isSpace)
-import Data.Containers.ListUtils (nubOrd)
 import Data.Text qualified as T
 import GpgEarendel.Certificate (Certificate (..), Keyring (..), PublicKey (..))
-import GpgEarendel.Gpg (importOnto, loadVerifiers, readKeyring)
+import GpgEarendel.Gpg (loadVerifiers, noveltiesOver, readKeyring)
 import GpgEarendel.Issue.Error (IssueError (..))
 import GpgEarendel.Json (encodeKeyring, jsonPath)
 import GpgEarendel.Offline (Offline, exportPublic)
-import GpgEarendel.Status (Status (..), importNovelties, parseStatuses)
 import GpgEarendel.Time (Time (..))
 import Himari
 
@@ -38,8 +36,7 @@ refuseStale
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Offline -> FilePath -> m ()
 refuseStale offline published = do
   base <- exportPublic offline
-  statuses <- importOnto base published >>= parseStatuses
-  case nubOrd (concat [importNovelties reason | Imported reason <- statuses]) of
+  noveltiesOver base published >>= \case
     [] -> pure ()
     novelties -> throwM (StaleOffline novelties)
 

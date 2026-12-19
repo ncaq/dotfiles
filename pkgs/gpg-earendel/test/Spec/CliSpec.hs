@@ -5,6 +5,7 @@ import GpgEarendel.Cli (Operation (..), parserInfo)
 import GpgEarendel.Export (ExportOptions (..))
 import GpgEarendel.Issue (IssueOptions (..))
 import GpgEarendel.Json (jsonPath)
+import GpgEarendel.Publish (PublishOptions (..))
 import GpgEarendel.Subkey
 import Himari
 import Options.Applicative (defaultPrefs, execParserPure, getParseResult)
@@ -107,8 +108,18 @@ tests = do
                 , publicKey = "key/foo.asc"
                 }
           )
+    it "publishは宣言のファイルだけを受け取り、送り先も証明書も選ばせない" do
+      parsed ["publish", "key/certificates.json"]
+        `shouldBe` Just
+          (Publish PublishOptions{dryRun = False, declaration = "key/certificates.json"})
+      parsed ["publish", "--dry-run", "key/certificates.json"]
+        `shouldBe` Just
+          (Publish PublishOptions{dryRun = True, declaration = "key/certificates.json"})
     for_
       [ []
+      , ["publish"]
+      , ["publish", "--destination", "github", "key/certificates.json"]
+      , ["publish", "--certificate", "ncaq", "key/certificates.json"]
       , ["json"]
       , ["json", "a.asc", "b.asc"]
       , ["generate"]

@@ -8,12 +8,16 @@
   containers,
   filelock,
   himari,
+  http-conduit,
+  http-types,
   lib,
   megaparsec,
   optparse-applicative,
   sandwich,
   text,
   typed-process,
+  wai,
+  warp,
 }:
 mkDerivation {
   pname = "gpg-earendel";
@@ -28,6 +32,7 @@ mkDerivation {
     containers
     filelock
     himari
+    http-conduit
     megaparsec
     optparse-applicative
     text
@@ -42,11 +47,14 @@ mkDerivation {
     bytestring
     containers
     himari
+    http-types
     megaparsec
     optparse-applicative
     sandwich
     text
     typed-process
+    wai
+    warp
   ];
   testToolDepends = [ sandwich ];
   description = "GnuPGの鍵束の管理を助けるコマンド";

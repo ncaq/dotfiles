@@ -5,6 +5,8 @@
   aeson-pretty,
   base,
   bytestring,
+  containers,
+  filelock,
   himari,
   lib,
   megaparsec,
@@ -23,6 +25,8 @@ mkDerivation {
     aeson-pretty
     base
     bytestring
+    containers
+    filelock
     himari
     megaparsec
     optparse-applicative
@@ -36,6 +40,7 @@ mkDerivation {
   testHaskellDepends = [
     base
     bytestring
+    containers
     himari
     megaparsec
     optparse-applicative

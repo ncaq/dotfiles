@@ -62,19 +62,38 @@ library
     GpgEarendel.Certificate
     GpgEarendel.Cli
     GpgEarendel.Colon
+    GpgEarendel.Export
     GpgEarendel.Gpg
+    GpgEarendel.Holders
+    GpgEarendel.Issue
+    GpgEarendel.Issue.Error
+    GpgEarendel.Issue.Record
     GpgEarendel.Json
     GpgEarendel.Listing
+    GpgEarendel.Lock
     GpgEarendel.Named
+    GpgEarendel.Offline
+    GpgEarendel.Offline.Error
+    GpgEarendel.Offline.Key
+    GpgEarendel.Offline.Run
+    GpgEarendel.Offline.Session
     GpgEarendel.Parser
+    GpgEarendel.Pinentry
+    GpgEarendel.Pinentry.Assuan
+    GpgEarendel.Pinentry.Passphrase
+    GpgEarendel.Pinentry.Terminal
     GpgEarendel.Preference
     GpgEarendel.Ssh
+    GpgEarendel.Status
+    GpgEarendel.Subkey
     GpgEarendel.Time
 
   build-depends:
     aeson-pretty >=0.8 && <0.9,
     base >=4.20.0.0 && <4.23,
     bytestring >=0.12 && <0.13,
+    containers >=0.7 && <0.9,
+    filelock >=0.1 && <0.2,
     himari >=1.1.6 && <1.2,
     megaparsec >=9.6 && <9.9,
     optparse-applicative >=0.18 && <0.20,
@@ -108,13 +127,20 @@ test-suite gpg-earendel-test
   -- cabal-gild: discover ./test --exclude ./test/Main.hs
   other-modules:
     Fixture
+    OfflineFixture
     Spec
     Spec.CliSpec
     Spec.ColonSpec
     Spec.GpgSpec
+    Spec.HoldersSpec
+    Spec.IssueSpec
     Spec.ListingSpec
+    Spec.LockSpec
+    Spec.PinentrySpec
     Spec.PreferenceSpec
     Spec.SshSpec
+    Spec.StatusSpec
+    Spec.SubkeySpec
 
   build-tool-depends:
     sandwich:sandwich-discover
@@ -122,6 +148,7 @@ test-suite gpg-earendel-test
   build-depends:
     base,
     bytestring,
+    containers,
     gpg-earendel,
     himari,
     megaparsec,

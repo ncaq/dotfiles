@@ -30,11 +30,11 @@ module GpgEarendel.Offline
 
 import Data.ByteString.Lazy qualified as BL
 import Data.List qualified as L
-import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Gpg (gpgEnvironment)
 import GpgEarendel.Pinentry (Passphrase, Prompt (..), askPassphrase, unPassphrase)
+import GpgEarendel.Status (Status (..), errorCode, parseStatuses)
 import Himari
 import System.Process.Typed qualified as Process
 
@@ -163,23 +163,17 @@ verifiedPassphrase plain pinentry fingerprint = go maxAttempts Nothing
                 <> ["--status-fd", "1", "--yes", "--output", "/dev/null"]
                 <> ["--export-secret-keys", convert fingerprint <> "!"]
         (code, out, err) <- runGpgRaw plain (passphraseInput passphrase) args
+        statuses <- parseStatuses (TE.decodeUtf8Lenient out)
         if
           | code == ExitSuccess -> pure passphrase
-          | isBadPassphrase (TE.decodeUtf8Lenient out) ->
-              go (remaining - 1) (Just "パスフレーズが誤っています")
+          | isBadPassphrase statuses -> go (remaining - 1) (Just "パスフレーズが誤っています")
           | otherwise -> throwM (OfflineGpgFailed args code (TE.decodeUtf8Lenient err))
 
 -- | gpgの状態の行に、パスフレーズの誤りを表す失敗があるか。
 --
--- `[GNUPG:] ERROR <場所> <番号>`の番号が`GPG_ERR_BAD_PASSPHRASE`の11になる。
--- 番号の上位は失敗の出どころなので落とす。
-isBadPassphrase :: Text -> Bool
-isBadPassphrase status =
-  or
-    [ (code :: Int) `mod` 65536 == 11
-    | ["[GNUPG:]", "ERROR", _, number] <- T.words <$> T.lines status
-    , Just code <- [readMay (convert number :: String)]
-    ]
+-- 失敗の種類が`GPG_ERR_BAD_PASSPHRASE`の11になる。
+isBadPassphrase :: [Status] -> Bool
+isBadPassphrase statuses = or [errorCode number == 11 | Failed _ number <- statuses]
 
 -- | パスフレーズを標準入力から読ませる引数。
 loopbackArgs :: [String]
@@ -220,7 +214,8 @@ addSubkey offline algorithm usage expire = do
           <> ["--status-fd", "1", "--quick-add-key", convert offline.fingerprint]
           <> [algorithm, usage, expire]
       )
-  case [created | ["[GNUPG:]", "KEY_CREATED", _, created] <- T.words <$> T.lines out] of
+  statuses <- parseStatuses out
+  case [created | KeyCreated created <- statuses] of
     [created] -> pure created
     _ -> throwM (CreatedKeyNotReported out)
 

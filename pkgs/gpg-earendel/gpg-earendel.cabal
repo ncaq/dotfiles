@@ -73,6 +73,7 @@ library
     GpgEarendel.Pinentry
     GpgEarendel.Preference
     GpgEarendel.Ssh
+    GpgEarendel.Status
     GpgEarendel.Time
 
   build-depends:
@@ -124,6 +125,7 @@ test-suite gpg-earendel-test
     Spec.PinentrySpec
     Spec.PreferenceSpec
     Spec.SshSpec
+    Spec.StatusSpec
 
   build-tool-depends:
     sandwich:sandwich-discover

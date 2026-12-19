@@ -9,6 +9,7 @@ module OfflineFixture
   , offlineGpg
   , offlineGpgWithInput
   , addDirectly
+  , makeStale
   , subkeysOf
   ) where
 
@@ -67,6 +68,26 @@ offlineGpgWithInput home input args = do
           & setStdin (byteStringInput (BL.fromStrict (TE.encodeUtf8 input)))
       )
   pure (TE.decodeUtf8Lenient (BL.toStrict out))
+
+-- | 公開鍵のファイルだけが進んでいて、主鍵の鍵束が古い状態を作る。
+--
+-- 鍵束を複製してから、元の鍵束でユーザIDを足して公開鍵のファイルへ書き出す。
+-- 返す`Scratch`は複製した古い鍵束を指し、公開鍵のファイルは進んだ方のままになる。
+-- 主鍵の鍵束の古い写しを繋いでしまった場合を再現する。
+makeStale :: (MonadUnliftIO m) => Scratch -> m Scratch
+makeStale scratch = do
+  let stale = takeDirectory scratch.home </> "stale-home"
+      gpgconf verb = runProcess_ (proc "gpgconf" ["--homedir", scratch.home, verb, "gpg-agent"])
+  runProcess_ (proc "cp" ["-a", scratch.home, stale])
+  bracket_ (gpgconf "--launch") (gpgconf "--kill") do
+    void
+      ( offlineGpg
+          scratch.home
+          ["--quick-add-uid", convert scratch.primary, "Later <later@example.com>"]
+      )
+    exported <- offlineGpg scratch.home ["--armor", "--export", convert scratch.primary]
+    writeBinaryFile scratch.publicKey (TE.encodeUtf8 exported)
+  pure scratch{home = stale}
 
 -- | テストの鍵束を作る途中の失敗。
 data ScratchError

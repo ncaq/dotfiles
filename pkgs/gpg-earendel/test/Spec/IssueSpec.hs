@@ -4,6 +4,7 @@
 -- 状態を書き換える操作なので、テストの間で鍵束を共有しない。
 module Spec.IssueSpec (tests) where
 
+import Data.ByteString qualified as B
 import Data.Text qualified as T
 import Fixture (shouldReturn)
 import GpgEarendel.Colon (Record (..), field, parseRecords)
@@ -162,6 +163,14 @@ tests = do
         result <- try (runIssue (issueOptions scratch "old"){capabilities = [Authenticate]})
         result `shouldBe` Left (StaleOffline (fmap fst (drop 1 keys)))
         published scratch `shouldReturn` keys
+    it "公開鍵のファイルにあるユーザIDが主鍵の鍵束に無ければ、上書きせずに止まる" do
+      withScratch \scratch -> do
+        stale <- makeStale scratch
+        original <- liftIO (B.readFile scratch.publicKey)
+        result <- try (runIssue (issueOptions stale "old"){capabilities = [Sign]})
+        isStale result `shouldBe` True
+        liftIO (B.readFile scratch.publicKey) `shouldReturn` original
+        withAgent stale (offlineSubkeyCount stale) `shouldReturn` 1
     it "パスフレーズを続けて誤ると、副鍵を足さずに止まる" do
       withScratch \scratch -> do
         result <-
@@ -200,7 +209,20 @@ tests = do
       withScratch \scratch -> do
         result <- try (runExport (exportOptions scratch "typo" (scratch.work </> "typo.asc")))
         result `shouldBe` Left (UnknownHolder "typo")
+    it "公開鍵のファイルにあるものが主鍵の鍵束に無ければ、書き出さずに止まる" do
+      -- 公開鍵のファイルでは失効した副鍵を、失効を知らない古い鍵束から配り直さないためである。
+      withScratch \scratch -> do
+        stale <- makeStale scratch
+        let output = scratch.work </> "stale.asc"
+        result <- try (runExport (exportOptions stale "old" output))
+        isStale result `shouldBe` True
+        doesFileExist output `shouldReturn` False
  where
+  -- 主鍵の鍵束が公開鍵のファイルより古いことを理由に止まったか。
+  isStale :: Either IssueError () -> Bool
+  isStale = \case
+    Left (StaleOffline _) -> True
+    _ -> False
   -- 主鍵の鍵束にある副鍵の数。
   offlineSubkeyCount :: (MonadThrow m, MonadUnliftIO m) => Scratch -> m Int
   offlineSubkeyCount scratch = do

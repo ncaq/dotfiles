@@ -172,6 +172,28 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         result <- try (toGitHub publishing False)
         over _Left (\case GitHubRestored _ -> True; _ -> False) result `shouldBe` Left True
         registered publishing `shouldReturn` [(Just "before", Just older)]
+    -- 宣言のファイルで、公開鍵のファイルと秘密鍵を書き出したファイルを取り違えた場合。
+    it "公開鍵のブロックではないファイルは、GitHubへ何も頼まずに止まる" do
+      withPublishing \publishing -> do
+        let secret = publishing.files.secret
+        for_ [True, False] \dryRun -> do
+          result <-
+            try
+              ( runSimpleNoLogEnv
+                  ( publishToGitHub
+                      (fakeGitHubClient publishing.gitHub)
+                      dryRun
+                      Target
+                        { name = publishing.target.name
+                        , path = secret
+                        , fingerprint = publishing.target.fingerprint
+                        , keyId = publishing.target.keyId
+                        }
+                  )
+              )
+          result `shouldBe` Left (NotArmored secret)
+        readIORef publishing.gitHub.calls `shouldReturn` []
+        registered publishing `shouldReturn` []
     it "登録し直しにも失敗したら、GitHubに公開鍵が無いことを伝える" do
       withPublishing \publishing -> do
         registerOnGitHub publishing publishing.older

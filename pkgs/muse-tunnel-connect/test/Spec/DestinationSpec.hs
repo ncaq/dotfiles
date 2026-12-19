@@ -20,9 +20,22 @@ tests = do
     for_ [[], ["host"], ["host", "22", "extra"]] \arguments ->
       it ("引数が" <> show (length arguments) <> "つなら失敗にする") do
         destinationFrom arguments `shouldThrow` (== InvalidArguments arguments)
-    for_ ["", "host name", "host\r\nX-Injected: 1", "host/path", "user@host", "fd7a::1::2"] \host ->
-      it ("ホストが" <> show host <> "なら失敗にする") do
-        destinationFrom [host, "22"] `shouldThrow` (== InvalidDestinationHost host)
+    for_
+      [ ""
+      , "host name"
+      , "host\r\nX-Injected: 1"
+      , "host/path"
+      , "user@host"
+      , "fd7a::1::2"
+      , -- ASCII以外の空白や改行や制御文字も、modern-uriの版に関わらず弾く。
+        "host\x85name"
+      , "host\xa0name"
+      , "host\x2028name"
+      , "host\x202ename"
+      ]
+      \host ->
+        it ("ホストが" <> show host <> "なら失敗にする") do
+          destinationFrom [host, "22"] `shouldThrow` (== InvalidDestinationHost host)
     for_ ["", "0", "65536", "-1", "0x16", " 22", "22 ", "ssh"] \port ->
       it ("ポートが" <> show port <> "なら失敗にする") do
         destinationFrom ["host", port] `shouldThrow` (== InvalidDestinationPort port)

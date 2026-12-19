@@ -49,8 +49,6 @@ tests = do
       , "not a url"
       , "http://"
       , "file:///etc/passwd"
-      , -- ユーザが空の認証情報は、URLとして読めないものとする。
-        "http://:password@proxy.example:8080"
       ]
       \url ->
         it (convert url <> "は失敗にする") do

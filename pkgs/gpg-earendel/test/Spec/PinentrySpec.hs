@@ -9,6 +9,7 @@ import Fixture (shouldReturn)
 import GpgEarendel.Pinentry
 import GpgEarendel.Pinentry.Assuan (unescapeData)
 import GpgEarendel.Pinentry.Passphrase (unPassphrase)
+import GpgEarendel.Pinentry.Terminal (selectTty)
 import Himari
 import Test.Sandwich
 
@@ -48,6 +49,20 @@ tests = do
       \(escaped, expected) ->
         it (show escaped <> " -> " <> show expected) do
           unescapeData escaped `shouldBe` expected
+  describe "selectTty" do
+    for_
+      [ (Just "/dev/pts/3", Just "/dev/pts/1", Just "/dev/pts/3")
+      , -- 標準入力がパイプやファイルの時は`GPG_TTY`を使う。
+        (Just "pipe:[12345]", Just "/dev/pts/1", Just "/dev/pts/1")
+      , (Just "/home/user/input", Just "/dev/pts/1", Just "/dev/pts/1")
+      , (Nothing, Just "/dev/pts/1", Just "/dev/pts/1")
+      , (Just "/dev/pts/3", Nothing, Just "/dev/pts/3")
+      , (Just "pipe:[12345]", Nothing, Nothing)
+      , (Nothing, Nothing, Nothing)
+      ]
+      \(stdinTarget, gpgTty, expected) ->
+        it ("標準入力が" <> show stdinTarget <> "で、GPG_TTYが" <> show gpgTty <> "の時") do
+          selectTty stdinTarget gpgTty `shouldBe` expected
   describe "askPassphrase" do
     it "パスフレーズを受け取り、Showは中身を出さない" do
       withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do

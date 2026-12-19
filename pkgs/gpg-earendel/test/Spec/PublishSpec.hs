@@ -276,6 +276,13 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
           result <- try (toKeyserver publishing keyserver dryRun)
           over _Left (\case GpgFailed{} -> True; _ -> False) result `shouldBe` Left True
         readIORef keyserver.stored `shouldReturn` Just "not a key\n"
+    it "公開鍵のブロックではないファイルは、送らずに止まる" do
+      withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
+        let secret = publishing.files.secret
+        for_ [True, False] \dryRun -> do
+          result <- try (fileToKeyserver publishing keyserver dryRun secret)
+          result `shouldBe` Left (NotArmored secret)
+        readIORef keyserver.stored `shouldReturn` Nothing
     it "--dry-runなら送らない" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         toKeyserver publishing keyserver True `shouldReturn` WouldUpdate

@@ -12,10 +12,10 @@ module GpgEarendel.Publish.GitHub
   , publishToGitHub
   ) where
 
-import Data.ByteString qualified as B
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Gpg (noveltiesOver)
+import GpgEarendel.Publish.Armor (readArmoredPublicKey)
 import GpgEarendel.Publish.Error (PublishError (..))
 import GpgEarendel.Publish.Tool (runTool)
 import GpgEarendel.Publish.Type (Outcome (..), Target (..))
@@ -87,11 +87,13 @@ publishToGitHub
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => GitHubClient m -> Bool -> Target -> m Outcome
 publishToGitHub client dryRun target = do
+  -- GitHubに何かを頼む前に読んで、公開鍵のファイルでなければ何も頼まずに止まる。
+  armored <- readArmoredPublicKey target.path
   registered <- client.list
   case find (\(r :: Registered) -> T.toUpper r.keyId == T.toUpper target.keyId) registered of
     Nothing
       | dryRun -> pure WouldUpdate
-      | otherwise -> Updated <$ (readArmored target.path >>= client.add title)
+      | otherwise -> Updated <$ client.add title armored
     Just old -> do
       -- 登録した時の公開鍵が返らなければ比べられないので、登録し直す。
       missing <- for old.rawKey \raw -> noveltiesOver (TE.encodeUtf8 raw) target.path
@@ -101,15 +103,9 @@ publishToGitHub client dryRun target = do
         | otherwise -> do
             for_ missing \novelties ->
               logInfoN ("GitHubに無いもの: " <> convert (unwords (fmap noveltyName novelties)))
-            armored <- readArmored target.path
             Updated <$ replace client title armored old
  where
   title = convert (takeFileName target.path)
-
--- | 公開鍵のファイルを文字列として読む。GitHubはASCII armorのものしか受け付けない。
-readArmored :: (MonadIO m, MonadThrow m) => FilePath -> m Text
-readArmored path =
-  liftIO (B.readFile path) >>= either (const (throwM (NotArmored path))) pure . TE.decodeUtf8'
 
 -- | 登録されている公開鍵を消して、新しい公開鍵を登録する。
 --

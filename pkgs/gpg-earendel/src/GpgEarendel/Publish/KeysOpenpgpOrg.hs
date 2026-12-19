@@ -22,12 +22,12 @@ module GpgEarendel.Publish.KeysOpenpgpOrg
   , publishToKeysOpenpgpOrg
   ) where
 
-import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Gpg (ownNoveltiesOver)
+import GpgEarendel.Publish.Armor (readArmoredPublicKey)
 import GpgEarendel.Publish.Error (PublishError (..))
 import GpgEarendel.Publish.Type (Outcome (..), Target (..))
 import GpgEarendel.Status (noveltyName)
@@ -56,6 +56,9 @@ data Uploaded = Uploaded
 publishToKeysOpenpgpOrg
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => String -> Bool -> Target -> m Outcome
 publishToKeysOpenpgpOrg base dryRun target = do
+  -- サーバに何かを頼む前に読んで、公開鍵のファイルでなければ何も頼まずに止まる。
+  -- 本文のJSONに文字列として入れるので、送れるのはASCII armorのものだけである。
+  keytext <- readArmoredPublicKey target.path
   current <- fetch base target.fingerprint
   -- 載っていなければ証明書ごと無いので、比べるまでもなく送る。
   -- 他の鍵による証明は、サーバが除いて返すので数えない。
@@ -67,7 +70,7 @@ publishToKeysOpenpgpOrg base dryRun target = do
         for_ missing \novelties ->
           logInfoN
             ("keys.openpgp.orgに無いもの: " <> convert (unwords (fmap noveltyName novelties)))
-        uploaded <- upload base target
+        uploaded <- upload base target keytext
         let unpublished = Map.keys (Map.filter (/= "published") uploaded.status)
         unless (null unpublished) do
           logWarnN
@@ -90,15 +93,9 @@ fetch base fingerprint = do
     code -> throwM (ServerRefused url code (TE.decodeUtf8Lenient (Http.getResponseBody response)))
 
 -- | 公開鍵のファイルを送る。
-upload :: (MonadIO m, MonadThrow m) => String -> Target -> m Uploaded
-upload base target = do
+upload :: (MonadIO m, MonadThrow m) => String -> Target -> Text -> m Uploaded
+upload base target keytext = do
   let url = base <> "/vks/v1/upload"
-  -- 本文のJSONに文字列として入れるので、ASCII armorのものだけを送る。
-  keytext <-
-    liftIO (B.readFile target.path)
-      >>= either (const (throwM (NotArmored target.path))) pure . TE.decodeUtf8'
-  unless ("-----BEGIN PGP PUBLIC KEY BLOCK-----" `T.isPrefixOf` T.stripStart keytext) do
-    throwM (NotArmored target.path)
   request <- Http.parseRequest ("POST " <> url)
   response <- Http.httpLBS (Http.setRequestBodyJSON Upload{keytext} (agent request))
   let body = Http.getResponseBody response

@@ -101,15 +101,16 @@ tests = do
         heldBy scratch "old" `shouldReturn` Just [scratch.encryption]
         doesFileExist (replaceExtension scratch.publicKey "json") `shouldReturn` True
         secretSubkeys scratch output `shouldReturn` issued
-    it "--with-encryptは、失効していない暗号の副鍵を全て割り当てる" do
+    it "--with-encryptは、まだ誰にも配っていないものも含めて、暗号の副鍵を全て割り当てる" do
       withScratch \scratch -> do
+        -- 足したばかりの暗号の副鍵は、どのholderにも載っていない。
+        -- `--with-encrypt`が割り当てるものなので、`--adopt`に書かなくても止まらない。
         second <- addOrphan scratch "cv25519" "encr"
         runIssue
           (issueOptions scratch "new")
             { capabilities = [Sign]
             , withEncrypt = True
             , createHolder = True
-            , adopt = [second]
             }
         keys <- published scratch
         fmap snd keys `shouldBe` ["e", "e", "s"]

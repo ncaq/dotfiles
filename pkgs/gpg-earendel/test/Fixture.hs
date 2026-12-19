@@ -134,6 +134,8 @@ generateKeyring home = do
         , "save"
         ]
   flip finally (runProcess_ (proc "gpgconf" ["--homedir", home, "--kill", "all"])) do
+    -- 開発環境ではgpg-vaultの`no-autostart`がこの鍵束にも効いて、gpgがagentを自分では起動しない。
+    runProcess_ (proc "gpgconf" ["--homedir", home, "--launch", "gpg-agent"])
     void (gpg (past <> ["--quick-gen-key", testUid, "ed25519", "cert", "20y"]))
     first <- fingerprintOf "test@example.com"
     let firstArg = convert first

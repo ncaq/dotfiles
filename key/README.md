@@ -35,10 +35,15 @@ gpg-vaultユーザとして行います。
 
 ## 鍵の構成
 
-自分の主鍵の副鍵は以下の通りです。
+自分の主鍵の副鍵には、
+全てのholderで共通のものと、
+holderごとに別のものがあります。
 
-- 暗号副鍵: 全端末で共通
-- 署名副鍵: 全端末で共通(認証機能も付与)
+- 暗号副鍵: 全てのholderで共通
+- 署名副鍵と認証副鍵: 共通のものと、holderごとに発行したもの
+
+どの副鍵がどちらなのかは、
+`ncaq-public-key.json`と`holders.json`を見れば分かります。
 
 共通の副鍵を配らない環境は、
 [独立した主鍵を持つ環境](#独立した主鍵を持つ環境)の通り自分の主鍵とは別の主鍵を持ちます。
@@ -50,21 +55,37 @@ gpg-vaultユーザとして行います。
 sshを受け入れるholderは`nixos/core/ssh.nix`の`acceptedHolders`で名前を並べているので、
 新しいholderからsshを受け入れる時はそちらにも足してください。
 
-### 全副鍵を共通にしている理由
-
-#### 暗号鍵
+### 暗号副鍵を共通にしている理由
 
 データを送る側からするとどの暗号鍵に向けて暗号化すれば良いか分からなくなるため、
 普通の個人運用ではほぼメリットがありません。
 
-#### 署名鍵
+### 署名副鍵と認証副鍵をholderごとに分ける理由
 
-端末ごとに分けると管理が煩雑になります。
+これから発行する署名副鍵と認証副鍵は、
+holderごとに別のものにして、
+署名と認証も別の副鍵に分けます。
+既に配っている共通の副鍵は、
+そのまま使い続けます。
 
-どうせ漏れたら全ての副鍵を失効させた方が安全なため、
-あまり分けるメリットがありません。
+holderごとに分けておけば、
+ある端末の鍵が漏れた時にその端末の副鍵だけを失効させられます。
+署名と認証を別の副鍵にしておけば、
+片方だけを配ることもできます。
 
-実用上のメリットより運用コストが上回ります。
+以前は管理が煩雑になるので共通にしていました。
+今は`gpg-earendel`が発行と記録を肩代わりし、
+どのholderがどの鍵を持っているかも`holders.json`から機械的に引けるので、
+分けても手間が増えません。
+
+### 副鍵のアルゴリズムと有効期限
+
+これから発行する署名副鍵と認証副鍵は、
+2年で期限の切れるRSA 4096にします。
+対量子のアルゴリズムはOpenPGPの実装の足並みがまだ揃っておらず、
+楕円曲線は脆弱である可能性が研究機関によって示唆されているためです。
+2年後に対量子のアルゴリズムへ移れることを見込んで、
+有効期限を短めにしています。
 
 ## 副鍵はパスフレーズなし
 
@@ -88,34 +109,15 @@ sshを受け入れるholderは`nixos/core/ssh.nix`の`acceptedHolders`で名前�
 
 ## 新しい端末への副鍵の配布方法
 
-新しい端末に副鍵を配布する場合は、
-まず[holders.json](./holders.json)にその端末のholderを足して、
-配る鍵のフィンガープリントを書きます。
-その上で通常は以下の手段を使います。
-
-```zsh
-holder=<新しい端末のholderの名前>
-(
-  umask 077
-  sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
-    gpg --export-secret-subkeys --armor \
-    $(jq -r --arg holder "$holder" '.holders[$holder].keys[] + "!"' ~/dotfiles/key/holders.json) \
-    > subkeys-secret.asc
-)
-```
-
-などで安全な場所に副鍵のシークレットキーをエクスポートします。
-通常ユーザのgpgからのエクスポートはvaultのagentが拒否します。
-
+新しい端末には、
+[副鍵の更新手順](#副鍵の更新手順)の通りに、
+その端末のholderの副鍵を主鍵の鍵束で発行して配ります。
+`--create-holder`でholderを足し、
+暗号副鍵も配るなら`--with-encrypt`を付けます。
 主鍵をインポートする必要はありません。
 
-`holders.json`に書いた鍵だけを書き出すので、
-書き出したものと`holders.json`が食い違いません。
-末尾の`!`はその副鍵だけを指定するためのものです。
-
-自分の所有するローカルのUSBメモリを繋いで転送します。
-転送後USBメモリからは鍵を削除します。
-
+書き出した秘密鍵は、
+主鍵の入っているUSBメモリでそのまま運びます。
 USBメモリを使えない場面はまだ遭遇していませんが、
 ネットワークと一時的な公開鍵暗号システムを使って転送する方法が考えられます。
 その場面に遭遇したら追記します。
@@ -128,52 +130,94 @@ USBメモリを使えない場面はまだ遭遇していませんが、
 ### 副鍵生成
 
 主鍵が保存されているUSBメモリをマウントし、
-`GNUPGHOME`を設定。
+`gpg-earendel`で副鍵を発行します。
 
 ```zsh
-export GNUPGHOME=/mnt/<USBメモリ>/.gnupg
-gpgconf --kill gpg-agent
+usb=/mnt/<USBメモリ>
+holder=<副鍵を配るholderの名前>
+nix run ~/dotfiles#gpg-earendel -- issue \
+  --homedir "$usb/.gnupg" \
+  --holder "$holder" \
+  --capability sign \
+  --capability auth \
+  --output "$usb/$holder-subkeys-secret.asc" \
+  ~/dotfiles/key/ncaq-public-key.asc
 ```
 
-署名・認証副鍵を追加。
+署名副鍵と認証副鍵を1つずつ発行し、
+以下をまとめて行います。
+
+- [ncaq-public-key.asc](./ncaq-public-key.asc)とそのJSONを、発行した後の状態に書き換える
+- [holders.json](./holders.json)のholderの鍵へ、発行した副鍵を足す
+- holderが持っている副鍵の秘密鍵を`--output`のファイルへ書き出す
+
+新しいholderには`--create-holder`を、
+暗号副鍵も配るholderには`--with-encrypt`を付けます。
+片方の能力の副鍵だけを配る時は、
+その`--capability`だけを書きます。
+
+主鍵のパスフレーズはpinentryで聞かれます。
+`GNUPGHOME`を書き換える必要はありません。
+普段の鍵束とそのagentには触らず、
+USBメモリの鍵束のagentは終わる時に止まります。
+
+書き出しだけをやり直す時は`export`を使います。
 
 ```zsh
-gpg --quick-add-key "$fingerprint" ed25519 sign,auth 5y
+nix run ~/dotfiles#gpg-earendel -- export \
+  --homedir "$usb/.gnupg" \
+  --holder "$holder" \
+  --output "$usb/$holder-subkeys-secret.asc" \
+  ~/dotfiles/key/ncaq-public-key.asc
 ```
 
-鍵一覧を見て発行された副鍵を確認。
-普通は末尾に追加されています。
-副鍵のフィンガープリントをメモしておきます。
+途中で止まった時の扱いなどの詳しい動作は、
+[pkgs/gpg-earendel/README.md](../pkgs/gpg-earendel/README.md)に書いています。
+
+### 古い副鍵を外す
+
+古い副鍵をholderから外す時は、
+[holders.json](./holders.json)を手で書き換えます。
+失効させた副鍵は消し忘れても持っていないものとして扱われますが、
+読みやすさのために消しておきます。
+
+期限の切れていない副鍵をどのholderからも外す時は、
+先に主鍵の鍵束で失効させます。
+失効も期限切れもしていない副鍵がどのholderにも載っていないと、
+`issue`は前の発行が途中で止まったものと見分けられずに止まるためです。
+期限の切れた副鍵は、
+失効させなくても`issue`を止めません。
+
+失効はまだ`gpg-earendel`が肩代わりしないので、
+gpgで行います。
+gpg-vaultの`no-autostart`はUSBメモリの鍵束にも効くので、
+agentを先に起動します。
 
 ```zsh
-gpg --list-keys --with-subkey-fingerprint --full-timestrings "$fingerprint"
+gpgconf --homedir "$usb/.gnupg" --launch gpg-agent
+gpg --homedir "$usb/.gnupg" --pinentry-mode loopback --edit-key "$fingerprint"
 ```
 
-副鍵をエクスポート。
-暗号副鍵と署名認証副鍵の両方を含めます。
+```console
+gpg> key <失効させる副鍵の番号>
+gpg> revkey
+gpg> save
+```
 
 ```zsh
-gpg --export-secret-subkeys \
-  --armor <暗号副鍵のフィンガープリント>! <署名認証副鍵のフィンガープリント>! > \
-  subkeys-secret.asc
+gpgconf --homedir "$usb/.gnupg" --kill gpg-agent
 ```
 
-公開鍵をエクスポート。
-
-```zsh
-gpg --export --armor "$fingerprint" > ~/dotfiles/key/ncaq-public-key.asc
-```
-
-`GNUPGHOME`を元に戻してUSBメモリをアンマウント。
-
-```zsh
-unset GNUPGHOME
-gpgconf --kill gpg-agent
-```
+失効は、
+次に`issue`を実行した時に[ncaq-public-key.asc](./ncaq-public-key.asc)へ書き出されます。
 
 ### 端末にimport
 
-副鍵をimportします。
+副鍵を配る端末にUSBメモリを繋いで、
+副鍵生成で書き出したファイルをimportします。
+発行したのとは別の端末で実行することが多いので、
+ファイルの場所は変数に頼らずに書きます。
+
 通常ユーザのgpgからの秘密鍵のimportはvaultのagentが拒否するので、
 gpg-vaultユーザとして実行します。
 秘密鍵は`/var/lib/gpg-vault/.gnupg/private-keys-v1.d/`に保存されます。
@@ -182,8 +226,12 @@ gpg-vaultユーザからファイルが読めなくても良いように、
 
 ```zsh
 sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
-  gpg --pinentry-mode loopback --import < subkeys-secret.asc
+  gpg --pinentry-mode loopback --import \
+  < /mnt/<USBメモリ>/<holderの名前>-subkeys-secret.asc
 ```
+
+importした後は、
+USBメモリから書き出したファイルを消します。
 
 パスフレーズを削除します。
 vaultのagentはgpg-vaultユーザで動いており、
@@ -215,17 +263,8 @@ echo "test" | gpg --sign --armor
 
 ### dotfiles更新
 
-[ncaq-public-key.asc](./ncaq-public-key.asc)を更新したら、
-そこからJSONを生成し直します。
-
-```zsh
-nix run ~/dotfiles#gpg-earendel -- json ~/dotfiles/key/ncaq-public-key.asc
-```
-
-[holders.json](./holders.json)の各holderの鍵を、
-配った副鍵のフィンガープリントに書き換えます。
-失効させた副鍵は消し忘れても持っていないものとして扱われますが、
-読みやすさのために消しておきます。
+[ncaq-public-key.asc](./ncaq-public-key.asc)とそのJSONと[holders.json](./holders.json)は、
+`gpg-earendel issue`が書き換えています。
 
 gitやメールの署名に使う副鍵はholderが持っている鍵とメールアドレスから、
 SSH認証に使う副鍵はholderが持っている鍵の能力から自動で選ばれるので、
@@ -234,6 +273,8 @@ SSH認証に使う副鍵はholderが持っている鍵の能力から自動で�
 
 その後`./install.sh`を実行して、
 端末の鍵を更新してください。
+
+最後に[公開鍵の配布](#公開鍵の配布)を行ってください。
 
 ## 独立した主鍵を持つ環境
 
@@ -290,11 +331,16 @@ gpg --show-keys --with-fingerprint ~/dotfiles/key/$name-public-key.asc
 ```
 
 自分の主鍵が保存されているUSBメモリをマウントし、
-`GNUPGHOME`を設定します。
+`GNUPGHOME`を設定して、
+その鍵束のagentを起動します。
+gpg-vaultが`/etc/gnupg/gpg.conf`に書いている`no-autostart`は、
+`GNUPGHOME`を変えたgpgにも効くので、
+自分で起動しないとgpgが「agentが動いていない」と言って止まります。
 
 ```zsh
 export GNUPGHOME=/mnt/<USBメモリ>/.gnupg
 gpgconf --kill gpg-agent
+gpgconf --launch gpg-agent
 ```
 
 公開鍵を取り込み、
@@ -303,8 +349,11 @@ gpgconf --kill gpg-agent
 `lsign`ではなく書き出せる証明にします。
 pinentryはどの環境にも入れていないので、
 `--pinentry-mode loopback`でgpg自身にパスフレーズを入力します。
-USBメモリの`GNUPGHOME`には`gpg.conf`の設定が効かないので、
+USBメモリの`GNUPGHOME`には、
+普段の`~/.gnupg/gpg.conf`の`pinentry-mode`の設定が効かないので、
 オプションで明示します。
+効かないのは鍵束ごとの`gpg.conf`で、
+全体の`/etc/gnupg/gpg.conf`は効いたままです。
 
 ```zsh
 gpg --import ~/dotfiles/key/$name-public-key.asc
@@ -326,11 +375,15 @@ gpg --export --armor "$other" > ~/dotfiles/key/$name-public-key.asc
 gpg --batch --yes --delete-keys "$other"
 ```
 
+USBメモリの鍵束のagentを止めてから、
 `GNUPGHOME`を元に戻してUSBメモリをアンマウントします。
+先に`GNUPGHOME`を戻すと、
+止める相手が普段の鍵束のagentになり、
+USBメモリの鍵束のagentが残ります。
 
 ```zsh
-unset GNUPGHOME
 gpgconf --kill gpg-agent
+unset GNUPGHOME
 ```
 
 JSONを生成します。
@@ -349,14 +402,12 @@ nix run ~/dotfiles#gpg-earendel -- json \
 - `holders.json`に環境のholderを足し、主鍵と署名副鍵のフィンガープリントを書く
 - 環境の構成で`local.keyHolder.name`にholderの名前を設定する
 - `home/core/gpg.nix`の`publicKeys`に公開鍵を足す
+- [certificates.json](./certificates.json)に証明書を足し、[公開鍵の登録先](#公開鍵の登録先)に従って送り先を書く
 
-GitHubに公開鍵を登録します。
+署名を検証するサービスに公開鍵を登録します。
 登録しないと、
-その環境の署名付きコミットがGitHubで`Unverified`になります。
-
-```zsh
-gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
-```
+その環境の署名付きコミットがそのサービスで未検証の扱いになります。
+[公開鍵の配布](#公開鍵の配布)を行ってください。
 
 ### 公開鍵を作り直す時
 
@@ -369,49 +420,63 @@ gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
 JSONを生成し直す時も、
 必ず`--verify-with`に自分の公開鍵を渡してください。
 
-GitHubの公開鍵も登録し直します。
-今は手動で、
-古い鍵を消してから登録します。
-
-```zsh
-gh gpg-key list
-gh gpg-key delete "$(jq -r '.certificates[0].primaryKey.keyId' ~/dotfiles/key/$name-public-key.json)" --yes
-gh gpg-key add ~/dotfiles/key/$name-public-key.asc --title $name-public-key.asc
-```
+登録先の公開鍵も更新します。
+[公開鍵の配布](#公開鍵の配布)を行ってください。
 
 ### 公開鍵の登録先
 
-公開鍵はGitHubだけに登録します。
-keys.openpgp.orgはメールアドレスひとつに鍵ひとつなので、
+公開鍵は、
+メールアドレスから鍵を引くサーバには登録しません。
+keys.openpgp.orgのようなサーバはメールアドレスひとつに鍵ひとつなので、
 同じアドレスの鍵を登録すると、
 アドレスで検索した時に暗号化に使えない環境の鍵が自分の鍵と入れ替わってしまうためです。
 
-## 公開鍵の更新先
+登録するのは、
+コードホスティングのように、
+その環境の署名を検証するサービスだけです。
 
-[ncaq-public-key.asc](./ncaq-public-key.asc)
-を更新した場合、
-公開鍵の更新が必要です。
+[certificates.json](./certificates.json)の送り先に書いたところにしか配られないので、
+メールアドレスから鍵を引くサーバを送り先に書かなければ、
+そこへ送られることはありません。
+
+## 公開鍵の配布
+
+公開鍵のファイルを更新した場合、
+ネットワークサービスに載せている公開鍵の更新が必要です。
 
 dotfilesが展開されている端末では公開鍵は自動で更新されるので更新不要です。
 
-以下のネットワークサービスには手動反映が必要です。
+どの証明書をどのサービスへ配るかは[certificates.json](./certificates.json)に書いています。
+dotfilesをマージして`./install.sh`を実行した後に、
+以下を実行すると全ての証明書を全ての送り先へ配ります。
+
+```zsh
+nix run ~/dotfiles#gpg-earendel -- publish ~/dotfiles/key/certificates.json
+```
+
+既に同じものが載っている送り先には何もしないので、
+何度実行しても構いません。
+`--dry-run`を付けると、
+更新が要る送り先を調べるだけで何も送りません。
+
+`./install.sh`を先に実行するのは、
+Keybaseが公開鍵をファイルからではなく普段の鍵束から読むためです。
+鍵束が古ければ、
+Keybaseへは送らずに止まります。
+
+送り先ごとの詳しい動きは[gpg-earendelのREADME](../pkgs/gpg-earendel/README.md)に書いています。
 
 ### [GitHub](https://github.com/settings/keys)
 
-十分な権限をGitHub CLIに与えてください。
-できない場合はWeb UIで手動更新してください。
+`admin:gpg_key`の権限をGitHub CLIに与えてください。
 
 ```zsh
-gh gpg-key list
-gh gpg-key delete "$(jq -r '.certificates[0].primaryKey.keyId' ~/dotfiles/key/ncaq-public-key.json)" --yes
-gh gpg-key add ~/dotfiles/key/ncaq-public-key.asc --title ncaq-public-key.asc
+gh auth refresh --scopes admin:gpg_key
 ```
 
 ### [Keybase](https://keybase.io/)
 
-```zsh
-keybase pgp update
-```
+`keybase`にログインしておいてください。
 
 ### [keys.openpgp.org](https://keys.openpgp.org/upload)
 
@@ -419,11 +484,12 @@ keybase pgp update
 独立した主鍵を持つ環境の公開鍵は、
 [公開鍵の登録先](#公開鍵の登録先)の理由で送りません。
 
-```zsh
-gpg --keyserver keys.openpgp.org --send-keys "$fingerprint"
-```
-
 ### [ncaq/ncaq.net: https://ncaq.net/](https://github.com/ncaq/ncaq.net)
+
+ここだけは`publish`の対象外で、
+手動で反映します。
+放っておいても、
+月に一度の依存の自動更新で反映されます。
 
 dotfilesがマージされたあと、
 

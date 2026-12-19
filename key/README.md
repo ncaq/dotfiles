@@ -329,11 +329,16 @@ gpg --show-keys --with-fingerprint ~/dotfiles/key/$name-public-key.asc
 ```
 
 自分の主鍵が保存されているUSBメモリをマウントし、
-`GNUPGHOME`を設定します。
+`GNUPGHOME`を設定して、
+その鍵束のagentを起動します。
+gpg-vaultが`/etc/gnupg/gpg.conf`に書いている`no-autostart`は、
+`GNUPGHOME`を変えたgpgにも効くので、
+自分で起動しないとgpgが「agentが動いていない」と言って止まります。
 
 ```zsh
 export GNUPGHOME=/mnt/<USBメモリ>/.gnupg
 gpgconf --kill gpg-agent
+gpgconf --launch gpg-agent
 ```
 
 公開鍵を取り込み、
@@ -342,8 +347,11 @@ gpgconf --kill gpg-agent
 `lsign`ではなく書き出せる証明にします。
 pinentryはどの環境にも入れていないので、
 `--pinentry-mode loopback`でgpg自身にパスフレーズを入力します。
-USBメモリの`GNUPGHOME`には`gpg.conf`の設定が効かないので、
+USBメモリの`GNUPGHOME`には、
+普段の`~/.gnupg/gpg.conf`の`pinentry-mode`の設定が効かないので、
 オプションで明示します。
+効かないのは鍵束ごとの`gpg.conf`で、
+全体の`/etc/gnupg/gpg.conf`は効いたままです。
 
 ```zsh
 gpg --import ~/dotfiles/key/$name-public-key.asc
@@ -365,11 +373,15 @@ gpg --export --armor "$other" > ~/dotfiles/key/$name-public-key.asc
 gpg --batch --yes --delete-keys "$other"
 ```
 
+USBメモリの鍵束のagentを止めてから、
 `GNUPGHOME`を元に戻してUSBメモリをアンマウントします。
+先に`GNUPGHOME`を戻すと、
+止める相手が普段の鍵束のagentになり、
+USBメモリの鍵束のagentが残ります。
 
 ```zsh
-unset GNUPGHOME
 gpgconf --kill gpg-agent
+unset GNUPGHOME
 ```
 
 JSONを生成します。

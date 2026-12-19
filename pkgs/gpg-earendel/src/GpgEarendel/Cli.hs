@@ -12,6 +12,7 @@ import GpgEarendel.Export (ExportOptions (..), export)
 import GpgEarendel.Gpg (loadVerifiers, readKeyring)
 import GpgEarendel.Issue (IssueOptions (..), issue)
 import GpgEarendel.Json (encodeKeyring, jsonPath)
+import GpgEarendel.Lock (withGlobalLock)
 import GpgEarendel.Subkey
   ( Capability (..)
   , algorithmArgument
@@ -56,8 +57,9 @@ run argv = do
       keyring <- loadVerifiers verifiers >>= (`readKeyring` path)
       writeBinaryFile output (encodeKeyring keyring)
       logInfoN (convert output <> "を書き出しました")
-    Issue options -> issue options
-    Export options -> export options
+    -- 鍵束と記録のファイルを書き換える操作は、読み取りから書き出しまでの全体を1つずつ走らせる。
+    Issue options -> withGlobalLock (issue options)
+    Export options -> withGlobalLock (export options)
 
 parserInfo :: ParserInfo Operation
 parserInfo =

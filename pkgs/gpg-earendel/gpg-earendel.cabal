@@ -70,6 +70,7 @@ library
     GpgEarendel.Issue.Record
     GpgEarendel.Json
     GpgEarendel.Listing
+    GpgEarendel.Lock
     GpgEarendel.Named
     GpgEarendel.Offline
     GpgEarendel.Offline.Error
@@ -133,6 +134,7 @@ test-suite gpg-earendel-test
     Spec.HoldersSpec
     Spec.IssueSpec
     Spec.ListingSpec
+    Spec.LockSpec
     Spec.PinentrySpec
     Spec.PreferenceSpec
     Spec.SshSpec

@@ -31,9 +31,9 @@ data IssueError
     StaleOffline [Novelty]
   | -- | 主鍵の鍵束に、どのholderにも載っていない副鍵がある。
     Undistributed [Text]
-  | -- | 割り当てるように頼まれた鍵が、主鍵の鍵束の失効していない副鍵に無い。
+  | -- | 割り当てるように頼まれた鍵が、主鍵の鍵束の、失効も期限切れもしていない副鍵に無い。
     AdoptNotFound [Text]
-  | -- | 失効していない暗号の副鍵が無い。
+  | -- | 失効も期限切れもしていない暗号の副鍵が無い。
     NoEncryptionSubkey
   | -- | holderが、主鍵の鍵束から書き出せる副鍵を持っていない。
     NothingToExport Text

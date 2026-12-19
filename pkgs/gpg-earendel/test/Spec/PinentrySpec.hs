@@ -55,6 +55,9 @@ tests = do
       , -- 標準入力がパイプやファイルの時は`GPG_TTY`を使う。
         (Just "pipe:[12345]", Just "/dev/pts/1", Just "/dev/pts/1")
       , (Just "/home/user/input", Just "/dev/pts/1", Just "/dev/pts/1")
+      , -- `/dev`の下にあっても端末ではないものは、標準入力の端末として使わない。
+        -- スクリプトやエディタから起動されると、標準入力が`/dev/null`になる。
+        (Just "/dev/null", Just "/dev/pts/1", Just "/dev/pts/1")
       , (Nothing, Just "/dev/pts/1", Just "/dev/pts/1")
       , (Just "/dev/pts/3", Nothing, Just "/dev/pts/3")
       , (Just "pipe:[12345]", Nothing, Nothing)

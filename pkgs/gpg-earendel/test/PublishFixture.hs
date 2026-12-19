@@ -121,22 +121,22 @@ instance Exception PublishFixtureError
 -- 鍵は副鍵を発行する時の既定と同じRSA 4096で作る。
 -- 作るのに時間がかかるので、テストごとには作らずに、一度作ったものを全てのテストで共有する。
 withMaterial :: (MonadThrow m, MonadUnliftIO m) => (Material -> m a) -> m a
-withMaterial action = withSystemTempDirectory "gpg-earendel-publish-material" \root -> do
-  let home = root </> "home"
-      key = root </> "key"
+withMaterial action = withSystemTempDirectory "gpg-earendel-publish-material" \home -> do
+  -- 鍵束は一時的なディレクトリそのものにする。
+  -- 作られた時から本人しか読めないので、gpgが権限を咎めない。
+  let key = home </> "key"
       file name = key </> name
-  for_ [home, key] createDirectory
-  setPermissions
-    home
-    (setOwnerSearchable True (setOwnerWritable True (setOwnerReadable True emptyPermissions)))
+  createDirectory key
   environment <- gpgEnvironment
   let gpgconf verb =
         runProcess_
           (Process.setEnv environment (proc "gpgconf" ["--homedir", home, verb, "gpg-agent"]))
       base = ["--homedir", home, "--batch", "--pinentry-mode", "loopback", "--passphrase", ""]
+      -- 標準エラー出力も受け取って、gpgの経過の文をテストの出力へ流さない。
+      -- 失敗した時は、受け取ったものが例外に入る。
       gpgWith input args =
-        BL.toStrict
-          <$> readProcessStdout_
+        BL.toStrict . fst
+          <$> readProcess_
             ( proc "gpg" (base <> args)
                 & Process.setEnv environment
                 & setStdin (byteStringInput input)

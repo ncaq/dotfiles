@@ -100,15 +100,17 @@ issue options = do
     case adopt L.\\ fingerprintsOf live of
       [] -> pure ()
       missing -> throwM (AdoptNotFound missing)
-    case filter (`Set.notMember` held) (fingerprintsOf live) L.\\ adopt of
-      [] -> pure ()
-      undistributed -> throwM (Undistributed undistributed)
     encryption <-
       if options.withEncrypt
         then case fingerprintsOf (filter (\(k :: PublicKey) -> k.capabilities.encrypt) live) of
           [] -> throwM NoEncryptionSubkey
           keys -> pure keys
         else pure []
+    -- これから割り当てる副鍵は、まだ誰にも載っていなくても未配布とは見なさない。
+    -- 足したばかりの暗号の副鍵も、`withEncrypt`だけで配れるようにするためである。
+    case filter (`Set.notMember` held) (fingerprintsOf live) L.\\ (adopt <> encryption) of
+      [] -> pure ()
+      undistributed -> throwM (Undistributed undistributed)
     -- 公開鍵のファイルとそのJSONと`holders.json`へ、主鍵の鍵束の今の状態を書き残す。
     -- 書いている途中で止まっても空や書きかけのファイルが残らないように、
     -- 別のファイルへ書いてから置き換える。

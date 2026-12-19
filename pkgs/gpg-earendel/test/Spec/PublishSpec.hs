@@ -7,8 +7,9 @@ module Spec.PublishSpec (tests) where
 import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Fixture (shouldReturn)
+import Fixture (Generated (..), generateKeyring, shouldReturn)
 import GpgEarendel.Publish (PublishOptions (..), publishAllWith, publishWith)
 import GpgEarendel.Publish.Declaration
 import GpgEarendel.Publish.Error (PublishError (..))
@@ -198,6 +199,38 @@ tests = do
         writeIORef keyserver.stored (Just older)
         toKeyserver publishing keyserver False `shouldReturn` Updated
         readIORef keyserver.stored `shouldReturn` Just newer
+    it "サーバが他の鍵による証明を除いて返しても、同じだと分かる" do
+      withSystemTempDirectory "gpg-earendel-publish-certified-test" \root -> do
+        let home = root </> "home"
+            stripping = root </> "stripping"
+        for_ [home, stripping] \directory -> do
+          createDirectory directory
+          setPermissions
+            directory
+            ( setOwnerSearchable
+                True
+                (setOwnerWritable True (setOwnerReadable True emptyPermissions))
+            )
+        generated <- generateKeyring home
+        -- keys.openpgp.orgは、他の鍵による証明を除いたものを返す。
+        let gpg args =
+              readProcessStdout_
+                (proc "gpg" (["--batch", "--no-autostart", "--homedir", stripping] <> args))
+        void (gpg ["--import", generated.certifiedFile])
+        served <- gpg ["--export-options", "export-minimal", "--armor", "--export"]
+        let target =
+              Target
+                { name = "certified"
+                , path = generated.certifiedFile
+                , fingerprint = generated.certified
+                , keyId = T.takeEnd 16 generated.certified
+                }
+        withKeyserver generated.certified \keyserver -> do
+          writeIORef keyserver.stored (Just (TE.decodeUtf8Lenient (BL.toStrict served)))
+          -- 送らないことを、送れば失敗する状態にして確かめる。
+          writeIORef keyserver.refusing True
+          runSimpleNoLogEnv (publishToKeysOpenpgpOrg keyserver.url False target)
+            `shouldReturn` AlreadyCurrent
     it "--dry-runなら送らない" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         toKeyserver publishing keyserver True `shouldReturn` WouldUpdate

@@ -67,5 +67,5 @@ regenerateJson :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> 
 regenerateJson path = do
   output <- maybe (throwM (PublicKeyIsJson path)) pure (jsonPath path)
   keyring <- loadVerifiers [] >>= (`readKeyring` path)
-  writeBinaryFile output (encodeKeyring keyring)
+  writeBinaryFileDurableAtomic output (encodeKeyring keyring)
   singleCertificate path keyring

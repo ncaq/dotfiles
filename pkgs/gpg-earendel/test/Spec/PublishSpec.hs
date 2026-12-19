@@ -223,6 +223,21 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         writeIORef keyserver.refusing True
         fileToKeyserver publishing keyserver False publishing.files.certified
           `shouldReturn` AlreadyCurrent
+    -- 他の鍵による証明を数えないようにしても、自分の鍵の変更は見落とさない。
+    it "主鍵の期限を延ばしたものは、更新が要ると分かる" do
+      withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
+        readText publishing.files.newer >>= writeIORef keyserver.stored . Just
+        fileToKeyserver publishing keyserver True publishing.files.extended
+          `shouldReturn` WouldUpdate
+    it "副鍵を失効させたものは、更新が要ると分かる" do
+      withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
+        readText publishing.files.extended >>= writeIORef keyserver.stored . Just
+        fileToKeyserver publishing keyserver True publishing.files.revoked
+          `shouldReturn` WouldUpdate
+        -- 失効させたものが載っていれば、同じだと分かる。
+        readText publishing.files.revoked >>= writeIORef keyserver.stored . Just
+        fileToKeyserver publishing keyserver True publishing.files.revoked
+          `shouldReturn` AlreadyCurrent
     it "サーバが返したものを取り込めなければ、比べられないものとして送る" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         newer <- readText publishing.newer

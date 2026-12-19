@@ -6,7 +6,7 @@ module MuseTunnelConnect.Destination
   ) where
 
 import Data.Bits (toIntegralSized)
-import Data.Char (GeneralCategory (..))
+import Data.Char qualified as C
 import Data.Text qualified as T
 import Himari
 import MuseTunnelConnect.Failure (ConfigFailure (..))
@@ -44,7 +44,7 @@ destinationFrom = \case
       mkHost present <|> mkHost ("[" <> present <> "]")
   -- 空白、改行、制御文字と、bidiの制御文字のような書式の文字。
   unprintable c =
-    generalCategory c `elem` [Control, Format, Space, LineSeparator, ParagraphSeparator]
+    C.generalCategory c `elem` [C.Control, C.Format, C.Space, C.LineSeparator, C.ParagraphSeparator]
   portFrom port =
     maybe (throwM (InvalidDestinationPort port)) pure do
       number <- parseMaybe (L.decimal :: Parsec Void Text Integer) port

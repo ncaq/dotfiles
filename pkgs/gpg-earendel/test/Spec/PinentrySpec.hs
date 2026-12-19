@@ -51,21 +51,31 @@ tests = do
           unescapeData escaped `shouldBe` expected
   describe "selectTty" do
     for_
-      [ (Just "/dev/pts/3", Just "/dev/pts/1", Just "/dev/pts/3")
+      [ (True, Just "/dev/pts/3", Just "/dev/pts/1", Just "/dev/pts/3")
       , -- 標準入力がパイプやファイルの時は`GPG_TTY`を使う。
-        (Just "pipe:[12345]", Just "/dev/pts/1", Just "/dev/pts/1")
-      , (Just "/home/user/input", Just "/dev/pts/1", Just "/dev/pts/1")
+        (False, Just "pipe:[12345]", Just "/dev/pts/1", Just "/dev/pts/1")
+      , (False, Just "/home/user/input", Just "/dev/pts/1", Just "/dev/pts/1")
       , -- `/dev`の下にあっても端末ではないものは、標準入力の端末として使わない。
         -- スクリプトやエディタから起動されると、標準入力が`/dev/null`になる。
-        (Just "/dev/null", Just "/dev/pts/1", Just "/dev/pts/1")
-      , (Nothing, Just "/dev/pts/1", Just "/dev/pts/1")
-      , (Just "/dev/pts/3", Nothing, Just "/dev/pts/3")
-      , (Just "pipe:[12345]", Nothing, Nothing)
-      , (Nothing, Nothing, Nothing)
+        (False, Just "/dev/null", Just "/dev/pts/1", Just "/dev/pts/1")
+      , (False, Nothing, Just "/dev/pts/1", Just "/dev/pts/1")
+      , (True, Just "/dev/pts/3", Nothing, Just "/dev/pts/3")
+      , -- 端末なのに名前を引けなかった時も`GPG_TTY`を使う。
+        (True, Nothing, Just "/dev/pts/1", Just "/dev/pts/1")
+      , (False, Just "/dev/null", Nothing, Nothing)
+      , (False, Nothing, Nothing, Nothing)
       ]
-      \(stdinTarget, gpgTty, expected) ->
-        it ("標準入力が" <> show stdinTarget <> "で、GPG_TTYが" <> show gpgTty <> "の時") do
-          selectTty stdinTarget gpgTty `shouldBe` expected
+      \(stdinIsTerminal, stdinTarget, gpgTty, expected) ->
+        it
+          ( "標準入力が"
+              <> (if stdinIsTerminal then "端末の" else "端末ではない")
+              <> show stdinTarget
+              <> "で、GPG_TTYが"
+              <> show gpgTty
+              <> "の時"
+          )
+          do
+            selectTty stdinIsTerminal stdinTarget gpgTty `shouldBe` expected
   describe "askPassphrase" do
     it "パスフレーズを受け取り、Showは中身を出さない" do
       withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do

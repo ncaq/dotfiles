@@ -3,7 +3,10 @@
 -- 本物の送り先へは繋がない。
 -- GitHubとKeybaseは状態を`IORef`に持つ偽の操作、keys.openpgp.orgは手元で立てるHTTPサーバで代える。
 module PublishFixture
-  ( Publishing (..)
+  ( Material (..)
+  , material
+  , withMaterial
+  , Publishing (..)
   , FakeGitHub (..)
   , FakeKeybase (..)
   , Refusal (..)
@@ -32,18 +35,43 @@ import Himari
 import Network.HTTP.Types (status200, status404, status503)
 import Network.Wai qualified as Wai
 import Network.Wai.Handler.Warp qualified as Warp
-import OfflineFixture (addDirectly, offlineGpg)
 import System.Process.Typed qualified as Process
+import Test.Sandwich (HasLabel, Label (..), getContext)
+
+-- | 1つの証明書の、状態の違う書き出し。全てのテストで共有するので、書き換えない。
+--
+-- 並べた順に手を加えていて、後ろのものは前のものにあるものを全て持っている。
+data Material = Material
+  { fingerprint :: Text
+  -- ^ 主鍵のフィンガープリント。
+  , older :: FilePath
+  -- ^ 署名の副鍵を足す前の公開鍵のファイル。送り先に古いものが載っている状態を作るのに使う。
+  , newer :: FilePath
+  -- ^ 署名の副鍵を足した後の公開鍵のファイル。
+  , extended :: FilePath
+  -- ^ `newer`から、主鍵の期限を延ばしたもの。
+  , revoked :: FilePath
+  -- ^ `extended`から、署名の副鍵を失効させたもの。
+  , certified :: FilePath
+  -- ^ `revoked`から、別の主鍵にユーザIDを証明させたもの。
+  , uidless :: FilePath
+  -- ^ `certified`から、ユーザIDを全て落としたもの。
+  , secret :: FilePath
+  -- ^ 秘密鍵を書き出したもの。公開鍵のファイルと取り違えた場合に使う。
+  }
+  deriving stock (Eq, Show)
+
+material :: Label "material" Material
+material = Label
 
 data Publishing = Publishing
   { target :: Target
   -- ^ 配る公開鍵。ファイルは`newer`を指す。
   , older :: FilePath
-  -- ^ 署名の副鍵を足す前の公開鍵のファイル。送り先に古いものが載っている状態を作るのに使う。
   , newer :: FilePath
-  -- ^ 署名の副鍵を足した後の公開鍵のファイル。
+  , files :: Material
   , declaration :: FilePath
-  -- ^ `newer`と同じディレクトリの`certificates.json`。中身はテストが書く。
+  -- ^ テストごとのディレクトリの`certificates.json`。中身はテストが書く。
   , gitHub :: FakeGitHub
   , keybase :: FakeKeybase
   }
@@ -78,8 +106,8 @@ data FakeKeybase = FakeKeybase
   }
 
 data PublishFixtureError
-  = -- | 作ったはずの主鍵が一覧に無い。
-    PrimaryNotFound
+  = -- | 作ったはずの鍵が一覧に無い。値は探したユーザID。
+    KeyNotFound String
   | -- | 偽のGitHubが登録を断った。
     RegistrationRefused
   | -- | 偽のKeybaseが読む鍵束に公開鍵が無い。
@@ -88,13 +116,15 @@ data PublishFixtureError
 
 instance Exception PublishFixtureError
 
--- | 使い捨ての公開鍵と、偽の送り先を用意する。
-withPublishing :: (MonadThrow m, MonadUnliftIO m) => (Publishing -> m a) -> m a
-withPublishing action = withSystemTempDirectory "gpg-earendel-publish-test" \root -> do
+-- | 使い捨ての証明書を作って、状態の違う書き出しを用意する。
+--
+-- 鍵は副鍵を発行する時の既定と同じRSA 4096で作る。
+-- 作るのに時間がかかるので、テストごとには作らずに、一度作ったものを全てのテストで共有する。
+withMaterial :: (MonadThrow m, MonadUnliftIO m) => (Material -> m a) -> m a
+withMaterial action = withSystemTempDirectory "gpg-earendel-publish-material" \root -> do
   let home = root </> "home"
       key = root </> "key"
-      older = key </> "older.asc"
-      newer = key </> "test-public-key.asc"
+      file name = key </> name
   for_ [home, key] createDirectory
   setPermissions
     home
@@ -103,25 +133,77 @@ withPublishing action = withSystemTempDirectory "gpg-earendel-publish-test" \roo
   let gpgconf verb =
         runProcess_
           (Process.setEnv environment (proc "gpgconf" ["--homedir", home, verb, "gpg-agent"]))
-  fingerprint <- flip finally (gpgconf "--kill") do
+      base = ["--homedir", home, "--batch", "--pinentry-mode", "loopback", "--passphrase", ""]
+      gpgWith input args =
+        BL.toStrict
+          <$> readProcessStdout_
+            ( proc "gpg" (base <> args)
+                & Process.setEnv environment
+                & setStdin (byteStringInput input)
+            )
+      gpg = gpgWith ""
+      fingerprintOf userId = do
+        listing <- gpg ["--with-colons", "--list-keys", userId]
+        records <- parseRecords (TE.decodeUtf8Lenient listing)
+        maybe
+          (throwM (KeyNotFound userId))
+          pure
+          (headMay [field 10 r | r <- records, r.kind == "fpr"])
+  flip finally (gpgconf "--kill") do
     gpgconf "--launch"
+    -- 主鍵は過去の日時に作る。
+    -- 期限を延ばす時の自己署名が、作った時の自己署名より確実に新しくなるようにするためである。
     void
-      ( offlineGpg
-          home
-          ["--quick-gen-key", "Publish <publish@example.com>", "ed25519", "cert", "20y"]
+      ( gpg
+          [ "--faked-system-time"
+          , "20200101T000000!"
+          , "--quick-gen-key"
+          , "Publish <publish@example.com>"
+          , "rsa4096"
+          , "cert"
+          , "20y"
+          ]
       )
-    listing <- offlineGpg home ["--with-colons", "--list-keys"] >>= parseRecords
-    primary <- case [field 10 r | r <- listing, r.kind == "fpr"] of
-      found : _ -> pure found
-      [] -> throwM PrimaryNotFound
-    let export file =
-          offlineGpg home ["--armor", "--export", convert primary]
-            >>= writeBinaryFile file . TE.encodeUtf8
-    export older
-    void (addDirectly home primary "ed25519" "sign")
-    export newer
-    pure primary
-  let keyId = T.takeEnd 16 fingerprint
+    fingerprint <- fingerprintOf "publish@example.com"
+    let primary = convert fingerprint
+        export name = do
+          gpg ["--armor", "--export", primary] >>= writeBinaryFile (file name)
+          pure (file name)
+    older <- export "older.asc"
+    void (gpg ["--quick-add-key", primary, "rsa4096", "sign", "2y"])
+    newer <- export "newer.asc"
+    void (gpg ["--quick-set-expire", primary, "30y"])
+    extended <- export "extended.asc"
+    -- 1番目の副鍵を失効させる`--edit-key`への入力。
+    -- `revkey`の直後に確認が来て、その後に理由の番号と、空行で終わる説明が続く。
+    void
+      ( gpgWith
+          "key 1\nrevkey\ny\n1\n\ny\nsave\n"
+          ["--command-fd", "0", "--edit-key", primary]
+      )
+    revoked <- export "revoked.asc"
+    void (gpg ["--quick-gen-key", "Certifier <certifier@example.com>", "rsa4096", "cert", "1y"])
+    certifier <- fingerprintOf "certifier@example.com"
+    void (gpg ["--local-user", convert certifier <> "!", "--quick-sign-key", primary])
+    certified <- export "certified.asc"
+    let uidless = file "uidless.asc"
+        secret = file "secret.asc"
+    gpg ["--armor", "--export", "--export-filter", "keep-uid=uid = nobody", primary]
+      >>= writeBinaryFile uidless
+    gpg ["--armor", "--export-secret-keys", primary] >>= writeBinaryFile secret
+    action Material{fingerprint, older, newer, extended, revoked, certified, uidless, secret}
+
+-- | 共有している公開鍵と、このテストだけの偽の送り先を用意する。
+withPublishing
+  :: (HasLabel context "material" Material, MonadReader context m, MonadUnliftIO m)
+  => (Publishing -> m a) -> m a
+withPublishing action = withSystemTempDirectory "gpg-earendel-publish-test" \root -> do
+  files <- getContext material
+  -- 配る公開鍵は、テストごとのディレクトリへ写したものにする。
+  -- 宣言のファイルから相対パスで指せて、テストが消しても他のテストに響かない。
+  let keyId = T.takeEnd 16 files.fingerprint
+      newer = root </> "test-public-key.asc"
+  copyFile files.newer newer
   gitHub <- do
     keys <- newIORef []
     calls <- newIORef []
@@ -134,10 +216,12 @@ withPublishing action = withSystemTempDirectory "gpg-earendel-publish-test" \roo
     pure FakeKeybase{published, keyring}
   action
     Publishing
-      { target = Target{name = "test", path = newer, fingerprint, keyId}
-      , older
+      { target =
+          Target{name = "test", path = newer, fingerprint = files.fingerprint, keyId}
+      , older = files.older
       , newer
-      , declaration = key </> "certificates.json"
+      , files
+      , declaration = root </> "certificates.json"
       , gitHub
       , keybase
       }

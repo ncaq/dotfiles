@@ -7,9 +7,8 @@ module Spec.PublishSpec (tests) where
 import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
-import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Fixture (Generated (..), generateKeyring, shouldReturn)
+import Fixture (shouldReturn)
 import GpgEarendel.Publish (PublishOptions (..), publishAllWith, publishWith)
 import GpgEarendel.Publish.Declaration
 import GpgEarendel.Publish.Error (PublishError (..))
@@ -38,6 +37,21 @@ toKeybase publishing dryRun =
 toKeyserver :: (MonadUnliftIO m) => Publishing -> Keyserver -> Bool -> m Outcome
 toKeyserver publishing keyserver dryRun =
   runSimpleNoLogEnv (publishToKeysOpenpgpOrg keyserver.url dryRun publishing.target)
+
+-- | `toKeyserver`の、配る公開鍵のファイルを選べるもの。
+fileToKeyserver :: (MonadUnliftIO m) => Publishing -> Keyserver -> Bool -> FilePath -> m Outcome
+fileToKeyserver publishing keyserver dryRun path =
+  runSimpleNoLogEnv
+    ( publishToKeysOpenpgpOrg
+        keyserver.url
+        dryRun
+        Target
+          { name = publishing.target.name
+          , path
+          , fingerprint = publishing.target.fingerprint
+          , keyId = publishing.target.keyId
+          }
+    )
 
 -- | 偽のGitHubに登録されている鍵の、名前と公開鍵。
 registered :: (MonadIO m) => Publishing -> m [(Maybe Text, Maybe Text)]
@@ -68,7 +82,7 @@ writeDeclaration publishing content =
   writeBinaryFile publishing.declaration (BL.toStrict (encode content))
 
 tests :: TopSpec
-tests = do
+tests = introduceWith "配る公開鍵を作る" material (\action -> withMaterial (void . action)) do
   describe "readDeclaration" do
     let reading :: (MonadThrow m, MonadUnliftIO m) => Value -> m (Either Bool Declaration)
         reading content = withSystemTempDirectory "gpg-earendel-declaration-test" \directory -> do
@@ -200,37 +214,15 @@ tests = do
         toKeyserver publishing keyserver False `shouldReturn` Updated
         readIORef keyserver.stored `shouldReturn` Just newer
     it "サーバが他の鍵による証明を除いて返しても、同じだと分かる" do
-      withSystemTempDirectory "gpg-earendel-publish-certified-test" \root -> do
-        let home = root </> "home"
-            stripping = root </> "stripping"
-        for_ [home, stripping] \directory -> do
-          createDirectory directory
-          setPermissions
-            directory
-            ( setOwnerSearchable
-                True
-                (setOwnerWritable True (setOwnerReadable True emptyPermissions))
-            )
-        generated <- generateKeyring home
-        -- keys.openpgp.orgは、他の鍵による証明を除いたものを返す。
-        let gpg args =
-              readProcessStdout_
-                (proc "gpg" (["--batch", "--no-autostart", "--homedir", stripping] <> args))
-        void (gpg ["--import", generated.certifiedFile])
-        served <- gpg ["--export-options", "export-minimal", "--armor", "--export"]
-        let target =
-              Target
-                { name = "certified"
-                , path = generated.certifiedFile
-                , fingerprint = generated.certified
-                , keyId = T.takeEnd 16 generated.certified
-                }
-        withKeyserver generated.certified \keyserver -> do
-          writeIORef keyserver.stored (Just (TE.decodeUtf8Lenient (BL.toStrict served)))
-          -- 送らないことを、送れば失敗する状態にして確かめる。
-          writeIORef keyserver.refusing True
-          runSimpleNoLogEnv (publishToKeysOpenpgpOrg keyserver.url False target)
-            `shouldReturn` AlreadyCurrent
+      withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
+        -- `certified`は`revoked`に他の鍵による証明を足しただけのものなので、
+        -- `revoked`が、keys.openpgp.orgが証明を除いて返すものに当たる。
+        served <- readText publishing.files.revoked
+        writeIORef keyserver.stored (Just served)
+        -- 送らないことを、送れば失敗する状態にして確かめる。
+        writeIORef keyserver.refusing True
+        fileToKeyserver publishing keyserver False publishing.files.certified
+          `shouldReturn` AlreadyCurrent
     it "サーバが返したものを取り込めなければ、比べられないものとして送る" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         newer <- readText publishing.newer

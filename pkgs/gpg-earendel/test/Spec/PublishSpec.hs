@@ -5,6 +5,7 @@
 module Spec.PublishSpec (tests) where
 
 import Data.ByteString qualified as B
+import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text.Encoding qualified as TE
 import Fixture (shouldReturn)
@@ -56,30 +57,29 @@ putInKeyring publishing file =
 onKeybase :: (MonadIO m) => Publishing -> m (Maybe Text)
 onKeybase publishing = fmap TE.decodeUtf8Lenient <$> readIORef publishing.keybase.published
 
--- | 1つの証明書だけを書いた`certificates.json`の中身。`fields`は証明書の宣言の中身。
-declaring :: Text -> Text -> ByteString
-declaring name fields =
-  TE.encodeUtf8 ("{ \"certificates\": { \"" <> name <> "\": { " <> fields <> " } } }")
-
-writeDeclaration :: (MonadIO m) => Publishing -> Text -> m ()
-writeDeclaration publishing destinations =
-  writeBinaryFile
-    publishing.declaration
-    ( declaring
-        "test"
-        ("\"publicKey\": \"test-public-key.asc\", \"destinations\": " <> destinations)
-    )
+writeDeclaration :: (MonadIO m) => Publishing -> Value -> m ()
+writeDeclaration publishing content =
+  writeBinaryFile publishing.declaration (BL.toStrict (encode content))
 
 tests :: TopSpec
 tests = do
   describe "readDeclaration" do
-    let reading fields = withSystemTempDirectory "gpg-earendel-declaration-test" \directory -> do
+    let reading :: (MonadThrow m, MonadUnliftIO m) => Value -> m (Either Bool Declaration)
+        reading content = withSystemTempDirectory "gpg-earendel-declaration-test" \directory -> do
           let path = directory </> "certificates.json"
-          writeBinaryFile path (declaring "a" ("\"publicKey\": \"a.asc\", " <> fields))
+          writeBinaryFile path (BL.toStrict (encode content))
           over _Left (\case InvalidDeclaration invalid _ -> invalid == path)
             <$> try (readDeclaration path)
     it "証明書ごとの公開鍵のファイルと送り先を読む" do
-      reading "\"destinations\": [\"keys.openpgp.org\", \"github\", \"keybase\"]"
+      reading
+        [aesonQQ|{
+          "certificates": {
+            "a": {
+              "publicKey": "a.asc",
+              "destinations": ["keys.openpgp.org", "github", "keybase"]
+            }
+          }
+        }|]
         `shouldReturn` Right
           Declaration
             { certificates =
@@ -88,15 +88,31 @@ tests = do
                   Declared{publicKey = "a.asc", destinations = [KeysOpenpgpOrg, GitHub, Keybase]}
             }
     it "知らない送り先があれば止まる" do
-      reading "\"destinations\": [\"gitlab\"]" `shouldReturn` Left True
+      reading
+        [aesonQQ|{"certificates": {"a": {"publicKey": "a.asc", "destinations": ["gitlab"]}}}|]
+        `shouldReturn` Left True
     it "知らないキーがあれば、捨てずに止まる" do
-      reading "\"destinations\": [], \"note\": \"x\"" `shouldReturn` Left True
+      reading
+        [aesonQQ|{
+          "certificates": {"a": {"publicKey": "a.asc", "destinations": [], "note": "x"}}
+        }|]
+        `shouldReturn` Left True
   describe "decodeRegistered" do
     it "GitHubの応答から、使うものだけを読む" do
       decodeRegistered
-        ( "[{\"id\": 3, \"key_id\": \"3262EFF25BA0D270\", \"name\": \"a.asc\", \"raw_key\": \"x\""
-            <> ", \"emails\": []}"
-            <> ", {\"id\": 4, \"key_id\": \"0123456789ABCDEF\", \"name\": null, \"raw_key\": null}]"
+        ( BL.toStrict
+            ( encode
+                [aesonQQ|[
+                  {
+                    "id": 3,
+                    "key_id": "3262EFF25BA0D270",
+                    "name": "a.asc",
+                    "raw_key": "x",
+                    "emails": []
+                  },
+                  {"id": 4, "key_id": "0123456789ABCDEF", "name": null, "raw_key": null}
+                ]|]
+            )
         )
         `shouldBe` Right
           [ Registered{id = 3, keyId = "3262EFF25BA0D270", name = Just "a.asc", rawKey = Just "x"}
@@ -209,7 +225,13 @@ tests = do
       withPublishing \publishing -> do
         -- Keybaseは鍵束が空なので失敗する。その後ろのGitHubへは配られる。
         putOnKeybase publishing publishing.older
-        writeDeclaration publishing "[\"keybase\", \"github\"]"
+        writeDeclaration
+          publishing
+          [aesonQQ|{
+            "certificates": {
+              "test": {"publicKey": "test-public-key.asc", "destinations": ["keybase", "github"]}
+            }
+          }|]
         let options = PublishOptions{dryRun = False, declaration = publishing.declaration}
             services = servicesOf publishing unreachable
         results <- runSimpleNoLogEnv (publishAllWith services options)
@@ -220,7 +242,13 @@ tests = do
         length <$> readIORef publishing.gitHub.keys `shouldReturn` 1
     it "公開鍵のファイルを読めなければ、何も送らずに止まる" do
       withPublishing \publishing -> do
-        writeDeclaration publishing "[\"github\"]"
+        writeDeclaration
+          publishing
+          [aesonQQ|{
+            "certificates": {
+              "test": {"publicKey": "test-public-key.asc", "destinations": ["github"]}
+            }
+          }|]
         removeFile publishing.newer
         result <-
           tryAny

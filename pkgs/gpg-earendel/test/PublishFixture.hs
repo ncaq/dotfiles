@@ -19,6 +19,7 @@ module PublishFixture
 
 import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GpgEarendel.Colon (Record (..), field, parseRecords)
@@ -213,6 +214,15 @@ data Keyserver = Keyserver
   -- ^ 真なら、メンテナンス中として送信を断る。
   }
 
+-- | `POST /vks/v1/upload`の応答。
+data UploadResponse = UploadResponse
+  { keyFpr :: Text
+  , status :: Map Text Text
+  , token :: Text
+  }
+  deriving stock (Eq, Generic, Show)
+  deriving (ToJSON) via CustomJSON '[FieldLabelModifier '[CamelToSnake]] UploadResponse
+
 -- | VKSのAPIのうち、フィンガープリントでの取得と送信だけに応えるサーバを立てる。
 --
 -- 送られた公開鍵は、載っているものへ合わせずにそのまま置き換える。
@@ -238,24 +248,27 @@ withKeyserver fingerprint action = do
             refuse <- readIORef refusing
             body <- Wai.strictRequestBody request
             case eitherDecode @(Map Text Text) body of
-              _ | refuse -> respond (Wai.responseLBS status503 json "{\"error\":\"maintenance\"}")
+              _
+                | refuse ->
+                    respond
+                      (Wai.responseLBS status503 json (encode [aesonQQ|{"error": "maintenance"}|]))
               Right (preview (ix "keytext") -> Just keytext) -> do
                 writeIORef stored (Just keytext)
                 respond
                   ( Wai.responseLBS
                       status200
                       json
-                      ( BL.fromStrict
-                          ( TE.encodeUtf8
-                              ( "{\"key_fpr\":\""
-                                  <> fingerprint
-                                  <> "\",\"status\":{\"publish@example.com\":\"published\"}"
-                                  <> ",\"token\":\"t\"}"
-                              )
-                          )
+                      ( encode
+                          UploadResponse
+                            { keyFpr = fingerprint
+                            , status = Map.singleton "publish@example.com" "published"
+                            , token = "t"
+                            }
                       )
                   )
-              _ -> respond (Wai.responseLBS status404 json "{\"error\":\"bad request\"}")
+              _ ->
+                respond
+                  (Wai.responseLBS status404 json (encode [aesonQQ|{"error": "bad request"}|]))
           _ -> respond (Wai.responseLBS status404 [] "not found")
   withRunInIO \runInIO ->
     Warp.testWithApplication (pure application) \port ->

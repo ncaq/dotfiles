@@ -9,6 +9,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text.Encoding qualified as TE
 import Fixture (shouldReturn)
+import GpgEarendel.Gpg (GpgError (..))
 import GpgEarendel.Publish (PublishOptions (..), publishAllWith, publishWith)
 import GpgEarendel.Publish.Declaration
 import GpgEarendel.Publish.Error (PublishError (..))
@@ -238,13 +239,21 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         readText publishing.files.revoked >>= writeIORef keyserver.stored . Just
         fileToKeyserver publishing keyserver True publishing.files.revoked
           `shouldReturn` AlreadyCurrent
-    it "サーバが返したものを取り込めなければ、比べられないものとして送る" do
+    -- 確認の済んだメールアドレスが1つも無いと、keys.openpgp.orgはユーザIDの無い公開鍵を返す。
+    it "サーバがユーザIDの無い公開鍵を返したら、載っていないものとして送る" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         newer <- readText publishing.newer
-        writeIORef keyserver.stored (Just "not a key\n")
+        readText publishing.files.uidless >>= writeIORef keyserver.stored . Just
         toKeyserver publishing keyserver True `shouldReturn` WouldUpdate
         toKeyserver publishing keyserver False `shouldReturn` Updated
         readIORef keyserver.stored `shouldReturn` Just newer
+    it "サーバが公開鍵ではないものを返したら、送らずに失敗を伝える" do
+      withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
+        writeIORef keyserver.stored (Just "not a key\n")
+        for_ [True, False] \dryRun -> do
+          result <- try (toKeyserver publishing keyserver dryRun)
+          over _Left (\case GpgFailed{} -> True; _ -> False) result `shouldBe` Left True
+        readIORef keyserver.stored `shouldReturn` Just "not a key\n"
     it "--dry-runなら送らない" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         toKeyserver publishing keyserver True `shouldReturn` WouldUpdate

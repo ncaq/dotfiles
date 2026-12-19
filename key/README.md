@@ -109,34 +109,15 @@ holderごとに分けておけば、
 
 ## 新しい端末への副鍵の配布方法
 
-新しい端末に副鍵を配布する場合は、
-まず[holders.json](./holders.json)にその端末のholderを足して、
-配る鍵のフィンガープリントを書きます。
-その上で通常は以下の手段を使います。
-
-```zsh
-holder=<新しい端末のholderの名前>
-(
-  umask 077
-  sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
-    gpg --export-secret-subkeys --armor \
-    $(jq -r --arg holder "$holder" '.holders[$holder].keys[] + "!"' ~/dotfiles/key/holders.json) \
-    > subkeys-secret.asc
-)
-```
-
-などで安全な場所に副鍵のシークレットキーをエクスポートします。
-通常ユーザのgpgからのエクスポートはvaultのagentが拒否します。
-
+新しい端末には、
+[副鍵の更新手順](#副鍵の更新手順)の通りに、
+その端末のholderの副鍵を主鍵の鍵束で発行して配ります。
+`--create-holder`でholderを足し、
+暗号副鍵も配るなら`--with-encrypt`を付けます。
 主鍵をインポートする必要はありません。
 
-`holders.json`に書いた鍵だけを書き出すので、
-書き出したものと`holders.json`が食い違いません。
-末尾の`!`はその副鍵だけを指定するためのものです。
-
-自分の所有するローカルのUSBメモリを繋いで転送します。
-転送後USBメモリからは鍵を削除します。
-
+書き出した秘密鍵は、
+主鍵の入っているUSBメモリでそのまま運びます。
 USBメモリを使えない場面はまだ遭遇していませんが、
 ネットワークと一時的な公開鍵暗号システムを使って転送する方法が考えられます。
 その場面に遭遇したら追記します。

@@ -187,7 +187,7 @@ loopbackArgs = ["--pinentry-mode", "loopback", "--passphrase-fd", "0"]
 
 -- | gpgが標準入力の1行目としてパスフレーズを読めるようにする。
 passphraseInput :: Passphrase -> ByteString
-passphraseInput passphrase = unPassphrase passphrase <> "\n"
+passphraseInput passphrase = TE.encodeUtf8 (unPassphrase passphrase) <> "\n"
 
 plainOf :: Offline -> Plain
 plainOf offline = Plain{home = offline.home, environment = offline.environment}

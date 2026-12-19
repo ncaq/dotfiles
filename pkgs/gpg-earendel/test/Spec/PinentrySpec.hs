@@ -27,7 +27,7 @@ prompt :: Prompt
 prompt = Prompt{description = "テスト", errorMessage = Just "誤り"}
 
 -- | `programs`を順に試して受け取ったパスフレーズか、失敗。
-received :: (MonadUnliftIO m) => NonEmpty FilePath -> m (Either PinentryError ByteString)
+received :: (MonadUnliftIO m) => NonEmpty FilePath -> m (Either PinentryError Text)
 received programs = try (unPassphrase <$> runSimpleNoLogEnv (askPassphrase programs prompt))
 
 tests :: TopSpec
@@ -53,6 +53,17 @@ tests = do
         writeProgram program answering
         passphrase <- runSimpleNoLogEnv (askPassphrase (program :| []) prompt)
         (unPassphrase passphrase, show passphrase) `shouldBe` ("secret", "<passphrase>")
+    it "パーセントで書かれたバイト列をUTF-8として読み、読めなければ失敗にする" do
+      withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do
+        let answer value =
+              "echo OK\nwhile read -r line; do case \"$line\" in "
+                <> ("GETPIN*) echo 'D " <> value <> "'; echo OK;; *) echo OK;; esac; done\n")
+            japanese = directory </> "japanese"
+            broken = directory </> "broken"
+        writeProgram japanese (answer "%E9%8D%B5 100%25")
+        writeProgram broken (answer "%FF")
+        received (japanese :| []) `shouldReturn` Right "鍵 100%"
+        received (broken :| []) `shouldReturn` Left InvalidPassphraseEncoding
     it "起動してすぐに終わるものや、見つからないものは飛ばして、次のものを使う" do
       -- 画面へ繋げないQtのpinentryは、挨拶の前に失敗で終わる。
       withSystemTempDirectory "gpg-earendel-pinentry-test" \directory -> do

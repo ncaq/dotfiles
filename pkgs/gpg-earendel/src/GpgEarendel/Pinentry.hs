@@ -30,14 +30,16 @@ import System.Process.Typed qualified as Process
 -- | パスフレーズ。
 --
 -- ログや例外の文に出ないように、`Show`は中身を出さない。
-newtype Passphrase = Passphrase ByteString
+--
+-- pinentryはUTF-8で返すので、バイト列ではなく文字列として持つ。
+newtype Passphrase = Passphrase Text
   deriving stock (Eq)
 
 instance Show Passphrase where
   show _ = "<passphrase>"
 
-unPassphrase :: Passphrase -> ByteString
-unPassphrase (Passphrase bytes) = bytes
+unPassphrase :: Passphrase -> Text
+unPassphrase (Passphrase text) = text
 
 -- | pinentryに出す文。
 data Prompt = Prompt
@@ -59,6 +61,8 @@ data PinentryError
     PinentryClosed
   | -- | パスフレーズに改行がある。gpgへは1行で渡すので扱えない。
     MultilinePassphrase
+  | -- | パスフレーズがUTF-8として読めない。
+    InvalidPassphraseEncoding
   deriving stock (Eq, Show)
 
 instance Exception PinentryError where
@@ -68,6 +72,7 @@ instance Exception PinentryError where
     PinentryUnavailable program -> program <> "を起動できません"
     PinentryClosed -> "pinentryが応答の途中で終わりました"
     MultilinePassphrase -> "改行のあるパスフレーズは扱えません"
+    InvalidPassphraseEncoding -> "pinentryが返したパスフレーズがUTF-8として読めません"
 
 -- | 既定で試すpinentryを、試す順に並べる。
 --
@@ -159,9 +164,11 @@ askWith program prompt = do
     result <- receive PinentryClosed ""
     hint "BYE"
     case result of
-      Right passphrase
-        | B.any (`B.elem` "\r\n") passphrase -> throwM MultilinePassphrase
-        | otherwise -> pure (Passphrase passphrase)
+      Right bytes -> case TE.decodeUtf8' bytes of
+        Left _ -> throwM InvalidPassphraseEncoding
+        Right passphrase
+          | T.any (`elem` ['\r', '\n']) passphrase -> throwM MultilinePassphrase
+          | otherwise -> pure (Passphrase passphrase)
       Left failure
         -- `GPG_ERR_CANCELED`と`GPG_ERR_FULLY_CANCELED`。番号の上位は失敗の出どころなので落とす。
         | Just code <- errorCode failure, code `elem` [99, 198] -> throwM InputCancelled

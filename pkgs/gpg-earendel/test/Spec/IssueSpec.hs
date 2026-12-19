@@ -6,6 +6,7 @@ module Spec.IssueSpec (tests) where
 
 import Data.ByteString qualified as B
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Fixture (shouldReturn)
 import GpgEarendel.Colon (Record (..), field, parseRecords)
 import GpgEarendel.Export (ExportOptions (..), export)
@@ -137,6 +138,26 @@ tests = do
         result <- try (runIssue (issueOptions scratch "old"){capabilities = [Sign]})
         result `shouldBe` Left (Undistributed [orphan])
         withAgent scratch (offlineSubkeyCount scratch) `shouldReturn` 2
+    it "期限の切れた副鍵は、どのholderにも載っていなくても止まらず、割り当てもしない" do
+      withScratch \scratch -> do
+        expiredSign <- withAgent scratch (addExpired scratch.home scratch.primary "ed25519" "sign")
+        expiredEncryption <-
+          withAgent scratch (addExpired scratch.home scratch.primary "cv25519" "encr")
+        runIssue
+          (issueOptions scratch "new")
+            { capabilities = [Sign]
+            , withEncrypt = True
+            , createHolder = True
+            }
+        held <- fromMaybe [] <$> heldBy scratch "new"
+        -- 期限の切れていない暗号の副鍵と、発行した署名の副鍵だけを持つ。
+        (take 1 held, length held) `shouldBe` ([scratch.encryption], 2)
+        filter (`elem` [expiredSign, expiredEncryption]) held `shouldBe` []
+    it "期限の切れた副鍵を--adoptに書かれたら止まる" do
+      withScratch \scratch -> do
+        expired <- withAgent scratch (addExpired scratch.home scratch.primary "ed25519" "sign")
+        result <- try (runIssue (issueOptions scratch "old"){adopt = [expired]})
+        result `shouldBe` Left (AdoptNotFound [expired])
     it "--adoptは、新しく足さずに既にある副鍵を割り当てる" do
       withScratch \scratch -> do
         orphan <- addOrphan scratch "ed25519" "sign"
@@ -212,6 +233,23 @@ tests = do
       withScratch \scratch -> do
         result <- try (runExport (exportOptions scratch "typo" (scratch.work </> "typo.asc")))
         result `shouldBe` Left (UnknownHolder "typo")
+    it "holderに載っていても、期限の切れた副鍵は書き出さない" do
+      withScratch \scratch -> do
+        expired <- withAgent scratch (addExpired scratch.home scratch.primary "ed25519" "sign")
+        -- 期限が切れる前に割り当てた副鍵が、`holders.json`に残っている状態を作る。
+        -- 公開鍵のファイルも、足した副鍵のある状態に進めておく。
+        exported <-
+          withAgent
+            scratch
+            (offlineGpg scratch.home ["--armor", "--export", convert scratch.primary])
+        writeBinaryFile scratch.publicKey (TE.encodeUtf8 exported)
+        holders <- readHolders scratch.holdersFile
+        writeBinaryFile
+          scratch.holdersFile
+          (encodeHolders (setKeys "old" [scratch.encryption, expired] holders))
+        let output = scratch.work </> "old.asc"
+        runExport (exportOptions scratch "old" output)
+        secretSubkeys scratch output `shouldReturn` [scratch.encryption]
     it "公開鍵のファイルにあるものが主鍵の鍵束に無ければ、書き出さずに止まる" do
       -- 公開鍵のファイルでは失効した副鍵を、失効を知らない古い鍵束から配り直さないためである。
       withScratch \scratch -> do

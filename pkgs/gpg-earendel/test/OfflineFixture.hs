@@ -9,6 +9,7 @@ module OfflineFixture
   , offlineGpg
   , offlineGpgWithInput
   , addDirectly
+  , addExpired
   , makeStale
   , subkeysOf
   ) where
@@ -105,14 +106,31 @@ instance Exception ScratchError
 --
 -- agentは呼ぶ側が起動しておく。
 addDirectly :: (MonadThrow m, MonadUnliftIO m) => FilePath -> Text -> String -> String -> m Text
-addDirectly home primary algorithm usage = do
+addDirectly = addAt []
+
+-- | 主鍵の鍵束に、既に期限の切れた副鍵を足して、足した副鍵のフィンガープリントを返す。
+--
+-- 主鍵は2020年に作っているので、2021年に1年の期限で作れば、今は期限が切れている。
+-- 期限が切れるのを待たずに済む。
+-- agentは呼ぶ側が起動しておく。
+addExpired :: (MonadThrow m, MonadUnliftIO m) => FilePath -> Text -> String -> String -> m Text
+addExpired = addAt ["--faked-system-time", "20210101T000000!"]
+
+-- | `timeArgs`の時刻の指定を付けて、副鍵を足す。有効期限は1年にする。
+addAt
+  :: (MonadThrow m, MonadUnliftIO m) => [String] -> FilePath -> Text -> String -> String -> m Text
+addAt timeArgs home primary algorithm usage = do
   out <-
     offlineGpg
       home
-      ["--status-fd", "1", "--quick-add-key", convert primary, algorithm, usage, "2y"]
+      (timeArgs <> ["--status-fd", "1", "--quick-add-key", convert primary, algorithm, usage, "1y"])
   case [f | ["[GNUPG:]", "KEY_CREATED", _, f] <- T.words <$> T.lines out] of
     [fingerprint] -> pure fingerprint
     _ -> throwM CreatedKeyNotFound
+
+-- | 主鍵を作る時刻。期限の切れた副鍵を後から足せるように、過去にする。
+past :: [String]
+past = ["--faked-system-time", "20200101T000000!"]
 
 -- | 主鍵と暗号の副鍵のある鍵束と、その公開鍵のファイルと`holders.json`を作る。
 --
@@ -135,7 +153,11 @@ withScratch action = withSystemTempDirectory "gpg-earendel-offline-test" \root -
           (Process.setEnv environment (proc "gpgconf" ["--homedir", home, verb, "gpg-agent"]))
   flip finally (gpgconf "--kill") do
     gpgconf "--launch"
-    void (offlineGpg home ["--quick-gen-key", "Scratch <scratch@example.com>", "ed25519", "cert"])
+    void
+      ( offlineGpg
+          home
+          (past <> ["--quick-gen-key", "Scratch <scratch@example.com>", "ed25519", "cert", "20y"])
+      )
     listing <- offlineGpg home ["--with-colons", "--list-keys"] >>= parseRecords
     primary <- case [field 10 r | r <- listing, r.kind == "fpr"] of
       fingerprint : _ -> pure fingerprint

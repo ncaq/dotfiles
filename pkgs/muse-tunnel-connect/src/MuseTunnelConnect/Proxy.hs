@@ -43,6 +43,10 @@ instance Show Credentials where
 --
 -- URLの解釈はmodern-uriに任せる。認証情報のパーセントエンコードもそこで解かれる。
 --
+-- `http://:パスワード@ホスト`のようにユーザ名が空の値は、
+-- modern-uriの0.3では読めずに`InvalidProxyUrl`になり、1.0からは`:パスワード`として送る。
+-- RFC 7617ではユーザ名が空でもBasic認証として正しいので、どちらの振る舞いでも構わず、版に任せている。
+--
 -- tailnet用のプロキシへは平文のTCPで繋いで認証情報を送るので、スキームは`http`だけを通す。
 --
 -- 揃わない時は`ConfigFailure`を投げる。

@@ -1,0 +1,12 @@
+{
+  "certificates": {
+    "muse": {
+      "publicKey": "muse-public-key.asc",
+      "destinations": ["github"]
+    },
+    "ncaq": {
+      "publicKey": "ncaq-public-key.asc",
+      "destinations": ["github", "keybase", "keys.openpgp.org"]
+    }
+  }
+}

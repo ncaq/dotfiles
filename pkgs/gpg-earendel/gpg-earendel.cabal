@@ -83,6 +83,14 @@ library
     GpgEarendel.Pinentry.Passphrase
     GpgEarendel.Pinentry.Terminal
     GpgEarendel.Preference
+    GpgEarendel.Publish
+    GpgEarendel.Publish.Declaration
+    GpgEarendel.Publish.Error
+    GpgEarendel.Publish.GitHub
+    GpgEarendel.Publish.Keybase
+    GpgEarendel.Publish.KeysOpenpgpOrg
+    GpgEarendel.Publish.Tool
+    GpgEarendel.Publish.Type
     GpgEarendel.Ssh
     GpgEarendel.Status
     GpgEarendel.Subkey
@@ -95,6 +103,7 @@ library
     containers >=0.7 && <0.9,
     filelock >=0.1 && <0.2,
     himari >=1.1.6 && <1.2,
+    http-conduit >=2.3 && <2.4,
     megaparsec >=9.6 && <9.9,
     optparse-applicative >=0.18 && <0.20,
     text >=2.1 && <2.2,
@@ -128,6 +137,7 @@ test-suite gpg-earendel-test
   other-modules:
     Fixture
     OfflineFixture
+    PublishFixture
     Spec
     Spec.CliSpec
     Spec.ColonSpec
@@ -138,6 +148,7 @@ test-suite gpg-earendel-test
     Spec.LockSpec
     Spec.PinentrySpec
     Spec.PreferenceSpec
+    Spec.PublishSpec
     Spec.SshSpec
     Spec.StatusSpec
     Spec.SubkeySpec
@@ -151,8 +162,11 @@ test-suite gpg-earendel-test
     containers,
     gpg-earendel,
     himari,
+    http-types >=0.12 && <0.13,
     megaparsec,
     optparse-applicative,
     sandwich >=0.3.0.5,
     text,
     typed-process,
+    wai >=3.2 && <3.3,
+    warp >=3.4 && <3.5,

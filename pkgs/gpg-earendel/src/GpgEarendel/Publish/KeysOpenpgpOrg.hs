@@ -1,0 +1,102 @@
+-- | keys.openpgp.orgへの公開鍵の送信。
+--
+-- 使うのはVKSのAPIで、仕様は<https://keys.openpgp.org/about/api>に書かれている。
+-- `gpg --send-keys`は鍵束にある鍵しか送れないので、公開鍵のファイルをHTTPで直接送る。
+--
+-- 送ったものは載っているものに合わさるので、何度送っても同じ結果になる。
+-- 送る前に載っているものと比べるのは、`--dry-run`で送る必要があるかを見せるためである。
+module GpgEarendel.Publish.KeysOpenpgpOrg
+  ( Uploaded (..)
+  , publishToKeysOpenpgpOrg
+  ) where
+
+import Data.ByteString qualified as B
+import Data.ByteString.Lazy qualified as BL
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import GpgEarendel.Gpg (noveltiesOver)
+import GpgEarendel.Publish.Error (PublishError (..))
+import GpgEarendel.Publish.Type (Outcome (..), Target (..))
+import GpgEarendel.Status (noveltyName)
+import Himari
+import Network.HTTP.Simple qualified as Http
+
+-- | `POST /vks/v1/upload`の本文。
+newtype Upload = Upload
+  { keytext :: Text
+  -- ^ ASCII armorの公開鍵。
+  }
+  deriving stock (Eq, Generic, Show)
+  deriving (ToJSON) via CustomJSON '[] Upload
+
+-- | `POST /vks/v1/upload`の応答のうち、使うものだけを読む。
+data Uploaded = Uploaded
+  { keyFpr :: Text
+  -- ^ サーバが受け取った主鍵のフィンガープリント。
+  , status :: Map Text Text
+  -- ^ メールアドレスごとの状態。`published`なら、そのアドレスで引ける。
+  }
+  deriving stock (Eq, Generic, Show)
+  deriving (FromJSON) via CustomJSON '[FieldLabelModifier '[CamelToSnake]] Uploaded
+
+-- | 公開鍵のファイルをkeys.openpgp.orgへ送る。
+publishToKeysOpenpgpOrg
+  :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => String -> Bool -> Target -> m Outcome
+publishToKeysOpenpgpOrg base dryRun target = do
+  current <- fetch base target.fingerprint
+  -- 載っていなければ証明書ごと無いので、比べるまでもなく送る。
+  missing <- for current \armored -> noveltiesOver armored target.path
+  if
+    | missing == Just [] -> pure AlreadyCurrent
+    | dryRun -> pure WouldUpdate
+    | otherwise -> do
+        for_ missing \novelties ->
+          logInfoN
+            ("keys.openpgp.orgに無いもの: " <> convert (unwords (fmap noveltyName novelties)))
+        uploaded <- upload base target
+        let unpublished = Map.keys (Map.filter (/= "published") uploaded.status)
+        unless (null unpublished) do
+          logWarnN
+            ( "keys.openpgp.orgで確認されていないメールアドレスがあります。"
+                <> "https://keys.openpgp.org/upload から公開鍵を送って確認のメールを受け取るまで、"
+                <> "これらのアドレスでは引けません: "
+                <> T.unwords unpublished
+            )
+        pure Updated
+
+-- | 主鍵のフィンガープリントで、載っている公開鍵を引く。載っていなければ`Nothing`。
+fetch :: (MonadIO m, MonadThrow m) => String -> Text -> m (Maybe ByteString)
+fetch base fingerprint = do
+  -- フィンガープリントは大文字で、`0x`を付けない決まりになっている。
+  let url = base <> "/vks/v1/by-fingerprint/" <> convert (T.toUpper fingerprint)
+  response <- Http.parseRequest url >>= Http.httpBS . agent
+  case Http.getResponseStatusCode response of
+    200 -> pure (Just (Http.getResponseBody response))
+    404 -> pure Nothing
+    code -> throwM (ServerRefused url code (TE.decodeUtf8Lenient (Http.getResponseBody response)))
+
+-- | 公開鍵のファイルを送る。
+upload :: (MonadIO m, MonadThrow m) => String -> Target -> m Uploaded
+upload base target = do
+  let url = base <> "/vks/v1/upload"
+  -- 本文のJSONに文字列として入れるので、ASCII armorのものだけを送る。
+  keytext <-
+    liftIO (B.readFile target.path)
+      >>= either (const (throwM (NotArmored target.path))) pure . TE.decodeUtf8'
+  unless ("-----BEGIN PGP PUBLIC KEY BLOCK-----" `T.isPrefixOf` T.stripStart keytext) do
+    throwM (NotArmored target.path)
+  request <- Http.parseRequest ("POST " <> url)
+  response <- Http.httpLBS (Http.setRequestBodyJSON Upload{keytext} (agent request))
+  let body = Http.getResponseBody response
+      code = Http.getResponseStatusCode response
+  unless (code == 200) do
+    throwM (ServerRefused url code (TE.decodeUtf8Lenient (BL.toStrict body)))
+  uploaded <- either (throwM . InvalidServerResponse url) pure (eitherDecode @Uploaded body)
+  unless (T.toUpper uploaded.keyFpr == T.toUpper target.fingerprint) do
+    throwM (FingerprintMismatch target.fingerprint uploaded.keyFpr)
+  pure uploaded
+
+-- | 何が要求しているのかをサーバの側で見分けられるようにする。
+agent :: Http.Request -> Http.Request
+agent = Http.setRequestHeader "User-Agent" ["gpg-earendel"]

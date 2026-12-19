@@ -194,6 +194,98 @@ holderが持っている鍵のうち、
 他の証明書の鍵と主鍵と、
 失効した副鍵と期限の切れた副鍵は書き出しません。
 
+### `publish`
+
+公開鍵を、
+宣言しておいた送り先へ配ります。
+
+```console
+gpg-earendel publish key/certificates.json
+```
+
+元にするのは公開鍵のファイルだけです。
+主鍵の鍵束もパスフレーズも要らないので、
+USBメモリを外した後でも、
+副鍵をいくつか発行した後にまとめてでも実行できます。
+
+#### 宣言
+
+どの証明書をどこへ配るかは、
+引数ではなく`certificates.json`だけで決めます。
+
+```json
+{
+  "certificates": {
+    "ncaq": {
+      "publicKey": "ncaq-public-key.asc",
+      "destinations": ["github", "keybase", "keys.openpgp.org"]
+    }
+  }
+}
+```
+
+`publicKey`の相対パスは`certificates.json`のあるディレクトリから辿ります。
+`destinations`に書けるのは以下の3つです。
+
+- `github`: GitHubのアカウントに登録するGPG鍵
+- `keybase`: Keybase
+- `keys.openpgp.org`: keys.openpgp.org
+
+実行する時に証明書や送り先を選ぶ引数はありません。
+keys.openpgp.orgはメールアドレスひとつに鍵ひとつなので、
+独立した主鍵を持つ環境の公開鍵を送ると、
+アドレスで引いた時に自分の鍵と入れ替わってしまいます。
+引数の打ち間違いでそれが起きないように、
+送ってよい先を先に書いておく形にしています。
+
+#### 既に同じなら何もしない
+
+どの送り先でも、
+送る前に載っているものを取ってきて公開鍵のファイルと比べます。
+公開鍵のファイルにあるものが全て載っていれば何もしません。
+何度実行しても同じ結果になります。
+
+`--dry-run`を付けると、
+比べるだけで何も送りません。
+
+```console
+gpg-earendel publish --dry-run key/certificates.json
+```
+
+1つの送り先で失敗しても残りの送り先へは配り、
+最後に失敗として終わります。
+
+#### GitHub
+
+GitHubとのやり取りは`gh`に任せます。
+`admin:gpg_key`の権限が要ります。
+
+```console
+gh auth refresh --scopes admin:gpg_key
+```
+
+GitHubには登録した公開鍵を更新する操作が無いので、
+消してから登録し直します。
+その間は、
+その証明書の署名が`Unverified`になります。
+登録に失敗した時は、
+消した古い公開鍵を登録し直してから失敗を伝えます。
+
+#### Keybase
+
+`keybase pgp update`は、
+公開鍵をファイルからではなく普段の鍵束から読んで送ります。
+鍵束に公開鍵のファイルにあるものが無ければ、
+古いものを送ってしまうので送らずに止まります。
+先に`./install.sh`で公開鍵を鍵束へ反映してください。
+
+#### keys.openpgp.org
+
+公開鍵のファイルをHTTPで直接送ります。
+確認の済んでいないメールアドレスがあれば知らせます。
+確認のメールを受け取るには、
+[keys.openpgp.org](https://keys.openpgp.org/upload)から一度手で送ってください。
+
 ### `json`
 
 公開鍵のファイルを読み、

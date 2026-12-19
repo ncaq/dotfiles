@@ -6,6 +6,8 @@ module MuseTunnelConnect.Destination
   ) where
 
 import Data.Bits (toIntegralSized)
+import Data.Char (GeneralCategory (..))
+import Data.Text qualified as T
 import Himari
 import MuseTunnelConnect.Failure (ConfigFailure (..))
 import Text.Megaparsec (Parsec, parseMaybe)
@@ -23,6 +25,9 @@ data Destination = Destination
 --
 -- ホストはそのままCONNECTのリクエストの行へ書くので、
 -- URIのホストとして読めるものだけを通して、空白や改行でヘッダを足せないようにする。
+-- modern-uriの`mkHost`はASCII以外の空白や制御文字を通すことがあるので、
+-- それらは別に弾く。
+-- 日本語のようなASCII以外の名前を通すかどうかは、modern-uriの版に任せる。
 --
 -- 読めない時は`ConfigFailure`を投げる。
 destinationFrom :: (MonadThrow m) => [Text] -> m Destination
@@ -35,7 +40,11 @@ destinationFrom = \case
   hostFrom host =
     maybe (throwM (InvalidDestinationHost host)) pure do
       present <- mfilter (/= mempty) (Just host)
+      guard (not (T.any unprintable present))
       mkHost present <|> mkHost ("[" <> present <> "]")
+  -- 空白、改行、制御文字と、bidiの制御文字のような書式の文字。
+  unprintable c =
+    generalCategory c `elem` [Control, Format, Space, LineSeparator, ParagraphSeparator]
   portFrom port =
     maybe (throwM (InvalidDestinationPort port)) pure do
       number <- parseMaybe (L.decimal :: Parsec Void Text Integer) port

@@ -34,8 +34,8 @@ tests = do
       , "host\x202ename"
       ]
       \host ->
-      it ("ホストが" <> show host <> "なら失敗にする") do
-        destinationFrom [host, "22"] `shouldThrow` (== InvalidDestinationHost host)
+        it ("ホストが" <> show host <> "なら失敗にする") do
+          destinationFrom [host, "22"] `shouldThrow` (== InvalidDestinationHost host)
     for_ ["", "0", "65536", "-1", "0x16", " 22", "22 ", "ssh"] \port ->
       it ("ポートが" <> show port <> "なら失敗にする") do
         destinationFrom ["host", port] `shouldThrow` (== InvalidDestinationPort port)

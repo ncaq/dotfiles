@@ -46,6 +46,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "trash-emptyが見つけられないゴミ箱を探して掃除するコマンド";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-2.0-or-later";
   mainProgram = "trash-empty-stray";
 }

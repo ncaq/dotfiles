@@ -9,6 +9,7 @@
 #
 # fastfetchを呼んで行頭に`- `を付けるだけなので、シェルスクリプトにしています。
 {
+  lib,
   formats,
   runCommand,
   writeShellApplication,
@@ -97,6 +98,7 @@ let
     writeShellApplication {
       name = "pc-fetch-hardware";
       runtimeInputs = [ fastfetch ];
+      meta.license = lib.licenses.mit;
       text = ''
         # `--pipe`で色付けのエスケープシーケンスを出さないようにします。
         # パイプへ出す時は自動で付きますが、端末へ出して写す時も同じ結果にします。

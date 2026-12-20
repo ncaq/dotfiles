@@ -46,5 +46,6 @@ buildNpmPackage {
   meta = {
     description = "GitHub Actionsのセルフホステッドランナで信頼できないPRのジョブを拒否するジョブ開始フック";
     mainProgram = "job-started-hook.sh";
+    license = lib.licenses.mit;
   };
 }

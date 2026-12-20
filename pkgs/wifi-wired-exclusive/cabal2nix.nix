@@ -33,6 +33,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "有線接続中はWiFiの接続を切るNetworkManagerのdispatcherスクリプト";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-2.0-or-later";
   mainProgram = "wifi-wired-exclusive";
 }

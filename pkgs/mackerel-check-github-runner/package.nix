@@ -53,5 +53,6 @@ buildGoModule {
   meta = {
     description = "Mackerel check plugin that reports whether the GitHub Actions runners of a container are online on GitHub";
     mainProgram = "mackerel-check-github-runner";
+    license = lib.licenses.asl20;
   };
 }

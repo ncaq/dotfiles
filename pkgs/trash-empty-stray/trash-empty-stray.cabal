@@ -2,7 +2,7 @@ cabal-version: 3.12
 name: trash-empty-stray
 version: 0.1.0.0
 synopsis: trash-emptyが見つけられないゴミ箱を探して掃除するコマンド
-license: Apache-2.0
+license: GPL-2.0-or-later
 author: ncaq <ncaq@ncaq.net>
 maintainer: ncaq <ncaq@ncaq.net>
 build-type: Simple

@@ -34,6 +34,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "アイドル中のComfyUIにメモリを解放させる常駐プロセス";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-3.0-or-later";
   mainProgram = "comfyui-idle-free-memory";
 }

@@ -2,7 +2,7 @@ cabal-version: 3.12
 name: comfyui-idle-free-memory
 version: 0.1.0.0
 synopsis: アイドル中のComfyUIにメモリを解放させる常駐プロセス
-license: Apache-2.0
+license: GPL-3.0-or-later
 author: ncaq <ncaq@ncaq.net>
 maintainer: ncaq <ncaq@ncaq.net>
 build-type: Simple

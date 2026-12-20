@@ -110,5 +110,8 @@ stdenvNoCC.mkDerivation {
   # flakeが自作パッケージの`tests`を`checks`へ加える。
   passthru.tests.pytest = pytestCheck;
 
-  meta.description = "ComfyUIの自作カスタムノードをまとめたもの";
+  meta = {
+    description = "ComfyUIの自作カスタムノードをまとめたもの";
+    license = lib.licenses.gpl3Plus;
+  };
 }

@@ -58,6 +58,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "GnuPGの鍵束の管理を助けるコマンド";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-3.0-or-later";
   mainProgram = "gpg-earendel";
 }

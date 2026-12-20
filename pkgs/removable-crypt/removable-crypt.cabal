@@ -2,7 +2,7 @@ cabal-version: 3.12
 name: removable-crypt
 version: 0.1.0.0
 synopsis: 暗号化されたリムーバブルデバイスをマウントしてアンマウントし、バックアップするコマンド
-license: Apache-2.0
+license: GPL-2.0-or-later
 author: ncaq <ncaq@ncaq.net>
 maintainer: ncaq <ncaq@ncaq.net>
 build-type: Simple

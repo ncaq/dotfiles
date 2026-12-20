@@ -2,7 +2,7 @@ cabal-version: 3.12
 name: open-webui-user-settings-sync
 version: 0.1.0.0
 synopsis: Open WebUIの利用者ごとの設定とプロフィールを宣言へ揃えるコマンド
-license: Apache-2.0
+license: BSD-3-Clause
 author: ncaq <ncaq@ncaq.net>
 maintainer: ncaq <ncaq@ncaq.net>
 build-type: Simple

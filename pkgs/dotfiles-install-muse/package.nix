@@ -42,5 +42,8 @@ buildNpmPackage {
   '';
   # 隣の`dotfiles-install`のように`nix run`できると誤解されないように、
   # `nix flake show`などから見える説明にも実行できないことを書きます。
-  meta.description = "MuseのVMでinstall.shがNode.jsに直接渡すTypeScriptを型検査したもの。実行ファイルは無い";
+  meta = {
+    description = "MuseのVMでinstall.shがNode.jsに直接渡すTypeScriptを型検査したもの。実行ファイルは無い";
+    license = lib.licenses.asl20;
+  };
 }

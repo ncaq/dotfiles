@@ -55,6 +55,15 @@ NixOSのオプションを使うのは、
 その方が単純な場合か、
 それしか手段が無い場合だけです。
 
+# ライセンス
+
+このリポジトリは[Apache License 2.0](./LICENSE)で公開しています。
+
+ただし`pkgs`以下の自作のパッケージは、
+パッケージごとにライセンスを定めていて、
+それぞれのパッケージのメタデータに書いています。
+ライセンスの選び方は[補助プログラムのライセンスの選び方](./docs/helper-program-license-policy.md)に書いています。
+
 # 関連する外部の設定リポジトリ
 
 - [ncaq/.emacs.d: My Emacs config](https://github.com/ncaq/.emacs.d)

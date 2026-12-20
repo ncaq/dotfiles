@@ -114,6 +114,7 @@ symlinkJoin {
     condition
     retryLimit
   ];
+  meta.license = lib.licenses.lgpl21Plus;
   passthru = {
     # テストが打ち切りの回数を確かめるのに使います。
     inherit maxAttempts;

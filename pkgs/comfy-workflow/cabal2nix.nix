@@ -37,6 +37,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "ComfyUIのワークフローを名前付きのオプションで投げるコマンド";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-3.0-or-later";
   mainProgram = "comfy-workflow";
 }

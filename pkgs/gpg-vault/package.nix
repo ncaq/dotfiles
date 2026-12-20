@@ -86,6 +86,7 @@ symlinkJoin {
     '')
   ]
   ++ map socketRedirect socketNames;
+  meta.license = lib.licenses.gpl3Plus;
   passthru = {
     inherit
       agentSocketName

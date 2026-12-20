@@ -34,6 +34,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "暗号化されたリムーバブルデバイスをマウントしてアンマウントし、バックアップするコマンド";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-2.0-or-later";
   mainProgram = "removable-crypt";
 }

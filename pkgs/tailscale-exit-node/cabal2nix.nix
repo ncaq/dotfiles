@@ -32,6 +32,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "seminarへのレイテンシを見てTailscaleのexit nodeを切り替えるdispatcherスクリプト";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-2.0-or-later";
   mainProgram = "tailscale-exit-node";
 }

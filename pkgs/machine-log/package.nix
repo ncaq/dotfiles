@@ -29,6 +29,7 @@ let
     writeShellApplication {
       name = "machine-log";
       runtimeInputs = [ journal ];
+      meta.license = lib.licenses.lgpl21Plus;
       text = ''
         # 連想配列は取り出す順序が決まらないので、一覧に出す名前は別に並べて持ちます。
         machines=(${lib.escapeShellArgs (lib.attrNames selectors)})

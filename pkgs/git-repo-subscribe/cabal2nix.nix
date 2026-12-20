@@ -46,6 +46,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "Gitリポジトリをcloneして、安全な時だけfast-forwardで更新する";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "GPL-2.0-or-later";
   mainProgram = "git-repo-subscribe";
 }

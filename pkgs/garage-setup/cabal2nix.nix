@@ -44,6 +44,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "GarageのS3バケットとキーを用意するコマンド";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "AGPL-3.0-or-later";
   mainProgram = "garage-setup";
 }

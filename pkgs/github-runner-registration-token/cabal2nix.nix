@@ -45,6 +45,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "GitHub Actionsのランナの登録トークンを発行してファイルに置くコマンド";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "MIT";
   mainProgram = "github-runner-registration-token";
 }

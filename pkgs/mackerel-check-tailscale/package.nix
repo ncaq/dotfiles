@@ -42,5 +42,6 @@ buildGoModule {
   meta = {
     description = "Mackerel check plugin that reports whether this node is connected to the tailnet";
     mainProgram = "mackerel-check-tailscale";
+    license = lib.licenses.asl20;
   };
 }

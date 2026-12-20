@@ -89,7 +89,10 @@ let
       {
         inherit (executable) pname version;
         passthru.tests.unit = unitCheck;
-        meta.mainProgram = mainProgram;
+        meta = {
+          inherit mainProgram;
+          inherit (executable.meta) description license;
+        };
       }
       ''
         mkdir -p "$out/bin"

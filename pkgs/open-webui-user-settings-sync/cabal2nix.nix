@@ -43,6 +43,6 @@ mkDerivation {
   ];
   testToolDepends = [ sandwich ];
   description = "Open WebUIの利用者ごとの設定とプロフィールを宣言へ揃えるコマンド";
-  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
+  license = lib.meta.getLicenseFromSpdxId "BSD-3-Clause";
   mainProgram = "open-webui-user-settings-sync";
 }

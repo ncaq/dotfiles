@@ -2,7 +2,7 @@ cabal-version: 3.12
 name: comfy-workflow
 version: 0.1.0.0
 synopsis: ComfyUIのワークフローを名前付きのオプションで投げるコマンド
-license: Apache-2.0
+license: GPL-3.0-or-later
 author: ncaq <ncaq@ncaq.net>
 maintainer: ncaq <ncaq@ncaq.net>
 build-type: Simple

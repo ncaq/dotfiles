@@ -36,6 +36,14 @@
             default = "0700";
             description = "ディレクトリのモード。";
           };
+          onlyOnCreate = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = ''
+              所有者とモードを作る時にだけ使って、既にあるディレクトリでは変えないか。
+              中身を外から流し込むディレクトリのように、所有者とモードを流し込む側が決めるものに使う。
+            '';
+          };
         };
       }
     );
@@ -53,6 +61,13 @@
       user = username;
       inherit (config.users.users.${username}) group;
     };
+    # MuseのVMのホームを、VMと同じパスのまま流し込む先(`home/muse/home-backup.nix`)。
+    # 履歴はseminarがこのコンテナの残すディレクトリごと取るスナップショットに任せて、
+    # ここには最新の状態だけを置く。
+    # VMの中のファイルはrootの所有なので、流し込む側はsudoを通したrootとして書き込み、
+    # 所有者とモードはVMのものをそのまま残す。
+    # このディレクトリ自体の所有者とモードも流し込みで決まるので、作った後は変えない。
+    "/home/hatch".onlyOnCreate = true;
     # 消えると起動のたびに別のノードとしてtailnetへ参加し直すことになる。
     "/var/lib/tailscale" = { };
     # sshdのホスト鍵(`ssh.nix`)。

@@ -40,6 +40,8 @@ let
         specialArgs = { inherit localLib; };
         modules = [
           ./machine-mapping.nix
+          # `machine-mapping.nix`が受け取る`machineAddress4`を渡す。
+          ./machine-address4.nix
           stub
           {
             inherit machineAddresses;

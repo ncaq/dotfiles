@@ -1,5 +1,7 @@
 /**
-  コンテナとmicroVMのIPv4アドレスを、同じマシンのIPv6アドレスから導く関数。
+  コンテナとmicroVMのIPv4アドレスを、同じマシンのIPv6アドレスから導く関数を、
+  `machineAddress4`として他のモジュールへ渡す。
+  使うのは`machine-mapping.nix`だけ。
 
   コンテナやmicroVMとホストの間、
   コンテナやmicroVM同士のやり取りはIPv6で行い、
@@ -55,22 +57,15 @@
   評価は通るのに実機で`ip`が拒否して初めて壊れる。
   検査は末尾の`assert`で固定している。
 
-  `lib`を渡すと表明が走り、IPv6アドレスを受け取る関数が返る。
-  呼び出し側は関数を1度だけ束縛して使い回す。
-  アドレスごとに`lib`から渡し直すと、変換のたびに表明が走り直す。
+  渡す関数の引数は同じマシンのIPv6アドレスで、プレフィックス長は付けない。
 
   ```nix
-  toAddress4 = localLib.machineAddress4;
-  toAddress4 "fdf2:a855:5a3f:100::11"
+  { machineAddress4, ... }:
+  machineAddress4 "fdf2:a855:5a3f:100::11"
   => "192.168.100.11"
   ```
-
-  # 引数
-
-  - `lib`: IPv6アドレスの読み取りと文字列操作に使う
-  - 返る関数の引数: 同じマシンのIPv6アドレス。プレフィックス長は付けない
 */
-{ lib }:
+{ lib, localLib, ... }:
 let
   # コンテナとmicroVMに配るULAの/48のプレフィックス`fdf2:a855:5a3f::/48`を、
   # `fromString`が揃えた形の先頭3つの部分として並べたもの。
@@ -89,7 +84,7 @@ let
     "a855"
     "5a3f"
   ];
-  parseIpv6 = import ./parse-ipv6.nix { inherit lib; };
+  inherit (localLib) parseIpv6;
   # 揃えた後の各部分は先頭に0を持たないので、
   # 10進の数字だけで書かれていれば10進の字面としても曖昧さが無い。
   isOctet = s: builtins.match "[0-9]{1,3}" s != null && lib.toIntBase10 s <= 255;
@@ -121,8 +116,7 @@ let
 
   rejects = address: !(builtins.tryEval (toAddress4 address)).success;
 in
-# この関数は`machineAddresses`を通らない呼び出し(bulletのcomfyuiやollama)もあるので、
-# `machine-mapping.nix`の重複assertionには頼れない。
+# `machine-mapping.nix`の重複の検査はIPv6だけを見るので、
 # サブネットの写し忘れや、
 # 10進でない部分の素通りは実機に適用するまで見えないため、
 # 評価時に固定しておく。
@@ -166,4 +160,6 @@ assert lib.assertMsg (rejects "fdf2:a855:5a3f:100::g") "16進でない文字を�
 # 写せるのはこのプレフィックスだけ。
 # プレフィックスは捨てるので、それ以外を通すと別のネットワークと衝突する。
 assert lib.assertMsg (rejects "fd7a:115c:a1e0:100::11") "別のプレフィックスを通しました";
-toAddress4
+{
+  _module.args.machineAddress4 = toAddress4;
+}

@@ -1,7 +1,4 @@
-{ lib, localLib, ... }:
-let
-  inherit (localLib) publicDns;
-in
+{ lib, publicDns, ... }:
 {
   # コンテナのsystemd-resolvedもホストと同じ公開DNSを使う。
   # コンテナはDNSサーバを教わらないので、フォールバックの一覧がそのまま使われる。

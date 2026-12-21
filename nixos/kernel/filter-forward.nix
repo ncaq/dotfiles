@@ -11,7 +11,7 @@
   # `internalInterfaces`からの転送はこのacceptで全て通るが、
   # その手前で`nixos/isolate/machine-egress.nix`がマシンごとの許可リストに絞っている。
   #
-  # コンテナを持つのはseminarとbulletだが、全てのネイティブLinuxホストで有効にする。
+  # コンテナを持つのはseminarとbulletだが、実機のカーネルで動く全てのホストで有効にする。
   # 転送を必要とするものが無いホストで転送が通る理由が無く、
   # 後からコンテナやNATを足した時に黙って全開のまま動くのを防ぐため。
   networking.firewall.filterForward = true;

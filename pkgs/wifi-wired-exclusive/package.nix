@@ -1,6 +1,6 @@
 # 有線接続中はWiFiの接続を切り、有線が無くなったら繋ぎ直すNetworkManagerのdispatcherスクリプト。
 #
-# `nixos/native-linux/wifi-wired-exclusive.nix`から呼ばれる。
+# `nixos/hardware/wifi-wired-exclusive.nix`から呼ばれる。
 # 何をどう決めるかは`src/WifiWiredExclusive/Plan.hs`に書いてある。
 {
   lib,

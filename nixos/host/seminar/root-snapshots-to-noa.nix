@@ -138,7 +138,7 @@ in
 
   services.snapper.configs = {
     # 転送元。
-    # 全ホストに共通のrootの設定は`nixos/native-linux/snapper.nix`にある。
+    # 全ホストに共通のrootの設定は`nixos/kernel/snapper.nix`にある。
     # seminarだけ上限を`rootLimit`へ下げる。
     # hourlyとdailyの下限は共通の設定と同じ2のままにする。
     # monthlyとyearlyは古い世代がnoaにあるので、
@@ -173,7 +173,7 @@ in
 
       # 空き容量が逼迫した時に世代数の下限まで追加で削除する。
       # 範囲指定が必要な理由やSPACE_LIMITを使わない理由は、
-      # rootの設定がある`nixos/native-linux/snapper.nix`に書いている。
+      # rootの設定がある`nixos/kernel/snapper.nix`に書いている。
       FREE_LIMIT = "0.2";
     };
   };

@@ -2,5 +2,5 @@
 # ホストがこの層を読み込めば前提の層も読み込まれるので、ホストには書かなくて良い。
 # 仕組みは`nixos/README.md`に書いている。
 {
-  imports = [ ../native-linux ];
+  imports = [ ../hardware ];
 }

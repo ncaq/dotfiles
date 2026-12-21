@@ -230,7 +230,7 @@ in
         # マウント時に実行する`snapper cleanup timeline`が読む。
         # 空き容量が逼迫した時に世代数の下限まで追加で削除する。
         # 範囲指定が必要な理由やSPACE_LIMITを使わない理由は、
-        # rootの設定がある`nixos/native-linux/snapper.nix`に書いている。
+        # rootの設定がある`nixos/kernel/snapper.nix`に書いている。
         TIMELINE_LIMIT_HOURLY = "2-${toString sourceLimitMax}";
         TIMELINE_LIMIT_DAILY = "2-${toString sourceLimitMax}";
         TIMELINE_LIMIT_MONTHLY = "2-${toString sourceLimitMax}";

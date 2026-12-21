@@ -129,7 +129,7 @@ let
 in
 {
   # xsecurelock用PAMサービスでU2F有効化。
-  # U2Fの鍵の設定は`nixos/native-linux/pam-u2f.nix`にあります。
+  # U2Fの鍵の設定は`nixos/hardware/pam-u2f.nix`にあります。
   security.pam.services.xsecurelock.u2fAuth = true;
 
   # xss-lock: systemdのlock-session/suspend等のイベントでロッカーを自動起動。

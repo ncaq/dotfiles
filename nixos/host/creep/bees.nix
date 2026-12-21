@@ -10,7 +10,7 @@ in
   # 他に何も動いていない時はCPUを使い切ってさっさと終わらせます。
   systemd.services."beesd@root".unitConfig.ConditionACPower = true;
   services = {
-    # 負荷の調整は`nixos/native-linux/bees.nix`の共通の設定に任せる。
+    # 負荷の調整は`nixos/kernel/bees.nix`の共通の設定に任せる。
     beesd.filesystems.root = {
       spec = "/";
       # 検出粒度よりメモリ消費を優先して抑える。

@@ -56,6 +56,9 @@
     # 消えると起動のたびに別のノードとしてtailnetへ参加し直すことになる。
     "/var/lib/tailscale" = { };
     # sshdのホスト鍵(`ssh.nix`)。
-    ${config.local.ssh.hostKeyDirectory} = { };
+    # nixpkgsの鍵を作るスクリプトがディレクトリを`0755`にするので、それに合わせる。
+    # `0700`にすると、seminarのtmpfilesと中のスクリプトが起動のたびに書き換え合う。
+    # 秘密鍵のファイルは`ssh-keygen`が`0600`で作る。
+    ${config.local.ssh.hostKeyDirectory}.mode = "0755";
   };
 }

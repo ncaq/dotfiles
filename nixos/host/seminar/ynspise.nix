@@ -55,7 +55,10 @@
     niks3-privateはTailscale Serviceなので、中のtailscaledからseminarへ直接届きます
   - 残すディレクトリはidmapで渡すので、所有者の数値のIDがホストとコンテナで同じになります。
     中のrootはそこへホストのrootの所有のファイルを作れます。
-    置かれたものをホストの側で実行しない限り、ホストの権限には繋がりません
+    setuidを付けた実行ファイルを置かれると、
+    ホストの権限の無いユーザが実行するだけでホストのrootになれてしまいます。
+    残すディレクトリを置く場所は`nosuid`の無い`/`の上なので、
+    自分自身へのbind mountを重ねて`nosuid`を付けます(下の`fileSystems`)
 
   ストアの扱いと、それで中のユーザへ許しているものは、
   GitHub Actionsのランナのコンテナと同じです。
@@ -131,6 +134,24 @@ in
       hostPath = hostPathOf guestPath;
       isReadOnly = false;
     }) guest.local.guestPersist;
+  };
+
+  # 残すディレクトリを置く場所を、`nosuid`と`nodev`の付いたマウントにします。
+  # 理由は冒頭の「隔離」に書いています。
+  # `samba.nix`の状態のディレクトリと同じやり方です。
+  # ホームディレクトリを含んでいて、中で作った実行ファイルを動かすので、`noexec`は付けません。
+  # コンテナへのidmapのbindはこのマウントを複製するので、コンテナの中でも同じフラグになります。
+  # 中の`sudo`は`/run/wrappers`にあるので、影響を受けません。
+  # マウントポイントが無ければsystemdが作り、
+  # その下のディレクトリは、マウントの後に下の`tmpfiles`が作ります。
+  fileSystems.${persistRoot} = {
+    device = persistRoot;
+    fsType = "none";
+    options = [
+      "bind"
+      "nosuid"
+      "nodev"
+    ];
   };
 
   # github.comはIPv4でしか繋がらないので、IPv4も持たせています(`machine-mapping.nix`)。

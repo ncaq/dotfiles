@@ -53,7 +53,7 @@
 
   # IPv6
 
-  コンテナとmicroVMにはULA(`lib/machine-address4.nix`)が付いていて、
+  コンテナとmicroVMにはULA(`machine-address4.nix`)が付いていて、
   NATモジュールの`enableIPv6`でmasqueradeされて外へ出る。
   IPv4はIPv4だけのインターネットの宛先へ出るマシンにしか持たせていない。
   IPv4の`private-networks`に当たる集合はIPv6では`private-networks6`で、

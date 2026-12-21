@@ -23,7 +23,7 @@
   => null
   ```
 
-  `machine-address4`と`machineAddresses`の重複の検査と、
+  `nixos/isolate/machine-address4.nix`と`machineAddresses`の重複の検査と、
   `ipv6-address-type`の型の検査が、どれもこの関数で判定している。
   読めない入力で例外が漏れたり、
   書き方の違いで揃わなかったりすると、

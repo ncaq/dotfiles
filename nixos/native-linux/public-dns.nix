@@ -1,15 +1,17 @@
 /**
-  名前解決に使う公開DNSサーバの一覧を、アドレスファミリごとに分けたもの。
+  名前解決に使う公開DNSサーバの一覧を、アドレスファミリごとに分けたものを、
+  `publicDns`として他のモジュールへ渡す。
 
   型: { ipv6 :: [Server]; ipv4 :: [Server]; toResolved :: [Server] -> [String]; }
   ただし`Server`は`{ address :: String; name :: String; }`。
 
   以下が同じ一覧を使う。
 
-  - ホストのsystemd-resolved(`nixos/native-linux/networking.nix`)
+  - ホストのsystemd-resolved(`networking.nix`)
   - コンテナのsystemd-resolvedのフォールバック(`nixos/container/dns.nix`)
-  - microVMのsystemd-networkd(`lib/microvm-tap.nix`)
+  - microVMのsystemd-networkd(`nixos/microvm/tap.nix`)
 
+  どれも`native-linux/`を前提にする層なので、この層に置く。
   それぞれに書くと、
   サーバを入れ替えた時や並び順を変えた時に片方だけが古いまま残る。
 
@@ -33,47 +35,49 @@
   infra.ncaq.netの`tailscale/dns.tf`に同じ方針で別に書いている。
 */
 {
-  ipv6 = [
-    # Cloudflare
-    {
-      address = "2606:4700:4700::1111";
-      name = "one.one.one.one";
-    }
-    {
-      address = "2606:4700:4700::1001";
-      name = "one.one.one.one";
-    }
-    # Google
-    {
-      address = "2001:4860:4860::8888";
-      name = "dns.google";
-    }
-    {
-      address = "2001:4860:4860::8844";
-      name = "dns.google";
-    }
-  ];
-  ipv4 = [
-    # Cloudflare
-    {
-      address = "1.1.1.1";
-      name = "one.one.one.one";
-    }
-    {
-      address = "1.0.0.1";
-      name = "one.one.one.one";
-    }
-    # Google
-    {
-      address = "8.8.8.8";
-      name = "dns.google";
-    }
-    {
-      address = "8.8.4.4";
-      name = "dns.google";
-    }
-  ];
+  _module.args.publicDns = {
+    ipv6 = [
+      # Cloudflare
+      {
+        address = "2606:4700:4700::1111";
+        name = "one.one.one.one";
+      }
+      {
+        address = "2606:4700:4700::1001";
+        name = "one.one.one.one";
+      }
+      # Google
+      {
+        address = "2001:4860:4860::8888";
+        name = "dns.google";
+      }
+      {
+        address = "2001:4860:4860::8844";
+        name = "dns.google";
+      }
+    ];
+    ipv4 = [
+      # Cloudflare
+      {
+        address = "1.1.1.1";
+        name = "one.one.one.one";
+      }
+      {
+        address = "1.0.0.1";
+        name = "one.one.one.one";
+      }
+      # Google
+      {
+        address = "8.8.8.8";
+        name = "dns.google";
+      }
+      {
+        address = "8.8.4.4";
+        name = "dns.google";
+      }
+    ];
 
-  # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの形にする。
-  toResolved = map (server: "${server.address}#${server.name}");
+    # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの形にする。
+    toResolved = map (server: "${server.address}#${server.name}");
+  };
 }

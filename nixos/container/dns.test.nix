@@ -17,11 +17,11 @@
 # どのコンテナがIPv4を持つかの期待値は、実装の式を書き写さずにコンテナごとに手で決める。
 # 書き写すと、式を取り違えても期待値も同じように取り違えて通ってしまう。
 #
-# `dns.nix`だけを`lib.evalModules`で読み込み、
+# `dns.nix`と公開DNSの一覧を渡すモジュールだけを`lib.evalModules`で読み込み、
 # 参照している他のオプションは最小の形で用意する。
-{ lib, localLib }:
+{ lib }:
 let
-  inherit (localLib) publicDns;
+  inherit (evaluated._module.args) publicDns;
   format = map (server: "${server.address}#${server.name}");
   ipv6Servers = format publicDns.ipv6;
   ipv4Servers = format publicDns.ipv4;
@@ -54,10 +54,10 @@ let
   };
 
   evaluated = lib.evalModules {
-    # ホストでは`specialArgs`から届く`localLib`を、モジュールだけを読むここでも渡す。
-    specialArgs = { inherit localLib; };
     modules = [
       ./dns.nix
+      # `dns.nix`が受け取る`publicDns`を渡す。
+      ../native-linux/public-dns.nix
       stub
       {
         containers = {

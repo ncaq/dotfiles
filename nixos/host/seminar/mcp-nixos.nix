@@ -17,7 +17,7 @@
   pkgs,
   config,
   hardening,
-  localLib,
+  microvmTap,
   ...
 }:
 let
@@ -25,7 +25,7 @@ let
   # VMの定義とsystemd-networkdと帯域制限と出口の制限が同じ名前を使うので1箇所に置く。
   tap = "vm-mcp-nixos";
   # TAPのホスト側とゲスト側のネットワークの定義。
-  tapNetwork = localLib.microvmTap {
+  tapNetwork = microvmTap {
     inherit tap;
     addr = config.machineAddresses.mcp-nixos;
   };
@@ -157,7 +157,7 @@ in
   };
   # mcp-nixosの出口はインターネットだけ。
   # search.nixos.orgやGitHubやcache.nixos.orgのような公開APIへ問い合わせる読み取り専用のサーバで、
-  # 名前解決も`lib/microvm-tap.nix`の通り公開DNSへ投げる。
+  # 名前解決も`nixos/microvm/tap.nix`の通り公開DNSへ投げる。
   # 自宅LANやtailnetや他のコンテナへ出る理由は無い。
   # TAPはコンテナのvethと違って名前を導けないので、VMの定義と同じ名前を明示する。
   local.machineEgress.mcp-nixos = {

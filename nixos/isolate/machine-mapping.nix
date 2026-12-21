@@ -9,10 +9,11 @@
   lib,
   config,
   localLib,
+  machineAddress4,
   ...
 }:
 let
-  toAddress4 = localLib.machineAddress4;
+  toAddress4 = machineAddress4;
   inherit (localLib) parseIpv6;
   addressType = lib.types.submodule (
     { config, ... }:
@@ -27,7 +28,7 @@ let
           description = "Guest-side IPv6 address (ULA, container or microVM)";
         };
         # IPv4はIPv6から導くので宣言せず、持たせるかどうかだけを選ぶ。
-        # 導き方と、ULAにしている理由は`lib/machine-address4.nix`に書いてある。
+        # 導き方と、ULAにしている理由は`machine-address4.nix`に書いてある。
         ipv4 = lib.mkOption {
           type = lib.types.bool;
           default = false;
@@ -42,14 +43,14 @@ let
           type = lib.types.nullOr lib.types.str;
           readOnly = true;
           default = if config.ipv4 then toAddress4 config.host6 else null;
-          defaultText = lib.literalMD "`ipv4`の時は`lib/machine-address4.nix`で`host6`から導いたアドレス、それ以外は`null`";
+          defaultText = lib.literalMD "`ipv4`の時は`nixos/isolate/machine-address4.nix`で`host6`から導いたアドレス、それ以外は`null`";
           description = "Host-side IPv4 address derived from `host6`, or null without `ipv4`";
         };
         guest4 = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           readOnly = true;
           default = if config.ipv4 then toAddress4 config.guest6 else null;
-          defaultText = lib.literalMD "`ipv4`の時は`lib/machine-address4.nix`で`guest6`から導いたアドレス、それ以外は`null`";
+          defaultText = lib.literalMD "`ipv4`の時は`nixos/isolate/machine-address4.nix`で`guest6`から導いたアドレス、それ以外は`null`";
           description = "Guest-side IPv4 address derived from `guest6`, or null without `ipv4`";
         };
       };
@@ -89,7 +90,7 @@ in
         enable = true;
         # ULAを持つコンテナとmicroVMをIPv6で外へ出す。
         # ホストにはLANの/64しか無くprefix delegationも無いので、
-        # IPv4と同じくmasqueradeで出すしかない(`lib/machine-address4.nix`)。
+        # IPv4と同じくmasqueradeで出すしかない(`machine-address4.nix`)。
         enableIPv6 = true;
         # 転送を通すホスト側のインタフェースは、マシンの種類ごとの層が足す。
       };
@@ -157,7 +158,7 @@ in
         }
         {
           assertion = malformedAddressEntries == [ ];
-          message = "machineAddresses must be written as fdf2:a855:5a3f:<0-255>::<0-255> (see lib/machine-address4.nix), but found: ${
+          message = "machineAddresses must be written as fdf2:a855:5a3f:<0-255>::<0-255> (see nixos/isolate/machine-address4.nix), but found: ${
             lib.concatMapStringsSep ", " (e: "${e.value} (${e.name})") malformedAddressEntries
           }";
         }

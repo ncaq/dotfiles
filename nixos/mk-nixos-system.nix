@@ -44,23 +44,29 @@ let
     ./configuration.nix
     ./host/${hostName}.nix
     inputs.home-manager.nixosModules.home-manager
-    {
-      home-manager = {
-        useGlobalPkgs = true;
-        useUserPackages = true;
-        # ユーザ名はhome-managerのモジュールが`home.username`として決めるので、
-        # 別の経路で読めないように渡しません。
-        extraSpecialArgs = removeAttrs specialArgs [ "username" ] // {
-          inherit isWSL isClient;
-          isTermux = false;
+    (
+      { config, ... }:
+      {
+        home-manager = {
+          useGlobalPkgs = true;
+          useUserPackages = true;
+          # ユーザ名はhome-managerのモジュールが`home.username`として決めるので、
+          # 別の経路で読めないように渡しません。
+          extraSpecialArgs = removeAttrs specialArgs [ "username" ] // {
+            inherit isWSL isClient;
+            isTermux = false;
+            # `hardware`層を読み込んだかは`hostInfo`に書いていないので、構成から取ります。
+            # home-managerの`imports`の条件に使うので、`osConfig`ではなく`specialArgs`で渡します。
+            hasHardware = config.local.hardware;
+          };
+          sharedModules = [
+            inputs.sops-nix.homeManagerModules.sops
+            keyHolderModule
+          ];
+          users.${specialArgs.username} = import ../home;
         };
-        sharedModules = [
-          inputs.sops-nix.homeManagerModules.sops
-          keyHolderModule
-        ];
-        users.${specialArgs.username} = import ../home;
-      };
-    }
+      }
+    )
   ];
 in
 {

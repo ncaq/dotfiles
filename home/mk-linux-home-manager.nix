@@ -25,6 +25,8 @@ inputs.home-manager.lib.homeManagerConfiguration {
     pkgs-unstable = importPkgsUnstable system;
     isTermux = false;
     isWSL = false;
+    # NixOSの`hardware`層が無いので、実機を前提にするものは読み込みません。
+    hasHardware = false;
   };
   modules = [
     inputs.sops-nix.homeManagerModules.sops

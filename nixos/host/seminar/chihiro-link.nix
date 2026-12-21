@@ -4,4 +4,5 @@
   systemd.tmpfiles.rules = [
     "L+ /mnt/chihiro - - - - /mnt/noa/chihiro/"
   ];
+  local.chihiro.mountPoint = "/mnt/chihiro";
 }

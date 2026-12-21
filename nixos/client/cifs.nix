@@ -19,6 +19,8 @@ lib.mkMerge [
   # 共有にはパスワードで接続するので、それを復号できるホストでだけマウントする。
   # 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するため(`nixos/core/sops.nix`)。
   (lib.mkIf config.local.keyHolder.capabilities.encrypt {
+    local.chihiro.mountPoint = "/mnt/chihiro";
+
     systemd = {
       # `fileSystems`ではなく`systemd.mounts`を使用する理由:
       # NixOSの`fileSystems`はfstabエントリのみ生成し、

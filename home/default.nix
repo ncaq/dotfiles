@@ -1,14 +1,11 @@
 # [home-manager](https://github.com/nix-community/home-manager)が使う設定ファイルを管理します。
 {
   lib,
-  isTermux,
   isWSL,
   isClient,
+  hasHardware,
   ...
 }:
-let
-  nativeLinux = !(isTermux || isWSL);
-in
 {
   home = {
     stateVersion = "26.05";
@@ -27,15 +24,12 @@ in
 
   programs.home-manager.enable = true;
 
-  # ネイティブのLinuxと言うのはホストシステムを意識しなくても単体で使える環境という程度の意味です。
-  _module.args.nativeLinux = nativeLinux;
-
   imports = [
     ../prompt
     ./core
     ./link.nix
   ]
-  ++ lib.optional nativeLinux ./native-linux
+  ++ lib.optional hasHardware ./hardware
   ++ lib.optional isClient ./client
   ++ lib.optional isWSL ./wsl;
 }

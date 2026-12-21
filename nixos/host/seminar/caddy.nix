@@ -16,6 +16,12 @@ let
   machineNames = {
     niks3-public = [ "garage.ncaq.net" ];
     niks3-private = [ "garage.ncaq.net" ];
+    # 中からキャッシュへ登録する時に、ランナと同じく両方へ繋ぐ。
+    # 中の`/etc/hosts`はynspiseの構成(`nixos/host/ynspise/network.nix`)が持つ。
+    ynspise = [
+      "garage.ncaq.net"
+      "niks3-public.ncaq.net"
+    ];
   }
   // lib.mapAttrs (_: _: [
     "garage.ncaq.net"

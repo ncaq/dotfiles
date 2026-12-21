@@ -20,6 +20,17 @@
     # アドレスは起動スクリプトが設定済みなので、DHCPで取りに行かせない。
     useDHCP = false;
     useHostResolvConf = false;
+
+    # garageとniks3-publicへは、公開DNSで引いてCloudflare Tunnelを往復するのではなく、
+    # 同じサーバ上のseminarのCaddyへ直接繋ぐ。
+    # アドレスはvethのseminar側のもので、
+    # Caddyの待ち受けとfirewallの許可は`nixos/host/seminar/caddy.nix`が同じ対応から組み立てる。
+    # このホストはseminarの構成を読めないので、同じ値をここにも書く。
+    # 食い違っていないかは`nixos/host/seminar/ynspise.nix`が確かめる。
+    hosts."fdf2:a855:5a3f:100::130" = [
+      "garage.ncaq.net"
+      "niks3-public.ncaq.net"
+    ];
   };
 
   services.resolved = {

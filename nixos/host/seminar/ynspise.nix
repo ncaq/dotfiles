@@ -44,11 +44,15 @@
   - `NoNewPrivileges`は外します。
     掛けるとコンテナの中身全体に効いて、中で`sudo`が使えません。
     中のシステムを中から切り替えるのに要ります
-  - 出口はインターネットだけです。
-    自宅LANにも他のコンテナにも届きません。
-    tailnetへは中のtailscaledが、インターネットを経由するWireGuardで繋ぎます。
-    同じLANのホストとの直接の経路も塞がるので、
-    bulletのような隣のホストとの通信も、一度インターネットへ出る経路か中継になります
+  - 出口はインターネットと自宅LANです。
+    他のコンテナには届きません。
+    自宅LANを許すのは、持ち込まれたコードではなく自分のエージェントが操作する環境だからです。
+    tailnetへは中のtailscaledがWireGuardで繋ぎます。
+    自宅LANを塞ぐと、bulletのような同じLANのホストとも直接繋げずに中継になります
+  - garageとniks3-publicへは、GitHub Actionsのランナのコンテナと同じく、
+    ホスト上のCaddyへ直接繋ぎます(`caddy.nix`)。
+    公開DNSで引いてCloudflare Tunnelを往復させません。
+    niks3-privateはTailscale Serviceなので、中のtailscaledからseminarへ直接届きます
   - 残すディレクトリはidmapで渡すので、所有者の数値のIDがホストとコンテナで同じになります。
     中のrootはそこへホストのrootの所有のファイルを作れます。
     置かれたものをホストの側で実行しない限り、ホストの権限には繋がりません
@@ -69,6 +73,9 @@
 }:
 let
   name = "ynspise";
+  lan = config.local.lan.ipv4Subnet;
+  # 中の`/etc/hosts`でホスト上のCaddyへ向ける名前。`caddy.nix`が決めています。
+  caddyHosts = config.local.caddyMachineHosts.${name};
   # 中の構成。
   guest = inputs.self.nixosConfigurations.${name}.config;
   # nixpkgsのコンテナのモジュールが、`flake`を書いたコンテナを起動するプロファイルのディレクトリ。
@@ -120,7 +127,10 @@ in
   };
 
   # github.comはIPv4でしか繋がらないので、IPv4も持たせています(`machine-mapping.nix`)。
-  local.machineEgress.${name}.internet = true;
+  local.machineEgress.${name} = {
+    internet = true;
+    inherit lan;
+  };
 
   systemd = {
     tmpfiles.rules = lib.mapAttrsToList (
@@ -169,6 +179,12 @@ in
     {
       assertion = guest.local.cpuTarget == config.local.cpuTarget;
       message = "${name}: 中の構成の`local.cpuTarget`が、動かすホストのCPUと食い違っています";
+    }
+    {
+      assertion = lib.all (address: (guest.networking.hosts.${address} or [ ]) == caddyHosts.${address}) (
+        lib.attrNames caddyHosts
+      );
+      message = "${name}: 中の構成の`networking.hosts`が、ホスト上のCaddyへ向ける名前(${builtins.toJSON caddyHosts})と食い違っています";
     }
     {
       assertion =

@@ -38,7 +38,7 @@ else
     egress_table = config.networking.nftables.tables.machine-egress.name;
     tailscale_ipv4_range = config.local.tailscale.ipv4Range;
     machines = map (m: {
-      inherit (m) interface internet;
+      inherit (m) interface internet lan;
       destinations = map (d: d.address) m.destinations;
     }) (lib.attrValues machineEgress);
   }

@@ -45,7 +45,7 @@
     IPv4を持たないマシンでは`host4`と`guest4`は`null`。
     `machineAddresses`の同名エントリをそのまま渡す
 */
-{ publicDns, ... }:
+{ lib, publicDns, ... }:
 let
   dnsAddresses = map (server: server.address);
 
@@ -111,50 +111,52 @@ let
     # IPv4を持たないゲストに`null/24`のような壊れた値やIPv4のDNSが入ったり、
     # IPv4を持つゲストからIPv4が抜けたりする。
     # どちらも評価は通るので、実機でVMを起動するまで気付けない。
-    # `lib`を受け取らないファイルなので、メッセージは`throw`で出す。
-    assert
+    assert lib.assertMsg (
       (guestConfig dual).Address == [
         "fdf2:a855:5a3f:100::31/64"
         "192.168.100.31/24"
       ]
-      || throw "IPv4を持つゲストのアドレスが違います";
-    assert
+    ) "IPv4を持つゲストのアドレスが違います";
+    assert lib.assertMsg (
       (guestConfig dual).Gateway == [
         "fdf2:a855:5a3f:100::30"
         "192.168.100.30"
       ]
-      || throw "IPv4を持つゲストのゲートウェイが違います";
-    assert
+    ) "IPv4を持つゲストのゲートウェイが違います";
+    assert lib.assertMsg (
       (guestConfig dual).DNS == dnsAddresses publicDns.ipv6 ++ dnsAddresses publicDns.ipv4
-      || throw "IPv4を持つゲストのDNSがIPv6を先にした両方になっていません";
-    assert
+    ) "IPv4を持つゲストのDNSがIPv6を先にした両方になっていません";
+    assert lib.assertMsg (
       (hostOf dual).addresses == [
         { Address = "fdf2:a855:5a3f:100::30/128"; }
         { Address = "192.168.100.30/32"; }
       ]
-      || throw "IPv4を持つマシンのホスト側のアドレスが違います";
-    assert
+    ) "IPv4を持つマシンのホスト側のアドレスが違います";
+    assert lib.assertMsg (
       (hostOf dual).routes == [
         { Destination = "fdf2:a855:5a3f:100::31/128"; }
         { Destination = "192.168.100.31/32"; }
       ]
-      || throw "IPv4を持つマシンのホスト側の経路が違います";
-    assert
-      (guestConfig ipv6Only).Address == [ "fdf2:a855:5a3f:100::31/64" ] || throw "IPv4を持たないゲストのアドレスが違います";
-    assert
-      (guestConfig ipv6Only).Gateway == [ "fdf2:a855:5a3f:100::30" ] || throw "IPv4を持たないゲストのゲートウェイが違います";
-    assert
-      (guestConfig ipv6Only).DNS == dnsAddresses publicDns.ipv6 || throw "IPv4を持たないゲストにIPv6以外のDNSがあります";
-    assert
+    ) "IPv4を持つマシンのホスト側の経路が違います";
+    assert lib.assertMsg (
+      (guestConfig ipv6Only).Address == [ "fdf2:a855:5a3f:100::31/64" ]
+    ) "IPv4を持たないゲストのアドレスが違います";
+    assert lib.assertMsg (
+      (guestConfig ipv6Only).Gateway == [ "fdf2:a855:5a3f:100::30" ]
+    ) "IPv4を持たないゲストのゲートウェイが違います";
+    assert lib.assertMsg (
+      (guestConfig ipv6Only).DNS == dnsAddresses publicDns.ipv6
+    ) "IPv4を持たないゲストにIPv6以外のDNSがあります";
+    assert lib.assertMsg (
       (hostOf ipv6Only).addresses == [ { Address = "fdf2:a855:5a3f:100::30/128"; } ]
-      || throw "IPv4を持たないマシンのホスト側のアドレスが違います";
-    assert
+    ) "IPv4を持たないマシンのホスト側のアドレスが違います";
+    assert lib.assertMsg (
       (hostOf ipv6Only).routes == [ { Destination = "fdf2:a855:5a3f:100::31/128"; } ]
-      || throw "IPv4を持たないマシンのホスト側の経路が違います";
+    ) "IPv4を持たないマシンのホスト側の経路が違います";
     # 個別の値を見落としても、`null`が値や文字列に紛れ込めばここで分かる。
-    assert
+    assert lib.assertMsg (
       builtins.match ".*null.*" (builtins.toJSON ipv6Only) == null
-      || throw "IPv4を持たないマシンの設定に`null`が紛れ込んでいます";
+    ) "IPv4を持たないマシンの設定に`null`が紛れ込んでいます";
     { tap, addr }:
     network tap addr;
 in

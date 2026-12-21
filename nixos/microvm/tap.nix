@@ -12,7 +12,7 @@
   ホストとゲストはTAPで1対1に繋がるだけなので、
   ホスト側は/128のアドレスにゲストへのルートを足す。
   ゲスト側はホストをゲートウェイにして、
-  名前解決は`nixos/native-linux/public-dns.nix`の公開DNSへ投げる。
+  名前解決は`nixos/core/public-dns.nix`の公開DNSへ投げる。
   ゲストの出口はホストの`local.machineEgress`で絞るので、
   LANのDNSは使わせない。
 

@@ -66,6 +66,12 @@
         # JMAPの接続先のmail.thundermail.com。
         ipv4 = true;
       };
+      ynspise = {
+        host6 = "fdf2:a855:5a3f:100::130";
+        guest6 = "fdf2:a855:5a3f:100::131";
+        # 作業で取得するリポジトリのあるgithub.com。
+        ipv4 = true;
+      };
     };
 
     # ユーザはより汎用的なものを前に配置してソートします。

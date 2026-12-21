@@ -31,14 +31,15 @@
 let
   # コンテナへ見せるソケットを置く、ホストのディレクトリ。
   socketDirOf = name: "/run/machine-log/${name}";
-  # コンテナの中から見たソケットのディレクトリ。
-  guestSocketDir = "/run/machine-log";
+  # コンテナの中から見たソケットと、そのディレクトリ。
+  inherit (journalForward) containerSocket;
+  guestSocketDir = dirOf containerSocket;
 in
 {
   options.containers = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule (
-        { name, ... }:
+        { name, config, ... }:
         {
           config = {
             # 読み取り専用で渡しても、UNIXソケットへの接続には書き込みのマウントは要らない。
@@ -48,7 +49,9 @@ in
               hostPath = socketDirOf name;
               isReadOnly = true;
             };
-            config = journalForward.guestModule "${guestSocketDir}/socket";
+            # 構成をホストの外に持つコンテナ(`template.nix`)には入れられないので、
+            # そのコンテナの構成が自分で同じパスへ送る。
+            config = lib.mkIf (config.flake == null) (journalForward.guestModule containerSocket);
           };
         }
       )

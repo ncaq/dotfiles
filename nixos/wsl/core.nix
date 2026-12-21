@@ -42,7 +42,11 @@ in
     # iptablesのバックエンドのスクリプトが生成されて`iptables`もシステムに入る。
     # ネイティブLinuxと同じくnftablesのバックエンドにすると、
     # NixOS-WSLが止めない`nftables.service`がルールを読み込んでしまう。
-    # 実際の状態に合わせてfirewallごと無効にする。
-    networking.firewall.enable = false;
+    # 実際の状態に合わせてfirewallごと無効にして、
+    # `nixos/core/nftables.nix`が既定で有効にするnftablesのバックエンドも切る。
+    networking = {
+      firewall.enable = false;
+      nftables.enable = false;
+    };
   };
 }

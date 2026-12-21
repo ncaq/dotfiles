@@ -22,11 +22,13 @@ in
   # 特にインタフェース名のワイルドカードは`ve-*`で、
   # iptables時代の`ve-+`はnftablesではその名前そのものへの一致になって何にも合わない。
   #
-  # WSLは`nixos/wsl/core.nix`がfirewall自体を無効にしているので対象外。
+  # NixOS Containerのゲストとして動くホストも対象なので、全てのホストが読む`core/`に置く。
+  # WSLだけは`nixos/wsl/core.nix`がfirewall自体を無効にしていて、そこでこの設定も切っている。
+  # 層の側で切れるように`mkDefault`にする。
   #
   # firewallの外で自分のルールを入れるtailscaledとrootless Dockerも、
   # それぞれ`nixos/core/tailscale.nix`と`nixos/client/docker.nix`でnftablesのバックエンドにしている。
-  networking.nftables.enable = true;
+  networking.nftables.enable = lib.mkDefault true;
 
   assertions = [
     {

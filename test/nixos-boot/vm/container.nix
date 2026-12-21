@@ -28,6 +28,13 @@
     systemd.services.register-nix-paths.enable = false;
     # nspawnはコンテナへデータベースのディレクトリを渡すので、
     # 登録しなくてもディレクトリは要ります。
-    systemd.tmpfiles.rules = [ "d /nix/var/nix/db 0755 root root -" ];
+    #
+    # プロファイルのディレクトリも、実機ではNixが作っているものです。
+    # 構成をホストの外に持つコンテナの最初の世代を置くユニットが、
+    # 書き込める場所としてこのディレクトリを指すので、無いとユニットが起動できません。
+    systemd.tmpfiles.rules = [
+      "d /nix/var/nix/db 0755 root root -"
+      "d /nix/var/nix/profiles 0755 root root -"
+    ];
   };
 }

@@ -45,6 +45,10 @@ let
                 type = lib.types.anything;
                 default = { };
               };
+              flake = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+              };
             };
           }
         );
@@ -57,7 +61,7 @@ let
     modules = [
       ./dns.nix
       # `dns.nix`が受け取る`publicDns`を渡す。
-      ../native-linux/public-dns.nix
+      ../core/public-dns.nix
       stub
       {
         containers = {

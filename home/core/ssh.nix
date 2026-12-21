@@ -24,6 +24,7 @@ in
           "creep"
           "seminar"
           "ssd0086-wsl"
+          "ynspise"
         ]
       } =
         {

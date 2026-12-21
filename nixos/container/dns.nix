@@ -13,9 +13,13 @@
           hasIpv4 = !config.privateNetwork || config.localAddress != null;
         in
         {
-          config.config.services.resolved.settings.Resolve.FallbackDNS = publicDns.toResolved (
-            publicDns.ipv6 ++ lib.optionals hasIpv4 publicDns.ipv4
-          );
+          # 構成をホストの外に持つコンテナ(`template.nix`)には入れられないので、
+          # そのコンテナの構成が自分で同じ一覧から揃える。
+          config.config = lib.mkIf (config.flake == null) {
+            services.resolved.settings.Resolve.FallbackDNS = publicDns.toResolved (
+              publicDns.ipv6 ++ lib.optionals hasIpv4 publicDns.ipv4
+            );
+          };
         }
       )
     );

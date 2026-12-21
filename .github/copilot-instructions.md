@@ -160,7 +160,7 @@ IPv4はIPv4でしか届かない相手と繋がる時のレガシー対応に限
 `networking.nftables.tables`や`networking.firewall.extraInputRules`のようなnftablesの設定を使います。
 
 ホストもNixOSコンテナもmicroVMもバックエンドをnftablesにしています。
-nftablesを前提にした書き方の注意は`nixos/native-linux/nftables.nix`に書いています。
+nftablesを前提にした書き方の注意は`nixos/core/nftables.nix`に書いています。
 
 ## SSDは空き容量を保って使う
 
@@ -275,6 +275,7 @@ NixOSではブートエントリのラベルに使う最新コミットの情報
 - `home/README.md`: home-managerの設定
 - `nixos/README.md`: NixOSのシステム設定
 - `nixos/host/seminar/README.md`: 自宅サーバのseminarの概要
+- `nixos/host/ynspise/README.md`: seminarの上のコンテナとして動く、Muse向けの作業環境のynspiseの概要
 - `pkgs/README.md`: 自作のパッケージ。置くだけで拾われる仕組みと、その制約
 - `plugins/README.md`: 個人的な情報のClaudeプラグイン。このリポジトリをmarketplaceとして公開している
 - `test/README.md`: Nixのテストの書き方と置き場所

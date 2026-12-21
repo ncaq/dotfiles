@@ -7,11 +7,12 @@
 
   以下が同じ一覧を使う。
 
-  - ホストのsystemd-resolved(`networking.nix`)
+  - ネイティブLinuxのホストのsystemd-resolved(`nixos/native-linux/networking.nix`)
   - コンテナのsystemd-resolvedのフォールバック(`nixos/container/dns.nix`)
   - microVMのsystemd-networkd(`nixos/microvm/tap.nix`)
+  - NixOS Containerのゲストとして動くホストのsystemd-resolvedのフォールバック(`nixos/host/ynspise/network.nix`)
 
-  どれも`native-linux/`を前提にする層なので、この層に置く。
+  ゲストとして動くホストは`native-linux/`を読み込まないので、全てのホストが読む`core/`に置く。
   それぞれに書くと、
   サーバを入れ替えた時や並び順を変えた時に片方だけが古いまま残る。
 

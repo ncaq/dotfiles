@@ -108,7 +108,7 @@ lib.mapAttrs
       );
     }
   )
-  # WSL2のホストはVMでブートできないので外す。
-  # 構成の`wsl.enable`ではなく静的な`isWSL`で絞るので、
+  # WSL2のホストと、NixOS Containerのゲストとして動くホストは、VMでブートできないので外す。
+  # 構成の`wsl.enable`などではなく静的な`isWSL`と`isContainer`で絞るので、
   # テストの名前を数えるだけで全ホストの構成を評価することはない。
-  (lib.filterAttrs (_: def: !def.isWSL) hostDefs)
+  (lib.filterAttrs (_: def: !def.isWSL && !def.isContainer) hostDefs)

@@ -36,6 +36,10 @@ in
       message = "`flake.nix`の`hostInfo.${hostName}.wsl`が、構成の`wsl.enable`と食い違っています。";
     }
     {
+      assertion = (hostInfo.${hostName}.container or false) == config.boot.isNspawnContainer;
+      message = "`flake.nix`の`hostInfo.${hostName}.container`が、構成の`boot.isNspawnContainer`と食い違っています。";
+    }
+    {
       assertion = (hostInfo.${hostName}.server or false) == config.local.server;
       message = "`flake.nix`の`hostInfo.${hostName}.server`が、`server`層を読み込んだかどうかと食い違っています。";
     }

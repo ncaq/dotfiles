@@ -1,5 +1,5 @@
 # 全てのmicroVMのファイアウォールのバックエンドを、ホストと同じnftablesにします。
-# ホストの分と、nftablesを前提にした書き方の注意は`nixos/native-linux/nftables.nix`に書いています。
+# ホストの分と、nftablesを前提にした書き方の注意は`nixos/core/nftables.nix`に書いています。
 #
 # 揃えておくと、microVMの中のルールもホストと同じ言語と同じ設定項目で書けます。
 #

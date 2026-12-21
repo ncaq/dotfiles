@@ -24,7 +24,7 @@
     ホストと同じ言語と同じ設定項目でルールを書けて、
     `extraInputRules`のようなnftablesのバックエンドにしか無い設定項目も、
     コンテナごとにバックエンドを切り替えずに使える。
-    nftablesを前提にした書き方の注意は`nixos/native-linux/nftables.nix`に書いている。
+    nftablesを前提にした書き方の注意は`nixos/core/nftables.nix`に書いている。
     `pick`のユーザ名前空間の中でも、
     コンテナが自分のネットワーク名前空間に持つルールセットは読み込める。
     nftablesのモジュールが入れる`ip_tables`の読み込み禁止は、
@@ -85,6 +85,22 @@
   あちらが有効にするDHCPサーバやmasqueradeには頼っていない。
   外へ出る経路は、`nixos/isolate/machine-mapping.nix`が有効にするNATモジュールで作っている。
   vethをNATの内側に入れるのは`machines.nix`。
+
+  # 構成をホストの外に持つコンテナ
+
+  `containers.<name>.flake`を書いたコンテナは、
+  中の構成をこのホストの構成の一部として持たず、
+  `/nix/var/nix/profiles/per-container/<name>`のプロファイルから起動する。
+  nixpkgsは`config`と`flake`の両方が定義されていると評価を止めるので、
+  この層はそのコンテナの`config`へ何も入れない。
+  上の既定値のうちコンテナの中へ入れるものと、
+  `dns.nix`のフォールバックのDNSと、`log.nix`のjournalの送り先は、
+  そのコンテナの構成が自分で持つ。
+  ホスト側の設定は他のコンテナと同じに効く。
+  今は`nixos/host/seminar/ynspise.nix`がこの形で、
+  中の構成は`nixos/host/ynspise.nix`にある。
+
+  `local.serviceUser`はコンテナの中にユーザを作れないので使えない。
 
   # `local.hostInterface`
 
@@ -266,7 +282,7 @@ in
                 hostPath = path;
                 isReadOnly = false;
               });
-              config = {
+              config = lib.mkIf (config.flake == null) {
                 nixpkgs.pkgs = pkgs;
                 system.stateVersion = lib.mkDefault hostConfig.system.stateVersion;
                 time.timeZone = lib.mkDefault hostConfig.time.timeZone;
@@ -300,10 +316,15 @@ in
   };
 
   config = {
-    assertions = lib.mapAttrsToList (name: c: {
-      assertion = c.extraVeths == { };
-      message = "containers.${name}.extraVeths: ホスト側のvethをsystemd-networkdで設定するために`postStart`を空にしているので、`extraVeths`は設定されません";
-    }) withVeth;
+    assertions =
+      lib.mapAttrsToList (name: c: {
+        assertion = c.extraVeths == { };
+        message = "containers.${name}.extraVeths: ホスト側のvethをsystemd-networkdで設定するために`postStart`を空にしているので、`extraVeths`は設定されません";
+      }) withVeth
+      ++ lib.mapAttrsToList (name: c: {
+        assertion = c.flake == null;
+        message = "containers.${name}.local.serviceUser: 構成をホストの外に持つコンテナの中にはユーザを作れません";
+      }) withServiceUser;
 
     users = {
       users = lib.mapAttrs (name: _: userOf name) withServiceUser;

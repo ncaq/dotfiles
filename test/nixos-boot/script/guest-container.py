@@ -1,10 +1,10 @@
 from test_driver.machine import BaseMachine
 
 
-def test(machine: BaseMachine, names: list[str], user: str) -> None:
+def test(machine: BaseMachine, users: dict[str, str]) -> None:
     """構成をホストの外に持つコンテナが起動して、中で作業できることを見ます。
 
-    `names`はコンテナの名前、`user`は中の通常のユーザの名前です。
+    `users`は、コンテナの名前から、中の通常のユーザの名前への対応です。
     """
     # 中のシステムのコマンドの置き場所。
     # 中のsystemdは渡した`PATH`ではなく自分の既定の場所から実行ファイルを探すので、
@@ -12,7 +12,7 @@ def test(machine: BaseMachine, names: list[str], user: str) -> None:
     sw = "/run/current-system/sw/bin"
     sudo = "/run/wrappers/bin/sudo"
 
-    for name in names:
+    for name, user in users.items():
         # 中のコマンドを、中のsystemdに頼んで動かします。
         run = f"systemd-run --machine={name} --pipe --wait --quiet --collect"
         profile = f"/nix/var/nix/profiles/per-container/{name}/system"

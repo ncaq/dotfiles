@@ -101,6 +101,8 @@
   中の構成は`nixos/host/ynspise.nix`にある。
 
   `local.serviceUser`はコンテナの中にユーザを作れないので使えない。
+  中の構成は`local.guestConfig`で渡す。
+  ブートテストが中のユーザを引くのに読む。
 
   # `local.hostInterface`
 
@@ -245,6 +247,16 @@ in
                 ホストとコンテナで同じパスになり、サービスユーザが所有する。
               '';
             };
+            guestConfig = lib.mkOption {
+              type = lib.types.nullOr lib.types.raw;
+              default = null;
+              description = ''
+                構成をホストの外に持つコンテナの、中の構成。
+                `containers.<name>.config`を持たないコンテナの中の構成を、
+                ブートテストのようにコンテナを種類を問わずに見るものが読めるようにする。
+                `flake`を書いたコンテナは必ず渡す。
+              '';
+            };
             idmapBindMounts = lib.mkOption {
               type = lib.types.attrsOf (
                 lib.types.submodule {
@@ -324,7 +336,11 @@ in
       ++ lib.mapAttrsToList (name: c: {
         assertion = c.flake == null;
         message = "containers.${name}.local.serviceUser: 構成をホストの外に持つコンテナの中にはユーザを作れません";
-      }) withServiceUser;
+      }) withServiceUser
+      ++ lib.mapAttrsToList (name: c: {
+        assertion = c.flake == null || c.local.guestConfig != null;
+        message = "containers.${name}.local.guestConfig: 構成をホストの外に持つコンテナは、中の構成を渡してください";
+      }) config.containers;
 
     users = {
       users = lib.mapAttrs (name: _: userOf name) withServiceUser;

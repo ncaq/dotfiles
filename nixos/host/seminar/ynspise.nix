@@ -130,6 +130,7 @@ in
     # `/etc`の更新が`/etc/localtime`を置き換えられずに警告を出します。
     # タイムゾーンは中の構成が`time.timeZone`で持っています。
     extraFlags = [ "--timezone=off" ];
+    local.guestConfig = guest;
     local.idmapBindMounts = lib.mapAttrs (guestPath: _: {
       hostPath = hostPathOf guestPath;
       isReadOnly = false;

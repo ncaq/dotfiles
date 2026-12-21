@@ -18,6 +18,10 @@
 #   ユニットのハードニングとTUNのデバイスがコンテナの中で成り立つことは見られます
 #
 # 中のコマンドは、ホストから`systemd-run --machine`で中のsystemdに頼んで動かします。
+#
+# 中のユーザは、ホストの構成ではなく、コンテナが渡した中の構成(`local.guestConfig`)から引きます。
+# ホストと中でユーザの名前が同じだという前提を置かないためです。
+# `sudo`でrootになれることを見るので、`wheel`に入っている通常のユーザを選びます。
 {
   lib,
   config,
@@ -25,15 +29,23 @@
 }:
 let
   guests = lib.filterAttrs (_: c: c.flake != null) config.containers;
-  # 中の通常のユーザ。全てのホストで同じ名前なので、ホストの構成から引きます。
-  user = lib.findFirst (name: config.users.users.${name}.isNormalUser) null (
-    lib.attrNames config.users.users
-  );
+  userOf =
+    name: c:
+    let
+      inherit (c.local.guestConfig.users) users;
+      candidates = lib.filter (
+        user: users.${user}.isNormalUser && lib.elem "wheel" users.${user}.extraGroups
+      ) (lib.attrNames users);
+    in
+    assert lib.assertMsg (
+      lib.length candidates == 1
+    ) "${name}の中の`wheel`の通常のユーザが1人に決まりません: ${lib.concatStringsSep ", " candidates}";
+    lib.head candidates;
 in
 if guests == { } then
   null
 else
   {
-    names = lib.attrNames guests;
-    inherit user;
+    # コンテナの名前から、中の通常のユーザの名前への対応。
+    users = lib.mapAttrs userOf guests;
   }

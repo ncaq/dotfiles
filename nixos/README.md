@@ -45,8 +45,12 @@ NixOSのモジュールシステムはパスが同じモジュールを1つに�
 前提を足すと、その層を読み込む全てのホストに前提の層が入るためです。
 
 WSLのホストが読み込むのは`core/`と`wsl/`だけです。
+NixOS Containerのゲストとして動くホスト(ynspise)が読み込むのは`core/`だけです。
+`native-linux/`には、実機のカーネルやハードウェアやブートローダを前提にするものを置きます。
+それらに依らずにゲストでも要るものは`core/`に置きます。
 `client/`か`server/`を、前提を辿って間接的に読み込むホストも含めて、
 `flake.nix`の`hostInfo`にも`client = true`か`server = true`を書きます。
+ゲストとして動くホストには`container = true`を書きます。
 home-managerは`client`を見てGUIの設定を読み込みます。
 
 ## コンテナとmicroVM

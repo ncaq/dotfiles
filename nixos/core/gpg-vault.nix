@@ -10,7 +10,9 @@
   imports = [ ../../pkgs/gpg-vault/module.nix ];
 
   services.gpg-vault = {
-    enable = true;
+    # 秘密鍵を1つも持たないホストには、隔離するものが無いので動かさない。
+    # home-managerの側(`home/core/gpg.nix`)は、vaultを使わないユーザとして扱う。
+    enable = config.local.keyHolder.keys != [ ];
     inherit (import ../../key) fingerprint publicKeyFile;
     # このホストが持っている鍵のうち、認証の能力のあるものをSSH認証に使う(`key/holder-module.nix`)。
     sshKeygrips = map (key: key.keygrip) (

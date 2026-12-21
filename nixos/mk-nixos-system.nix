@@ -17,6 +17,8 @@ let
   isWSL = hostInfo.${hostName}.wsl or false;
   # `client`層を読み込むクライアントPCかどうか。
   isClient = hostInfo.${hostName}.client or false;
+  # NixOS Containerのゲストとして動くホストかどうか。
+  isContainer = hostInfo.${hostName}.container or false;
   specialArgs = {
     # 使う箇所が多いものは、`localLib`から取り出して単独の引数としても配る。
     inherit (localLib) importDirModules hardening;
@@ -70,5 +72,6 @@ in
     specialArgs
     system
     isWSL
+    isContainer
     ;
 }

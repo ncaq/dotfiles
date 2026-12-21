@@ -23,8 +23,16 @@ let
   #
   # - 全てのコンテナとmicroVMの中で、journaldがソケットへ送る設定になっていること
   # - 全てのmicroVMのホスト側のユニットが、VMと同じ名前のjournalのnamespaceへコンソールを出すこと
+  #
+  # 構成をホストの外に持つコンテナ(`nixos/container/template.nix`)は`config`を持たないので、
+  # コンテナが渡した中の構成(`local.guestConfig`)から読みます。
+  # このコンテナには`nixos/container/log.nix`が設定を入れられず、
+  # 中の構成が自分で書いているので、書き忘れると黙って外れます。
+  # 送り先のパスがホストの見せるソケットと一致することは、
+  # コンテナを動かすモジュールのassertionが確かめます。
   guestConfigs =
-    lib.mapAttrs (_: c: c.config) config.containers // lib.mapAttrs (_: vm: vm.config.config) microvms;
+    lib.mapAttrs (_: c: if c.flake == null then c.config else c.local.guestConfig) config.containers
+    // lib.mapAttrs (_: vm: vm.config.config) microvms;
   withoutForward = lib.attrNames (
     lib.filterAttrs (
       _: guest: !(guest.services.journald.settings.Journal ? ForwardToSocket)

@@ -8,6 +8,13 @@
 let
   inherit (lib.hm.dag) entryBetween;
   inherit (config.programs.gpg) homedir;
+  # このユーザのgpgとsshが、NixOSのgpg-vaultのagentへ向けられているか。
+  # `users`に入っていても、gpg-vaultが無効なホストでは向けられていません。
+  # `users`だけで判断すると、vaultの側の設定も単体向けの設定も入らずに、
+  # どちらもgpgを設定しない状態になります。
+  usesGpgVault =
+    (osConfig.services.gpg-vault.enable or false)
+    && lib.elem config.home.username osConfig.services.gpg-vault.users;
 in
 {
   config = lib.mkMerge [
@@ -45,9 +52,11 @@ in
         packages = [ pkgs.paperkey ];
       };
     }
-    (lib.mkIf (!lib.elem config.home.username (osConfig.services.gpg-vault.users or [ ])) {
-      # 単体のhome-managerを使う環境向けの設定です。
-      # NixOSではgpg-vaultが使われていることは前提にします。
+    (lib.mkIf (!usesGpgVault) {
+      # gpg-vaultを使わないユーザ向けの設定です。
+      # NixOSでは、秘密鍵を持つホストはgpg-vaultを使います。
+      # 秘密鍵を1つも持たないホストはgpg-vaultを動かさないので(`nixos/core/gpg-vault.nix`)、
+      # NixOSでもこの設定を使います。
       # NixOS以外の一般のLinuxと、
       # Museの環境のUbuntuやNix-on-DroidなどTermux系統はこの設定を使います。
       # systemdのuser unitが動かない環境では、

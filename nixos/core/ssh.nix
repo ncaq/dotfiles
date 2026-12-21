@@ -7,6 +7,16 @@
 {
   # tailnetとLAN(`nixos/server/ssh.nix`)に同じ組を開けるので、
   # 1箇所で定義してmoshの範囲などの直し漏れを防ぐ。
+  options.local.ssh.acceptedHolders = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    description = ''
+      sshを受け入れるholderの名前。`key/holders.json`の属性名。
+      全てのホストで受け入れるholderはこのファイルに並べる。
+      リストなので定義は連結される。
+      特定のホストだけで受け入れるholderは、そのホストの設定で足す。
+    '';
+  };
+
   options.local.ssh.firewallRule = lib.mkOption {
     # `nixos/server/ssh.nix`は各キーを個別に読んでnftablesのルールを組み立てるので、
     # キーを増やす時はそちらも直す。
@@ -118,12 +128,14 @@
       config.local.ssh.firewallRule;
     # 下に並べたholderが持っている、認証の能力のある鍵を受け入れる(`key/holder-module.nix`)。
     # 既に並べたholderに鍵を発行した時は、`key/holders.json`に書けば全てのホストへ行き渡る。
-    # 新しいholderからsshを受け入れるには、`key/holders.json`に加えて`acceptedHolders`にも名前を足す。
+    # 新しいholderからsshを受け入れるには、`key/holders.json`に加えて`local.ssh.acceptedHolders`にも名前を足す。
     #
     # 受け入れるholderはここで名前で選ぶ。
     # 鍵の能力だけで選ぶと、AIエージェント向けの環境などに認証の能力の付いた鍵を誤って配った時に、
     # その環境から全てのホストのシェルを取れてしまうから。
     # forgejoのような別の受け入れ先では別のholderを選べるように、holderの側には許可を書かない。
+    # ここに並べるのは全てのホストで受け入れるholderで、
+    # AIエージェント向けの環境のholderは、それを受け入れるホストの設定でだけ足す。
     #
     # 鍵を選ぶのは、`authorizedKey`を持っているかどうかで決める。
     # `gpg-earendel`は認証の能力があって失効していない鍵にだけ書き出すので、
@@ -139,16 +151,17 @@
     # sshdのログには鍵のフィンガープリントしか出ないので、
     # `ssh-keygen -lf /etc/ssh/authorized_keys.d/${username}`でフィンガープリントとコメントを突き合わせて、
     # どこから接続された可能性があるかを調べる。
+    local.ssh.acceptedHolders = [
+      "SSD0086"
+      "bullet"
+      "creep"
+      "nix-on-droid"
+      "seminar"
+    ];
     users.users.${username}.openssh.authorizedKeys.keys =
       let
         inherit (config.local.keyHolder) keysByHolder;
-        acceptedHolders = [
-          "SSD0086"
-          "bullet"
-          "creep"
-          "nix-on-droid"
-          "seminar"
-        ];
+        inherit (config.local.ssh) acceptedHolders;
         keysOf =
           holder: keysByHolder.${holder} or (throw "sshを受け入れるholder`${holder}`が`key/holders.json`にありません");
         holdersOf =

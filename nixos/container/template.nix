@@ -24,7 +24,7 @@
     ホストと同じ言語と同じ設定項目でルールを書けて、
     `extraInputRules`のようなnftablesのバックエンドにしか無い設定項目も、
     コンテナごとにバックエンドを切り替えずに使える。
-    nftablesを前提にした書き方の注意は`nixos/native-linux/nftables.nix`に書いている。
+    nftablesを前提にした書き方の注意は`nixos/core/nftables.nix`に書いている。
     `pick`のユーザ名前空間の中でも、
     コンテナが自分のネットワーク名前空間に持つルールセットは読み込める。
     nftablesのモジュールが入れる`ip_tables`の読み込み禁止は、
@@ -85,6 +85,24 @@
   あちらが有効にするDHCPサーバやmasqueradeには頼っていない。
   外へ出る経路は、`nixos/isolate/machine-mapping.nix`が有効にするNATモジュールで作っている。
   vethをNATの内側に入れるのは`machines.nix`。
+
+  # 構成をホストの外に持つコンテナ
+
+  `containers.<name>.flake`を書いたコンテナは、
+  中の構成をこのホストの構成の一部として持たず、
+  `/nix/var/nix/profiles/per-container/<name>`のプロファイルから起動する。
+  nixpkgsは`config`と`flake`の両方が定義されていると評価を止めるので、
+  この層はそのコンテナの`config`へ何も入れない。
+  上の既定値のうちコンテナの中へ入れるものと、
+  `dns.nix`のフォールバックのDNSと、`log.nix`のjournalの送り先は、
+  そのコンテナの構成が自分で持つ。
+  ホスト側の設定は他のコンテナと同じに効く。
+  今は`nixos/host/seminar/ynspise.nix`がこの形で、
+  中の構成は`nixos/host/ynspise.nix`にある。
+
+  `local.serviceUser`はコンテナの中にユーザを作れないので使えない。
+  中の構成は`local.guestConfig`で渡す。
+  ブートテストが中のユーザを引くのに読む。
 
   # `local.hostInterface`
 
@@ -229,6 +247,16 @@ in
                 ホストとコンテナで同じパスになり、サービスユーザが所有する。
               '';
             };
+            guestConfig = lib.mkOption {
+              type = lib.types.nullOr lib.types.raw;
+              default = null;
+              description = ''
+                構成をホストの外に持つコンテナの、中の構成。
+                `containers.<name>.config`を持たないコンテナの中の構成を、
+                ブートテストのようにコンテナを種類を問わずに見るものが読めるようにする。
+                `flake`を書いたコンテナは必ず渡す。
+              '';
+            };
             idmapBindMounts = lib.mkOption {
               type = lib.types.attrsOf (
                 lib.types.submodule {
@@ -266,7 +294,7 @@ in
                 hostPath = path;
                 isReadOnly = false;
               });
-              config = {
+              config = lib.mkIf (config.flake == null) {
                 nixpkgs.pkgs = pkgs;
                 system.stateVersion = lib.mkDefault hostConfig.system.stateVersion;
                 time.timeZone = lib.mkDefault hostConfig.time.timeZone;
@@ -300,10 +328,19 @@ in
   };
 
   config = {
-    assertions = lib.mapAttrsToList (name: c: {
-      assertion = c.extraVeths == { };
-      message = "containers.${name}.extraVeths: ホスト側のvethをsystemd-networkdで設定するために`postStart`を空にしているので、`extraVeths`は設定されません";
-    }) withVeth;
+    assertions =
+      lib.mapAttrsToList (name: c: {
+        assertion = c.extraVeths == { };
+        message = "containers.${name}.extraVeths: ホスト側のvethをsystemd-networkdで設定するために`postStart`を空にしているので、`extraVeths`は設定されません";
+      }) withVeth
+      ++ lib.mapAttrsToList (name: c: {
+        assertion = c.flake == null;
+        message = "containers.${name}.local.serviceUser: 構成をホストの外に持つコンテナの中にはユーザを作れません";
+      }) withServiceUser
+      ++ lib.mapAttrsToList (name: c: {
+        assertion = c.flake == null || c.local.guestConfig != null;
+        message = "containers.${name}.local.guestConfig: 構成をホストの外に持つコンテナは、中の構成を渡してください";
+      }) config.containers;
 
     users = {
       users = lib.mapAttrs (name: _: userOf name) withServiceUser;

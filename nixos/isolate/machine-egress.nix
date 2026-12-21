@@ -109,7 +109,7 @@ let
   machines = lib.mapAttrsToList (name: m: m // { inherit name; }) cfg;
   byInterface = lib.groupBy (m: m.interface) machines;
   policyOf = m: {
-    inherit (m) internet destinations;
+    inherit (m) internet lan destinations;
   };
   conflictingInterfaces = lib.filterAttrs (
     _: group: lib.length (lib.unique (map policyOf group)) > 1
@@ -135,6 +135,9 @@ let
     m: !(lib.any (pattern: matchesPattern pattern m.interface) internalInterfaces)
   ) machines;
 
+  # IPv6のルールを、インターネットだけか、インターネットとLANの両方かの2通りにしか書いていない。
+  lanWithoutInternet = map (m: m.name) (lib.filter (m: m.lan != null && !m.internet) machines);
+
   nftSet = list: lib.concatMapStringsSep ", " (x: ''"${x}"'') list;
 
   # systemd-resolvedのスタブが待ち受けるアドレス。
@@ -158,10 +161,21 @@ let
         lib.concatMapStringsSep ", " toString d.tcpPorts
       } } accept comment "${names}: to ${d.address}"''
     ) m.destinations
-    ++ lib.optionals m.internet [
-      ''${match} ip daddr != @private-networks accept comment "${names}: internet"''
-      ''${match} ip6 daddr != @private-networks6 rt ip6 nexthop fe80::/10 accept comment "${names}: internet (IPv6)"''
-    ]
+    ++ lib.optionals m.internet (
+      [ ''${match} ip daddr != @private-networks accept comment "${names}: internet"'' ]
+      ++ (
+        if m.lan == null then
+          [
+            ''${match} ip6 daddr != @private-networks6 rt ip6 nexthop fe80::/10 accept comment "${names}: internet (IPv6)"''
+          ]
+        else
+          [
+            ''${match} ip daddr ${m.lan} accept comment "${names}: LAN"''
+            # nexthopの条件を外すと、同じリンクにいるLANの機器のグローバルなアドレスにも届く。
+            ''${match} ip6 daddr != @private-networks6 accept comment "${names}: internet and LAN (IPv6)"''
+          ]
+      )
+    )
     ++ [ ''${match} counter drop comment "${names}: everything else"'' ];
   egressRules = lib.concatMap renderGroup (lib.attrValues byInterface);
 in
@@ -282,6 +296,24 @@ in
                 これを許さないマシンは名前を引けない。
               '';
             };
+            lan = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "192.168.10.0/24";
+              description = ''
+                自宅LANへの転送も許す時の、自宅LANのIPv4サブネット。
+                `null`なら許さない。
+                IPv4ではこのサブネットへの転送を許す。
+                IPv6では、`internet`がnexthopで除いている、
+                同じリンクにいる機器のグローバルなアドレスへの転送も許す。
+                LANのIPv6のプレフィックスは動的なので、IPv6の側は範囲を書かずに条件を外すだけになる。
+                `internet`と一緒にしか使えない。
+                tailnetと他のコンテナとリンクローカルは、これを書いても許さない。
+
+                持ち込まれたコードではなく自分で操作する環境のためのもの。
+                中のtailscaledが、同じLANのホストと中継を介さずに直接繋ぐのにも要る。
+              '';
+            };
             destinations = lib.mkOption {
               type = lib.types.listOf (
                 lib.types.submodule {
@@ -361,6 +393,10 @@ in
             ) conflictingInterfaces
           )
         }";
+      }
+      {
+        assertion = lanWithoutInternet == [ ];
+        message = "local.machineEgress: `lan`は`internet`と一緒にしか使えません: ${lib.concatStringsSep ", " lanWithoutInternet}";
       }
       {
         assertion = uncovered == [ ];

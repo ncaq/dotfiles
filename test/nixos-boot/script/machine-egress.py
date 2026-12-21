@@ -11,11 +11,13 @@ class MachineEgress(TypedDict):
     `interface`は、マシンのホスト側のインタフェースです。
     `destinations`は、許す宛先のIPv6アドレスです。
     `internet`は、インターネットへ出るのを許すかどうかです。
+    `lan`は、自宅LANへ出るのも許す時の、自宅LANのIPv4サブネットです。
     """
 
     interface: str
     destinations: list[str]
     internet: bool
+    lan: str | None
 
 
 def ip6_daddrs(rules: list[str]) -> list[ipaddress.IPv6Address]:
@@ -71,20 +73,27 @@ def test(
             r for r in egress_rules if f'iifname "{declared["interface"]}"' in r
         ]
         machine_accepts = [r for r in machine_rules if "accept" in r.split()]
+        lan = declared["lan"]
         # `internet`はIPv4とIPv6の1つずつで許します。
-        expected_accepts = len(declared["destinations"]) + (
-            2 if declared["internet"] else 0
+        # `lan`はIPv4のサブネットを1つ足して、IPv6は`internet`のルールの条件を外すだけです。
+        expected_accepts = (
+            len(declared["destinations"])
+            + (2 if declared["internet"] else 0)
+            + (1 if lan is not None else 0)
         )
         assert len(machine_accepts) == expected_accepts, machine_rules
         # 集合名は空白で区切られたトークンとして照合します。
         # 部分文字列で見ると`@private-networks`が`@private-networks6`にも一致します。
         internet4 = any("@private-networks" in r.split() for r in machine_accepts)
         assert internet4 == declared["internet"], machine_rules
-        internet6 = any(
-            "@private-networks6" in r.split() and "nexthop fe80::/10" in r
-            for r in machine_accepts
-        )
-        assert internet6 == declared["internet"], machine_rules
+        # `lan`を宣言していないマシンのIPv6は、nexthopがルータのものだけを通します。
+        # 条件が外れると、自宅LANの機器のグローバルなアドレスへ黙って届くようになります。
+        internet6 = [r for r in machine_accepts if "@private-networks6" in r.split()]
+        assert (len(internet6) == 1) == declared["internet"], machine_rules
+        for rule in internet6:
+            assert ("nexthop fe80::/10" in rule) == (lan is None), machine_rules
+        lan4 = any(f"ip daddr {lan}" in r for r in machine_accepts)
+        assert lan4 == (lan is not None), machine_rules
         assert "drop" in machine_rules[-1].split(), machine_rules
         machine_daddrs = ip6_daddrs(machine_accepts)
         for destination in declared["destinations"]:

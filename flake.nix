@@ -265,6 +265,15 @@
           # 構成と食い違っていないかは`nixos/core/host-info.nix`が確かめる。
           server = true;
         };
+        # Muse向けの作業環境。
+        # seminarの上のNixOS Containerとして動く(`nixos/host/seminar/ynspise.nix`)。
+        "ynspise" = {
+          system = "x86_64-linux";
+          # NixOS Containerのゲストとして動くホストかどうか。
+          # VMとしてはブートできないので、ブートテストの対象から静的に外すために書く。
+          # 構成と食い違っていないかは`nixos/core/host-info.nix`が確かめる。
+          container = true;
+        };
       };
 
       hostDefs = lib.mapAttrs (

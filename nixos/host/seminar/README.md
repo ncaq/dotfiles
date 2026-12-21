@@ -8,6 +8,9 @@
 [NixOS Containers](https://wiki.nixos.org/wiki/NixOS_Containers)か、
 [microvm.nix](https://github.com/microvm-nix/microvm.nix)で隔離しています。
 
+Muse向けの作業環境のynspiseも、コンテナとしてここで動かしています。
+ynspiseは独立したホストで、概要は`nixos/host/ynspise/README.md`に書いています。
+
 大容量のデータは`/mnt/noa`のbtrfs RAID1C3に置いています。
 
 PostgreSQLはコンテナで動かしています。

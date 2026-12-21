@@ -124,6 +124,10 @@ let
                 type = lib.types.anything;
                 default = { };
               };
+              flake = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+              };
             };
           }
         );

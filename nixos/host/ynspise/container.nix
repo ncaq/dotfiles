@@ -10,6 +10,7 @@
   構成をホストの外に持つこのコンテナには入らないので、
   このディレクトリの構成が自分で持つ。
 */
+{ localLib, ... }:
 {
   boot.isNspawnContainer = true;
 
@@ -25,4 +26,13 @@
   # 届かないとNixはストアを直接開こうとして、読み取り専用のデータベースで失敗する。
   # 設定に書けば呼び出し方に依らずに効く。
   nix.settings.store = "daemon";
+
+  # seminarのnix-daemonが使うsubstituterの一覧と揃える。
+  # 中のユーザはseminarのnix-daemonから信頼されないクライアントで、
+  # クライアントが送った一覧は、nix-daemonが自分も持っているものだけに絞って、その接続で使う。
+  # 鍵を持たないホストの一覧にはniks3-privateが入らないので(`nixos/core/niks3.nix`)、
+  # そのままだと中から頼んだビルドは、seminarが優先して使っているniks3-privateから取得しなくなる。
+  # 認証はseminarのnix-daemonが持っているので、ここに要るのはURLだけになる。
+  # 中のユーザがnix-daemonを介さずに直接読む時は、認証が無いので失敗する。
+  nix.settings.substituters = map (cache: cache.url) localLib.nixCaches.private;
 }

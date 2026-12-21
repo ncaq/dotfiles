@@ -8,16 +8,16 @@
 }:
 buildNpmPackage rec {
   pname = "mackerel-mcp-server";
-  version = "0.11.1";
+  version = "0.11.2";
 
   src = fetchFromGitHub {
     owner = "mackerelio-labs";
     repo = "mcp-server";
     tag = "v${version}";
-    hash = "sha256-n+V7pEcyEjAeBx5hD8msDq1ok61LqJV0UT3y21R+/ZI=";
+    hash = "sha256-l15hIIKuPV0LesjIudxm65pgkbJD/Efb32Jq++EnUls=";
   };
 
-  npmDepsHash = "sha256-ntsh/tVP7YxXZ8ypWtDfINdpSxuYFKljTpRsljA5qj8=";
+  npmDepsHash = "sha256-Gz0F++LbGAw+FTcthCdjUzVRp9l8vsxZAa92Cx68Kiw=";
 
   meta = {
     description = "A Model Context Protocol server for interacting with Mackerel";

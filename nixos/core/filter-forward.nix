@@ -11,8 +11,13 @@
   # `internalInterfaces`からの転送はこのacceptで全て通るが、
   # その手前で`nixos/isolate/machine-egress.nix`がマシンごとの許可リストに絞っている。
   #
-  # コンテナを持つのはseminarとbulletだが、全てのネイティブLinuxホストで有効にする。
+  # コンテナを持つのはseminarとbulletだが、全てのホストで有効にする。
   # 転送を必要とするものが無いホストで転送が通る理由が無く、
   # 後からコンテナやNATを足した時に黙って全開のまま動くのを防ぐため。
+  #
+  # netfilterのルールはネットワーク名前空間ごとにあるので、
+  # 自分のネットワークを持つNixOS Containerのゲストでも、その中の転送だけに効く。
+  # そのため全てのホストが読む`core/`に置く。
+  # WSLは`nixos/wsl/core.nix`がfirewallごと無効にしているので、何も起きない。
   networking.firewall.filterForward = true;
 }

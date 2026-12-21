@@ -11,7 +11,9 @@
 }:
 let
   # 層を読み込んだかどうかを示すoption。
-  # 層の中のモジュールが`true`にして、`hostInfo`と突き合わせるためだけに使う。
+  # 層の中のモジュールが`true`にする。
+  # `client`と`server`は`hostInfo`と突き合わせるために使う。
+  # `hardware`はhome-managerへ渡して、実機に要るものを読み込むかを決めるために使う。
   mkLayerOption =
     layer:
     lib.mkOption {
@@ -23,6 +25,7 @@ in
 {
   options.local = {
     client = mkLayerOption "client";
+    hardware = mkLayerOption "hardware";
     server = mkLayerOption "server";
   };
 

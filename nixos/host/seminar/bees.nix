@@ -1,6 +1,6 @@
 { config, ... }:
 {
-  # 負荷の調整は`nixos/native-linux/bees.nix`の共通の設定に任せる。
+  # 負荷の調整は`nixos/kernel/bees.nix`の共通の設定に任せる。
   #
   # 同一btrfsファイルシステムに複数インスタンスを向けてはいけないが、
   # rootとnoaは完全に独立したファイルシステムなので問題ない。

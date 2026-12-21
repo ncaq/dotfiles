@@ -19,7 +19,7 @@ let
   hostName = "ynspise.${localLib.tailnet}";
   # ynspiseのsshdのホスト鍵の公開鍵。
   # ynspiseの最初の起動の時に中で作られたものを、
-  # seminarの`/var/lib/ynspise/var/lib/sshd-host-keys/`から写しています。
+  # seminarの`/var/lib/ynspise/state/var/lib/sshd-host-keys/`から写しています。
   # ynspiseがホスト鍵を作り直したら、写し直してください。
   # 作る鍵の種類はnixpkgsの既定に任せているので(`nixos/host/ynspise/ssh.nix`)、
   # nixpkgsが既定に種類を足した時は、新しく作られた公開鍵も足してください。

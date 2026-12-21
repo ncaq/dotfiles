@@ -60,6 +60,31 @@
     残すディレクトリを置く場所は`nosuid`の無い`/`の上なので、
     自分自身へのbind mountを重ねて`nosuid`を付けます(下の`fileSystems`)
 
+  # スナップショット
+
+  残すディレクトリは全て1つのサブボリュームの下に置いて、
+  snapperで他のホストのrootと同じように定期的にスナップショットを取ります。
+  中で動くエージェントが自分で消したファイルを、自分で探して取り戻せるようにするためです。
+  MuseのVMのホームもここへ流し込まれるので(`home/muse/home-backup.nix`)、
+  そのバックアップの履歴にもなります。
+
+  スナップショットは`snapshots-to-noa.nix`でnoaへ転送して、
+  中からは転送した後のnoaのものだけを`/.snapshots`で読み取り専用で見せます。
+  中の構成がsnapperのrootのconfigを持っていた時と同じ場所と形になります。
+  SSDの上のスナップショットは見せません。
+  見せても困りませんが、同じものが2箇所に見えて分かりにくい割に得るものが少ないからです。
+  SSDの上に一度スナップショットを作るのは、
+  btrfsのsendが同じファイルシステムの読み取り専用のスナップショットを元にするからです。
+
+  中の内容はエージェントが自動で書き換えたものが多く、
+  消してしまったことに後から気付くまでの期間も長くなりがちなので、
+  noaでは他のバックアップより下限も上限も多く残します。
+  下限が多いので、noaの空き容量が逼迫した時は、
+  他のconfigの古い世代の方が先に消えていきます。
+
+  スナップショットのnoaへの転送とbind mountのために、
+  noaがマウントされていないとこのコンテナは起動しません。
+
   ストアの扱いと、それで中のユーザへ許しているものは、
   GitHub Actionsのランナのコンテナと同じです。
   `github-runner/github-runner-x64.nix`の「ストア」に書いています。
@@ -85,7 +110,14 @@ let
   profileDirectory = "/nix/var/nix/profiles/per-container/${name}";
   # 残すディレクトリを置く、ホスト側のディレクトリ。
   persistRoot = "/var/lib/${name}";
-  hostPathOf = guestPath: "${persistRoot}${guestPath}";
+  # snapperでスナップショットを取るサブボリューム。
+  # 残すディレクトリは全てこの下に、コンテナの中と同じパスで置く。
+  # `persistRoot`そのものにしないのは、
+  # `persistRoot`は下の`fileSystems`のマウントポイントで、
+  # systemdがマウントの前に普通のディレクトリとして作ってしまうから。
+  # マウントの後に動くtmpfilesなら、この下にサブボリュームを作れる。
+  stateRoot = "${persistRoot}/state";
+  hostPathOf = guestPath: "${stateRoot}${guestPath}";
   # 中のユーザとグループの名前から数値のIDを引く。
   # idmapで渡すので、ホストでも同じ数値のIDを所有者にすれば、中からその名前の所有に見える。
   # ホストに同じ名前のユーザが居るとは限らないので、名前ではなく数値で書く。
@@ -131,10 +163,56 @@ in
     # タイムゾーンは中の構成が`time.timeZone`で持っています。
     extraFlags = [ "--timezone=off" ];
     local.guestConfig = guest;
-    local.idmapBindMounts = lib.mapAttrs (guestPath: _: {
-      hostPath = hostPathOf guestPath;
-      isReadOnly = false;
-    }) guest.local.guestPersist;
+    local.idmapBindMounts =
+      lib.mapAttrs (guestPath: _: {
+        hostPath = hostPathOf guestPath;
+        isReadOnly = false;
+      }) guest.local.guestPersist
+      // {
+        # noaへ転送したスナップショット。理由は冒頭の「スナップショット」に書いています。
+        # idmapで渡すので、中のrootからはホストと同じくrootの所有に見えて、中のrootだけが読めます。
+        "/.snapshots".hostPath = config.local.snapshotsToNoa.${name}.targetSnapshots;
+      };
+  };
+
+  # 中のシステムが起動していなくても取れるように、ホストのsnapperで取ります。
+  # 取る頻度は他のホストのrootと同じ既定のままにします。
+  # MuseのVMのホームの流し込みとは時刻を合わせません。
+  # 流し込みの最中に取った中途半端なものがあっても、
+  # 前後のどれかは流し込みを終えた状態になっています。
+  services.snapper.configs.${name} = {
+    SUBVOLUME = stateRoot;
+    TIMELINE_CREATE = true;
+    TIMELINE_CLEANUP = true;
+    # 範囲指定が必要な理由やSPACE_LIMITを使わない理由は、
+    # rootの設定がある`nixos/kernel/snapper.nix`に書いています。
+    FREE_LIMIT = "0.2";
+  };
+
+  local.snapshotsToNoa.${name} = {
+    # 転送元のSSDには、転送までの間と増分転送の元になる分だけを残します。
+    # 古い世代はnoaに任せるので、monthlyとyearlyは残しません。
+    sourceLimit = {
+      hourly = 24;
+      daily = 7;
+      monthly = 0;
+      yearly = 0;
+    };
+    # rootの転送先(`root-snapshots-to-noa.nix`)より下限も上限も多くします。
+    # 理由は冒頭の「スナップショット」に書いています。
+    targetMinimum = {
+      daily = 30;
+      monthly = 12;
+      yearly = 5;
+    };
+    targetLimit = {
+      daily = 90;
+      monthly = 60;
+      yearly = 20;
+    };
+    # 中から消したファイルを早く探せるように、1時間ごとに転送します。
+    # snapperがスナップショットを作る毎時0分からずらします。
+    onCalendar = "*-*-* *:30:00";
   };
 
   # 残すディレクトリを置く場所を、`nosuid`と`nodev`の付いたマウントにします。
@@ -162,9 +240,21 @@ in
   };
 
   systemd = {
-    tmpfiles.rules = lib.mapAttrsToList (
+    # snapperは`SUBVOLUME`と、その中の`.snapshots`の両方がbtrfsのサブボリュームであることを求めます。
+    # `v`はbtrfsの上ならサブボリュームを作ります。
+    # ホストの一般ユーザから中のファイルを辿れないように、`stateRoot`はrootだけが辿れるようにします。
+    # コンテナへは残すディレクトリを個別にbind mountするので、中からの見え方には影響しません。
+    tmpfiles.rules = [
+      "v ${stateRoot} 0700 root root -"
+      "v ${stateRoot}/.snapshots 0700 root root -"
+    ]
+    ++ lib.mapAttrsToList (
       guestPath: directory:
-      "d ${hostPathOf guestPath} ${directory.mode} ${uidOf directory.user} ${gidOf directory.group} -"
+      let
+        # tmpfilesは`:`を前に付けた所有者とモードを、作る時にだけ使う。
+        onCreate = lib.optionalString directory.onlyOnCreate ":";
+      in
+      "d ${hostPathOf guestPath} ${onCreate}${directory.mode} ${onCreate}${uidOf directory.user} ${onCreate}${gidOf directory.group} -"
     ) guest.local.guestPersist;
 
     services = {

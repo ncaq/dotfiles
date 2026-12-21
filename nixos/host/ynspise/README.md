@@ -39,6 +39,17 @@ nixpkgsの`nixos-container`は、
 コンテナのルートは起動のたびに作り直します。
 残るのは`persist.nix`に並べたディレクトリだけです。
 
+残るディレクトリはseminarのsnapperが1時間ごとにスナップショットを取り、
+seminarのnoaへ転送しています。
+転送したものは中の`/.snapshots`から読み取り専用で見えます。
+rootのsnapperと同じ形で、`/.snapshots/<番号>/snapshot/`の下に残るディレクトリがそのままのパスで並びます。
+所有者はrootで、読むには`sudo`が要ります。
+転送は1時間ごとなので、最新のスナップショットが見えるまで最大で2時間ほどかかります。
+仕組みは`nixos/host/seminar/ynspise.nix`の「スナップショット」に書いています。
+
+MuseのVMのホームは、`/home/hatch`へ同じパスで流し込まれます(`home/muse/home-backup.nix`)。
+VMの中で消したファイルは、`/.snapshots/<番号>/snapshot/home/hatch/`の下から探せます。
+
 ## Nix
 
 ストアはseminarのものを読み取り専用で共有していて、

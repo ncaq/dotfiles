@@ -1,4 +1,6 @@
-{ config, ... }: {
+{ lib, config, ... }:
+# 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するため(`nixos/core/sops.nix`)。
+lib.mkIf config.local.keyHolder.capabilities.encrypt {
   sops = {
     # security.acmeのDNS-01チャレンジ用環境変数ファイル。
     # lego(ACMEクライアント)がCloudflare DNS APIでTXTレコードを操作する。

@@ -1,6 +1,6 @@
 # NixOSでない環境でも、tailnet経由のniks3-privateをキャッシュサーバとして使えるようにします。
 #
-# NixOSでは`nixos/core/nix-daemon.nix`と`nixos/core/niks3.nix`がシステムの設定として入れているので、
+# NixOSでは`nixos/core/niks3.nix`がシステムの設定として入れているので、
 # ここではNixOSの外だけを扱います。
 # NixOSの下でもユーザの`netrc-file`を書くと、
 # システムのnetrcを置き換えてしまうためです。

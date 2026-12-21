@@ -73,7 +73,11 @@ let
     }
   ];
 in
-{
+# PSKを復号できるホストでだけプロファイルを置く。
+# 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するため(`nixos/core/sops.nix`)。
+# PSKの無いプロファイルは接続に使えないので、プロファイルごと置かない。
+# その時もNetworkManagerから手動で接続することはできる。
+lib.mkIf config.local.keyHolder.capabilities.encrypt {
   networking.networkmanager.ensureProfiles = {
     profiles = builtins.listToAttrs (
       map (w: {

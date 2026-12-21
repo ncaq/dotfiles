@@ -51,7 +51,7 @@ NixOS Containerのゲストとして動くホスト(ynspise)が読み込むの�
 コンテナやWSLでは動かないものは、何を直接扱うかで`kernel/`と`hardware/`に分けます。
 
 - `kernel/`: カーネルの機能を直接扱うもの。
-  binfmt_misc、netfilter、カーネルの設定、マウントオプション、zram、btrfsのスナップショットや重複排除など
+  binfmt_misc、カーネルの設定、マウントオプション、zram、btrfsのスナップショットや重複排除など
 - `hardware/`: ハードウェアやファームウェアを直接扱うもの。
   ブートローダとEFI変数、ファームウェアの更新、ディスクのSMART、TPM、Bluetooth、
   YubiKey、物理NICを管理するNetworkManagerとその上の名前解決やmDNSなど

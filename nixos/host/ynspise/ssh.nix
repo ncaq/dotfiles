@@ -30,7 +30,7 @@ in
     #
     # vethの先に居るのはseminarだけなので、インタフェースごと開ける。
     # seminarはこのコンテナ宛の転送を通さない。
-    # 転送は既定で落としていて(`nixos/kernel/filter-forward.nix`)、
+    # 転送は既定で落としていて(`nixos/core/filter-forward.nix`)、
     # 他のコンテナからの転送も宣言した宛先だけに絞っている(`nixos/isolate/machine-egress.nix`)。
     # ここへ届くのはseminar自身が出したパケットだけになる。
     # seminarのrootは元からコンテナの中へ入れるので、seminarに対して守るものも無い。

@@ -39,25 +39,10 @@ in
       };
     };
 
+    # 暗号化や検証の方針は`nixos/core/resolved.nix`にある。
     services.resolved = {
       enable = true;
-      settings = {
-        Resolve = {
-          DNSSEC = "true";
-          # tailnetはシステムのDNS設定を上書きしないようにしているので、
-          # Tailscaleの内部DNSサーバに流れるのはtailnetの名前だけです。
-          # それ以外の問い合わせはここの設定で解決するので、
-          # DNS over TLSで暗号化して、DNSSECも手元で検証します。
-          # exit nodeを使っている間だけは全ての問い合わせがTailscaleへ流れます。
-          DNSOverTLS = "true";
-          FallbackDNS = encryptedDns;
-          # LLMNRはDNSで引けなかった名前をリンクローカルにマルチキャストで問い合わせて、
-          # 名乗り出た相手を認証無しに信じる仕組みなので、
-          # 同じLANにいる攻撃者が任意の名前を自分に向けられる(Responder系の攻撃)。
-          # ホストの探索はwsddとavahi(mDNS)で足りているので、問い合わせる側としても無効にする。
-          LLMNR = "false";
-        };
-      };
+      settings.Resolve.FallbackDNS = encryptedDns;
     };
   };
 }

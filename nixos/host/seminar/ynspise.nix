@@ -120,6 +120,13 @@ in
     # 既定ではそのたびに再起動されて、中で動いている作業とsshのセッションが全て殺されます。
     # 外枠の変更は、中で何も動いていない時に手で`container@ynspise`を再起動すると反映されます。
     restartIfChanged = false;
+    # `/etc/localtime`を中のシステムに任せます。
+    # nspawnは既定で、ホストの`/etc/localtime`の指す先を読み取り専用でbind mountします。
+    # 他のコンテナは中から構成を切り替えないので困りませんが、
+    # ynspiseは中で`nixos-rebuild switch`するたびに、
+    # `/etc`の更新が`/etc/localtime`を置き換えられずに警告を出します。
+    # タイムゾーンは中の構成が`time.timeZone`で持っています。
+    extraFlags = [ "--timezone=off" ];
     local.idmapBindMounts = lib.mapAttrs (guestPath: _: {
       hostPath = hostPathOf guestPath;
       isReadOnly = false;

@@ -23,6 +23,19 @@ in
     # MuseのVMから入れるホストはここだけにする。
     local.ssh.acceptedHolders = [ "muse" ];
 
+    # tailnet(`nixos/core/ssh.nix`)に加えて、vethからのssh/moshも受け付ける。
+    # seminarの上では、systemd-machinedのnss-mymachinesがMagicDNSより先に答えるので、
+    # `ynspise`という名前がtailnetのアドレスではなくvethのアドレスに解決される。
+    # 開けていないと、seminarからの`ssh ynspise`はfirewallに捨てられて、時間切れまで止まる。
+    #
+    # vethの先に居るのはseminarだけなので、インタフェースごと開ける。
+    # seminarはこのコンテナ宛の転送を通さない。
+    # 転送は既定で落としていて(`nixos/native-linux/filter-forward.nix`)、
+    # 他のコンテナからの転送も宣言した宛先だけに絞っている(`nixos/isolate/machine-egress.nix`)。
+    # ここへ届くのはseminar自身が出したパケットだけになる。
+    # seminarのrootは元からコンテナの中へ入れるので、seminarに対して守るものも無い。
+    networking.firewall.interfaces.eth0 = cfg.firewallRule;
+
     # ホスト鍵を既定の`/etc/ssh`ではなく残すディレクトリに置く。
     # `/etc`はコンテナの起動のたびに作り直されるので、
     # そのままだとホスト鍵が毎回変わって、接続元の`known_hosts`と食い違う。

@@ -8,15 +8,45 @@
 # ユーザ名は`home/core/ssh.nix`が他のホストと一緒に決めています。
 #
 # sshを直接叩く時は、`git-ssh.nix`に書いた通り`-F`で設定ファイルを指定してください。
-#
-# ホスト鍵はここに宣言していません。
-# ynspiseのホスト鍵は最初の起動の時に中で作られるので、作られるまで値が分からないからです。
-# 既定の`known_hosts`はMuseのVMでは永続しないので、
-# 鍵が作られたら`home/core/ssh.nix`のForgejoと同じ形でここに宣言してください。
-{ pkgs, localLib, ... }:
+{
+  lib,
+  pkgs,
+  localLib,
+  ...
+}:
+let
+  hostName = "ynspise.${localLib.tailnet}";
+  # ynspiseのsshdのホスト鍵の公開鍵。
+  # ynspiseの最初の起動の時に中で作られたものを、
+  # seminarの`/var/lib/ynspise/var/lib/sshd-host-keys/`から写しています。
+  # ynspiseがホスト鍵を作り直したら、写し直してください。
+  # 作る鍵の種類はnixpkgsの既定に任せているので(`nixos/host/ynspise/ssh.nix`)、
+  # nixpkgsが既定に種類を足した時は、新しく作られた公開鍵も足してください。
+  #
+  # ディレクトリにある公開鍵を全て並べて、どの鍵で認証するかはsshの既定の優先順に任せます。
+  # 公開鍵のファイルの3つ目の欄は鍵を作った時のコメントなので、種類と鍵の2つの欄だけを使います。
+  hostKeyDirectory = ../../nixos/host/ynspise/ssh-host-key;
+  knownHostsLineOf =
+    name:
+    let
+      fields = lib.splitString " " (lib.trim (builtins.readFile (hostKeyDirectory + "/${name}")));
+    in
+    "${hostName} ${lib.elemAt fields 0} ${lib.elemAt fields 1}";
+  knownHosts = pkgs.writeText "ynspise-known-hosts" (
+    lib.concatLines (
+      map knownHostsLineOf (
+        lib.filter (lib.hasSuffix ".pub") (lib.attrNames (builtins.readDir hostKeyDirectory))
+      )
+    )
+  );
+in
 {
   programs.ssh.settings."ynspise" = {
-    HostName = "ynspise.${localLib.tailnet}";
+    HostName = hostName;
     ProxyCommand = "${pkgs.muse-tunnel-connect}/bin/muse-tunnel-connect %h %p";
+    # ホスト鍵は宣言的に置いたものだけを信用します。
+    # 理由は`home/core/ssh.nix`のForgejoの設定に書いています。
+    UserKnownHostsFile = toString knownHosts;
+    StrictHostKeyChecking = "yes";
   };
 }

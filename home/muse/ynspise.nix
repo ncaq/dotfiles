@@ -11,6 +11,7 @@
 {
   lib,
   pkgs,
+  config,
   localLib,
   ...
 }:
@@ -48,5 +49,17 @@ in
     # 理由は`home/core/ssh.nix`のForgejoの設定に書いています。
     UserKnownHostsFile = toString knownHosts;
     StrictHostKeyChecking = "yes";
-  };
+  }
+  //
+    lib.optionalAttrs
+      (
+        config.local.keyHolder.capabilities.authenticate
+        && config.services.gpg-agent.enable
+        && config.services.gpg-agent.enableSshSupport
+      )
+      {
+        # 認証副鍵で入るので、gpg-agentのソケットを直接指します。
+        # 理由は`home/core/ssh.nix`のForgejoの設定に書いています。
+        IdentityAgent = "${config.programs.gpg.homedir}/S.gpg-agent.ssh";
+      };
 }

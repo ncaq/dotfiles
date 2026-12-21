@@ -5,14 +5,17 @@
 # ```
 # ollama signin
 # ```
-{ config, ... }:
+{ lib, config, ... }:
 let
   credentialName = "ollama-id-ed25519";
   systemCredential = "/run/credentials/@system/${credentialName}";
   keyDir = "${config.local.ollama.dataDir}/.ollama";
   keyPath = "${keyDir}/id_ed25519";
 in
-{
+# 署名鍵を復号できるホストでだけ渡す。
+# 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するため(`nixos/core/sops.nix`)。
+# 渡さなくてもOllamaは動き、アカウントでサインインしていない状態になるだけである。
+lib.mkIf config.local.keyHolder.capabilities.encrypt {
   # nspawnがホストrootとしてsops secretを読み、コンテナPID 1のcredentialへ渡す。
   # privateUsersのUIDマッピングに依存せず、ホスト側ではroot専用のまま保持できる。
   containers.ollama = {

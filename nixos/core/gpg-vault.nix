@@ -20,8 +20,11 @@
     clientUnits = [
       # home-manager activationのimportGpgKeysなどはgpg-agentに接続します。
       "home-manager-${username}.service"
-      # vaultのagent経由で復号します。
-      "sops-install-secrets.service"
-    ];
+    ]
+    # vaultのagent経由で復号します。
+    # sops-nixはシークレットが1つも無いとこのユニットを作らないので、
+    # 存在しないユニットへ依存を張らないように、その時は入れません。
+    # 暗号鍵を持たないホストはシークレットを宣言しないので、そうなります(`sops.nix`)。
+    ++ lib.optional (config.sops.secrets != { }) "sops-install-secrets.service";
   };
 }

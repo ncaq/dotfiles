@@ -33,10 +33,14 @@
   - 全権限を持つ静的なAPIトークン。
     tailnetの端末からのpushと、`niks3-auto-upload`と、niks3-privateの読み出しのnetrcと、GCが使う。
     漏れてもtailnetの中からしか使えないように、
-    インターネット側ではCloudflareのWAFで拒否している
+    `<name>.ncaq.net`の入口では拒否している。
+    Cloudflare TunnelではCloudflareのWAFが、
+    ホストのCaddyでは同じ条件の`caddy.nix`の設定が拒否する
 
-  よってインターネットから書き込めるのはOIDCで認証したワークフローだけで、
+  よって`<name>.ncaq.net`から書き込めるのはOIDCで認証したワークフローだけで、
   静的なAPIトークンはTailscale Serviceとホストの中からしか使えない。
+  ランナのジョブは持ち込まれたコードが動くので、
+  ホストのCaddyの入口もインターネットと同じ扱いにしている。
 
   # 秘密情報
 

@@ -7,6 +7,20 @@ let
   niks3Backends = lib.mapAttrs' (
     name: endpoint: lib.nameValuePair "${name}.ncaq.net" "http://${endpoint}"
   ) config.local.niks3.endpoints;
+  # niks3の名前へは、CloudflareのWAFと同じく静的なAPIトークンを通さない。
+  # ここへ繋ぐのは持ち込まれたコードが動くランナのジョブなので、
+  # Cloudflare Tunnelを通らないこの入口で静的なAPIトークンが使えると、
+  # 漏れたトークンで任意のNARをサーバの署名付きで置けてしまう。
+  # 静的なAPIトークンはTailscale Serviceの入口からだけ使う(`niks3.nix`)。
+  # 通す形とその理由はinfra.ncaq.netの`cloudflare/seminar_niks3.tf`に揃える。
+  # niks3と同じく先頭の`Authorization`だけを見る。
+  niks3StaticTokenGuard = ''
+    @staticToken {
+      header Authorization *
+      not header_regexp Authorization "^(Bearer eyJ|Basic bml4OmV5S)"
+    }
+    respond @staticToken 403
+  '';
   # ホスト上のCaddyが受ける名前から、転送先への対応。
   # どのアドレスで受けるかは、下の2つのオプションで名前を向けたアドレスから組み立てる。
   backends = {
@@ -139,6 +153,7 @@ in
         useACMEHost = name;
         extraConfig = ''
           bind ${lib.concatMapStringsSep " " (addr: "[${addr}]") (bindAddrsOf name)}
+          ${lib.optionalString (niks3Backends ? ${name}) niks3StaticTokenGuard}
           reverse_proxy ${backend}
         '';
       }) (lib.filterAttrs (name: _: bindAddrsOf name != [ ]) backends);

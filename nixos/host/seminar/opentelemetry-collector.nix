@@ -1,8 +1,11 @@
-{ config, hardening, ... }:
+{
+  lib,
+  config,
+  hardening,
+  ...
+}:
 let
   garageAddr = config.machineAddresses.garage.guest6;
-  niks3PublicAddr = config.machineAddresses.niks3-public.guest6;
-  niks3PrivateAddr = config.machineAddresses.niks3-private.guest6;
 in
 {
   # PrometheusメトリクスをOpenTelemetry Collectorでスクレイプし、
@@ -32,21 +35,14 @@ in
           };
           static_configs = [ { targets = [ "[${garageAddr}]:3903" ]; } ];
         }
-        {
-          job_name = "niks3-public";
-          scrape_interval = "60s";
-          scheme = "http";
-          metrics_path = "/metrics";
-          static_configs = [ { targets = [ "[${niks3PublicAddr}]:5751" ]; } ];
-        }
-        {
-          job_name = "niks3-private";
-          scrape_interval = "60s";
-          scheme = "http";
-          metrics_path = "/metrics";
-          static_configs = [ { targets = [ "[${niks3PrivateAddr}]:5751" ]; } ];
-        }
-      ];
+      ]
+      ++ lib.mapAttrsToList (name: endpoint: {
+        job_name = name;
+        scrape_interval = "60s";
+        scheme = "http";
+        metrics_path = "/metrics";
+        static_configs = [ { targets = [ endpoint ]; } ];
+      }) config.local.niks3.endpoints;
       processors = {
         # 公式ベストプラクティスに従いmemory_limiterをパイプライン先頭に置き、
         # collectorのメモリ上限を確定させてホスト全体のOOMを防ぎます。

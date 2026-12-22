@@ -62,8 +62,8 @@ let
     ];
     private = [
       {
-        url = import ./niks3-private-tailscale-url.nix {
-          inherit lib;
+        url = import ./niks3-tailscale-url.nix { inherit lib; } {
+          name = "niks3-private";
           tailnet = import ./tailnet.nix;
         };
         key = "niks3-private.ncaq.net-1:YWkzGum1FwpNpWndvuWOrTFCFtDRAYLWFCeH9h78/u0=";

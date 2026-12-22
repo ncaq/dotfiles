@@ -47,9 +47,12 @@ lib.mkIf (osConfig == null && config.local.keyHolder.capabilities.encrypt) {
     # `private`にキャッシュを足した時は、ここにも行を足します。
     templates."nix-netrc" = {
       content = ''
-        machine ${localLib.niks3PrivateTailscaleHost tailnet} login nix password ${
-          config.sops.placeholder."niks3-private-client-api-token"
-        }
+        machine ${
+          localLib.niks3TailscaleHost {
+            name = "niks3-private";
+            inherit tailnet;
+          }
+        } login nix password ${config.sops.placeholder."niks3-private-client-api-token"}
       '';
       mode = "0400";
     };

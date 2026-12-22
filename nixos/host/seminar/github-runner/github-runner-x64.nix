@@ -166,7 +166,7 @@ let
         inherit users;
         nix.settings = ciNixSettings;
         networking = {
-          # niks3-publicとGarageへは、公開DNSで引いてCloudflare Tunnelを往復するのではなく、
+          # niks3とGarageへは、公開DNSで引いてCloudflare Tunnelを往復するのではなく、
           # 同じサーバ上のCaddyへ直接繋ぎます。
           # ジョブがキャッシュへ登録する量は多いので、同じサーバの中で済むものを外へ往復させるのは無駄です。
           # 向ける名前とアドレスは`caddy.nix`が持っていて、
@@ -231,11 +231,11 @@ in
     #
     # ランナの中ではリポジトリのワークフローが持ち込んだコードが動く。
     # 必要な通信先はGitHubやcache.nixos.orgで、どれもインターネットにある。
-    # niks3-public.ncaq.netとgarage.ncaq.netだけは、
+    # niks3の`ncaq.net`の名前とgarage.ncaq.netだけは、
     # コンテナの`hosts`でvethのホスト側アドレスへ向けてホストのCaddyに繋ぐ。
     # ホスト自身への接続は転送ではなくinputで届くので、ここの許可リストには現れず、
     # `caddy.nix`がvethからの443だけを開けている。
-    # Caddyがそのアドレスで受けるのはインターネットにも公開している2つの名前だけなので、
+    # Caddyがそのアドレスで受けるのはインターネットにも公開している名前だけなので、
     # ジョブから届くサービスは増えない。
     #
     # 自宅LAN、tailnet、他のコンテナ(forgejoの2222のようにホストでDNATされる経路も含む)に、

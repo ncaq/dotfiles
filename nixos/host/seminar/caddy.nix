@@ -3,30 +3,31 @@ let
   tailscaleInterface = config.services.tailscale.interfaceName;
   tailscaleIpv6Range = config.local.tailscale.ipv6Range;
   internalHostAddrs = lib.attrNames config.local.caddyInternalHosts;
+  # niks3の各インスタンスの名前と転送先。
+  niks3Backends = lib.mapAttrs' (
+    name: endpoint: lib.nameValuePair "${name}.ncaq.net" "http://${endpoint}"
+  ) config.local.niks3.endpoints;
   # ホスト上のCaddyが受ける名前から、転送先への対応。
   # どのアドレスで受けるかは、下の2つのオプションで名前を向けたアドレスから組み立てる。
   backends = {
     "garage.ncaq.net" = "http://[${config.machineAddresses.garage.guest6}]:3900";
-    "niks3-public.ncaq.net" = "http://[${config.machineAddresses.niks3-public.guest6}]:5751";
-  };
-  # コンテナとmicroVMのうち、ホスト上のCaddyへ向ける名前を持つものと、その名前。
-  # GitHub Actionsのランナは、niks3への登録の要求を`niks3-public.ncaq.net`へ、
-  # 登録するNARの本体をniks3が発行するpresigned URLの`garage.ncaq.net`へ送るので、両方を向ける。
-  # ランナの一覧は`github-runner/github-runner-x64.nix`の定義から来る。
-  machineNames = {
-    niks3-public = [ "garage.ncaq.net" ];
-    niks3-private = [ "garage.ncaq.net" ];
-    # 中からキャッシュへ登録する時に、ランナと同じく両方へ繋ぐ。
-    # 中の`/etc/hosts`はynspiseの構成(`nixos/host/ynspise/network.nix`)が持つ。
-    ynspise = [
-      "garage.ncaq.net"
-      "niks3-public.ncaq.net"
-    ];
   }
-  // lib.mapAttrs (_: _: [
-    "garage.ncaq.net"
-    "niks3-public.ncaq.net"
-  ]) config.local.githubRunnerContainers;
+  // niks3Backends;
+  # niks3へ登録する側が向ける名前。
+  # niks3への登録の要求をniks3の名前へ、
+  # 登録するNARの本体をniks3が発行するpresigned URLの`garage.ncaq.net`へ送るので、両方を向ける。
+  # 使うインスタンスを選ぶのはジョブの方なので、どのインスタンスの名前も向ける。
+  niks3ClientNames = [ "garage.ncaq.net" ] ++ lib.attrNames niks3Backends;
+  # コンテナとmicroVMのうち、ホスト上のCaddyへ向ける名前を持つものと、その名前。
+  # ランナの一覧は`github-runner/github-runner-x64.nix`の定義から来る。
+  machineNames =
+    lib.mapAttrs (_: _: [ "garage.ncaq.net" ]) config.local.niks3.instances
+    // {
+      # 中からキャッシュへ登録する時に、ランナと同じく繋ぐ。
+      # 中の`/etc/hosts`はynspiseの構成(`nixos/host/ynspise/network.nix`)が持つ。
+      ynspise = niks3ClientNames;
+    }
+    // lib.mapAttrs (_: _: niks3ClientNames) config.local.githubRunnerContainers;
   # その名前を向けているアドレス。Caddyはここだけで待ち受ける。
   bindAddrsOf =
     name:
@@ -52,8 +53,9 @@ in
     # 向き先は用途に対応するvethのホスト側アドレスにして、
     # 障害の切り分けが素直になるようにします。
     #
-    # niks3-public.ncaq.netは、ホスト自身のためにはここへ向けません。
-    # ホストのnix-daemonは、CIランナのジョブの分も含めてniks3-privateを優先して取得に使うので、
+    # niks3の名前は、ホスト自身のためにはここへ向けません。
+    # ホストのnix-daemonは、CIランナのジョブの分も含めてTailscale Service経由のniks3-privateを優先して取得に使い、
+    # ホストからniks3へ登録する時もTailscale Serviceへ繋ぐので、
     # 内部の経路を持つ意味がありません。
     # ランナのジョブがキャッシュへ登録する時は、自分で繋ぎます。
     # そのためにランナには下の`caddyMachineHosts`で名前を向けます。
@@ -118,19 +120,19 @@ in
     services.caddy = {
       enable = true;
       email = "ncaq@ncaq.net";
-      # コンテナとmicroVMとホスト自身から、Garageとniks3-publicへのTLS termination proxy。
+      # コンテナとmicroVMとホスト自身から、Garageとniks3へのTLS termination proxy。
       # 同じサーバ上の通信なのにいちいちCloudflare Tunnelを経由すると無駄なので、
       # ローカルのCaddyで通信を橋渡しします。
       # 使う側の`hosts`で名前をここへ向け、
       # Caddy(Let's Encrypt証明書)経由で転送先に直接HTTP接続することでバイパスします。
       # それにより`https://garage.ncaq.net/...`のpresigned URLも、
-      # `https://niks3-public.ncaq.net/`のsubstituterのURLも、外と同じまま使えます。
+      # `https://niks3-public.ncaq.net/`のようなniks3のURLも、外と同じまま使えます。
       # 外部クライアント(GitHubホステッドのランナなど)はCloudflare Tunnel経由でアクセスします。
       # ホストの443を完全に占有してしまわないように、
       # その名前を向けているvethやTAPのホスト側アドレスのみにバインドします。
       #
       # どこからも向けられていない名前の仮想ホストは作りません。
-      # ランナの定義を全て外した時の`niks3-public.ncaq.net`がそうなります。
+      # ランナとynspiseの定義を全て外した時のniks3の名前がそうなります。
       # 作ると引数の無い`bind`になり、どこで待ち受けるかがCaddyの暗黙の挙動で決まります。
       # Caddy 2.11.9はその仮想ホストを設定ごと落としますが、それには頼りません。
       virtualHosts = lib.mapAttrs (name: backend: {

@@ -5,7 +5,9 @@
 #
 # - `cachix-push-ncaq`: `secrets/cachix.yaml`で`cachix push ncaq`する
 # - `niks3-push-ncaq-public`: `secrets/niks3-public.yaml`で公開のniks3サーバに`niks3 push`する
-# - `niks3-push-ncaq-private`: `secrets/niks3-private.yaml`でtailnet内のniks3サーバに`niks3 push`する
+# - `niks3-push-ncaq-private`: `secrets/niks3-private.yaml`で非公開のniks3サーバに`niks3 push`する
+#
+# どちらもtailnetの中からしか使えない。
 # - `niks3-run-ncaq-{public,private}`: 同じシークレットとサーバを`niks3`が読む環境変数で渡して、
 #   引数のコマンドを実行する。`nix-fast-build`のように自分で`niks3 push`を呼ぶものに登録させる
 #
@@ -42,20 +44,26 @@ let
     "niks3-push-ncaq"
     "niks3-run-ncaq"
   ];
+  # 接続先はniks3のインスタンスごとに、
+  # 静的なAPIトークンを使えるTailscale Service経由の入口にする。
+  # インターネット側の入口では静的なAPIトークンをCloudflareのWAFで拒否している(`nixos/host/seminar/niks3.nix`)。
   # シークレットファイルはsops暗号化済みなので、
   # Nix storeに取り込んでビルド時に解決する。
-  niks3Variants = {
-    public = {
-      secretsFile = ../../secrets/niks3-public.yaml;
-      serverUrl = "https://niks3-public.ncaq.net/";
-    };
-    private = {
-      secretsFile = ../../secrets/niks3-private.yaml;
+  niks3Variants = lib.genAttrs [ "public" "private" ] (
+    variant:
+    let
+      name = "niks3-${variant}";
+    in
+    {
+      secretsFile = ../../secrets + "/${name}.yaml";
       # overlayで全環境共通のパッケージとして生やすためNixOSの`config`は読めない。
       # `lib/tailnet.nix`の案内通り`localLib.tailnet`を渡す。
-      serverUrl = localLib.niks3PrivateTailscaleUrl localLib.tailnet;
-    };
-  };
+      serverUrl = localLib.niks3TailscaleUrl {
+        inherit name;
+        inherit (localLib) tailnet;
+      };
+    }
+  );
 in
 lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {

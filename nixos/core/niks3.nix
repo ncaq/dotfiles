@@ -23,8 +23,11 @@
     (lib.mkIf config.local.keyHolder.capabilities.encrypt {
       services.niks3-auto-upload = {
         enable = true;
-        # 公開する側の`nixos/host/seminar/niks3-private.nix`と同じ定義からURLを組み立てる。
-        serverUrl = localLib.niks3PrivateTailscaleUrl config.local.tailscale.tailnet;
+        # 公開する側の`nixos/host/seminar/niks3.nix`と同じ定義からURLを組み立てる。
+        serverUrl = localLib.niks3TailscaleUrl {
+          name = "niks3-private";
+          inherit (config.local.tailscale) tailnet;
+        };
         authTokenFile = config.sops.secrets."niks3-private-client-api-token".path;
       };
 
@@ -35,7 +38,7 @@
         substituters = map (cache: cache.url) localLib.nixCaches.private;
         trusted-public-keys = map (cache: cache.key) localLib.nixCaches.private;
         # niks3-privateはprivateリポジトリのCIへreadを許すために、
-        # readにも認証を要求している(`nixos/host/seminar/niks3-private.nix`)。
+        # readにも認証を要求している(`nixos/host/seminar/niks3.nix`)。
         # substituterとして読むのはnix-daemonなので、
         # Nixのnetrcで書き込みと同じAPIトークンをBasic認証のパスワードとして送る。
         # niks3はユーザ名を無視する。
@@ -56,9 +59,12 @@
         };
         templates."nix-netrc" = {
           content = ''
-            machine ${localLib.niks3PrivateTailscaleHost config.local.tailscale.tailnet} login nix password ${
-              config.sops.placeholder."niks3-private-client-api-token"
-            }
+            machine ${
+              localLib.niks3TailscaleHost {
+                name = "niks3-private";
+                inherit (config.local.tailscale) tailnet;
+              }
+            } login nix password ${config.sops.placeholder."niks3-private-client-api-token"}
           '';
           owner = "root";
           # 信頼できるとしたユーザが、

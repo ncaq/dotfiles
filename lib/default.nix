@@ -53,11 +53,9 @@ let
     importDirModules = import ./import-dir-modules.nix { inherit lib; };
     ipv6AddressType = import ./ipv6-address-type.nix { inherit lib; };
     localPackagesOverlay = import ./local-packages-overlay.nix { inherit lib inputs localLib; };
-    niks3PrivateTailscaleHost =
-      tailnet: import ./niks3-private-tailscale-host.nix { inherit lib tailnet; };
-    niks3PrivateTailscaleService = import ./niks3-private-tailscale-service.nix;
-    niks3PrivateTailscaleUrl =
-      tailnet: import ./niks3-private-tailscale-url.nix { inherit lib tailnet; };
+    niks3TailscaleHost = import ./niks3-tailscale-host.nix { inherit lib; };
+    niks3TailscaleService = import ./niks3-tailscale-service.nix;
+    niks3TailscaleUrl = import ./niks3-tailscale-url.nix { inherit lib; };
     nixCaches = import ./nix-caches.nix { inherit lib; };
     nixosTestScript = import ./nixos-test-script.nix { inherit lib; };
     nixpkgsConfig = import ./nixpkgs-config.nix { inherit lib; };

@@ -49,10 +49,10 @@
     自宅LANを許すのは、持ち込まれたコードではなく自分のエージェントが操作する環境だからです。
     tailnetへは中のtailscaledがWireGuardで繋ぎます。
     自宅LANを塞ぐと、bulletのような同じLANのホストとも直接繋げずに中継になります
-  - garageとniks3-publicへは、GitHub Actionsのランナのコンテナと同じく、
+  - garageとniks3の`ncaq.net`の名前へは、GitHub Actionsのランナのコンテナと同じく、
     ホスト上のCaddyへ直接繋ぎます(`caddy.nix`)。
     公開DNSで引いてCloudflare Tunnelを往復させません。
-    niks3-privateはTailscale Serviceなので、中のtailscaledからseminarへ直接届きます
+    niks3のTailscale Serviceへは、中のtailscaledからseminarへ直接届きます
   - 残すディレクトリはidmapで渡すので、所有者の数値のIDがホストとコンテナで同じになります。
     中のrootはそこへホストのrootの所有のファイルを作れます。
     setuidを付けた実行ファイルを置かれると、

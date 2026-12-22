@@ -183,17 +183,6 @@ in
         # 残骸は`garage bucket cleanup-incomplete-uploads`で手動でも掃除できます。
         garage = httpCheck { url = "http://[${config.machineAddresses.garage.guest6}]:3903/health"; };
         forgejo = httpCheck { url = "http://[${config.machineAddresses.forgejo.guest6}]:8080"; };
-        # niks3はルートのGETがread proxyに渡ってS3から`index.html`を取るので、
-        # Garageの負荷に巻き込まれますし、
-        # readに認証を掛けると401になってしまいます。
-        # 認証不要で依存の無いlivenessエンドポイントの/healthを使います。
-        # データベースとGarageはそれぞれ上で個別に見ています。
-        niks3-public = httpCheck {
-          url = "http://[${config.machineAddresses.niks3-public.guest6}]:5751/health";
-        };
-        niks3-private = httpCheck {
-          url = "http://[${config.machineAddresses.niks3-private.guest6}]:5751/health";
-        };
         # MCPの`ping`を投げて、結果が返ることを見ます。
         # 前段のCaddyだけでなく、MCPサーバ自身が応答していることを確かめられます。
         # セッション無しで`ping`を受け付けるのは、
@@ -224,7 +213,15 @@ in
           name = "github-runner-dotfiles-x64";
           label = "GitHub Runner x64 dotfiles";
         };
-      };
+      }
+      # niks3はルートのGETがread proxyに渡ってS3から`index.html`を取るので、
+      # Garageの負荷に巻き込まれますし、
+      # readに認証を掛けると401になってしまいます。
+      # 認証不要で依存の無いlivenessエンドポイントの/healthを使います。
+      # データベースとGarageはそれぞれ上で個別に見ています。
+      // lib.mapAttrs (
+        _: endpoint: httpCheck { url = "http://${endpoint}/health"; }
+      ) config.local.niks3.endpoints;
     };
   };
   systemd.services.mackerel-agent = {

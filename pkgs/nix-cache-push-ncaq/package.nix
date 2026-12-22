@@ -6,10 +6,11 @@
 # - `cachix-push-ncaq`: `secrets/cachix.yaml`で`cachix push ncaq`する
 # - `niks3-push-ncaq-public`: `secrets/niks3-public.yaml`で公開のniks3サーバに`niks3 push`する
 # - `niks3-push-ncaq-private`: `secrets/niks3-private.yaml`で非公開のniks3サーバに`niks3 push`する
-#
-# どちらもtailnetの中からしか使えない。
 # - `niks3-run-ncaq-{public,private}`: 同じシークレットとサーバを`niks3`が読む環境変数で渡して、
 #   引数のコマンドを実行する。`nix-fast-build`のように自分で`niks3 push`を呼ぶものに登録させる
+#
+# `niks3-{push,run}-ncaq-{public,private}`はどれもTailscale Service経由でniks3へ繋ぐので、
+# tailnetの中からしか使えない。
 #
 # 実行ファイルは`cachix-push-ncaq`と`niks3-push-ncaq`と`niks3-run-ncaq`の3つで、
 # 復号して転送するコマンドへ渡す部分を共有している。

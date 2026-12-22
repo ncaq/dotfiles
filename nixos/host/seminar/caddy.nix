@@ -13,11 +13,19 @@ let
   # 漏れたトークンで任意のNARをサーバの署名付きで置けてしまう。
   # 静的なAPIトークンはTailscale Serviceの入口からだけ使う(`niks3.nix`)。
   # 通す形とその理由はinfra.ncaq.netの`cloudflare/seminar_niks3.tf`に揃える。
-  # niks3と同じく先頭の`Authorization`だけを見る。
+  #
+  # niks3は先頭の`Authorization`だけで認証するが、
+  # `header_regexp`は同名のヘッダのどれか1つが一致すれば一致とみなすので、
+  # 後ろにJWTの形の値を足すと静的なAPIトークンが通ってしまう。
+  # プレースホルダの`{http.request.header.Authorization}`は全ての値を`,`で繋いだ文字列なので、
+  # それを`vars_regexp`で末尾まで当てて、値が1つで許可した形の時だけ通す。
+  # 複数の`Authorization`を丸ごと拒否するのは、
+  # infra.ncaq.netのWAFの`suspicious_headers`と同じ扱いになる。
+  # JWTにもBasic認証のbase64にも`,`は現れない。
   niks3StaticTokenGuard = ''
     @staticToken {
       header Authorization *
-      not header_regexp Authorization "^(Bearer eyJ|Basic bml4OmV5S)"
+      not vars_regexp {http.request.header.Authorization} "^(Bearer eyJ|Basic bml4OmV5S)[^,]*$"
     }
     respond @staticToken 403
   '';

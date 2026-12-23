@@ -10,10 +10,6 @@
 -- 変換の時にこの文字列を捨てるだけである。
 -- なのでここで約束を読み取って、
 -- 投げる前に、公式CLIが変換したAPI形式の`inputs`へ値を差し込む("ComfyWorkflow.Prompt"の`applySeed`)。
---
--- `fixed`と書かれているものは触らない。
--- UIで意図して固定したものが、
--- APIから投げた時だけ動くのはおかしい。
 module ComfyWorkflow.Seed
   ( seedTargets
   , controlWords
@@ -35,6 +31,10 @@ controlWords = ["fixed", "increment", "decrement", "randomize"]
 -- そのノードのseedのスロットへ順に対応させる。
 -- どちらもウィジェットの並び順なので、
 -- 位置合わせはこれで足りる。
+--
+-- `fixed`と書かれているものは触らない。
+-- UIで意図して固定したものが、
+-- APIから投げた時だけ動くのはおかしい。
 --
 -- 組にしているのはAPI形式へ直接書き込むためで、
 -- `prompt[ノードID].inputs[入力名]`がそのまま書き込み先になる。

@@ -8,59 +8,58 @@
   # 様々なツールで利用するlspサーバをインストールします。
   # Emacsなどのテキストエディタや、
   # コーディングエージェントなどが利用します。
-  # `local.omitPackages`に書いた名前のものは入れません(`omit-packages.nix`)。
   home.packages = lib.filter (package: !lib.elem (lib.getName package) config.local.omitPackages) (
     with pkgs;
     [
-      astro-language-server # Astro
+      astro-language-server
       bash-language-server # Bashなどのシェルスクリプト
       biome # JavaScriptやTypeScriptなどのWeb言語
       ccls # CとC++
       clang-tools # CとC++向けのclangdを含みます
-      clojure-lsp # Clojure
-      cmake-language-server # CMake
-      csharp-ls # C#
+      clojure-lsp
+      cmake-language-server
+      csharp-ls
       dart # Dart SDK内蔵のLanguage Server
-      dhall-lsp-server # Dhall
-      docker-compose-language-service # Docker Compose
-      dockerfile-language-server # Dockerfile
-      elixir-ls # Elixir
-      elmPackages.elm-language-server # Elm
-      erlang-language-platform # Erlang
+      dhall-lsp-server
+      docker-compose-language-service
+      dockerfile-language-server
+      elixir-ls
+      elmPackages.elm-language-server
+      erlang-language-platform
       fortls # Fortran
       fsautocomplete # F#
       gleam # Gleam内蔵のLanguage Server
       gopls # Go
-      graphql-language-service-cli # GraphQL
-      haskell-language-server # Haskell
+      graphql-language-service-cli
+      haskell-language-server
       jdt-language-server # Java
-      kotlin-language-server # Kotlin
+      kotlin-language-server
       ltex-ls-plus # LaTeXやMarkdownなどの文法・スペル検査
-      lua-language-server # Lua
+      lua-language-server
       marksman # Markdown
       metals # Scala
-      nginx-language-server # nginx設定
+      nginx-language-server
       nil # Nix
       nixd # Nix、評価や補完機能が豊富な実装
-      ocamlPackages.ocaml-lsp # OCaml
+      ocamlPackages.ocaml-lsp
       oxlint # JavaScriptやTypeScript向けの高速LSPとlinter
       prisma_7 # Prisma CLI内蔵のLanguage Server
       pyright # Pythonの型検査と補完
-      ruby-lsp # Ruby
+      ruby-lsp
       serve-d # D
       sourcekit-lsp # SwiftとObjective-C
       sqls # SQL
-      svelte-language-server # Svelte
-      tailwindcss-language-server # Tailwind CSS
+      svelte-language-server
+      tailwindcss-language-server
       taplo # TOML
-      terraform-ls # Terraform
+      terraform-ls
       texlab # LaTeX
       tinymist # Typst
       ty # Python向けの高速な型検査と補完
       typescript-language-server # TypeScriptとJavaScript
       vscode-langservers-extracted # HTML、CSS、JSON、ESLint
-      vue-language-server # Vue
-      yaml-language-server # YAML
+      vue-language-server
+      yaml-language-server
       zls # Zig
     ]
   );

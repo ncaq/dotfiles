@@ -12,32 +12,11 @@
     `{ certify, sign, encrypt, authenticate }`の真偽値
   - `signerFor holder address`: holderがメールアドレス`address`として署名する時に使う鍵。
     `{ primaryKey, key }`で、`key`が署名する鍵、`primaryKey`がその証明書の主鍵。
-    失効していないユーザIDに`address`を持つ証明書の鍵だけから、作成日時が最も新しいものを選ぶ。
     該当する鍵を持っていなければ`null`。
     どの証明書のユーザIDにも無いアドレスは書き間違いとして評価を止める
 
   ファイルを読む`holders.nix`と分けているのは、
   テストで実際の鍵に頼らずに架空の証明書を渡せるようにするため。
-
-  # 載っていないholder
-
-  `holders`に載っていないholderと`null`は、鍵を1つも持っていないものとして扱う。
-  鍵を持たない環境をいちいち書かずに済むように。
-
-  # 失効と有効期限
-
-  失効した鍵は持っていないものとして扱う。
-  失効した鍵の秘密鍵が端末に残っていても、もう使えないから。
-  失効は公開鍵の側の出来事なので、
-  `holders.json`から消し忘れていても評価は止めない。
-
-  同じフィンガープリントの鍵が複数の証明書に出てきたら評価を止める。
-  古い書き出しと新しい書き出しの両方に同じ鍵があると、
-  どちらを使うかによって失効していない古い状態が勝ち、
-  失効させた認証の鍵が受け入れられ続けかねないから。
-
-  有効期限は見ない。
-  現在時刻と比べる必要があり、純粋な評価では現在時刻を読めないから。
 */
 let
   capabilityNames = [
@@ -61,6 +40,9 @@ let
         }) allKeys
       );
 
+      # 古い書き出しと新しい書き出しの両方に同じ鍵があると、
+      # どちらを使うかによって失効していない古い状態が勝ち、
+      # 失効させた認証の鍵が受け入れられ続けかねないので、評価を止める。
       duplicatedFingerprints = builtins.filter (
         fingerprint: builtins.length (builtins.filter (key: key.fingerprint == fingerprint) allKeys) > 1
       ) (builtins.attrNames keysByFingerprint);
@@ -73,8 +55,14 @@ let
         holder: fingerprint:
         keysByFingerprint.${fingerprint} or (throw "holder `${holder}`の鍵`${fingerprint}`が公開鍵のJSONにありません");
 
+      # `holders`に載っていないholderと`null`は、鍵を1つも持っていないものとして扱う。
+      # 鍵を持たない環境をいちいち書かずに済むように。
       fingerprintsOf = holder: if holder == null then [ ] else holders.${holder}.keys or [ ];
 
+      # 失効した鍵は、秘密鍵が端末に残っていてももう使えないので、持っていないものとして扱う。
+      # 失効は公開鍵の側の出来事なので、`holders.json`から消し忘れていても評価は止めない。
+      # 有効期限は見ない。
+      # 現在時刻と比べる必要があり、純粋な評価では現在時刻を読めないから。
       keysOf = holder: builtins.filter (key: !key.revoked) (map (lookup holder) (fingerprintsOf holder));
 
       capabilitiesOf =
@@ -101,9 +89,9 @@ let
         address: certificate:
         builtins.any (userId: !userId.revoked && addressOf userId.userId == address) certificate.userIds;
 
+      # 失効していないユーザIDにアドレスを持つ証明書の鍵だけから、作成日時が最も新しいものを選ぶ。
       # 署名の能力だけで選ぶと、
-      # 別のアドレスの証明書の鍵を持つ環境でその鍵を選んでしまうので、
-      # アドレスを持つ証明書の鍵に絞る。
+      # 別のアドレスの証明書の鍵を持つ環境でその鍵を選んでしまう。
       signerFor =
         holder: address:
         let
@@ -306,7 +294,7 @@ let
             holders.typo.keys = [ "TYPO" ];
           }).holderNames
         ).success;
-      # 同じ鍵が複数の書き出しにあれば、どちらを使うかで失効が効かなくなるので評価を止める。
+      # 同じ鍵が複数の書き出しにあれば評価を止める。
       duplicatedKey =
         !(builtins.tryEval
           (mkHolders {

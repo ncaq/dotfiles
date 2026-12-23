@@ -13,8 +13,6 @@
   ...
 }:
 let
-  # 稼働中のsystemdと同じパッケージ。
-  # `systemctl`がPID 1と別ビルドにならないようにする。
   systemd = config.systemd.package;
   # seminarのSMBポートへ実際にTCP接続できるまで待つスクリプト。
   # `network-online.target`や`tailscale-online.service`はどちらも
@@ -38,13 +36,10 @@ in
     inherit waitForSeminar;
     # マウントの見せ方(uid/dir_modeなど)に依存しない基本のマウントオプション。
     baseMountOptions = credentialsPath: [
-      # 認証
       "credentials=${credentialsPath}"
-      # セキュリティ
       "nodev"
       "noexec"
       "nosuid"
-      # パフォーマンス
       "noatime"
       # SMBダイアレクトを明示的に指定。
       # 未指定だとkernelが`No dialect specified on mount`の警告を出す。
@@ -52,8 +47,13 @@ in
       # SMB1/SMB2系を排除しつつ、将来のマイナーバージョン更新にも自動追従する。
       "vers=3"
     ];
-    # マウント失敗時にOnFailureから起動するリトライサービスを生成する。
+    # マウントに失敗した時に再マウントするサービスを生成する。
+    # mountユニット自体は`Restart=`を持てないので、
+    # mountユニットの`OnFailure`からこのサービスを起動して、
     # seminarへの到達性が回復するまで待ってから対象のmountユニットを再起動する。
+    # mountユニットの側でも`StartLimitIntervalSec`と`StartLimitBurst`で起動回数を制限して、
+    # 恒久的な失敗(認証エラーなど)で無限ループしないようにする。
+    #
     # `name`はスクリプトのderivation名に使うので英数字とハイフンだけにする
     # (mountユニット名はパスのエスケープでバックスラッシュを含むことがあるため分ける)。
     mkRetryService =

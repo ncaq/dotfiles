@@ -1,11 +1,4 @@
-# backlog-mcp-server - Backlog MCP Server
-# https://github.com/nulab/backlog-mcp-server
 # Nulab公式のBacklog用MCPサーバです。
-#
-# 上流はpnpmで依存を管理しています。
-# 上流のDockerfileと同じく、
-# ビルドした後に本番の依存だけを残して`build`と`package.json`と並べます。
-# `build/index.js`が`../package.json`を読むので`package.json`も必要です。
 {
   lib,
   stdenv,
@@ -52,6 +45,9 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postBuild
   '';
 
+  # 上流のDockerfileと同じく、
+  # ビルドした後に本番の依存だけを残して`build`と`package.json`と並べます。
+  # `build/index.js`が`../package.json`を読むので`package.json`も必要です。
   installPhase = ''
     runHook preInstall
 

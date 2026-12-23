@@ -16,6 +16,5 @@ runTool program args = do
   (code, out, err) <- readProcess (proc program args)
   case code of
     ExitSuccess -> pure (BL.toStrict out)
-    -- エラーの文は人が読むためのものなので、UTF-8として読めないバイトがあっても置き換えて読む。
     ExitFailure _ ->
       throwM (ToolFailed program args code (TE.decodeUtf8Lenient (BL.toStrict (err <> out))))

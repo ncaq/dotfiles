@@ -3,7 +3,6 @@ let
   tailscaleInterface = config.services.tailscale.interfaceName;
   tailscaleIpv6Range = config.local.tailscale.ipv6Range;
   internalHostAddrs = lib.attrNames config.local.caddyInternalHosts;
-  # niks3の各インスタンスの名前と転送先。
   niks3Backends = lib.mapAttrs' (
     name: endpoint: lib.nameValuePair "${name}.ncaq.net" "http://${endpoint}"
   ) config.local.niks3.endpoints;
@@ -87,10 +86,6 @@ in
     # exit node側のtailscaledは`/etc/resolv.conf`の先頭のnameserverへ問い合わせます。
     # seminarではそれがsystemd-resolvedのstubで、
     # systemd-resolvedは`/etc/hosts`の内容も答えに使うためです。
-    # その端末が内部アドレスへ辿り着けるようにする経路広告は`tailscale-exit-node.nix`にあり、
-    # このオプションのアドレスをそのまま広告します。
-    # 届いた接続をfirewallで受け入れる許可も、
-    # 下の`networking.firewall`でこのオプションのアドレスから組み立てます。
     # `networking.hosts`に直接書かずオプションにしているのは、
     # 名前の向き先と経路広告とfirewallの許可を手で揃える必要を無くすためです。
     # どれかだけ変えると、
@@ -115,7 +110,6 @@ in
 
     # コンテナとmicroVMの中で、名前をホスト上のCaddyへ向けます。
     # 向き先は、そのマシンのvethやTAPのホスト側アドレスです。
-    # 同じサーバ上の通信なのにCloudflare Tunnelを往復するのを避けて、マシン内で完結させます。
     #
     # 値は`networking.hosts`の形で、使うマシンの定義が自分の名前で引いてそのまま渡します。
     # Caddyが待ち受けるアドレスと、そのマシンからの接続をfirewallで受け入れる許可も、
@@ -174,12 +168,8 @@ in
         # その名前を向けたアドレスのCaddyの443への接続だけを許可する。
         # 他のマシンがvethやTAPのホスト側アドレスの443へ繋ぐ用途は無い。
         #
-        # インタフェースだけで許可すると、
-        # そのマシンからはホストの他のアドレスの443にもinputとして届く。
-        # LANやTailscaleのアドレスや、他のマシンのvethのホスト側アドレスがそうで、
-        # `local.machineEgress`が絞るのは転送だけなのでそこでは止まらない。
-        # 今は443で待ち受けるのがアドレスを限定したCaddyだけでも、
-        # 後から足したサービスがそのままCIのジョブから届くようになるので、宛先も条件にする。
+        # インタフェースだけで許可せずに宛先も条件にする理由は、
+        # `nixos/isolate/machine-egress.nix`の冒頭に書いている。
         #
         # インタフェース名は、コンテナのvethは名前が長いと縮められ、
         # microVMのTAPは名前を導けないので、

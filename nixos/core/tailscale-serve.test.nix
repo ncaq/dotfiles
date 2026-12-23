@@ -3,19 +3,11 @@
 # 308でメソッドを保存する、
 # tailnet外のHostを弾く、
 # というどれもが設定の書き換えで静かに壊れます。
-#
-# systemd-nspawnのコンテナの中で、`tailscale-serve.nix`だけを読み込んでServiceを1つ宣言したマシンを動かします。
-# リダイレクタはServiceを公開するホストの全てで同じなので、ホストをブートするテストではなくここに置いています。
 # 実機のServiceの転送先が待ち受けていることは、ホストをブートするテストで見ています。
-# 実行するnix-daemonに要る設定は`nixos/core/nix-daemon.nix`に書いてあります。
 #
 # tailscaledは動かさないので、
 # Tailscale Serve経由ではなくリダイレクタのポートへ直接投げます。
 # Serviceを登録するユニットは起動に失敗しますが、リダイレクタには関わりません。
-#
-# Serviceを登録するコマンドの転送先は、構成を評価した`ExecStart`で見ます。
-# 既定ではホストのloopbackへ、`address`を渡せばそのアドレスへ転送します。
-# 実際に転送できるかはtailscaledが要るので見ません。
 {
   lib,
   testers,
@@ -63,6 +55,8 @@ testers.runNixOSTest {
       };
     };
 
+  # Serviceを登録するコマンドの転送先は、構成を評価した`ExecStart`で見ます。
+  # 実際に転送できるかはtailscaledが要るので見ません。
   testScript =
     { containers, ... }:
     let

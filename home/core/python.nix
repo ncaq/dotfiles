@@ -4,13 +4,7 @@ let
   isoDuration = "P${toString releaseAgeDays}D";
 in
 {
-  # サプライチェーン攻撃のリスク低減として、
-  # PyPI系パッケージマネージャでリリース後3日経過したバージョンをインストールするように設定します。
-  # 悪意あるパッケージがpublishされてから検出・取り下げされるまでの猶予を確保する目的です。
-  # 各PMで設定キー名・単位・要求バージョンが異なる点に注意。
-
   programs = {
-    # `solver.min-release-age`(単位: 日)。
     poetry = {
       enable = true;
       settings.solver.min-release-age = releaseAgeDays;
@@ -23,18 +17,17 @@ in
     };
   };
 
-  # pipの`uploaded-prior-to`(ISO 8601の`P<日数>D`形式のみ)。
+  # pipの`uploaded-prior-to`は、相対の期間をISO 8601の`P<日数>D`の形でしか受け付けません。
   # pipenvやpipxは内部でpipを呼ぶため、
-  # pip本体が機能を持てばこれらの経由のインストールにも波及します。
+  # これらを経由したインストールにもpipの設定が及びます。
   # pipenvの`cool-down-period`は`Pipfile`内でのみ設定可能で、
-  # ユーザグローバル設定の手段が公式には存在しません。
+  # ユーザグローバル設定の手段が公式には存在しないので、
   # pipenv経由の防御はpipの設定に依存する形になります。
   xdg.configFile."pip/pip.conf".text = ''
     [install]
     uploaded-prior-to = ${isoDuration}
   '';
 
-  # グローバルにインストールするPython関連ツール。
   home.packages = with pkgs; [
     python3
   ];

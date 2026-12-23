@@ -9,9 +9,7 @@ import Himari
 import OsPath (Abs, Dir, Path, fromAbsDir, parseAbsDir)
 import System.OsPath.Posix (decodeFS, encodeFS)
 
--- | 絶対パスのディレクトリ。
---
--- 探索は百万を超えるディレクトリを辿るので、パスを文字のリストである`FilePath`では持たない。
+-- | 探索は百万を超えるディレクトリを辿るので、パスを文字のリストである`FilePath`では持たない。
 -- 絶対パスであることとディレクトリであることを型で区別できるので、
 -- 名前だけの相対パスや、ディレクトリかどうか確かめていないものを取り違えることも防げる。
 type AbsDir = Path Abs Dir

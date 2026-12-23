@@ -15,7 +15,6 @@ data Operation
   | Connect DeviceName
   deriving stock (Eq, Show)
 
--- | 操作を行う`nmcli`の引数。
 nmcliArguments :: Operation -> [String]
 nmcliArguments = \case
   Disconnect (DeviceName name) -> ["device", "disconnect", convert name]

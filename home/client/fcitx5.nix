@@ -18,7 +18,7 @@
   # XDG Autostartのアプリはsystemdのユニットとして起動されるので、
   # シェルの初期化で設定される環境変数を受け取れません。
   # 以下の2つが揃わないとGTKアプリがfcitx5の入力モジュールを使わず、
-  # 自動起動したClaude Desktopで日本語入力ができませんでした。
+  # 自動起動したClaude Desktopで日本語を入力できません。
 
   # home-managerは入力メソッドの環境変数を`home.sessionVariables`にだけ設定します。
   # home-managerが決めた値をそのまま`environment.d`にも書き出します。

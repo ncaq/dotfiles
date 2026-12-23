@@ -8,10 +8,7 @@ def test(
     tailscale_ipv6_range: str,
     internal_hosts: list[str],
 ) -> None:
-    """tailnetからホストのCaddyへの許可を見ます。
-
-    `internal_hosts`は、端末が繋ぎに来るvethのホスト側アドレスです。
-    """
+    """`internal_hosts`は、端末が繋ぎに来るvethのホスト側アドレスです。"""
     machine.wait_for_unit("nftables.service")
     input_allow = machine.succeed(f"{nft} list chain inet nixos-fw input-allow")
     tailnet_rules = [

@@ -1,6 +1,6 @@
 -- | gpgの`--with-colons`の出力を、行と欄に分ける。
 --
--- 形式はGnuPGの`doc/DETAILS`に書かれている。
+-- 形式はGnuPGの`doc/DETAILS`の「Format of the colon listings」に書かれている。
 -- 欄の番号は`doc/DETAILS`に合わせて1から数え、1番目の欄を行の種類として分けて持つ。
 module GpgEarendel.Colon
   ( Record (..)
@@ -26,10 +26,8 @@ data Record = Record
   deriving stock (Eq, Show)
 
 data ColonError
-  = -- | 出力を行と欄に分けられない。
-    InvalidOutput Bundle
-  | -- | 欄を解釈できない。
-    InvalidField Int Record Bundle
+  = InvalidOutput Bundle
+  | InvalidField Int Record Bundle
   deriving stock (Eq, Show)
 
 instance Exception ColonError where

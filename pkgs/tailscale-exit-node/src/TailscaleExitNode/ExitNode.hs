@@ -5,7 +5,6 @@
 -- 経由しても遠回りになるだけなので通常の通信を行う。
 --
 -- ローカルネットワークにいるかどうかは、自宅サーバへのレイテンシで判定する。
--- ローカルネットワークなら`0s`か数ms、外部なら数10ms以上になる。
 -- 差し迫ったセキュリティ要件があるわけではないので、判定はこの程度の雑さで構わない。
 module TailscaleExitNode.ExitNode
   ( ExitNode (..)
@@ -25,6 +24,8 @@ data ExitNode
   deriving stock (Eq, Show)
 
 -- | レイテンシがこれ以下ならローカルネットワークにいるとみなす。
+--
+-- ローカルネットワークなら`0s`か数ms、外部なら数10ms以上になる。
 localThreshold :: NominalDiffTime
 localThreshold = 0.01
 
@@ -37,7 +38,6 @@ chooseExitNode home = \case
   Just latency | latency <= localThreshold -> Direct
   _ -> Via home
 
--- | exit nodeを設定する`tailscale`の引数。
 setArguments :: ExitNode -> [String]
 setArguments = \case
   Direct -> ["set", "--exit-node="]

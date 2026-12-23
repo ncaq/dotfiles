@@ -22,7 +22,7 @@ from . import (
     translate_text,
 )
 
-# ノードは提供せず、読み込んだ時に本体のSaveImageを包む副作用だけを持つ。
+# 読み込むだけで効くモジュールなので、ノードの一覧には加えない。
 from . import optimize_saved_png as optimize_saved_png
 
 NODE_CLASS_MAPPINGS: Final[dict[str, type]] = {

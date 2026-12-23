@@ -7,7 +7,7 @@
 -- 抱えられたままだと汎用モデルがCUDAのOOMで載らない。
 --
 -- ComfyUI本体にこれを時間で解く仕組みは無い。
--- 0.33.1の`comfy/cli_args.py`には該当する引数が無く、
+-- 0.45.4の`comfy/cli_args.py`には該当する引数が無く、
 -- `--disable-smart-memory`は実行のたびに降ろす別物である。
 -- 上流でも「作業セッションの後にVRAMが解放されない」という要望が挙がったまま実装されていない。
 -- <https://github.com/Comfy-Org/ComfyUI/issues/3192>
@@ -15,7 +15,6 @@
 -- コンテナごと止めれば全て解決するが、それはできない。
 -- ComfyUIはSQLiteへ保存した状態の一部をローカル版では復元できず、
 -- アイドルだからと落とすと利用者が困る。
--- そのため`nixos/container/socket-activation.nix`はアイドル停止を持たない。
 -- プロセスは生かしたまま、メモリだけを返させる。
 --
 -- = アイドルの測り方
@@ -90,8 +89,8 @@ instance Exception RequestFailure where
 
 -- | 周回の中で吸収してよい一時的な失敗(通信、状態コードや本文、応答の形)なら、記録用の文言を返す。
 --
--- ComfyUIの再起動中や、モデルの読み込みで応答が詰まっている間は届かない。
--- それらは次の周回で回復するので、周回の中で吸収する。
+-- ComfyUIの再起動中や、モデルの読み込みで応答が詰まっている間は届かないが、
+-- それらは次の周回で回復する。
 --
 -- 接続の失敗や時間切れや途中での切断は`HttpException`の`HttpExceptionRequest`に、
 -- 状態コードと本文の問題は`RequestFailure`に、
@@ -115,8 +114,6 @@ transientFailure exception
 -- | 待ち続けて、アイドルが続いたら解放を要求する。返らない。
 run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Config -> m ()
 run config = do
-  -- 接続先が壊れていると全ての周回が同じ理由で失敗し続けるので、
-  -- 秒数の環境変数と同じく起動の時点で落とす。
   unless (validAuthority config.authority) do
     logErrorN ("COMFYUI_AUTHORITYを接続先として読めません: " <> config.authority)
     throwM (ExitFailure 1)
@@ -135,13 +132,10 @@ run config = do
     --
     -- 何かの完了を待つのではなく、決まった周期で見に行くこと自体が仕事なので、
     -- 同期変数やリトライではなく固定の待ちにする。
-    -- 活動時刻はComfyUI自身の記録から取るので、
-    -- 周期がずれても取りこぼしは起きない。
     threadDelay (config.pollIntervalSeconds * 1000000)
     observed <- tryJust transientFailure (observe config.authority)
     next <- case observed of
       Left reason -> do
-        -- 次の周回で回復するので、記録だけ残して続ける。
         logWarnN ("状態を取得できませんでした: " <> reason)
         pure current
       Right observation -> do
@@ -177,7 +171,10 @@ observe authority = do
 
 -- | ComfyUIが記録した最後の活動時刻を取る。
 --
--- `max_items=1`で新しい方の1件だけを引くことと、
+-- `/history?max_items=1`は`offset`の既定値の-1と組み合わさって、
+-- `len(history) - max_items`がoffsetになるため、最後に追加された1件を返す。
+--
+-- `max_items=1`で最後の1件だけを引くことと、
 -- `latestActivity`がその応答を読むことは対で動く前提なので、
 -- 引く場所を1つにまとめておく。
 fetchLatestActivity :: (MonadIO m, MonadThrow m) => Text -> m (Maybe UTCTime)
@@ -206,12 +203,8 @@ initialIdleState authority = do
 -- ここが`nextState`と対になる不変条件を持つからである。
 -- あちらは`freed`を立てず、立てるのはこちらで、
 -- しかも要求が実際に通った後に限る。
--- 失敗した周回でフラグだけ進めると、
--- 次の活動があるまで再試行できなくなる。
 --
--- 周回の中で吸収してよい一時的な失敗(通信、状態コードや本文、応答の形)だけを吸収する。
--- 範囲は`transientFailure`が決める。
--- それ以外の例外は握り潰さずに上へ通す。
+-- 吸収する失敗の範囲は`transientFailure`が決める。
 freeIfNeeded :: (MonadLogger m, MonadUnliftIO m) => m () -> Decision -> IdleState -> m IdleState
 freeIfNeeded _ Hold current = pure current
 freeIfNeeded requestFree RequestFree current = do
@@ -226,7 +219,6 @@ freeIfNeeded requestFree RequestFree current = do
 
 -- | GETしてJSONを読む。
 --
--- ComfyUIのAPIには型が無いので`Value`のまま返して、
 -- 必要な形かどうかは`IdleFreeMemory.Response`側で確かめる。
 --
 -- 応答待ちの上限はhttp-clientの既定の30秒に任せる。

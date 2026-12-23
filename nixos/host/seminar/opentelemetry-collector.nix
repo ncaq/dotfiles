@@ -26,9 +26,7 @@ in
           scrape_interval = "60s";
           scheme = "http";
           metrics_path = "/metrics";
-          # `GARAGE_METRICS_TOKEN`はGarageコンテナと同じsopsシークレットを、
-          # `EnvironmentFile`経由で渡し、
-          # collectorの環境変数展開で参照します。
+          # 下の`otelcol-env`で渡した環境変数を、collectorの環境変数展開で参照します。
           authorization = {
             type = "Bearer";
             credentials = "\${env:GARAGE_METRICS_TOKEN}";
@@ -66,8 +64,8 @@ in
         };
         batch = { };
       };
-      # `otlp` exporterはv0.144.0で`otlp_grpc`にリネームされ、
-      # `otlp`はdeprecatedエイリアスになったため`otlp_grpc`を使います。
+      # `otlp` exporterはv0.144.0から`otlp_grpc`のdeprecatedなエイリアスなので、
+      # `otlp_grpc`を使います。
       exporters."otlp_grpc/mackerel" = {
         # TLSはデフォルトで有効(Mackerelが要求)なので明示設定は不要です。
         endpoint = "otlp.mackerelio.com:4317";

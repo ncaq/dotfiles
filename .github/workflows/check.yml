@@ -73,17 +73,12 @@ jobs:
   nix-fast-build:
     name: nix-fast-build
     # セルフホステッドランナで確かめるものを、1回の`nix-fast-build`でまとめて処理します。
-    # チェック、全ホストとhome-managerの構成のビルド、ホストのブートテストです。
-    #
-    # 以前はこれらを別々のジョブに分けていましたが、
-    # ジョブごとに同じホストの構成を評価し直すことになり、
-    # 評価の重複が実行時間の大半を占めていました。
-    # 何を処理するかはflakeの`ciJobs`に書いています。
+    # 何を処理するかと、1回にまとめる理由はflakeの`ciJobs`に書いています。
     needs: is-trusted
     permissions:
-      contents: read # リポジトリコンテンツの読み取り
+      contents: read
       id-token: write # `ncaq/nix-composite-action`内のniks3-publicとのOIDC認証に使用
-    # セルフホステッドランナは未認証のソースからは実行しない。
+    # セルフホステッドランナは信頼できないソースからは実行しません。
     # フォークからのPRは`is-trusted`が失敗するので、ここも後ろのジョブも動きません。
     if: needs.is-trusted.result == 'success'
     runs-on: [self-hosted, Linux]
@@ -114,7 +109,7 @@ jobs:
     # マージに必須のチェックではありません。
     needs: nix-fast-build
     permissions:
-      contents: read # リポジトリコンテンツの読み取り
+      contents: read
       id-token: write # `ncaq/nix-composite-action`内のniks3-publicとのOIDC認証に使用
       pull-requests: write # PRコメントのupsert
     # PRのコメントなので、PRでだけ動かします。
@@ -155,10 +150,9 @@ jobs:
     # その評価はホストの構成に足すだけで、ブートテストに固有のIFDはありません。
     # aarch64-linuxは`build-nix-on-droid`がGitHubホステッドのランナで評価するので、そちらで載ります。
     #
-    # セルフホステッドランナを使わないので`is-trusted`の結果は待ちません。
-    # フォークからのPRでは`build-nix-on-droid`と同じく、取得だけを行って登録はしません。
+    # フォークからのPRでも動き、その時は`build-nix-on-droid`と同じく取得だけを行って登録はしません。
     permissions:
-      contents: read # リポジトリコンテンツの読み取り
+      contents: read
       id-token: write # `ncaq/nix-composite-action`内のniks3-publicとのOIDC認証に使用
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -175,13 +169,12 @@ jobs:
     # GitHubホステッドのaarch64のランナでエミュレーション無しにビルドします。
     # セルフホステッドランナはx86_64なので、
     # そちらで動かすとQEMUのユーザモードでのエミュレーションが要ります。
-    # セルフホステッドランナを使わないので`is-trusted`の結果は待ちません。
-    # そのためフォークからのPRでも動きます。
+    # セルフホステッドランナを使わないので`is-trusted`の結果は待たず、フォークからのPRでも動きます。
     # その時はOIDCのトークンが発行されませんが、
     # `Mic92/niks3-action`はキャッシュへの登録を飛ばして取得だけを設定するので、
     # ジョブは落ちません。
     permissions:
-      contents: read # リポジトリコンテンツの読み取り
+      contents: read
       id-token: write # `ncaq/nix-composite-action`内のniks3-publicとのOIDC認証に使用
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 360 # キャッシュが切れている時は時間がかかるため長めに設定。

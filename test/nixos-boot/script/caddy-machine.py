@@ -4,9 +4,7 @@ from test_driver.machine import BaseMachine
 def test(
     machine: BaseMachine, nft: str, ss: str, destinations: dict[str, list[str]]
 ) -> None:
-    """マシンからホストのCaddyへの許可と待ち受けを見ます。
-
-    `destinations`は、マシンのインタフェースから、
+    """`destinations`は、マシンのインタフェースから、
     そのマシンが名前を向けているアドレスのリストへの対応です。
     """
     machine.wait_for_unit("nftables.service")
@@ -27,9 +25,13 @@ def test(
                 address,
                 interface_rules,
             )
+        # インタフェースだけの許可になっても名前の先へは届き続けるので、
+        # CIのジョブからホストの他のアドレスの443へ届くようになったことには気付けません。
         unrestricted = [r for r in interface_rules if "daddr" not in r.split()]
         assert not unrestricted, unrestricted
 
+    # テストVMではランナのコンテナもniks3のコンテナも秘密情報が無くて起動しませんが、
+    # Caddyは未割当のアドレスにも待ち受けるので、インタフェースが無くても検査できます。
     machine.wait_for_unit("caddy.service")
     for addresses in destinations.values():
         for address in addresses:

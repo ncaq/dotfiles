@@ -67,7 +67,6 @@ tests = describe "Parameter" do
               [textSlot "4", textSlot "5"]
       flagsOf params `shouldBe` Right ["node4-text", "node5-text"]
     it "seedはパラメータにしない" do
-      -- 全体の`--seed`が全てのサンプラへ配るので、1つのノードを指すフラグは持たない。
       let sampler = Node{nodeId = "7", nodeType = "KSampler", title = Nothing, widgetsValues = []}
           params = parameters (workflow [sampler] [input "7" "seed"]) [seedSlot "7"]
       flagsOf params `shouldBe` Right []
@@ -92,11 +91,10 @@ tests = describe "Parameter" do
       parseValue FloatWidget "1e-3" `shouldBe` Right (Number 0.001)
       parseValue FloatWidget "5" `shouldBe` Right (Number 5)
     it "Haskellの書き方に無い小数は受け付けない" do
-      -- 旧実装のPythonの`float()`は通していたが、受け付けないことを決めて固定する。
+      -- 受け付けないことを仕様として固定する。
       for_ [".5", "5.", "+5"] \text ->
         isLeft (parseValue FloatWidget text) `shouldBe` True
     it "JSONに表せない非有限の数値を弾く" do
-      -- `Read`は読めてしまうが`toJSON`で`null`になる。
       for_ ["NaN", "Infinity", "-Infinity"] \text ->
         isLeft (parseValue FloatWidget text) `shouldBe` True
     it "真偽値の言い回しを受け付ける" do
@@ -116,7 +114,6 @@ tests = describe "Parameter" do
     it "1以上を受け付ける" do
       positiveInt "1" `shouldBe` Right 1
     it "0以下を弾く" do
-      -- 0以下を通すと何も投げずに正常終了してしまう。
       isLeft (positiveInt "0") `shouldBe` True
       isLeft (positiveInt "-3") `shouldBe` True
     it "数でないものを弾く" do

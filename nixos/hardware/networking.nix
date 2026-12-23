@@ -1,6 +1,5 @@
 { publicDns, ... }:
 let
-  # IPv6のサーバを先に並べ、IPv4のサーバを後ろに足す。
   encryptedDns = publicDns.toResolved (publicDns.ipv6 ++ publicDns.ipv4);
 in
 {

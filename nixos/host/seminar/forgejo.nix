@@ -4,7 +4,7 @@
   ...
 }:
 let
-  # ホストからコンテナ内のforgejoコマンドを実行するラッパスクリプト
+  # ホストから使う管理CLI。
   forgejoWrapper = pkgs.writeShellApplication {
     name = "forgejo";
     runtimeInputs = with pkgs; [ nixos-container ];
@@ -44,8 +44,8 @@ in
           lfs.enable = true;
           database = {
             type = "postgres";
-            # PostgreSQLは直接接続されないため、
-            # NixOSによるデータベース自動生成機能は無効にします。
+            # データベースはPostgreSQLのコンテナが作るので(`postgresql-client.nix`)、
+            # NixOSによる作成は無効にします。
             createDatabase = false;
             socket = "/run/postgresql";
           };
@@ -65,7 +65,6 @@ in
               DEFAULT_BRANCH = "master";
             };
             lfs = {
-              # LFSオブジェクトのストレージにgarage(S3互換)を使用。
               STORAGE_TYPE = "minio";
               MINIO_ENDPOINT = "[${garageAddr}]:3900";
               MINIO_BUCKET = "forgejo";
@@ -103,6 +102,5 @@ in
     ];
   };
 
-  # コンテナ外部から使える管理CLIコマンド。
   environment.systemPackages = [ forgejoWrapper ];
 }

@@ -34,7 +34,6 @@ remoteHostTests = describe "remoteHost" do
 
 parseRemoteUrlTests :: TopSpec
 parseRemoteUrlTests = describe "parseRemoteUrl" do
-  -- Gitが保存しているURLと文字列として比べるので、受け付けた綴りは一字も変えない。
   for_
     [ "https://github.com/NixOS/nixpkgs.git"
     , "https://example.com:8443/path/to/repo.git"
@@ -51,7 +50,6 @@ parseRemoteUrlTests = describe "parseRemoteUrl" do
     parseRemoteUrl "git@github.com:NixOS/nixpkgs.git" `shouldBe` Left InvalidUrlSyntax
   it "対応していないスキームはそのスキームを報告する" do
     parseRemoteUrl "git://github.com/NixOS/nixpkgs.git" `shouldBe` Left (UnsupportedScheme "git")
-  -- Gitは大文字のスキームを扱えず、Nix側の型検査も小文字しか通さない。
   it "大文字のスキームは対応していないスキームとして拒否する" do
     parseRemoteUrl "HTTPS://github.com/NixOS/nixpkgs.git"
       `shouldBe` Left (UnsupportedScheme "HTTPS")

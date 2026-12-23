@@ -14,9 +14,7 @@
   設定を外す必要がある場合は`removeAttrs`で属性ごと外し、
   理由をコメントに残す。
 
-  NixOSモジュールへは`flake.nix`の`specialArgs`経由で、
-  `hardening`として配布される。
-  それ以外の場所からは`localLib.hardening`として読める。
+  NixOSモジュールでは`specialArgs`の`hardening`として受け取れる(`nixos/mk-nixos-system.nix`)。
 */
 let
   base = {
@@ -46,14 +44,11 @@ let
 in
 {
   # ソケットを一切使わないサービス向け。
-  # あらゆるアドレスファミリを禁止して、
-  # ネットワーク名前空間ごと隔離する。
   isolated = base // {
     PrivateNetwork = true;
     RestrictAddressFamilies = "none";
   };
   # UNIXソケットだけで通信するサービス向け。
-  # ネットワーク名前空間ごと隔離する。
   unixSocket = base // {
     PrivateNetwork = true;
     RestrictAddressFamilies = [ "AF_UNIX" ];

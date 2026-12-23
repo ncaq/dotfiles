@@ -4,7 +4,6 @@
   ...
 }:
 let
-  # 通常のユーザのUID。
   # ほとんどのLinuxディストリビューションで、最初の通常ユーザはUID 1000から始まります。
   uid = 1000;
 in
@@ -13,7 +12,6 @@ in
     # ユーザを宣言的に管理してインストールごとに情報を上書きします。
     mutableUsers = false;
     users = {
-      # 通常利用するユーザです。
       ${username} = {
         isNormalUser = true;
         inherit uid;

@@ -6,6 +6,10 @@
   # LANにだけ開けたいfirewallやサービスのbind先が各所で同じ文字列を繰り返さないように、
   # ここを単一の出典にする。
   options.local.lan = {
+    # LANのインタフェースにはグローバルIPv6アドレスも付いている。
+    # IPv4はルータのNATの内側なので外から届かないが、
+    # IPv6はルータのフィルタに頼らない限り、インタフェースだけの許可ではインターネットからも届く。
+    # LANにだけ開ける時は、送信元を`ipv4Subnet`とリンクローカルIPv6(`fe80::/10`)に絞る。
     interface = lib.mkOption {
       type = lib.types.str;
       readOnly = true;

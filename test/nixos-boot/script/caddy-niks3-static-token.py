@@ -11,12 +11,11 @@ JWT_BEARER = "Authorization: Bearer eyJx"
 
 
 def test(machine: BaseMachine, curl: str, ip: str, endpoints: dict[str, str]) -> None:
-    """ホストのCaddyのniks3の入口が、静的なAPIトークンを拒否することを見ます。
-
-    `endpoints`は、niks3の名前から、Caddyがその名前を受けているアドレスへの対応です。
-    """
+    """`endpoints`は、niks3の名前から、Caddyがその名前を受けているアドレスの1つへの対応です。"""
     machine.wait_for_unit("caddy.service")
-    # 待ち受けるアドレスを持つvethがテストVMには無いので、loopbackに付けて繋げるようにする。
+    # テストVMではランナのコンテナも起動しないので、
+    # Caddyが待ち受けるvethのホスト側アドレスはインタフェースごと存在しない。
+    # そのアドレスをloopbackに付けて、ホスト自身から繋ぐ。
     for address in sorted(set(endpoints.values())):
         machine.succeed(f"{ip} -6 address add {address}/128 dev lo nodad")
 

@@ -9,9 +9,9 @@ import NixCachePushNcaq.Failure (SecretsFailure (..))
 import NixCachePushNcaq.SecretKey (SecretKey)
 import NixCachePushNcaq.Sops (Sops (..))
 
--- | シークレットファイルから、キーの指す認証トークンを復号する。
+-- | シークレットファイルがあるかを確かめてから、`Sops`で認証トークンを復号する。
 --
--- シークレットファイルが無ければ、`sops`を呼ぶ前に`SecretsFileNotFound`を投げる。
+-- 無ければ`sops`を呼ぶ前に`SecretsFileNotFound`を投げて、
 -- `sops`の説明より先に、どのファイルを探したかを知らせる。
 authTokenFrom :: (MonadIO m, MonadThrow m) => Sops m -> SecretKey -> FilePath -> m AuthToken
 authTokenFrom sops key path = do

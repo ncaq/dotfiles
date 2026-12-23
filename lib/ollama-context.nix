@@ -3,33 +3,10 @@
 
   型: { length = { cuda = AttrSet; cpu = AttrSet; }; budget = Int -> { context, output, history }; }
 
-  `length`はアクセラレータごとに、モデル名からcontextの長さを引く表。
-  `lib/ollama-model-names.nix`のそのアクセラレータの全てのモデルを、過不足なく持つ。
-  `nixos/ollama/model.nix`がモデルの`num_ctx`へ焼き込み、
-  OpenCodeの設定がハーネスへ伝える。
-
-  `budget`はその長さを1回の応答と会話の履歴へ配分する。
-  llama.cppのcontextはプロンプトと生成したトークンの両方を含むため、
-  ハーネスへ伝える「会話を圧縮し始める大きさ」と「1回の応答の上限」は、
-  足してcontextに収まっていなければならない。
-  片方をcontextそのものにしてしまうと、
-  長い会話で長い応答を生成した瞬間に合計が溢れる。
-
-  比率の1/4は、
-  対話に使う汎用のモデルのうち最も短いものでも、
-  `output`がClaude Codeが未知のモデルに使う既定の32000を超え、
-  思考を出力するモデルでも1回の応答が収まる大きさとして選んだ。
-  翻訳のモデルは学習時の長さに縛られていて対話には使わないので、この根拠の対象にしない。
-
-  home-managerの設定もこれらを必要とするため実体をここへ置く。
-  OpenCodeはOllamaのモデルの長さを`/api/show`のGGUFの最大長から推測するため、
-  実際に動かしている長さを`limit`で教える必要がある。
+  home-managerのOpenCodeの設定(`home/core/opencode-ollama.nix`)もこれらを必要とするため、
+  実体をここへ置く。
   home-managerからNixOSの`config`を引けない理由は、
   `lib/ollama-model-names.nix`の先頭に書いてある。
-
-  長さを変えた時に上の前提が崩れても評価は黙って通ってしまうので、
-  末尾の`assert`で確かめている。
-  `lib`を受け取らないファイルなので、メッセージは`throw`で出す。
 */
 let
   modelNames = import ./ollama-model-names.nix;
@@ -41,6 +18,10 @@ let
   # CPUで推論するホストの8Bも同じ理由で同じ長さにする。
   translateLength = 32768;
 
+  # アクセラレータごとに、モデル名からcontextの長さを引く表。
+  # `lib/ollama-model-names.nix`のそのアクセラレータの全てのモデルを、過不足なく持つ。
+  # `nixos/ollama/model.nix`がモデルの`num_ctx`へ焼き込み、
+  # OpenCodeの設定がハーネスへ伝える。
   length = {
     # CUDAのホストでは、
     # モデルごとに全層がGPUに載り、
@@ -54,10 +35,8 @@ let
     # 4KのディスプレイをXで4枚繋いで、普段のアプリケーションを開いている状態である。
     #
     # どのモデルもvisionに対応するので、
-    # 空きはテキストの生成ではなく、
+    # 空きは`docs/vram-policy.md`の通り、
     # そのモデルの画素数の上限に達する画像を符号化した後に測る。
-    # 投影器の計算用の領域は読み込みの時に小さい画像で確保されるだけで、
-    # 大きい画像を符号化する時に確保し直されるためである。
     # 画像の符号化でVRAMが足りないと、
     # 500かsegfaultによるunexpected EOFか、
     # 中身が空の成功の応答が返る。
@@ -113,10 +92,22 @@ let
       );
   };
 
+  # 長さを1回の応答と会話の履歴へ配分する。
+  # llama.cppのcontextはプロンプトと生成したトークンの両方を含むため、
+  # ハーネスへ伝える「会話を圧縮し始める大きさ」と「1回の応答の上限」は、
+  # 足してcontextに収まっていなければならない。
+  # 片方をcontextそのものにしてしまうと、
+  # 長い会話で長い応答を生成した瞬間に合計が溢れる。
   budget =
     contextLength:
     let
       # 1回の応答に使ってよい上限。
+      #
+      # 比率の1/4は、
+      # 対話に使う汎用のモデルのうち最も短いものでも、
+      # `output`がClaude Codeが未知のモデルに使う既定の32000を超え、
+      # 思考を出力するモデルでも1回の応答が収まる大きさとして選んだ。
+      # 翻訳のモデルは学習時の長さに縛られていて対話には使わないので、この根拠の対象にしない。
       output = contextLength / 4;
     in
     {
@@ -160,8 +151,7 @@ assert builtins.all (
   sortedUnique (roleModels accelerator) == builtins.attrNames length.${accelerator}
   || throw "${accelerator}の長さの表と`lib/ollama-model-names.nix`のモデルが一致しません"
 ) (builtins.attrNames length);
-# ハーネスへ伝える圧縮の閾値と応答の上限は、
-# 足してcontextに収まらないと長い会話で長い応答を生成した瞬間に溢れる。
+# `budget`の配分が、足してcontextに収まることを確かめる。
 assert builtins.all (
   accelerator:
   builtins.all (
@@ -173,8 +163,8 @@ assert builtins.all (
     || throw "長さ${toString contextLength}の配分の合計がcontextと一致しません"
   ) (builtins.attrValues length.${accelerator})
 ) (builtins.attrNames length);
-# 比率の1/4は、
-# 対話に使うモデルで応答の上限がClaude Codeの既定の32000を下回らないことを根拠に選んでいる。
+# 長さを変えた時に`budget`の比率の根拠が崩れても評価は黙って通ってしまうので、
+# 対話に使うモデルの応答の上限がClaude Codeの既定の32000を下回らないことを確かめる。
 assert builtins.all (
   accelerator:
   builtins.all (

@@ -10,8 +10,6 @@
     # sshを直接叩く時は`-F`を付けてください。
     git.settings.core.sshCommand = "ssh -F ${config.home.homeDirectory}/.ssh/config";
 
-    # VMの外への直接のTCP接続はプロキシに阻まれるので、
-    # Forgejoへはtailnet用プロキシ経由のCONNECTで届きます。
     ssh.settings."ssh.forgejo.ncaq.net".ProxyCommand =
       "${pkgs.muse-tunnel-connect}/bin/muse-tunnel-connect %h %p";
   };

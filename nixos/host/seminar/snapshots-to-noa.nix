@@ -6,46 +6,6 @@
   属性名が転送元のsnapperのconfigの名前になる。
   転送元のconfigの`SUBVOLUME`などは使う側で宣言して、
   ここでは世代の上限と、転送と、転送先の掃除だけを足す。
-
-  # 転送先
-
-  転送先は`/mnt/noa/backup-snapshots/seminar/<config>/.snapshots`。
-  snbkが転送先に作る`<番号>/info.xml`と`<番号>/snapshot`は、
-  snapperの`.snapshots`の中身と同じ形をしている。
-  転送先の名前を`.snapshots`にすると、
-  親のディレクトリを`SUBVOLUME`とするsnapperのconfig(`noa-backup-seminar-<config>`)から見えるので、
-  転送先に残す世代をsnapperのtimeline cleanupに決めさせられる。
-
-  # 世代の上限
-
-  転送元はSSDなので、古い世代はnoaに任せて少なく残す。
-  hourlyとdailyの下限は全ホストに共通のrootの設定(`nixos/kernel/snapper.nix`)と同じ2にする。
-  monthlyとyearlyは古い世代がnoaにあるので、
-  空き容量が逼迫した時はSSDの上から全て消してよい。
-
-  転送先の下限は転送元の上限以上にする。
-  転送元に残っている世代を転送先で消すと、
-  snbkは足りないものとして次の回に転送し直すので、
-  消しては送り直すことを繰り返してしまう。
-  hourlyは古い世代を残す意味が薄いので、転送先も転送元の上限と同じ単一の値にする。
-  単一の値は範囲のmin=maxとして扱われるので、
-  hourlyだけは`FREE_LIMIT`による追加の削除の対象にならない。
-  転送元に残っている世代を転送先が先に消してはいけないので、これで意図通り。
-
-  # ユニット
-
-  snapperに同梱されているsnbkのユニットを、configごとの名前に写して使う。
-  `systemd.packages`へsnapperを丸ごと渡すと、
-  NixOSのsnapperのモジュールが自分で定義している`snapper-timeline`などまで、
-  同梱のユニットへのdrop-inに変わってしまう。
-
-  同梱のユニットをNixの評価の中で`builtins.readFile`して書き足すと、
-  評価のためだけにsnapperを取得するIFDになるので、
-  ユニットはそのまま置いて、変えたいところはNixOSが生成するdrop-inで足す。
-
-  同梱のユニットは`--automatic`の付いた全てのconfigを1つのユニットでまとめて転送する。
-  configごとに転送の頻度を変えたいので、
-  configごとのユニットから`--backup-config`で1つだけを転送する。
 */
 {
   config,
@@ -62,6 +22,17 @@ let
   serviceOf = name: "snapper-backup-${name}";
   # 転送先の`.snapshots`の親で、転送先のsnapperのconfigの`SUBVOLUME`になる。
   backupSubvolumeOf = name: "${hostRoot}/${name}";
+  # snapperに同梱されているsnbkのユニットを、configごとの名前に写して使う。
+  # 同梱のユニットは`--automatic`の付いた全てのconfigを1つのユニットでまとめて転送する。
+  # configごとに転送の頻度を変えたいので、
+  # configごとのユニットから`--backup-config`で1つだけを転送する。
+  #
+  # `systemd.packages`へsnapperを丸ごと渡すと、
+  # NixOSのsnapperのモジュールが自分で定義している`snapper-timeline`などまで、
+  # 同梱のユニットへのdrop-inに変わってしまう。
+  # 同梱のユニットをNixの評価の中で`builtins.readFile`して書き足すと、
+  # 評価のためだけにsnapperを取得するIFDになるので、
+  # ユニットはそのまま置いて、変えたいところはNixOSが生成するdrop-inで足す。
   backupUnits = pkgs.runCommand "snapper-backup-units" { } (
     ''
       mkdir -p "$out/lib/systemd/system"
@@ -156,6 +127,9 @@ in
   };
 
   config = lib.mkIf (cfg != { }) {
+    # 転送元に残っている世代を転送先で消すと、
+    # snbkは足りないものとして次の回に転送し直すので、
+    # 消しては送り直すことを繰り返してしまう。
     assertions = lib.concatLists (
       lib.mapAttrsToList (
         name: transfer:
@@ -173,7 +147,6 @@ in
           config = name;
           target-mode = "local";
           # 上流のユニットの`--automatic`で拾われないようにする。
-          # 転送はconfigごとのユニットが`--backup-config`で行う。
           automatic = false;
           source-path = config.services.snapper.configs.${name}.SUBVOLUME;
           target-path = transfer.targetSnapshots;
@@ -249,6 +222,10 @@ in
     services.snapper.configs = lib.mkMerge (
       lib.mapAttrsToList (name: transfer: {
         # 転送元。
+        # SSDなので、古い世代はnoaに任せて少なく残す。
+        # hourlyとdailyの下限は全ホストに共通のrootの設定(`nixos/kernel/snapper.nix`)と同じ2にする。
+        # monthlyとyearlyは古い世代がnoaにあるので、
+        # 空き容量が逼迫した時はSSDの上から全て消してよい。
         ${name} = {
           TIMELINE_LIMIT_HOURLY = "2-${toString transfer.sourceLimit.hourly}";
           TIMELINE_LIMIT_DAILY = "2-${toString transfer.sourceLimit.daily}";
@@ -258,6 +235,11 @@ in
 
         # 転送先に残す世代を決める。
         # スナップショットは作らず、snbkが転送してきたものを掃除するだけ。
+        # snbkが転送先に作る`<番号>/info.xml`と`<番号>/snapshot`は、
+        # snapperの`.snapshots`の中身と同じ形をしている。
+        # 転送先の名前を`.snapshots`にしているので、
+        # 親のディレクトリを`SUBVOLUME`とするこのconfigから見えて、
+        # 転送先に残す世代をsnapperのtimeline cleanupに決めさせられる。
         # 転送されたスナップショットの`info.xml`は転送元と同じで、
         # timelineの掃除対象の印が付いている。
         "noa-backup-${backupConfigOf name}" = {
@@ -266,14 +248,15 @@ in
           TIMELINE_CREATE = false;
           TIMELINE_CLEANUP = true;
 
+          # hourlyは古い世代を残す意味が薄いので、転送元の上限と同じ単一の値にする。
+          # 単一の値は範囲のmin=maxとして扱われるので、
+          # hourlyだけは`FREE_LIMIT`による追加の削除の対象にならない。
+          # 転送元に残っている世代を転送先が先に消してはいけないので、これで意図通り。
           TIMELINE_LIMIT_HOURLY = toString transfer.sourceLimit.hourly;
           TIMELINE_LIMIT_DAILY = "${toString transfer.targetMinimum.daily}-${toString transfer.targetLimit.daily}";
           TIMELINE_LIMIT_MONTHLY = "${toString transfer.targetMinimum.monthly}-${toString transfer.targetLimit.monthly}";
           TIMELINE_LIMIT_YEARLY = "${toString transfer.targetMinimum.yearly}-${toString transfer.targetLimit.yearly}";
 
-          # 空き容量が逼迫した時に世代数の下限まで追加で削除する。
-          # 範囲指定が必要な理由やSPACE_LIMITを使わない理由は、
-          # rootの設定がある`nixos/kernel/snapper.nix`に書いている。
           FREE_LIMIT = "0.2";
         };
       }) cfg

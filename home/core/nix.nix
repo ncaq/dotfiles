@@ -4,9 +4,6 @@
   home.packages = with pkgs; [
     cachix
     hydra-check # Hydraでのビルド状況を調べます。
-    # sopsで暗号化されたシークレットから認証トークンを復号して、
-    # 自分のバイナリキャッシュへ転送するラッパ。
-    # `cachix-push-ncaq`と`niks3-{push,run}-ncaq-{public,private}`を提供します。
     nix-cache-push-ncaq
     nix-diff
     nix-fast-build

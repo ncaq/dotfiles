@@ -1,8 +1,4 @@
 -- | niks3のサーバへのstoreパスの登録。
---
--- niks3のサーバはバイナリキャッシュも同じURLで配っているので、
--- 登録済みかはそのURLのnarinfoへ問い合わせて確かめる。
--- 登録には`niks3 push`を使い、宛先と認証は`nix-fast-build`と同じ環境変数から読ませる。
 module DotfilesCheck.Niks3
   ( missingPaths
   , narinfoUrl
@@ -25,6 +21,9 @@ narinfoUrl cache path = do
   pure (T.dropWhileEnd (== '/') cache <> "/" <> digest <> ".narinfo")
 
 -- | storeパスのうち、niks3のサーバにnarinfoが無いものを、元の順のまま返す。
+--
+-- niks3のサーバはバイナリキャッシュも同じURLで配っているので、
+-- 登録済みかはそのURLのnarinfoへ問い合わせて確かめる。
 missingPaths :: (MonadThrow m, MonadUnliftIO m) => Text -> [Text] -> m [Text]
 missingPaths server paths = do
   absences <- pooledMapConcurrentlyN 16 isMissing paths
@@ -40,6 +39,8 @@ missingPaths server paths = do
       _ -> throwM (NarinfoUnexpectedStatus url status)
 
 -- | 手元のストアにあるstoreパスを、クロージャごとniks3のサーバへ登録する。
+--
+-- 宛先と認証は、`niks3 push`に`nix-fast-build`と同じ環境変数から読ませる。
 pushPaths :: (MonadIO m, MonadThrow m) => [Text] -> m ()
 pushPaths paths = do
   code <- runProcess (setStdout nullStream (proc "niks3" (convert <$> "push" : paths)))

@@ -1,5 +1,3 @@
-# ccstatusline - Claude Code CLI用のカスタマイズ可能なstatusline
-# https://github.com/sirmalloc/ccstatusline
 # npmレジストリからビルド済みパッケージを取得します。
 {
   lib,

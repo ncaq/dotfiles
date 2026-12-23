@@ -13,19 +13,11 @@
 #
 # どちらのpinentryを使うかは引数で指定せず、`DISPLAY`の有無で選ばせます。
 # `package.nix`が`PATH`へ足したpinentryが選ばれることも合わせて確かめるためです。
-#
-# gpg-vaultが全体の`gpg.conf`に書く`no-autostart`も再現します。
-# これが効いていても、コマンドが鍵束のagentを自分で起動して動くことを見ます。
-#
-# systemd-nspawnのコンテナを使います。
-# カーネルや起動の過程には関わらないテストなので、QEMUのVMより起動が速いコンテナにしています。
-# 実行するnix-daemonに要る設定は`nixos/core/nix-daemon.nix`に書いてあります。
 { localLib, testers }:
 let
   user = "alice";
   # 空白とパーセントも正しく渡ることを確かめるために入れます。
   passphrase = "scratch 100% passphrase";
-  # Xvfbの画面の番号。
   display = ":7";
 in
 testers.runNixOSTest {
@@ -38,6 +30,7 @@ testers.runNixOSTest {
       # pinentryが出す日本語の文を、tmuxの画面から読めるようにします。
       i18n.defaultLocale = "ja_JP.UTF-8";
       # gpg-vaultの`module.nix`が全体に効かせる設定のうち、agentの起動に関わるもの。
+      # これが効いていても、コマンドが鍵束のagentを自分で起動して動くことを見ます。
       environment.etc."gnupg/gpg.conf".text = ''
         no-autostart
       '';

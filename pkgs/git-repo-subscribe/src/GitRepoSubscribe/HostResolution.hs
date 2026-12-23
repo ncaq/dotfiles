@@ -12,7 +12,6 @@ import Network.Socket (AddrInfo, defaultHints, getAddrInfo)
 
 -- | ホストの名前が解決できるようになるまで、指定の秒数を上限に待つ。解決できたかを返す。
 --
--- 最初は短い間隔で確かめて、間隔を2秒まで広げていく。
 -- 秒数は、マイクロ秒に直しても`Int`に収まる範囲で渡す。
 waitForHost :: (MonadUnliftIO m) => Int -> Text -> m Bool
 waitForHost seconds host = retrying policy (const (pure . not)) (const (resolves host))

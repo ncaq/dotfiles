@@ -1,6 +1,6 @@
 -- | gpgが`--status-fd`へ出す、機械で読むための状態の行。
 --
--- 形式はGnuPGの`doc/DETAILS`に書かれている。
+-- 形式はGnuPGの`doc/DETAILS`の「Format of the --status-fd output」に書かれている。
 -- 1行が`[GNUPG:] <キーワード> <引数>`の形で、引数は空白で区切られる。
 -- 人が読むための文は訳されたり言い回しが変わったりするので、結果の判定にはこちらを使う。
 module GpgEarendel.Status
@@ -22,7 +22,6 @@ import Text.Megaparsec hiding (many, some)
 import Text.Megaparsec.Char
 import Text.Megaparsec.Char.Lexer (decimal)
 
--- | 状態の行の1つ。
 data Status
   = -- | 鍵を作った。`KEY_CREATED`。値は作った鍵のフィンガープリント。
     KeyCreated Text
@@ -37,8 +36,7 @@ data Status
   deriving stock (Eq, Show)
 
 newtype StatusError
-  = -- | 出力を状態の行として読めない。
-    InvalidStatus Bundle
+  = InvalidStatus Bundle
   deriving stock (Eq, Show)
 
 instance Exception StatusError where

@@ -1,6 +1,4 @@
 -- | コマンドライン引数の解釈と、結果の終了コードへの変換。
---
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
 module GitRepoSubscribe.Cli
   ( run
   ) where
@@ -12,22 +10,12 @@ import GitRepoSubscribe.SubscribeAll (subscribeAll)
 import Himari
 import Options.Applicative
 
--- | コマンドライン引数。
 data Options = Options
   { resolveTimeout :: Maybe Int
   -- ^ 名前解決を待つ秒数。
   , configFile :: FilePath
   }
 
--- | コマンドライン引数を受けて、設定ファイルに書かれた全てのリポジトリを並列に購読する。
---
--- 安全に更新できなかったリポジトリは、警告を出して成功として扱う。
--- 一時的な通信の不調などで呼び出し側の処理全体を止めないためである。
---
--- 失敗したリポジトリがあっても他の購読は続けて、全てを終えてから`ExitFailure 1`で終わる。
--- systemdのユニットとして動かす時に、失敗をユニットの状態として残すためである。
--- 設定ファイルが誤っている時は、理由をログに出して何も購読せずに`ExitFailure 1`で終わる。
--- 引数が誤っている時は、使い方を標準エラー出力へ出して`ExitFailure 1`で終わる。
 run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [String] -> m ()
 run argv = do
   options <-

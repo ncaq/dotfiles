@@ -25,7 +25,7 @@ data Problem
   | DetachFailed
   deriving stock (Eq, Show)
 
--- | アンマウントして復号を解く。失敗した手順を返す。
+-- | 失敗した手順を返す。
 --
 -- 権限が無い時だけは何もせずに`Failure`を投げる。
 unmount

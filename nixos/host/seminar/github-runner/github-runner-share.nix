@@ -18,11 +18,7 @@ let
   # `.sh`のラッパにしている理由は`pkgs/github-runner-job-started-hook/package.nix`に書いています。
   jobStartedHook = lib.getExe pkgs.github-runner-job-started-hook;
   # リポジトリの管理権限を持つPATで、
-  # 1時間で切れるランナの登録トークンを発行してファイルに置きます。
-  # PATはホストのrootだけが持ち、
-  # コンテナにはランナの登録にしか使えない登録トークンだけを渡すための仲介です。
-  # 環境変数の意味は、
-  # `pkgs/github-runner-registration-token/src/GithubRunnerRegistrationToken/Config.hs`に書いてあります。
+  # ランナの登録トークンを発行してファイルに置く仲介です。
   registrationTokenBroker = lib.getExe pkgs.github-runner-registration-token;
   # ランナのコンテナとホストで統一されたユーザ値を使います。
   user = config.serviceUser.github-runner;
@@ -40,7 +36,6 @@ let
   };
   # ランナのコンテナの中のNixに渡す設定。
   #
-  # コンテナの中にnix-daemonは無く、ジョブのNixはホストのnix-daemonへ繋ぎます。
   # ビルドや取得のやり方を決めるのはホストのnix-daemonの設定で、
   # コンテナの`nix.conf`に書いたものは、下に挙げるものを除いてホストのnix-daemonへ送られません。
   # ホストのnix-daemonはジョブを信頼しないので、
@@ -74,7 +69,6 @@ let
   };
 in
 {
-  # 共有定義を他のランナモジュールから利用可能にします。
   _module.args.githubRunnerShare = {
     inherit
       selfHostRunnerPackages
@@ -94,11 +88,9 @@ in
     secrets = {
       # ランナの登録トークンを発行するためのPAT。
       # リポジトリの`Administration: Read and write`を持つfine-grained PATです。
-      # ホストの`registrationTokenBroker`だけが読み、
-      # ランナには渡しません。
       "runner-registration-pat" = {
         sopsFile = ../../../../secrets/seminar/github-runner.yaml;
-        # 暗号化したファイルのキーは、PATをランナの隔離環境へ渡していた頃の名前のままです。
+        # 暗号化したファイルのキーは、PATをランナへ直接渡していた時の名前のままです。
         key = "runner-registration-token";
         owner = "root";
         group = "root";

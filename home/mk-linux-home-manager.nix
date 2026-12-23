@@ -30,7 +30,7 @@ inputs.home-manager.lib.homeManagerConfiguration {
   };
   modules = [
     inputs.sops-nix.homeManagerModules.sops
-    # holderの名前は書かないので`null`になり、鍵を持たないものとして扱う(`key/holder-module.nix`)。
+    # holderの名前は、構成ごとに`modules`の側で書く。
     keyHolderModule
     # スタンドアロンではOSのユーザから決めてくれるモジュールが無いので、ここで決める。
     {

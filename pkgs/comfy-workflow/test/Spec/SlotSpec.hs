@@ -1,7 +1,7 @@
 -- | 公式CLIの`--json`の出力との契約のテスト。
 --
 -- `comfy workflow slots`のキー名と`type`から`WidgetType`への対応、
--- そして封筒の形は全てこのモジュールの`FromJSON`にある。
+-- そして封筒の形は全て"ComfyWorkflow.Slot"の`FromJSON`にある。
 -- 公式CLIは更新が速く、封筒の形式も若いAPIなので、
 -- 実機の出力を写して固定しておく。
 module Spec.SlotSpec (tests) where

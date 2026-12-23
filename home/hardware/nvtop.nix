@@ -14,7 +14,6 @@ let
     else if hasAmd then
       pkgs.nvtopPackages.amd
     else
-      # fallback
       pkgs.nvtopPackages.full;
 in
 {

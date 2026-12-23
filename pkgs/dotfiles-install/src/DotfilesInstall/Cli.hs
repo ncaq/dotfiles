@@ -1,6 +1,4 @@
 -- | コマンドライン引数の解釈と、失敗の終了コードへの変換。
---
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
 module DotfilesInstall.Cli
   ( run
   ) where
@@ -16,8 +14,6 @@ import Options.Applicative
 --
 -- 適用のコマンドが失敗した時は、説明はコマンド自身が既に出しているので、
 -- `install`が投げる終了コードをそのまま伝える。
--- それ以外の想定している失敗は理由をログに出して`ExitFailure 1`にする。
--- 引数が誤っている時は、使い方を標準エラー出力へ出して`ExitFailure 1`にする。
 run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [String] -> m ()
 run args = do
   liftIO . handleParseResult $ execParserPure defaultPrefs parserInfo args

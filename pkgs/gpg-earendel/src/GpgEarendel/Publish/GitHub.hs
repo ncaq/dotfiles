@@ -86,7 +86,6 @@ publishToGitHub
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => GitHubClient m -> Bool -> Target -> m Outcome
 publishToGitHub client dryRun target = do
-  -- 登録するのは、ファイルの中身そのものではなく、gpgが公開鍵として書き出し直したものにする。
   -- GitHubに何かを頼む前に書き出して、秘密鍵の入ったファイルなら何も頼まずに止まる。
   armored <- exportPublicArmored target.path
   registered <- client.list

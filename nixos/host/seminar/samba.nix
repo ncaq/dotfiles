@@ -5,23 +5,13 @@
   乗っ取られるとroot相当になるので、
   `nixos/container/template.nix`の既定の`pick`のユーザ名前空間を持つコンテナへ閉じ込めて、
   コンテナの外では高位のUIDで動かす。
-  下に書くbindしたディレクトリを除いて、ホストのどのファイルも持たない。
+  bindしたディレクトリを除いて、ホストのどのファイルも持たない。
   コンテナから見えるホストのファイルは、
   共有の`/mnt/noa/chihiro`と、
   状態の`/var/lib/samba`とログの`/var/log/samba`とNix storeだけになる。
   ネットワークもホストから分けて、
   コンテナからはどこへも出られないようにする(下の`local.machineEgress`)。
-  コンテナの中のsmbdは、ホストで動かしていた時と同じく`confinement`でも閉じ込める。
-
-  # bindしたディレクトリ
-
-  bindした3つのディレクトリはidmapで数値のIDをホストと同一視するので、
-  その中ではコンテナの中のrootが作ったファイルはホストのrootの持ち物になる。
-  コンテナのrootを奪われると、setuidの実行ファイルを置かれてホストで実行される恐れがある。
-  なので3つとも、ホストでは`nosuid`の付いたマウントの上に置く。
-  共有の`/mnt/noa`とログの`/var/log`は、元から`restrictMountOptions`の付いたマウントにある。
-  状態の`/var/lib/samba`は`nosuid`の無い`/`の上にあるので、
-  自分自身へのbind mountを重ねて付ける(下の`fileSystems`)。
+  コンテナの中のsmbdは`confinement`でも閉じ込める。
 
   # ホストに残すもの
 
@@ -35,24 +25,6 @@
   どちらもホストの名前と445番を知らせるだけで、共有の中身には触れない。
   ゴミ箱の掃除も共有の中のファイルを日数で消すだけなので、
   ホストのsystemd-tmpfilesに任せる。
-
-  # 445番の中継
-
-  ホストの445番はsystemdのソケットが待ち受けて、
-  `systemd-socket-proxyd`がコンテナの445番へTCPを中継する。
-
-  DNATでコンテナへ転送しないのは、
-  LANのクライアントがリンクローカルIPv6で繋いでくることがあるため。
-  wsddで見つけた相手へ、WindowsはリンクローカルIPv6で繋ぎに来ることがある。
-  Linuxは送信元がリンクローカルのパケットを他のインタフェースへ転送しないので、
-  DNATではコンテナへ届かない。
-  ホストで受けてから中継すれば送信元のアドレスによらず届き、
-  繋いでよい相手は今まで通りホストのinputのfirewallで絞れる。
-
-  中継するので、smbdからは全ての接続がホストのvethのアドレスから来たように見える。
-  `smbstatus`やログにはクライアントのアドレスが出ない。
-  認証はユーザとパスワードで行っていて、
-  smbdの側ではアドレスで絞っていないので、それで困ることは無い。
 */
 {
   lib,
@@ -79,7 +51,6 @@ let
   recycleDir = ".recycle";
   # パスワードのデータベースと、ローカルのドメインのSIDを持つ`secrets.tdb`を置く場所。
   # コンテナを作り直しても同じSIDとパスワードを使い続けるために残す。
-  # ホストでSambaを動かしていた時と同じパスにして、その時の状態をそのまま引き継ぐ。
   stateDir = "/var/lib/samba";
   # smbdのログ。
   # 調査の時に上げた詳しいログを、コンテナを作り直しても読めるようにホストに残す。
@@ -99,8 +70,6 @@ in
       hostPath = path;
       isReadOnly = false;
     });
-    # sops-nixの秘密情報はidmapped mountできないramfsにあるので、
-    # nspawnがホストのrootとして読んで、コンテナのPID 1のcredentialへ渡す。
     extraFlags = [
       "--load-credential=${passwordCredential}:${config.sops.secrets.${passwordCredential}.path}"
     ];
@@ -147,8 +116,8 @@ in
               "netbios name" = hostName;
               "server string" = "Seminar Home Server";
               # セキュリティ設定
-              "security" = "user"; # ユーザ認証必須
-              "map to guest" = "never"; # ゲストアクセス禁止
+              "security" = "user";
+              "map to guest" = "never";
               #
               # NetBIOSは使わない。
               # SMB2以降は445番へ直接繋ぐので、NetBIOSのセッション(139番)が要るのはSMB1の時代のクライアントだけで、
@@ -156,7 +125,7 @@ in
               # 名前の解決はtailnetのMagicDNSかmDNS(ホストのavahi)で、
               # Windowsのエクスプローラへの表示はWS-Discovery(ホストのsamba-wsdd)で足りる。
               # NetBIOSはIPv4だけのプロトコルで、
-              # nmbdはコンテナのvethも含む全てのインタフェースへ届かないブロードキャストを投げ続けていた。
+              # 有効にするとnmbdはコンテナのvethも含む全てのインタフェースへ、届かないブロードキャストを投げ続ける。
               "disable netbios" = "yes";
               # 既定の待ち受けは`tcp, nbt`で、`disable netbios`だけでは`nbt`(139番)が残るので、
               # 445番へ直接繋ぐ`tcp`だけにする。
@@ -170,7 +139,7 @@ in
             "chihiro" = {
               "path" = chihiroPath;
               "browsable" = "yes";
-              "read only" = "no"; # 書き込み可能に設定
+              "read only" = "no";
               "guest ok" = "no";
               "valid users" = username;
               "create mask" = "0664";
@@ -312,7 +281,15 @@ in
   };
 
   # 状態のディレクトリを`nosuid`などの付いたマウントにする。
-  # 理由は冒頭の「bindしたディレクトリ」に書いた。
+  #
+  # bindした3つのディレクトリはidmapで数値のIDをホストと同一視するので、
+  # その中ではコンテナの中のrootが作ったファイルはホストのrootの持ち物になる。
+  # コンテナのrootを奪われると、setuidの実行ファイルを置かれてホストで実行される恐れがある。
+  # なので3つとも、ホストでは`nosuid`の付いたマウントの上に置く。
+  # 共有の`/mnt/noa`とログの`/var/log`は、元から`restrictMountOptions`の付いたマウントにある。
+  # 状態の`/var/lib/samba`は`nosuid`の無い`/`の上にあるので、
+  # 自分自身へのbind mountを重ねて付ける。
+  #
   # smbdはここに実行ファイルもデバイスファイルも置かないので、`restrictMountOptions`を全て付けられる。
   # コンテナへのidmapのbindはこのマウントを複製するので、コンテナの中でも同じフラグになる。
   # マウントポイントが無ければsystemdが作るので、bindの元も同時に揃う。
@@ -333,7 +310,6 @@ in
       interface = lanInterface;
       openFirewall = false;
     };
-    # Avahi/mDNSで Samba サービスをアドバタイズ
     avahi.extraServiceFiles = {
       smb = ''
         <?xml version="1.0" standalone='no'?><!--*-nxml-*-->
@@ -356,13 +332,9 @@ in
   # SMBの445番はホストの全てのアドレスで待ち受けて(下の`samba-proxy`のソケット)、
   # 繋いでよい相手はここで絞る。
   #
-  # インタフェースだけでなく送信元アドレスでも絞る。
-  # LANのインタフェースにはグローバルIPv6アドレスも付いていて、
-  # インタフェース単位の許可ではインターネットからそこへ届く経路を塞げないため。
-  # LANのIPv6はリンクローカルだけ許す。
   # wsddはIPv6のマルチキャストでも探索に応答し、
   # LAN内のWindowsが探索で見つけた相手へIPv6で繋ぎに来ることがあるが、
-  # リンクローカルならインターネットからは届かない。
+  # LANのIPv6はリンクローカルだけ許せば足りる。
   networking.firewall.extraInputRules = ''
     iifname "${lanInterface}" ip saddr ${lanIpv4Subnet} tcp dport { ${toString smbPort}, 5357 } accept comment "SMB and wsdd from LAN"
     iifname "${lanInterface}" ip saddr ${lanIpv4Subnet} udp dport 3702 accept comment "wsdd from LAN"
@@ -391,6 +363,21 @@ in
       after = [ "sops-install-secrets.service" ];
     };
 
+    # ホストの445番はsystemdのソケットが待ち受けて、
+    # `systemd-socket-proxyd`がコンテナの445番へTCPを中継する。
+    #
+    # DNATでコンテナへ転送しないのは、
+    # LANのクライアントがリンクローカルIPv6で繋いでくることがあるため。
+    # wsddで見つけた相手へ、WindowsはリンクローカルIPv6で繋ぎに来ることがある。
+    # Linuxは送信元がリンクローカルのパケットを他のインタフェースへ転送しないので、
+    # DNATではコンテナへ届かない。
+    # ホストで受けてから中継すれば送信元のアドレスによらず届き、
+    # 繋いでよい相手はホストのinputのfirewallで絞れる。
+    #
+    # 中継するので、smbdからは全ての接続がホストのvethのアドレスから来たように見える。
+    # `smbstatus`やログにはクライアントのアドレスが出ない。
+    # 認証はユーザとパスワードで行っていて、
+    # smbdの側ではアドレスで絞っていないので、それで困ることは無い。
     services.samba-proxy = {
       description = "Forward SMB connections to the Samba container";
       requires = [ "container@samba.service" ];

@@ -24,14 +24,13 @@
 
   - コンテナ: ホストの`/run/machine-log/<名前>/socket`を、
     コンテナの`/run/machine-log/socket`として見せる
-  - microVM: vsockでホスト(CID 2)の`vsockPort`へ送る。
-    cloud-hypervisorはこれを、
-    VMの作業ディレクトリの`notify.vsock_<ポート>`というUNIXソケットへの接続にする
-
-  以前はゲストのjournaldをコンソールへ書かせていたが、
-  ホストではコンソールの1行として入るのでフィールドが全て失われていた。
+  - microVM: vsockでホスト(CID 2)の`vsockPort`へ送り、
+    cloud-hypervisorがホストの受け手のUNIXソケットへの接続にする
 
   # 他の方法を採らない理由
+
+  ゲストのjournaldをコンソールへ書かせる方法は採らない。
+  ホストではコンソールの1行として入るので、フィールドが全て失われる。
 
   ゲストのjournalのディレクトリをホストと共有して、
   ホストの`journalctl`で読む方法は採らない。

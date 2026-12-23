@@ -5,8 +5,6 @@
   ...
 }:
 {
-  # テキストの容量は現代では大したことがないと考えているため、
-  # 履歴は大きめに取る設定にしています。
   programs = {
     tmux = {
       enable = true;
@@ -16,7 +14,9 @@
       clock24 = true;
       escapeTime = 0;
       focusEvents = true;
-      historyLimit = 100000; # 10万行
+      # テキストの容量は現代では大したことがないと考えているため、
+      # 履歴は大きめに取る設定にしています。
+      historyLimit = 100000;
       keyMode = "emacs";
       mouse = true;
       prefix = "C-M-z";
@@ -44,18 +44,15 @@
         set -g mode-style "bg=#5a5a5a,fg=#ffffff"
         set -g clock-mode-colour "#79a8ff"
 
-        # クリップボードを連携
         set -g set-clipboard on
 
-        # プログラムが設定したタイトルを許可
+        # 端末のタイトルを、プログラムが設定したペインのタイトルにする
         set -g set-titles on
         set -g set-titles-string "#{pane_title}"
 
-        # ステータスバー右にはペインタイトルを表示
         set -g status-right-length 40
         set -g status-right " \"#{=30:pane_title}\""
 
-        # ウィンドウ名にはディレクトリとプロセスを表示
         set -g allow-rename on
         set -g window-status-format "#I:#{b:pane_current_path}/#{pane_current_command}"
         set -g window-status-current-format " #I:#{b:pane_current_path}/#{pane_current_command}"
@@ -76,17 +73,13 @@
         bind -n C-b send-keys BSpace
         bind -n M-b send-keys M-BSpace
 
-        # ctrl+alt+o = 新規ウィンドウ(タブ)、同じディレクトリで開始
         bind -n C-M-o new-window -a -c "#{pane_current_path}"
 
-        # ctrl+alt+q = ウィンドウを閉じる
         bind -n C-M-q kill-window
 
-        # ウィンドウ移動
         bind -n C-M-n next-window
         bind -n C-M-t previous-window
 
-        # ctrl+alt+s/ctrl+alt+h = ウィンドウを前(右)/後ろ(左)に配置替え
         bind -n C-M-s swap-window -t +1 \; select-window -t +1
         bind -n C-M-h swap-window -t -1 \; select-window -t -1
 
@@ -95,23 +88,19 @@
         # キーをそのままアプリに透過して、アプリ側のスクロール機能に任せます。
         # Claude Codeはclaude-code.nixのtui = "fullscreen"設定によりalternate screenで動作し、
         # keybindings.jsonのScrollコンテキストで同じキーにスクロールを割り当てています。
-        # 通常画面(シェルなど)では従来通りcopy-modeでスクロールします。
+        # 通常の画面(シェルなど)ではcopy-modeでスクロールします。
         # copy-modeの-eは最下部まで戻った時に自動でcopy-modeを抜けるオプションで、
         # 普通のターミナルのスクロールバックと同じ感覚になります。
 
-        # shift+up/down = 1行スクロール
         bind -n S-Up if -F "#{alternate_on}" { send-keys S-Up } { copy-mode -e ; send-keys -X scroll-up }
         bind -n S-Down if -F "#{alternate_on}" { send-keys S-Down } { copy-mode -e ; send-keys -X scroll-down }
 
-        # shift+left/right = ページスクロール
         bind -n S-Left if -F "#{alternate_on}" { send-keys S-Left } { copy-mode -e ; send-keys -X page-up }
         bind -n S-Right if -F "#{alternate_on}" { send-keys S-Right } { copy-mode -e ; send-keys -X page-down }
 
-        # PageUp/PageDown = ページスクロール
         bind -n PageUp if -F "#{alternate_on}" { send-keys PageUp } { copy-mode -e ; send-keys -X page-up }
         bind -n PageDown if -F "#{alternate_on}" { send-keys PageDown } { copy-mode -e ; send-keys -X page-down }
 
-        # クイックウィンドウ切り替え(Alt+数字)
         bind -n M-1 select-window -t 1
         bind -n M-2 select-window -t 2
         bind -n M-3 select-window -t 3
@@ -145,7 +134,6 @@
           set -u pane-active-border-style \;\
           refresh-client -S
 
-        # tmux-resurrect/continuum
         set -g @continuum-restore 'on'
         set -g @resurrect-capture-pane-contents 'on'
       '';

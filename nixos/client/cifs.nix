@@ -14,10 +14,8 @@ lib.mkMerge [
   {
     environment.systemPackages = with pkgs; [ cifs-utils ];
   }
-  # seminarサーバのchihiro共有を自動マウントするための設定。
-  # ネットワーク、Tailscale、sopsシークレットが揃った時点でマウントを試行する。
+  # seminarサーバのchihiro共有を自動マウントする。
   # 共有にはパスワードで接続するので、それを復号できるホストでだけマウントする。
-  # 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するため(`nixos/core/sops.nix`)。
   (lib.mkIf config.local.keyHolder.capabilities.encrypt {
     local.chihiro.mountPoint = "/mnt/chihiro";
 
@@ -42,23 +40,18 @@ lib.mkMerge [
             "sops-install-secrets.service"
             "tailscale-online.service"
           ];
+          # 失敗した時の扱いは`seminar-cifs.nix`の`mkRetryService`に書いている。
           unitConfig = {
-            # マウント失敗時はリトライ用サービスに委ねる。
-            # mountユニット自体はRestart=を持てないため、
-            # 到達性を待ってから再マウントする別サービスで補う。
             OnFailure = [ "mnt-chihiro-retry.service" ];
-            # リトライが恒久的な失敗(認証エラーなど)で無限ループしないよう起動回数を制限する。
             StartLimitIntervalSec = 600;
             StartLimitBurst = 5;
           };
-          # `cifs-mount.target`に向けてwantedByする。
-          # `cifs-mount.target`は`DefaultDependencies=false`のため、
-          # `multi-user.target`からの暗黙的な順序依存が追加されず、ブートをブロックしない。
+          # `multi-user.target`から直接引かずに、
+          # 下の`cifs-mount.target`を挟んでブートをブロックしないようにする。
           wantedBy = [ "cifs-mount.target" ];
           what = "//seminar/chihiro";
           where = "/mnt/chihiro";
           type = "cifs";
-          # 認証・セキュリティ・ダイアレクトの共通部分は`seminar-cifs.nix`で管理する。
           options = lib.concatStringsSep "," (
             baseMountOptions config.sops.templates."cifs-credentials".path
             ++ [
@@ -69,9 +62,9 @@ lib.mkMerge [
               # 所有グループ(users)への書き込み許可も維持する。
               "dir_mode=0775"
               "file_mode=0664"
-              # systemdはデフォルトだと`Before=remote-fs.target`を追加します。
+              # systemdはデフォルトだと`Before=remote-fs.target`を追加する。
               # `nofail`を指定することでその挙動が抑制され、
-              # `remote-fs.target`経由のブートブロックを防ぎます。
+              # `remote-fs.target`経由のブートブロックを防ぐ。
               "nofail"
             ]
           );
@@ -82,9 +75,6 @@ lib.mkMerge [
       ];
 
       services = {
-        # seminarのSMBポートへの実到達性を確認するサービス。
-        # `tailscale-online.service`はtailnetへの接続までしか保証せず、
-        # seminar自体が起動していて到達可能かは別問題のため独立したサービスにしている。
         seminar-online = {
           description = "Wait for seminar SMB port to be reachable";
           wants = [
@@ -105,8 +95,6 @@ lib.mkMerge [
           };
         };
 
-        # マウント失敗時にOnFailureから起動されるリトライサービス。
-        # 到達性が回復するまで待ってから再マウントする。
         mnt-chihiro-retry = mkRetryService {
           name = "mnt-chihiro";
           description = "Retry mounting /mnt/chihiro after failure";
@@ -133,7 +121,7 @@ lib.mkMerge [
 
     sops = {
       templates."cifs-credentials" = {
-        # サーバ側が固定でユーザ名`ncaq`を期待しているのでハードコーディングしています。
+        # サーバ側が固定でユーザ名`ncaq`を期待しているのでハードコーディングしている。
         content = ''
           username=ncaq
           password=${config.sops.placeholder."cifs-password"}

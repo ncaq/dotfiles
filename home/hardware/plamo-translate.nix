@@ -23,7 +23,7 @@ let
       # Vulkan版でもNVIDIAのGPUで動くが、
       # 行列積のカーネルはCUDA版の方が最適化されている。
       # アーキテクチャを絞らずnixpkgsのものそのままにして、
-      # CUDAチームのキャッシュ(`nixos/core/nix-daemon.nix`)から取る。
+      # CUDAチームのキャッシュ(`lib/nix-caches.nix`)から取る。
       # VRAMに余裕があるので最も精度の高い31Bを使う。
       bullet = {
         llama-cpp = pkgs.llama-cpp-cuda;

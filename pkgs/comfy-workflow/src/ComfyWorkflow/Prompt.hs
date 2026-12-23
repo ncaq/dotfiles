@@ -49,8 +49,7 @@ frontendWidgets =
     -- `text`は`AUTOCOMPLETE_TEXT_LORAS`という拡張だけが知る型で、
     -- 先頭がテキスト補完のメタデータ、末尾が適用中のLoRAの一覧の`loras`。
     -- ノード定義が持つのは`text`と`loras`で、先頭のメタデータは持たない。
-    -- comfy-cli 1.25.0は空文字列の値から`➕ Add Lora`という入力を作っていた。
-    -- 1.29.0は先頭のメタデータを`text`に入れ、
+    -- comfy-cli 1.29.0は先頭のメタデータを`text`に入れ、
     -- 真ん中の値を繋がっていない`clip`や`lora_stack`へずらして入れる。
     ("Lora Loader (LoraManager)", [(1, "text"), (2, "loras")])
   ]
@@ -96,10 +95,7 @@ fixupPrompt nodes = imap fixupNode
 
 -- | API形式のプロンプトへseedを配る。
 --
--- 配り先は`prompt[ノードID].inputs[入力名]`で、
--- "ComfyWorkflow.Seed"が返すノードIDと入力名の組をそのまま使う。
--- `--repeat`で何度投げてもseedの値しか変わらないので、
--- 公式CLIによる変換は1回で済ませて、ここで差し替える。
+-- 配り先は"ComfyWorkflow.Seed"の`seedTargets`が返すノードIDと入力名の組である。
 applySeed :: Integer -> [(Text, Text)] -> Prompt -> Prompt
 applySeed seed = flip (foldl' putSeed)
  where

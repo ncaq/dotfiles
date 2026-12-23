@@ -5,12 +5,6 @@
   ...
 }:
 let
-  # 有線(Ethernet)接続中はWiFiの接続だけを切り、
-  # WiFiラジオはオンのまま維持する。
-  # NetworkManagerのdispatcherスクリプトとして、
-  # デバイスの`up`/`down`イベントごとに呼ばれる。
-  #
-  # 中身は`pkgs/wifi-wired-exclusive`にある。
   wifiWiredExclusive = pkgs.wifi-wired-exclusive.override {
     networkmanager = config.networking.networkmanager.package;
   };

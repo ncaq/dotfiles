@@ -1,15 +1,4 @@
 # ゴミ箱の期限切れを定期的に掃除するNixOSモジュール。
-#
-# 2つのユニットを定義します。
-#
-# - `trash-empty.service`: `trash-cli`の`trash-empty --all-users`で、通常の場所にあるゴミ箱を掃除する
-# - `trash-empty-stray.service`: `trash-empty --all-users`が見つけられないゴミ箱を、このパッケージで探して掃除する
-#
-# ユニットを分けているので、片方が失敗してももう片方は動き、失敗はそれぞれのユニットの結果に出ます。
-#
-# ユニットの権限の絞り込みは、コマンドが何をするかと対になっているので、パッケージの隣に置いています。
-# 使う側(`nixos/core/trash.nix`)は、何日残すかだけを決めます。
-# テスト(`nixos-test.nix`)もこのモジュールだけを読むので、パッケージがホストの構成に依存しません。
 {
   pkgs,
   lib,
@@ -70,6 +59,9 @@ in
 
   config = lib.mkIf cfg.enable {
     systemd = {
+      # 通常の場所にあるゴミ箱は`trash-empty --all-users`が、
+      # それが見つけられないゴミ箱はこのパッケージが掃除します。
+      # ユニットを分けているので、片方が失敗してももう片方は動き、失敗はそれぞれのユニットの結果に出ます。
       services = {
         trash-empty = {
           description = "Remove files older than ${toString cfg.retentionDays} days from all trash cans";

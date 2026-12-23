@@ -3,15 +3,14 @@
 # danbooruタグのオートコンプリート。
 # 日本語からの検索とpost count表示に対応していて、
 # メジャーなタグかどうかを確認しながら入力できる。
+#
+# フロントエンド設定のVue DOMモード(Vueノード描画)が有効だと、
+# この拡張はテキスト欄にattachできず一切動作しないので無効にしておくこと。
 {
   lib,
   stdenv,
   fetchFromGitHub,
   # タグCSVをダウンロードする先。
-  # 起動時に自ディレクトリ配下へダウンロードする作りだが、
-  # Nix storeは読み取り専用なので、書き込み先を可変領域に差し替える。
-  # ディレクトリを作るtmpfilesのルールを`passthru.tmpfilesRules`として出すので、
-  # 使う側は`systemd.tmpfiles.rules`へ渡す。
   dataDir ? "/var/lib/comfyui/autocomplete-plus",
   # ComfyUIを動かすユーザとグループ。`dataDir`の所有者にする。
   user ? "comfyui",
@@ -31,11 +30,9 @@ stdenv.mkDerivation (finalAttrs: {
   # upstreamのissueコメントで提示されている修正パッチを適用する。
   # https://github.com/newtextdoc1111/ComfyUI-Autocomplete-Plus/issues/73#issuecomment-4761276962
   # 修正がリリースされたらこのパッチは削除する。
-  #
-  # なおパッチとは別に、
-  # フロントエンド設定のVue DOMモード(Vueノード描画)が有効だと、
-  # この拡張はテキスト欄にattachできず一切動作しないので無効にしておくこと。
   patches = [ ./new-frontend.patch ];
+  # 上流は起動時に自分のディレクトリの下へタグCSVをダウンロードするが、
+  # Nix storeは読み取り専用なので、書き込み先を`dataDir`へ差し替える。
   postPatch = ''
     substituteInPlace modules/api.py modules/downloader.py \
       --replace-fail \
@@ -52,6 +49,7 @@ stdenv.mkDerivation (finalAttrs: {
     cp -r . $out/
     runHook postInstall
   '';
+  # `dataDir`を作るルール。使う側が`systemd.tmpfiles.rules`へ渡す。
   passthru = {
     tmpfilesRules = [
       "d ${dataDir} 0755 ${user} ${group} - -"

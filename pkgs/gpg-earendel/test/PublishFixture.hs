@@ -180,7 +180,7 @@ withMaterial action = withSystemTempDirectory "gpg-earendel-publish-material" \h
     void (gpg ["--quick-set-expire", primary, "30y"])
     extended <- export "extended.asc"
     -- 1番目の副鍵を失効させる`--edit-key`への入力。
-    -- `revkey`の直後に確認が来て、その後に理由の番号と、空行で終わる説明が続く。
+    -- 並びは`Fixture`の`revokeFifth`と同じで、説明は空にする。
     void
       ( gpgWith
           "key 1\nrevkey\ny\n1\n\ny\nsave\n"

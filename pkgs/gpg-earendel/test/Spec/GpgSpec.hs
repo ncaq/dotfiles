@@ -1,6 +1,6 @@
 -- | 実際のgpgで作った鍵を、実際のgpgで読むテスト。
 --
--- 鍵は`Fixture.generateKeyring`がテストのたびに作る。
+-- 鍵は`Fixture.generateKeyring`で作る。
 -- 作るのに数秒かかるので、作って読むのは一度だけにして、各テストで共有する。
 module Spec.GpgSpec (tests) where
 
@@ -27,7 +27,6 @@ data Loaded = Loaded
 loaded :: Label "loaded" Loaded
 loaded = Label
 
--- | 1つ目の証明書。
 firstCertificate
   :: (HasLabel context "loaded" Loaded, MonadIO m, MonadReader context m) => m Certificate
 firstCertificate = do
@@ -36,7 +35,6 @@ firstCertificate = do
     certificate : _ -> pure certificate
     [] -> expectationFailure "証明書がありません"
 
--- | 2つ目の、RSA 4096の証明書。
 secondCertificate
   :: (HasLabel context "loaded" Loaded, MonadIO m, MonadReader context m) => m Certificate
 secondCertificate = do
@@ -45,18 +43,15 @@ secondCertificate = do
     [_, certificate] -> pure certificate
     _ -> expectationFailure "証明書が2つではありません"
 
--- | 証明書の主鍵と副鍵。
 publicKeys :: Certificate -> [PublicKey]
 publicKeys certificate = certificate.primaryKey : certificate.subkeys
 
--- | 証明書の主鍵とユーザIDと副鍵に付いた署名。
 certificateSignatures :: Certificate -> [Signature]
 certificateSignatures certificate =
   certificate.primaryKey.signatures
     <> concatMap (.signatures) certificate.userIds
     <> concatMap (.signatures) certificate.subkeys
 
--- | 検証のための公開鍵のファイルを`loadVerifiers`で読んでから、公開鍵のファイルを読む。
 readWith :: (MonadUnliftIO m) => [FilePath] -> FilePath -> m Keyring
 readWith verifiers path = runSimpleNoLogEnv (loadVerifiers verifiers >>= (`readKeyring` path))
 
@@ -70,7 +65,6 @@ otherCertifications keyring =
   , s.issuerFingerprint /= Just c.primaryKey.fingerprint
   ]
 
--- | 能力を`csea`の文字で並べる。
 letters :: Capabilities -> String
 letters c =
   [l | (l, True) <- [('c', c.certify), ('s', c.sign), ('e', c.encrypt), ('a', c.authenticate)]]
@@ -192,7 +186,6 @@ tests = introduceWith "テスト鍵を作って読む" loaded (\action -> withLo
     keyring <- readWith [generated.file] generated.disguisedFile
     fmap (.primaryKey.fingerprint) keyring.certificates `shouldBe` [generated.certified]
   it "検証のためのファイルにある読む対象の失効証明書は、読む対象に合わせずに止める" do
-    -- `loadVerifiers`が空の鍵束へ取り込むと、合わさる先の無い失効証明書でgpgが失敗する。
     Loaded{generated} <- getContext loaded
     result <- try (readWith [generated.revokingFile] generated.certifiedFile)
     over _Left (\case GpgFailed args _ _ -> Just args; _ -> Nothing) (void result)

@@ -1,17 +1,8 @@
 /**
   mcp-nixosをHTTPエンドポイントで提供します。
-  以下のURLで提供しているので、
   MCPクライアントには以下のURLを入力してください。
   `https://mcp-nixos.ncaq.net/mcp`
   読み取り専用のMCPサーバなので認証情報は不要です。
-  万が一の危険を減らすために仮想マシンで隔離しています。
-
-  mcp-nixos(fastmcp)自体はfaviconを提供しないため、
-  Caddyを前段に置いてfaviconとトップページを直接配信しています。
-  以前はCloudflareのリダイレクトルールでGitHub上のfaviconに302で誘導していましたが、
-  MCPクライアントのfaviconリゾルバ(Google s2など)はクロスホストのリダイレクトを追跡せず、
-  サブドメインにfaviconが無いと判定して親ドメインncaq.netのfaviconに、
-  フォールバックしてしまうため、200で直接返す方式に変更しました。
 */
 {
   pkgs,
@@ -86,10 +77,10 @@ in
         # ホストの`/nix/store`はvirtiofsで共有しません。
         #
         # 共有すると、ゲストがファイルを開くたびにホストのvirtiofsdとの往復になります。
-        # 起動は大量の小さなファイルを開くので、そのほとんどがこの往復の待ちになっていました。
+        # 起動は大量の小さなファイルを開くので、そのほとんどがこの往復の待ちになります。
         # イメージならファイルを探して開くところまでがゲストの中で済み、
-        # 手元のテストVMの中で測ると、起動が12.2秒から3.9秒になりました。
-        # ホスト側でvirtiofsdを起動して待つ2秒強も要らなくなります。
+        # 手元のテストVMの中で測ると、起動は共有した時の12.2秒に対して3.9秒です。
+        # ホスト側でvirtiofsdを起動して待つ2秒強も要りません。
         #
         # 隔離も強くなります。
         # mcp-nixosには`/nix/store`の下の指定されたパスを読んで返す機能があるので、
@@ -104,8 +95,13 @@ in
         hostName = "mcp-nixos";
         firewall.allowedTCPPorts = [ 8080 ]; # Cloudflare Tunnelから転送されるポートです。
       };
-      # faviconとトップページを直接配信し、
+      # mcp-nixos(fastmcp)自体はfaviconを提供しないので、
+      # faviconとトップページはCaddyが直接返し、
       # MCPエンドポイントはmcp-nixosへ転送します。
+      # Cloudflareのリダイレクトルールで他のホストのfaviconへ誘導する方法は使いません。
+      # MCPクライアントのfaviconリゾルバ(Google s2など)はクロスホストのリダイレクトを追跡せず、
+      # サブドメインにfaviconが無いと判定して親ドメインncaq.netのfaviconへフォールバックするためです。
+      #
       # TLSはCloudflareが終端するのでHTTPのみです。
       # ホスト名なしのポート指定にすることでCaddyの自動HTTPSを無効にしています。
       # なおCaddyのreverse_proxyはtext/event-streamを検出すると、

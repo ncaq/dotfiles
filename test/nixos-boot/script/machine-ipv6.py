@@ -20,10 +20,7 @@ def test(
     masquerade: bool,
     tap_addresses: list[TapAddress],
 ) -> None:
-    """IPv6のmasqueradeと、microVMのTAPのIPv6アドレスを見ます。
-
-    `masquerade`は、ホストがIPv6のNATをする構成かどうかです。
-    """
+    """`masquerade`は、ホストがIPv6のNATをする構成かどうかです。"""
     if masquerade:
         machine.wait_for_unit("nftables.service")
         nat6 = machine.succeed(f"{nft} list table ip6 nixos-nat")

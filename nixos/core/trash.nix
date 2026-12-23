@@ -4,8 +4,6 @@
   ...
 }:
 {
-  # ユニットの定義と、探す場所の決め方は、パッケージの隣にある。
-  # 権限の絞り込みがコマンドの動きと対になっていて、パッケージのテストもそのユニットを動かすため。
   imports = [ ../../pkgs/trash-empty-stray/module.nix ];
 
   options.local.trash.retentionDays = lib.mkOption {

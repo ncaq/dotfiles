@@ -10,9 +10,8 @@ let
         max = 200;
         level = "warning";
       };
-      # スタート記号の省略を許可
       document-start = "disable";
-      # GitHub Actionsなどで頻出するので単純キーを許可する
+      # GitHub Actionsの`on:`のように、真偽値として読める語をキーに使うことが多いので許可する
       truthy = "disable";
       # prettierと競合しない設定にする
       comments = {

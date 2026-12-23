@@ -9,10 +9,9 @@
   ...
 }:
 let
-  # 指定ディレクトリ群の直下にある全ての.mdファイルをreadFileした文字列リストを返す。
   # 手動で並べると追加時に書き漏れが起きやすいため、
   # ディレクトリから自動収集する用途で使う。
-  # 結果の順序は雑に処理しているため、
+  # 結果はディレクトリごとにファイル名の順に並ぶので、
   # 順序が重要ならば手動で並べてください。
   readMdFiles =
     dirs:
@@ -27,9 +26,6 @@ let
         map (name: builtins.readFile (lib.path.append dir name)) (lib.attrNames mdFiles);
     in
     lib.concatMap readOneDir dirs;
-  # 連結したプロンプト同士の境界に挟む区切り。
-  # 全ての用途で同じ区切りを使うため、
-  # 変更が一箇所で済むように束縛します。
   promptSeparator = "\n---\n\n";
   # AIの振る舞いとユーザの方針を決める部分で、
   # チャット向けのプロンプトはフル版もミニ版もこれを土台にします。
@@ -38,11 +34,7 @@ let
     ./output
     ./user
   ];
-  # 必要な時だけ読み込ませる個人的な情報は、
-  # リポジトリの`plugins/ncaq-profile`にスキルとして置いています。
   profilePlugin = ../plugins/ncaq-profile;
-  # スキル名からスキルのディレクトリへの属性集合です。
-  # `SKILL.md`を持つディレクトリだけをスキルとみなします。
   # コーディングエージェントへ渡すスキルと連結するスキルが食い違わないように、
   # 列挙はここだけで行います。
   profileSkills =
@@ -80,9 +72,6 @@ let
     lib.mapAttrsToList (
       name: path: stripFrontmatter name (builtins.readFile (path + "/SKILL.md"))
     ) skills;
-  # 文字数の上限を検査した上でテキストをファイルにします。
-  # 上限を超えている場合はビルドを失敗させます。
-  #
   # `builtins.stringLength`はバイト数を返すため、
   # 日本語を含むテキストでは文字数と一致せず検査に使えません。
   # UTF-8の継続バイト(0x80-0xBF)を取り除いてからバイト数を数えると、
@@ -147,9 +136,6 @@ in
         (builtins.readFile "${inputs.www-ncaq-net}/site/about.md")
       ]
     );
-    # ミニ版は個人的な情報をスキルで補えるClaudeのチャットと、
-    # 文字数制限の厳しいサービスの両方に貼り付けるためのものです。
-    # 上限を超えていないことをビルド時に保証します。
     # Grokのカスタム指示自体は12000文字入りますが、
     # Custom Agentsの指示欄は1つあたり4000文字であり、
     # 過去には全体の上限が一時的に4000文字へ縮小されたこともあるため、
@@ -159,7 +145,6 @@ in
     );
     # codingAgentのcontextは貴重なので、
     # 全ての作業に関わるものだけを常に読ませます。
-    # 個人的な情報は`plugins/ncaq-profile`のスキルとして必要な時だけ読ませます。
     # `assistant`はチャット向けの役割の決まりなので含めません。
     codingAgent = lib.concatStringsSep promptSeparator (readMdFiles [
       ./output

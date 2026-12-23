@@ -1,6 +1,5 @@
 /**
- * MuseのVMでNixを用意して、このdotfilesの設定を適用します。
- * `install.sh`がMuseのVMだと判定した時に、Nixの用意から先をここへ任せます。
+ * `install.sh`から呼ばれて、MuseのVMでNixを用意し、このdotfilesの設定を適用します。
  * MuseのVMには必ずNode.js 24以上が入っているので、
  * ビルドせずに`node`で型を取り除いてそのまま実行します。
  *
@@ -8,8 +7,6 @@
  * `/nix`をそこへのシンボリックリンクにします。
  * 永続するのはホームディレクトリだけで、
  * ストアの場所そのものを変えるとbinary cacheが使えなくなるからです。
- * ルートのoverlayへの変更はVMの置き換えで消えるので、
- * `/nix`のシンボリックリンクは毎回確かめて張り直します。
  * 経緯は https://github.com/ncaq/dotfiles/issues/2030 に書いています。
  */
 
@@ -226,7 +223,6 @@ async function extractOfficialNix(
   await mkdir(join(work, "nix"), { recursive: true });
   // 照合する前の中身を展開しないように、一度ファイルに書いてから照合します。
   const tarball = join(work, `${officialNixName}.tar.xz`);
-  // READMEの推奨の形に加えて、リダイレクト先も含めてHTTPS以外の通信を禁止します。
   await run("curl", [
     "--fail",
     "--silent",
@@ -280,24 +276,24 @@ async function bootstrap(env: NodeJS.ProcessEnv): Promise<void> {
     // bubblewrapの中のルートは空のtmpfsにして、要るものだけを見せます。
     // ホストのルートをそのまま見せると、
     // `/nix`へマウントするためにホストのルートへディレクトリを作ってしまいます。
-    // 永続するストアはホームディレクトリ配下にあるので`/home`を見せます。
-    // 中で動かすスクリプトと、中のNixが読むflakeがあるので、このリポジトリも見せます。
-    // 名前解決とCAのバンドルとプロキシの設定のために`/etc`と`/run`を見せます。
-    // `node`はMuseのVMの`/usr/bin`にあるものを使います。
-    // このプロセスが止められた時に中のNixが作業ディレクトリへ書き続けて、
-    // 再実行と競合しないように、親と一緒に止めます。
     await run(
       "bwrap",
       [
+        // このプロセスが止められた時に中のNixが作業ディレクトリへ書き続けて、
+        // 再実行と競合しないように、親と一緒に止めます。
         "--die-with-parent",
+        // `node`はMuseのVMの`/usr/bin`にあるものを使います。
         ...["--ro-bind", "/usr", "/usr"],
         ...["--symlink", "usr/bin", "/bin"],
         ...["--symlink", "usr/sbin", "/sbin"],
         ...["--symlink", "usr/lib", "/lib"],
         ...["--symlink", "usr/lib64", "/lib64"],
+        // 名前解決とCAのバンドルとプロキシの設定のために見せます。
         ...["--ro-bind", "/etc", "/etc"],
         ...["--ro-bind", "/run", "/run"],
+        // 永続するストアはホームディレクトリ配下にあります。
         ...["--bind", "/home", "/home"],
+        // 中で動かすスクリプトと、中のNixが読むflakeがあります。
         ...["--ro-bind", repository, repository],
         ...["--bind", work, work],
         ...["--bind", join(work, "nix"), "/nix"],
@@ -406,6 +402,7 @@ async function main(args: readonly string[]): Promise<void> {
     );
   }
   const env = nixEnvironment();
+  // ルートのoverlayへの変更はVMの置き換えで消えるので、毎回張り直します。
   // ブートストラップはbubblewrapの中の別の`/nix`で動くので、先に張っても影響しません。
   await replaceSymbolicLink(nixRoot, "/nix");
   // プロファイルのNixが動けば、VMが置き換わった後でも`/nix`とコマンドのリンクを張り直すだけで使えます。
@@ -419,7 +416,8 @@ async function main(args: readonly string[]): Promise<void> {
   // rootのNixはプロファイルを`/nix/var/nix/profiles/per-user/root`に置きます。
   // `home-manager`はプロファイルのディレクトリが無いと止まるので、先に作ります。
   await mkdir("/nix/var/nix/profiles/per-user/root", { recursive: true });
-  // このリポジトリのflakeの`nixConfig`を確認せずに受け入れる理由は`install.sh`と同じです。
+  // このリポジトリのflakeの`nixConfig`を確認せずに受け入れる理由は、
+  // `pkgs/dotfiles-install`の`SwitchCommand`に書いています。
   // `dotfiles-install`もカレントディレクトリをflakeとして扱うので、
   // flakeの参照ではなくカレントディレクトリをこのリポジトリにします。
   await run("nix", ["run", "--accept-flake-config", ".#dotfiles-install", "--", ...args], {

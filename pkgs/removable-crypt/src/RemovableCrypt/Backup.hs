@@ -27,7 +27,6 @@ import RemovableCrypt.System (System (..))
 
 -- | スナップショットを送り、送り先の古い世代を掃除して、送り先を検証する。
 --
--- 失敗したら`Failure`を投げる。
 -- 途中で止まっても、送り先には中断されたスナップショットが残るだけで、
 -- snbkは次の転送でそれを送り直す。
 backup :: (MonadThrow m) => System m -> BackupPair -> m ()

@@ -19,17 +19,14 @@ import WifiWiredExclusive.Operation (Operation (..))
 plan :: [Device] -> [Operation]
 plan devices = concatMap operations (filter ((== Wifi) . (.deviceType)) devices)
  where
-  -- 物理有線が1つでも繋がっているか。
   wired = any (\device -> device.deviceType == Ethernet && device.state == Connected) devices
   operations device
     | wired = case device.state of
-        -- 有線接続中はWiFiが繋がっていれば接続だけ切る。
         -- 既に切れているデバイスへの切断はエラーになるので、状態で分ける。
         Connected -> [Disconnect device.name]
         Connecting -> [Disconnect device.name]
         _ -> []
     | otherwise =
-        -- 有線が無ければ、切断で抑止された自動接続を解除してWiFiへ繋ぎ直す。
         EnableAutoconnect device.name : case device.state of
           -- 接続処理中に重ねて接続を要求すると、
           -- 完了待ちで90秒ブロックし、デバイスを中間状態に留めて無限ループになる。

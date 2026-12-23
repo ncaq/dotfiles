@@ -1,7 +1,6 @@
 """指示文のリライトの入力の組み立てと応答解析と、出力の寸法の決め方の単体テスト。
 
-PE-I2Iは思考の後に、
-`{"rewritten_prompt": "...", "wh_ratio": "", "ratio_follow": "<image1>"}`のJSONを出すが、
+PE-I2Iは思考の後に回答のJSONを出すが、
 思考が上限で切れたり、思考の中に波括弧が出てきたりする。
 ここで弾いた応答は呼び出し側が翻訳へ倒すので、
 どの形を受け付けてどの形を拒否するのかが生成結果に直接効く。
@@ -43,7 +42,7 @@ def test_ignores_json_in_thinking() -> None:
 
 
 def test_reads_last_object_in_answer() -> None:
-    """回答に複数のオブジェクトがあれば末尾のものを使う。公式の回答は末尾に出る。"""
+    """回答に複数のオブジェクトがあれば末尾のものを使う。"""
     generated = (
         '</think>\n{"note": "ignored"}\nSome text.\n{"rewritten_prompt": "Final."}'
     )
@@ -57,10 +56,7 @@ def test_skips_trailing_object_without_prompt() -> None:
 
 
 def test_ignores_braces_after_answer() -> None:
-    """回答の後ろに波括弧を含む文章が続いても読める。
-
-    最初の`{`から最後の`}`までを取る作りだと、ここで範囲が伸びて読めなくなる。
-    """
+    """回答の後ろに波括弧を含む文章が続いても読める。"""
     generated = '</think>\n{"rewritten_prompt": "Final."}\nSee {details}.'
     assert prompt_of(generated) == "Final."
 
@@ -79,10 +75,7 @@ braces_before_answer: list[tuple[str, str]] = [
 
 @pytest.mark.parametrize(("generated", "expected"), braces_before_answer)
 def test_ignores_braces_before_answer(generated: str, expected: str) -> None:
-    """回答の前の文章に読めない波括弧があっても、後ろの回答を読める。
-
-    読めなかった`{`から先を読み飛ばしすぎると、回答を見失って翻訳へ退避してしまう。
-    """
+    """回答の前の文章に読めない波括弧があっても、後ろの回答を読める。"""
     assert prompt_of(generated) == expected
 
 
@@ -93,10 +86,7 @@ def test_keeps_braces_inside_string() -> None:
 
 
 def test_ignores_unbalanced_quote_before_answer() -> None:
-    """回答の前の文章に引用符が奇数個あっても読める。
-
-    波括弧を自分で数える作りだと、文字列の内外を取り違えて回答を見失う。
-    """
+    """回答の前の文章に引用符が奇数個あっても読める。"""
     generated = 'The sign is 5" wide.\n{"rewritten_prompt": "Final."}'
     assert prompt_of(generated) == "Final."
 
@@ -108,7 +98,7 @@ def test_ignores_nested_object() -> None:
 
 
 def test_accepts_misspelled_key() -> None:
-    """公式の実装と同じく綴り違いの`rewrited_prompt`も受け付ける。"""
+    """綴り違いの`rewrited_prompt`も受け付ける。"""
     assert prompt_of('</think>{"rewrited_prompt": "Final."}') == "Final."
 
 
@@ -119,7 +109,7 @@ def test_reads_without_think_tags() -> None:
 
 
 def test_collapses_whitespace() -> None:
-    """改行や連続する空白を1つに潰す。指示文は1行で渡すため。"""
+    """改行や連続する空白を1つに潰す。"""
     generated = '</think>{"rewritten_prompt": "Make the\\nkeyboard   red."}'
     assert prompt_of(generated) == "Make the keyboard red."
 
@@ -133,7 +123,7 @@ def test_tolerates_missing_ratio_fields() -> None:
 
 
 def test_rejects_unfinished_thinking() -> None:
-    """思考が閉じないまま終わった生成は拒否する。生成が上限で切れると起きる。"""
+    """思考が閉じないまま終わった生成は拒否する。"""
     generated = '<think>\nDraft: {"rewritten_prompt": "Draft."}'
     with pytest.raises(ValueError, match="before finishing"):
         rewrite.parse_rewrite(generated)
@@ -206,10 +196,7 @@ outer_broken_after_nested: list[str] = [
 
 @pytest.mark.parametrize("generated", outer_broken_after_nested)
 def test_rejects_object_read_before_outer_breaks(generated: str) -> None:
-    """外側が入れ子より後ろで読めなくなる時は、切れていなくても、その入れ子を回答にしない。
-
-    入れ子は、読めなかった外側の一部として読み終えられている。
-    """
+    """外側が入れ子より後ろで読めなくなる時は、切れていなくても、その入れ子を回答にしない。"""
     assert is_rejected(generated)
 
 
@@ -223,11 +210,7 @@ outer_broken_before_nested: list[str] = [
 
 @pytest.mark.parametrize("generated", outer_broken_before_nested)
 def test_reads_object_after_outer_breaks(generated: str) -> None:
-    """外側が入れ子より前で読めなくなる時は、その入れ子が回答の候補になる。
-
-    文章中の波括弧の後ろにある回答と見分けられない。
-    文章中の波括弧の後ろの回答を読めることを優先して、こちらは割り切る。
-    """
+    """外側が入れ子より前で読めなくなる時は、その入れ子が回答の候補になる。"""
     assert prompt_of(generated) == "Inner."
 
 

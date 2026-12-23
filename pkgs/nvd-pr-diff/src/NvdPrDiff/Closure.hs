@@ -37,7 +37,6 @@ data Closure = Closure
   }
   deriving stock (Eq, Show)
 
--- | 根のstoreパスと、クロージャの全てのパスの情報から組み立てる。
 closureOf :: (MonadThrow m) => StorePath -> Map StorePath PathInfo -> m Closure
 closureOf rootPath paths = case paths ^? ix rootPath of
   Just root -> pure Closure{root, paths}

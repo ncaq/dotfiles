@@ -1,21 +1,4 @@
 # ComfyUIのカスタムノードを宣言的に導入する。
-#
-# `nodes`の属性名が`custom_nodes/`配下のディレクトリ名になり、
-# サービスの起動のたびにNix storeへのシンボリックリンクとして張り直される。
-# nixpkgsの`services.comfyui`にはカスタムノードを置く仕組みが無いので、
-# ここでユニットの`preStart`に足している。
-#
-# ノードそのものは`pkgs/comfyui-*`にあり、
-# ここではどれをどのディレクトリ名で置くのかだけを決める。
-#
-# nixpkgsのComfyUIのPython環境は、本体の依存しか持たない。
-# ノードが使うPythonの依存は、各パッケージが`passthru.pythonDependencies`として出していて、
-# ここでまとめて`services.comfyui.extraPackages`へ渡す。
-#
-# `nodes`から外したノードのリンクは、次の起動で消える。
-# 張り直す前に、Nix storeを指すリンクを全て消すためである。
-# リンクではないディレクトリには触らないので、手で置いたノードは残る。
-# `nodes`と同じ名前のディレクトリを手で置くと、リンクを張れずにサービスの起動が失敗する。
 {
   lib,
   pkgs,
@@ -32,6 +15,7 @@ let
     user = container.systemd.services.comfyui.serviceConfig.User;
     group = container.systemd.services.comfyui.serviceConfig.Group;
   };
+  # 属性名が`custom_nodes/`配下のディレクトリ名になる。
   nodes = {
     "ComfyUI-Ncaq-Nodes" = pkgs.comfyui-ncaq-nodes;
     # Civitaiにはpickle形式(.pt/.ckpt)のモデルもあり読み込み時の任意コード実行が懸念されるが、
@@ -45,11 +29,21 @@ let
 in
 {
   containers.comfyui.config = {
+    # nixpkgsのComfyUIのPython環境は、本体の依存しか持たない。
+    # ノードが使うPythonの依存は、各パッケージが`passthru.pythonDependencies`として出していて、
+    # ここでまとめて足す。
     services.comfyui.extraPackages =
       pythonPkgs:
       lib.concatMap (node: (node.pythonDependencies or (_: [ ])) pythonPkgs) (lib.attrValues nodes);
+    # nixpkgsの`services.comfyui`にはカスタムノードを置く仕組みが無いので、
+    # 起動のたびにNix storeへのシンボリックリンクとして張り直す。
     # nixpkgsのモジュールの`preStart`が`custom_nodes/`を用意した後に動かす。
+    #
+    # 張り直す前にNix storeを指すリンクを全て消すので、
+    # `nodes`から外したノードのリンクは次の起動で消える。
+    # リンクではないディレクトリには触らないので、手で置いたノードは残る。
     # `ln`に`-T`を付けて、同じ名前のディレクトリがあった時にその中へリンクを作らせない。
+    # なので`nodes`と同じ名前のディレクトリを手で置くと、リンクを張れずにサービスの起動が失敗する。
     systemd.services.comfyui.preStart = lib.mkAfter ''
       find ${lib.escapeShellArg customNodesDir} -mindepth 1 -maxdepth 1 \
         -type l -lname ${lib.escapeShellArg "${builtins.storeDir}/*"} -delete

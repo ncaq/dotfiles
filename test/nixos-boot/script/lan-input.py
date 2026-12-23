@@ -8,10 +8,7 @@ def test(
     lan_ipv4_subnet: str,
     ssh_ports: list[str],
 ) -> None:
-    """LANのインタフェースへの許可が、全て送信元アドレスでも絞られていることを見ます。
-
-    `ssh_ports`は、sshとmoshが使うTCPのポートです。
-    """
+    """`ssh_ports`は、sshとmoshが使うTCPのポートです。"""
     machine.wait_for_unit("nftables.service")
     input_allow = machine.succeed(f"{nft} list chain inet nixos-fw input-allow")
     lan_rules = [
@@ -22,6 +19,8 @@ def test(
     assert lan_rules, input_allow
     unrestricted = [r for r in lan_rules if "saddr" not in r.split()]
     assert not unrestricted, unrestricted
+    # ssh/moshの許可はtailnet側と同じポートの組から来るので、
+    # IPv4のLANのサブネットとIPv6のリンクローカルの両方の形で存在することも見ます。
     for port in ssh_ports:
         assert any(
             f"tcp dport {port}" in r and f"ip saddr {lan_ipv4_subnet}" in r

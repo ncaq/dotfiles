@@ -1,23 +1,21 @@
 # コンテナを実機と同じ`privateUsers = "pick"`のまま起動できるように、
 # テストVMの`/nix/store`をidmapped mountできるファイルシステムにします。
-#
-# `pick`のコンテナには、nspawnが`/nix/store`をidmapped mountで渡します。
-# テストVMはホストのストアをvirtiofsで共有していて、
-# virtiofsはLinux 6.12からidmapped mountに対応しています。
-# しかし既定ではその上にtmpfsをoverlayfsで重ねて書き込めるようにしていて、
-# overlayfsはidmapped mountに対応しないので、コンテナが起動に失敗します。
-# `writableStore`を無効にすると、`/nix/store`はvirtiofsのマウントそのものになります。
-#
-# `virtualisation.useNixStoreImage`でストアをerofsのイメージにしても、idmapped mountはできます。
-# しかしイメージはテストのたびに構成のクロージャ全体から作られます。
-# bulletのクロージャはモデルの重みを含んで150GiBを超えるので、
-# ブートでは読まれないモデルを書き出すだけで、CIのブートテストに10分近くかかっていました。
-# virtiofsはホストのストアをそのまま見せるだけなので、クロージャの大きさに時間が左右されません。
-#
-# 要るのはコンテナを起動する時だけなので、コンテナを持つホストに限ります。
 { lib, config, ... }:
 {
+  # 要るのはコンテナを起動する時だけなので、コンテナを持つホストに限ります。
   config = lib.mkIf (config.containers != { }) {
+    # `pick`のコンテナには、nspawnが`/nix/store`をidmapped mountで渡します。
+    # テストVMはホストのストアをvirtiofsで共有していて、
+    # virtiofsはLinux 6.12からidmapped mountに対応しています。
+    # しかし既定ではその上にtmpfsをoverlayfsで重ねて書き込めるようにしていて、
+    # overlayfsはidmapped mountに対応しないので、コンテナが起動に失敗します。
+    # `writableStore`を無効にすると、`/nix/store`はvirtiofsのマウントそのものになります。
+    #
+    # `virtualisation.useNixStoreImage`でストアをerofsのイメージにしても、idmapped mountはできます。
+    # しかしイメージはテストのたびに構成のクロージャ全体から作られます。
+    # bulletのクロージャはモデルの重みを含んで150GiBを超えるので、
+    # ブートでは読まれないモデルを書き出すだけで、CIのブートテストに10分近くかかります。
+    # virtiofsはホストのストアをそのまま見せるだけなので、クロージャの大きさに時間が左右されません。
     virtualisation.writableStore = false;
 
     # ストアが読み取り専用なので、

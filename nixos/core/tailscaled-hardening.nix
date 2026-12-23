@@ -13,8 +13,6 @@
 # WSLは対象にしていない。
 # systemd-resolvedを使わない構成ではtailscaledが`/etc/resolv.conf`を直接書き換えるので、
 # `ProtectSystem`と衝突する。
-# NixOS Containerのゲストとして動くホストは対象なので、全てのホストが読む`core/`に置いて、
-# WSLだけを条件で外す。
 {
   lib,
   config,

@@ -19,7 +19,6 @@
 #
 # PyAVの`add_stream`や`demux`のスタブが共用体を返すので、
 # 呼ぶだけでstrictのUnknown系が出る箇所がある。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
 # pyright: reportUnknownArgumentType=none
@@ -295,8 +294,7 @@ type AudioRoute = CopiedAudio | EncodedAudio
 def add_audio_route(output: OutputContainer, source: av.AudioStream) -> AudioRoute:
     """元動画の音声ストリームに対応する出力のストリームを作る。
 
-    WebMに入れられる音声はOpusとVorbisだけなので、
-    元の音声がそのどちらかならそのままコピーし、
+    元の音声がWebMにそのまま入れられるコーデックならコピーし、
     それ以外は十分に高いビットレートのOpusへエンコードし直す。
     """
     if source.codec_context.codec.canonical_name in WEBM_AUDIO_CODECS:

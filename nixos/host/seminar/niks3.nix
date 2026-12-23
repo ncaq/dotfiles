@@ -39,8 +39,6 @@
 
   よって`<name>.ncaq.net`から書き込めるのはOIDCで認証したワークフローだけで、
   静的なAPIトークンはTailscale Serviceとホストの中からしか使えない。
-  ランナのジョブは持ち込まれたコードが動くので、
-  ホストのCaddyの入口もインターネットと同じ扱いにしている。
 
   # 秘密情報
 
@@ -147,19 +145,13 @@ in
       local = {
         postgres = true;
         garageBucket = true;
-        # APIトークンと署名鍵は`niks3-secret.nix`が渡す。
         niks3Secrets = true;
       };
       config = {
         imports = [ inputs.niks3.nixosModules.niks3 ];
         networking = {
           firewall.allowedTCPPorts = [ port ];
-          # 同じサーバ上にあるのにわざわざCloudflare Tunnelを経由すると無駄なので、
-          # 同じサーバ上のCaddy経由でGarageコンテナに接続します。
-          # CaddyがLet's Encrypt証明書(DNS-01)でTLS terminationし、
-          # GarageへはHTTPで転送します。
-          # presigned URLはhttps://garage.ncaq.net/...のままなので、
-          # 外部クライアントはCloudflare Tunnel経由でアクセスできます。
+          # GarageへはCloudflare Tunnelを往復せずに、ホストのCaddyへ繋ぎます。
           # 向ける名前とアドレスは`caddy.nix`が持っています。
           hosts = config.local.caddyMachineHosts.${name};
         };

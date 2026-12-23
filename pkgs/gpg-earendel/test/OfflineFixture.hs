@@ -1,7 +1,6 @@
 -- | 主鍵の秘密鍵を置いている鍵束を、テストのために作る道具。
 --
 -- 主鍵にはパスフレーズを付け、決まった応答を返すだけの偽のpinentryを用意する。
--- 本物のpinentryは人の入力を待つので、テストでは使えない。
 module OfflineFixture
   ( Scratch (..)
   , passphrase
@@ -47,10 +46,7 @@ data Scratch = Scratch
 passphrase :: Text
 passphrase = "scratch 100% passphrase"
 
--- | 主鍵の鍵束でgpgを呼ぶ。パスフレーズは標準入力から渡す。
---
--- 開発環境ではgpg-vaultの設定でgpgがagentを自分では起動しないので、
--- 呼ぶ前に`gpgconf --launch`でagentを起動しておく。
+-- | 主鍵の鍵束でgpgを呼ぶ。agentは呼ぶ側が起動しておく。
 offlineGpg :: (MonadUnliftIO m) => FilePath -> [String] -> m Text
 offlineGpg home args =
   offlineGpgWithInput
@@ -230,7 +226,6 @@ subkeysOf path = do
       pure (fmap (\(k :: PublicKey) -> (k.fingerprint, letters k.capabilities)) certificate.subkeys)
     _ -> throwM NotSingleCertificate
 
--- | 能力を`csea`の文字で並べる。
 letters :: Capabilities -> String
 letters c =
   [l | (l, True) <- [('c', c.certify), ('s', c.sign), ('e', c.encrypt), ('a', c.authenticate)]]

@@ -4,6 +4,7 @@
 # ここではNixOSの外だけを扱います。
 # NixOSの下でもユーザの`netrc-file`を書くと、
 # システムのnetrcを置き換えてしまうためです。
+# 認証の送り方とnetrcの書き方はNixOSの側と同じで、理由もそちらに書いています。
 #
 # niks3-privateは読み取りにも認証が要るので、
 # APIトークンを復号できる環境でだけ有効にします。
@@ -32,19 +33,11 @@ lib.mkIf (osConfig == null && config.local.keyHolder.capabilities.encrypt) {
   };
 
   sops = {
-    # 書き込みと同じAPIトークンをBasic認証のパスワードとして送ります。
-    # niks3はユーザ名を無視します。
-    # 理由は`nixos/core/niks3.nix`に書いています。
     secrets."niks3-private-client-api-token" = {
       sopsFile = ../../secrets/niks3-private.yaml;
       key = "api_token";
       mode = "0400";
     };
-    # `netrc-file`はユーザの`nix.conf`に1つだけなので、
-    # 他のサイトの認証情報が要る時はこのテンプレートに行を足します。
-    # 上の`extra-substituters`は`localLib.nixCaches.private`の全てを足しますが、
-    # 認証情報はキャッシュごとに違うので、netrcの行はここに個別に書きます。
-    # `private`にキャッシュを足した時は、ここにも行を足します。
     templates."nix-netrc" = {
       content = ''
         machine ${

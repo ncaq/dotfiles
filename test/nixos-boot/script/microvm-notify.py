@@ -12,9 +12,7 @@ def test(
     probe_errno: str,
     restart_errno: str,
 ) -> None:
-    """microVMからの通知を、ホストのsystemdが処理に遅れても取りこぼさないことを見ます。
-
-    `notify_sockets`は、microVMの名前から、通知を受けるホスト側のソケットへの対応です。
+    """`notify_sockets`は、microVMの名前から、通知を受けるホスト側のソケットへの対応です。
     `notify_while_frozen`は、PID 1を凍結している間に通知を1つ送るコマンドです。
     `kill_relay`は、ホストのsystemdへ通知を送っている常駐のsocatを止めるコマンドです。
     `send_notify`は、ソケットへ通知を1つ送るコマンドです。
@@ -32,6 +30,9 @@ def test(
             status_errno_is(unit, probe_errno),
             timeout=datetime.timedelta(seconds=60),
         )
+        # ホストのsystemdへ通知を送っている常駐のsocatを止めても、
+        # その後の通知が届くことを見ます。
+        # 止めた直後の通知は失われて構わないので、届くまで送り直します。
         machine.succeed(f"{kill_relay} {unit}")
         machine.wait_until_succeeds(
             f"{send_notify} {socket} ERRNO={restart_errno}"

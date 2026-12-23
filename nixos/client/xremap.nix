@@ -5,7 +5,6 @@
   ...
 }:
 let
-  # 以下はDvorak変換とEmacs記法マイグレーション機構。
   # xremapはevdevレベル(XKBがDvorakへ変換するより下の層)で動作するため、
   # xremapに渡すキー名はQWERTY物理配置基準で指定する必要がある。
   # 可読性のため設定はDvorak表記で書き、
@@ -95,7 +94,6 @@ in
 {
   imports = [ inputs.xremap-flake.nixosModules.default ];
 
-  # 共通設定。
   services = {
     xremap = {
       enable = true;
@@ -131,7 +129,6 @@ in
           (keymapEntry {
             name = "チャンネルの切り替え";
             application = "/Slack|discord/";
-            # チャンネルスイッチのキーバインドを使いやすくします。
             remap = {
               # 下に移動。
               "M-j" = "M-Shift-down";

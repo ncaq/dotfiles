@@ -9,7 +9,6 @@ result*
 # Python
 
 # `.envrc`が`typecheck`をビルドして張るout-link。
-# pyrightはここ経由で、Python環境とComfyUIとNixOSのtest driverのソースを相対パスで辿ります。
 /.typecheck
 
 # グローバルのgitignoreで無視していてもNixのflakeソースには入ってしまい、
@@ -49,7 +48,5 @@ test_runs/
 
 # Project
 
-# `install.sh`が呼ぶ`dotfiles-install`がrebuild時に一時的にstagingするファイル。
-# flakeはstagingされたファイルを見るため、
-# `git add -f`で注入します。
+# `dotfiles-install`が適用の間だけ`git add -f`でstagingするファイル。
 /last-commit.json

@@ -21,19 +21,18 @@ Nixで書いたテストのうち、
 ホストの構成に依らずに確かめられる振る舞いは、
 `nixos-boot/`ではなく、
 確かめるモジュールだけを読み込んだマシンで動かすNixOS Testに書きます。
-マシンはsystemd-nspawnのコンテナにします。
+マシンは`nodes`ではなく`containers`に書いて、
+QEMUのVMではなくsystemd-nspawnのコンテナで動かします。
 ホストをブートしないので数秒で終わり、
 ブートテストでは起こせない状態(GCが動いている最中など)も作れます。
+カーネルや起動の過程に関わるものを確かめる時だけ`nodes`にします。
+コンテナのテストを動かすnix-daemonに要る設定は`nixos/core/nix-daemon.nix`に書いています。
 
 - コマンドを持つものは、パッケージのテスト(`pkgs/<名前>/nixos-test.nix`)。
   コマンドとそれを動かすユニットを`pkgs/<名前>`に揃えます。
-  書き方は`pkgs/README.md`に書いています。
-  NixOS Testに書くのは、コマンドの言語のテストの仕組みだけでは用意しにくい要素が要るものだけです。
-  その分け方も`pkgs/README.md`に書いています
+  書き方と、NixOS Testに書くものの分け方は`pkgs/README.md`に書いています
 - コマンドを持たないモジュールは、モジュールの隣の`.test.nix`。
-  `nixos/core/caddy.test.nix`のように、
-  `{ testers, localLib }`を受け取って`testers.runNixOSTest`のderivationを返します。
-  `lib/`の定義を使わないテストは`{ testers }`だけで構いません。
+  `nixos/core/caddy.test.nix`のように、`testers.runNixOSTest`のderivationを返します。
   下の評価のテストと同じく`collect-nix-tests.nix`が集めます
 
 `nixos-boot/`に書くのは、実機の構成を組み上げた結果を見るものだけです。
@@ -62,8 +61,7 @@ Nixの側は`localLib.nixosTestScript.fromFile`で読み込んで、渡す引数
 - `nix fmt`のruffによるフォーマットとlint
 - `checks`の`pyright`による型検査。
   エディタでも、`.envrc`が張る`typecheck`と同じ`pyrightconfig.json`が効きます
-- test driverがビルドの時に行う、tyによる型検査とruffによるlint。
-  Nixの側が書いた引数の過不足と型は、ここで確かめられます
+- test driverがビルドの時に行う、tyによる型検査とruffによるlint
 
 テストのマシンの中で動かすPythonのプログラムも、
 `nixos-boot/script/build-egress.udp-probe.py`のように`.py`に書いて、
@@ -129,3 +127,9 @@ systemdが読み取った後の値や、実際に読み込まれたルールセ�
 - `nixos/isolate/machine-mapping.nix`のテストは`nixos/isolate/machine-mapping.test.nix`
 - トピックを分ける時は`nixos/container/socket-activation.exec-start.test.nix`のように`<実装の名前>.<トピック>.test.nix`
 - `importDirModules`は`.test.nix`をモジュールとして読まない
+
+モジュールが参照する他のオプションは、テストの中で最小の形のスタブにします。
+`systemd.services.<name>`のようにまとめて`anything`で受けるスタブでも、
+`preStart`のようにパッケージを文字列へ埋め込むものは個別のオプションに分けます。
+分けておけば読まない限り評価されないので、
+他の値を確かめるだけのテストがパッケージを要求しません。

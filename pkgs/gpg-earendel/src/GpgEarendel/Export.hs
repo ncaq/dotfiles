@@ -1,7 +1,4 @@
 -- | holderへ配る秘密鍵の書き出し。
---
--- どのholderに何を配るかは`holders.json`が決め、書き出しはそれに従う。
--- 何度実行しても同じ鍵を書き出すので、発行の書き出しのやり直しにも、後からの配り直しにも使える。
 module GpgEarendel.Export
   ( ExportOptions (..)
   , export
@@ -27,19 +24,14 @@ import Himari
 
 data ExportOptions = ExportOptions
   { home :: FilePath
-  -- ^ 主鍵の秘密鍵を置いている鍵束のディレクトリ。
   , holder :: Text
   , output :: FilePath
-  -- ^ holderの秘密鍵を書き出すファイル。
   , pinentry :: Maybe FilePath
   , holdersFile :: Maybe FilePath
-  -- ^ `holders.json`のパス。無ければ公開鍵のファイルと同じディレクトリのものを使う。
   , publicKey :: FilePath
-  -- ^ `key/ncaq-public-key.asc`のような公開鍵のファイル。
   }
   deriving stock (Eq, Show)
 
--- | holderが持っている副鍵の秘密鍵を、主鍵の鍵束からファイルへ書き出す。
 export :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ExportOptions -> m ()
 export options = do
   checkOutput options.output
@@ -56,7 +48,6 @@ export options = do
 
 -- | 秘密鍵を書き出せない先なら止まる。
 --
--- 既にあるファイルと、無いか書き込めないディレクトリの下を断る。
 -- 書き出す直前にも`exportSecretSubkeys`が上書きを確かめるが、
 -- パスフレーズを聞いたり副鍵を足したりする前に気付けるように、最初にも確かめる。
 -- 副鍵を足した後で書き出せないと分かると、発行は済んでいるのに秘密鍵が手元に無い状態になる。

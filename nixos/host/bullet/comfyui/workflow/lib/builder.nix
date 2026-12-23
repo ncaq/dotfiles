@@ -1,7 +1,4 @@
 # ComfyUIのワークフローJSON(UI形式)をNix式で組み立てるための共有部品。
-#
-# UI形式のノードの`widgets_values`は配列で、
-# 並び順はノード定義のINPUT_TYPESのウィジェット順に一致させる必要がある。
 { lib }:
 let
   self =
@@ -51,8 +48,6 @@ let
       # KSamplerAdvancedは`steps`本のsigma列の`start_at_step`番目から流すため、
       # 実行回数が`steps - start_at_step`になり、
       # 刻み密度は常に素の生成と同じまま強さだけが変わる。
-      # denoiseと違って強さとステップ数が構造的に連動するので、
-      # 実行時に強さを変えてもステップ数の付け替えが要らない。
       #
       # denoiseが1以上だと0以下を返して全ステップ実行に戻ってしまうため、
       # 呼び出し側の想定外の値を表明で弾く。
@@ -70,7 +65,6 @@ let
       # ファイル名を連番だけでなく生成日時にするfilename_prefixを組み立てる。
       # %year%などの置換はサーバ側のfolder_paths.get_save_image_pathが行うため、
       # フロントエンドの%date:...%と違い自作ノードを含む全ての保存ノードで機能する。
-      # 引数はワークフロー名で、サブディレクトリ名とファイル名の両方に使われる。
       mkFilenamePrefix = name: "${name}/${name}-%year%-%month%-%day%-%hour%-%minute%-%second%";
 
       mkNode =
@@ -182,7 +176,7 @@ let
               link = null;
             }
             # lorasウィジェットに対応する入力スロット。
-            # v1.3.0からノード定義の必須入力になり、
+            # LoRA Manager v1.3.0のノード定義では必須入力で、
             # フロントエンドもtextと同じくスロットを持たせて保存する。
             {
               name = "loras";
@@ -241,11 +235,12 @@ let
           version = 0.4;
         };
 
-      # checkpoint読み込み、LoRA適用、プロンプトエンコードの共通部分。
-      # どのワークフローも同じノードIDとリンクIDで始まる。
+      # SDXLのワークフローに共通する、checkpoint読み込み、LoRA適用、プロンプトエンコードの部分。
+      # これを使うワークフローは同じノードIDとリンクIDで始まる。
       # リンク: 28=MODEL→LoraLoader, 29=CLIP→LoraLoader,
       # 1=MODEL→KSampler, 2/3=CLIP→TextEncode,
-      # 4/5=CONDITIONING→KSampler, 6=LATENT→KSampler
+      # 4/5=CONDITIONING→KSampler, 6=LATENT→KSampler,
+      # 7/8=LATENT/VAE→呼び出し元が置くノード6のVAEDecode
       # 後段の構成によっては同じ出力を追加のノードにも繋ぐので、
       # 追加のリンクIDを引数で受け取る。
       # MODELとCLIPの追加リンクはLoRA適用後のLoraLoader(ノード16)から出る。
@@ -253,10 +248,6 @@ let
       # ここが使うのはノードID 1から5と16、
       # リンクID 1から8(`withEmptyLatent = false`なら6を除く)と28/29なので、
       # 呼び出し元はこれらを避けて番号を振る。
-      # LoraLoaderのノード16とリンク28/29には余裕がない。
-      # 最も多くのノードを使う`lib/standard.nix`はノード15とリンク27まで使い切っていて、
-      # これらはちょうど次の空き番号だからで、
-      # 呼び出し元がノードやリンクを1つ足すだけで自然に衝突する。
       # 衝突した場合は`lib/duplicate.nix`の検証が評価時に検出する。
       #
       # img2imgのようにEmptyLatentImage以外からLATENTを供給する場合は、
@@ -301,7 +292,6 @@ let
             ];
             widgets = [ checkpoint ];
           })
-          # オプショナルなLoRA適用。
           (mkLoraLoader {
             id = 16;
             pos = [
@@ -323,7 +313,7 @@ let
             type = "CLIPTextEncode";
             # ポジティブとネガティブはどちらも`CLIPTextEncode`の`text`なので、
             # 名前で区別できるのはこのタイトルだけである。
-            # `workflow/cli.nix`のコマンドは衝突したウィジェット名をタイトルへ譲るので、
+            # `comfy-<名前>`のコマンドは衝突したウィジェット名をタイトルへ譲るので、
             # ここが無いと`--node2-text`のようなフラグになる。
             title = "Positive Prompt";
             pos = [
@@ -534,7 +524,6 @@ let
         ;
     };
 
-  # 実装のテスト。全ての表明を通ると`true`になる。
   tests = {
     # App Modeの入力と出力の定義の形式を検証する。
     app-mode =
@@ -655,12 +644,8 @@ let
       ) "filename_prefixの形式が想定と違います";
       true;
     # `builder.mkLoraLoader`が作るノードの形状を検証する。
-    #
-    # `Lora Loader (LoraManager)`は入力スロットの並びとウィジェットの並びが、
-    # LoRA Manager側のノード定義と一致していないと、
-    # 管理画面のSend to Workflowがこのノードを見つけられず動かなくなる。
-    # 他のassertionはリンクやorderしか見ないため、
-    # 綴りや並びが崩れてもビルドは通ってUIで開くまで気付けない。
+    # ワークフローの検証はリンクやorderしか見ないので、
+    # 綴りや並びが崩れてもビルドは通ってしまう。
     lora-loader =
       let
         builder = self;
@@ -793,7 +778,7 @@ let
         plainNode.properties."Node name for S&R" == "TestNode"
       ) "S&R用のノード型名が設定されていません";
       true;
-    # 全ワークフローの土台である`builder.promptNodes`と`builder.promptLinks`を検証する。
+    # SDXLのワークフローの土台である`builder.promptNodes`と`builder.promptLinks`を検証する。
     #
     # 引数がノードへ反映されることと、
     # 呼び出し元が最低限の後続ノードを足した状態で、
@@ -854,7 +839,7 @@ let
         };
       in
       # 共通部品は使用するIDの範囲をコメントで約束している。
-      # 範囲が変わると全ワークフローの番号の振り方に影響するため固定する。
+      # 範囲が変わると使う側のワークフローの番号の振り方に影響するため固定する。
       assert lib.assertMsg (
         promptWorkflow.last_node_id == 16 && promptWorkflow.last_link_id == 29
       ) "共通部品の最大ノードID・リンクIDが想定と違います";

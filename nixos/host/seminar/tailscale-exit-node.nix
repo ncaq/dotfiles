@@ -1,39 +1,30 @@
 { lib, config, ... }:
 let
-  # 経路は`caddy.nix`の`local.caddyInternalHosts`のアドレスから組み立てる。
-  # 名前の向き先と経路広告を手で揃える必要を無くすため。
   internalRoutes = map (addr: "${addr}/128") (lib.attrNames config.local.caddyInternalHosts);
 in
 {
   # seminarをexit nodeとして広告する。
   #
-  # exit nodeとしての広告は以前は`tailscale set --advertise-exit-node`で手で設定していた。
-  # サブネットルートを足す必要が出たので、
-  # exit nodeの広告も含めてここで宣言する。
   # `--advertise-routes`は広告する経路を丸ごと置き換えるフラグで、
   # exit nodeの広告も内部的には`0.0.0.0/0`と`::/0`の経路として同じリストに入るため、
   # `--advertise-exit-node`を一緒に指定しないとexit nodeの広告が消える。
   #
-  # exit node経由の端末がseminarのCaddyへ届くための経路も一緒に広告する。
-  # `caddy.nix`の`networking.hosts`で`garage.ncaq.net`を、
-  # コンテナのvethのホスト側アドレスへ向けているが、
-  # この名前の解決結果はexit node経由の端末にもそのまま返る。
+  # `caddy.nix`の`local.caddyInternalHosts`の名前は、
+  # exit node経由の端末にもseminarのCaddyの内部アドレスとして返るので、
+  # 端末がそこへ届くための経路も一緒に広告する。
   # tailscaledはexit nodeとして`0.0.0.0/0`と`::/0`を受ける時、
   # 自分のインタフェースに直接繋がっているLANの範囲と、
   # RFC 1918などの予約された範囲を、わざとパケットフィルタの対象から外す。
   # ゲストWi-Fiのようにインターネットだけを提供して、
   # LANへも通したい時はそのLANを別途サブネットルートとして広告させる設計になっている。
-  # 向き先がIPv4の192.168.0.0/16だった頃はこの除外に当たり、
-  # tailnetのACLで宛先を許可していてもseminarのtailscaledが捨てていた。
+  # 向き先をコンテナのIPv4のアドレスにするとこの除外に当たり、
+  # tailnetのACLで宛先を許可していてもseminarのtailscaledが捨てる。
   # 今の向き先のIPv6のULAは予約された範囲に入っておらず、
   # 自分のアドレスはLANの範囲を外した後で対象へ戻されるので、除外には当たらない。
   # それでも経路として広告して承認と許可を明示するのは、
   # exit nodeの`::/0`に任せると、
   # 届くかどうかがtailnetのACLの`autogroup:internet`にULAが含まれるかどうかに依存するため。
-  #
-  # 広告した経路はtailnet側で承認されないと有効にならない。
-  # 承認とACLはinfra.ncaq.netの`tailscale/subnet-route.tf`と`tailscale/access-policy.tf`にあり、
-  # そちらのアドレスはここと同じ値を手で揃えている。
+  # 広告した経路はinfra.ncaq.netでの承認とACLの許可が無いと有効にならない(`caddy.nix`)。
   #
   # 経路は`local.caddyInternalHosts`で名前を向けているアドレスだけを`/128`で広告する。
   # Caddyは`local.caddyMachineHosts`のコンテナとmicroVMのホスト側アドレスにもbindしているが、

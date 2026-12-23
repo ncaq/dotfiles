@@ -1,12 +1,6 @@
 # MuseのVMから、seminarの上の作業環境のynspiseへsshで入るための設定。
 # ynspiseが何かは`nixos/host/ynspise/README.md`に書いています。
 #
-# VMの外への直接のTCP接続はプロキシに阻まれるので、
-# Forgejo(`git-ssh.nix`)と同じくtailnet用プロキシ経由のCONNECTで届きます。
-# プロキシに名前を引かせるので、短い名前ではなくMagicDNSの完全な名前を渡します。
-#
-# ユーザ名は`home/core/ssh.nix`が他のホストと一緒に決めています。
-#
 # sshを直接叩く時は、`git-ssh.nix`に書いた通り`-F`で設定ファイルを指定してください。
 {
   lib,
@@ -16,6 +10,7 @@
   ...
 }:
 let
+  # tailnet用のプロキシに名前を引かせるので、短い名前ではなくMagicDNSの完全な名前を渡します。
   hostName = "ynspise.${localLib.tailnet}";
   # ynspiseのsshdのホスト鍵の公開鍵。
   # ynspiseの最初の起動の時に中で作られたものを、
@@ -42,11 +37,13 @@ let
   );
 in
 {
+  # ユーザ名は`home/core/ssh.nix`が他のホストと一緒に決めています。
+  # ホスト鍵は宣言的に置いたものだけを信用し、
+  # 認証副鍵で入る時はgpg-agentのソケットを直接指します。
+  # どちらも理由は`home/core/ssh.nix`のForgejoの設定に書いています。
   programs.ssh.settings."ynspise" = {
     HostName = hostName;
     ProxyCommand = "${pkgs.muse-tunnel-connect}/bin/muse-tunnel-connect %h %p";
-    # ホスト鍵は宣言的に置いたものだけを信用します。
-    # 理由は`home/core/ssh.nix`のForgejoの設定に書いています。
     UserKnownHostsFile = toString knownHosts;
     StrictHostKeyChecking = "yes";
   }
@@ -58,8 +55,6 @@ in
         && config.services.gpg-agent.enableSshSupport
       )
       {
-        # 認証副鍵で入るので、gpg-agentのソケットを直接指します。
-        # 理由は`home/core/ssh.nix`のForgejoの設定に書いています。
         IdentityAgent = "${config.programs.gpg.homedir}/S.gpg-agent.ssh";
       };
 }

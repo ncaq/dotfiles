@@ -23,7 +23,7 @@ encoded = T.lines . TE.decodeUtf8Lenient . encodeHolders
 tests :: TopSpec
 tests = do
   describe "encodeHolders" do
-    -- 細かい整形は`nix fmt`に任せるので、並び順だけを見る。
+    -- `nix fmt`で整形する前の形なので、1行に収まる配列も畳まれていない。
     it "holderを名前の順に、鍵を書かれた順に、字下げして書き出す" do
       encoded (holdersOf [("b", [fingerprintA]), ("a", [fingerprintB, fingerprintA])])
         `shouldBe` [ "{"

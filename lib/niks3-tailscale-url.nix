@@ -3,8 +3,7 @@
 
   型: { lib } -> { name, tailnet } -> String
 
-  ホスト名は`lib/niks3-tailscale-host.nix`が持っている。
-  そこからHTTPSのURLを作る手順まで各所で書くと、
+  ホスト名からHTTPSのURLを作る手順まで各所で書くと、
   schemeと末尾の`/`の付け方が呼び出し側の数だけ散らばるため、
   URLの形はここに集める。
 

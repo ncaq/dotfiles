@@ -1,7 +1,7 @@
 { lib, ... }:
 {
   # GitHub Actionsのランナのコンテナについて、
-  # 中のランナの名前をモジュールの外から参照できるようにします。
+  # リポジトリと中のランナの名前をモジュールの外から参照できるようにします。
   # Caddy(`nixos/host/seminar/caddy.nix`)は、
   # これを読んでランナの中の名前をホストのCaddyへ向けます。
   # Mackerelのチェック(`nixos/host/seminar/mackerel.nix`)は、

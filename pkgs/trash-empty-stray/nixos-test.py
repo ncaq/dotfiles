@@ -51,10 +51,12 @@ def test(
             f" | {as_user} tee {guarded}/info/old.trashinfo",
         )
 
+        # 絞り込みが強すぎてuidを変えられなければ、ユニットが失敗します。
         machine.succeed("systemctl start trash-empty-stray.service")
 
         machine.succeed(
             f"test ! -e {base}/expired/{user_trash}",
             f"test ! -e {base}/root-owned/.Trash-0",
+            # ユニットを通しても権限が落ちていれば、rootにしか消せない中身は残ります。
             f"test -e {guarded}/files/old/kept",
         )

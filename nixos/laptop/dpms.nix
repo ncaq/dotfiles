@@ -1,11 +1,9 @@
 { pkgs, config, ... }:
 let
-  # AC電源時: 30.5分。
-  # スクリーンセーバのタイムアウト(screen-lock-time.nixで30分)より後にすることで、
-  # ロックの起点が常にxss-lockのnotifier経由になり猶予時間が機能します。
+  # AC電源時はスクリーンセーバのタイムアウト(`screen-lock-time.nix`)より後に消灯させて、
+  # ロックの起点をnotifierにします(`nixos/client/screen-lock.nix`)。
   acTimeout = 30 * 60 + 30;
-  # バッテリ時: 15分。
-  # 省電力を優先してスクリーンセーバのタイムアウトより先に消灯させます。
+  # バッテリ時は省電力を優先して、スクリーンセーバのタイムアウトより先に消灯させます。
   battTimeout = 15 * 60;
 in
 {
@@ -38,9 +36,7 @@ in
                 fi
               fi
             }
-            # Set initial state
             set_dpms
-            # Monitor for power state changes
             upower --monitor | grep "battery" | while read -r _line; do
               set_dpms
             done

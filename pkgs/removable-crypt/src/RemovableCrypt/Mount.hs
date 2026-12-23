@@ -40,7 +40,6 @@ data MountRequest = MountRequest
   }
   deriving stock (Eq, Show)
 
--- | 復号してマウントする。失敗したら巻き戻して`Failure`を投げる。
 mount :: (MonadThrow m, MonadUnliftIO m) => System m -> MountRequest -> m ()
 mount system request = do
   controllable <- system.mapperControllable
@@ -73,7 +72,6 @@ mount system request = do
       unless hasSnapshots (run (createSnapshotsSubvolume request.name))
       run (createSnapshot request.name "mount")
       run (cleanupSnapshots request.name)
-  -- 失敗したら`Failure`として投げる。
   run command =
     system.execute command >>= \case
       ExitSuccess -> pure ()

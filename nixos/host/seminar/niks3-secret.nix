@@ -4,12 +4,10 @@
 
   秘密情報はsops-nixで`secrets/<name>.yaml`の`api_token`と`sign_key`から、
   ホストの`<name>-api-token`と`<name>-sign-key`へ展開する。
-  作り方はそれぞれのコンテナの定義に書いている。
+  作り方は`niks3.nix`に書いている。
 
-  sops-nixの秘密情報はidmapped mountできないramfsにあるので、
-  `local.idmapBindMounts`では渡せない。
-  nspawnがホストのrootとして読んで、`--load-credential`でコンテナのPID 1のcredentialへ渡す。
-  そのため秘密情報の所有者は既定のrootのままにする。
+  秘密情報は`--load-credential`でコンテナのPID 1へ渡すので、
+  ホストでの所有者は既定のrootのままにする。
 
   コンテナのPID 1のcredentialはrootしか読めないので、
   使うユニットごとに`LoadCredential`でniks3のユーザが読めるcredentialへ複製して、

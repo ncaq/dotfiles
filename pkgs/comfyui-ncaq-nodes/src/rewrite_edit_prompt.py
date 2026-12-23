@@ -1,19 +1,13 @@
 # 日本語の編集指示を、Qwen-Image-2.1向けの英文の編集命令へ書き換えるノード。
 #
-# qwen-editワークフローの前段には元々TranslateTextToEnglishを置いていた。
-# あれは翻訳するだけで、訳文の構造は元の文のままである。
-# ノード自体は`translate_text.py`に残っていて、
-# anime-videoとanime-video-extendのワークフローでは今も使っている。
+# 翻訳(`translate_text.py`)では、訳文の構造は元の文のままである。
 # Qwen公式は翻訳ではなくリライトを前段に置いていて、
 # 対象と属性と位置を明示し、変えない部分まで書き下した英文へ組み直す。
 #
-# Qwen-Image-Edit 2511の頃はOllamaの汎用モデルへ公式の規則を渡して書き換えていた。
-# 2.1では公式がその役割のためにQwen3.5 9Bをfine-tuneしたPE-I2Iを配布しているので、
-# それをComfyUIの中でCLIPとして読み、文章生成させる。
-# 指示文での画像の呼び方が`<image1>`に変わったので、
-# 2511向けの規則をそのまま使い続けることはできない。
-# ComfyUIの外へ出ないので、
-# 以前のようにComfyUIの重みを全て降ろしてOllamaの27Bを読み直す往復も無くなった。
+# 書き換えは、公式がその役割のためにQwen3.5 9Bをfine-tuneしたPE-I2Iに任せ、
+# ComfyUIの中でCLIPとして読んで文章生成させる。
+# ComfyUIの外のOllamaの汎用モデルで書き換えると、
+# ComfyUIの重みを全て降ろしてOllamaのモデルを読み直す往復になる。
 #
 # 画像も一緒に渡す。
 # 「この子の服装を変えて」のような曖昧な指示でも、
@@ -22,7 +16,6 @@
 # ComfyUI本体は型注釈をほとんど持たないので、
 # CLIPのメソッドの型が決まらず、torchのスタブにも不明な部分がある。
 # strictのUnknown系はこれらに触れる式を全て挙げてしまう。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownArgumentType=none
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
@@ -44,8 +37,7 @@ from .core.translate import Context, translate_to_english
 logger = logging.getLogger(__name__)
 
 # 公式のシステムプロンプト。
-# Qwen Research Licenseなのでリポジトリには置かず、
-# `package.nix`がビルド時に公式リポジトリから配置する。
+# `package.nix`がビルド時に公式リポジトリから隣へ配置する。
 SYSTEM_PROMPT_PATH: Final = Path(__file__).with_name("system_prompt_edit.txt")
 
 # 1枚あたりの画素数の上限。

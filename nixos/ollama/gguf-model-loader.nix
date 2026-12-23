@@ -1,29 +1,10 @@
 # Nix storeのGGUFをOllamaへ登録する。
 #
-# サンプリングなどの既定値もここで書き出します。
-# registryから引いたモデルはこれをparamsレイヤとして同梱していますが、
-# GGUFから組み立てる場合は付いてこないため、
-# 指定しなければOllamaの既定値で動くことになります。
-#
-# 逆に、宣言から外れたモデルを消す仕事はしません。
+# 宣言から外れたモデルを消す仕事はしません。
 # `syncModels`を無効にしているのは手でpullしたモデルを残すためで、
 # 宣言に無いものを消す仕組みを入れるとその意図と衝突します。
 # モデルの名前を変えたり量子化のタグを上げたりした場合は、
 # 古いタグのモデルと`gguf-models`に残ったマーカを手で消す必要があります。
-#
-# 1つのモデルは複数のGGUFからなることがあります。
-# visionを持つモデルは言語モデル本体とclipの投影器(mmproj)に分かれています。
-# `FROM`を並べて書くと`ollama create`が全てを取り込み、
-# GGUFのメタデータから役割を判別してレイヤを分けます。
-# 投影器を指定する専用のディレクティブはありません。
-#
-# ただし言語モデル本体として判定されるGGUFは1つに保つ必要があります。
-# 2つ以上並べるとollamaは最後の`model`レイヤを本体として起動し、
-# 本体でない方を掴むとllama-serverがsegmentation faultで落ちます。
-#
-# ollamaはディレクトリを`FROM`に渡す形も受け付けますが、
-# 中身がディレクトリの外を指すsymlinkだと`insecure path`で弾かれるため、
-# Nix storeのファイルを`linkFarm`で束ねる形は使えません。
 {
   lib,
   pkgs,
@@ -35,10 +16,22 @@ let
   ggufModels = config.local.ollama.ggufModels;
   inherit (config.local.ollama) dataDir;
   markerDir = "${dataDir}/gguf-models";
-  # モデル名の`:`はstoreの派生名にもパスにも使えないため潰します。
-  # derivation名とマーカのパスの両方で使うので、
-  # 置換規則が片方だけ変わってマーカが一致しなくなる事故を防ぐために括り出します。
+  # モデル名の`:`はstoreのパスに使えないため潰します。
+  # マーカのパスと下の一意性の検査にも同じ変換を使うので括り出します。
   sanitizeName = lib.replaceStrings [ ":" ] [ "-" ];
+  # 1つのモデルは複数のGGUFからなることがあります。
+  # visionを持つモデルは言語モデル本体とclipの投影器(mmproj)に分かれています。
+  # `FROM`を並べて書くと`ollama create`が全てを取り込み、
+  # GGUFのメタデータから役割を判別してレイヤを分けます。
+  # 投影器を指定する専用のディレクティブはありません。
+  #
+  # ただし言語モデル本体として判定されるGGUFは1つに保つ必要があります。
+  # 2つ以上並べるとollamaは最後の`model`レイヤを本体として起動し、
+  # 本体でない方を掴むとllama-serverがsegmentation faultで落ちます。
+  #
+  # ollamaはディレクトリを`FROM`に渡す形も受け付けますが、
+  # 中身がディレクトリの外を指すsymlinkだと`insecure path`で弾かれるため、
+  # Nix storeのファイルを`linkFarm`で束ねる形は使えません。
   modelfiles = lib.mapAttrs (
     name: model:
     pkgs.writeText "ollama-${sanitizeName name}-Modelfile" (
@@ -59,7 +52,7 @@ let
   sanitizedNames = map sanitizeName (lib.attrNames ggufModels);
 in
 {
-  # サニタイズは単射ではありません。
+  # `:`を`-`へ潰す変換は単射ではありません。
   # `foo:q6_k`と`foo-q6_k`を同時に宣言すると同じマーカを共有してしまい、
   # 片方を更新してももう片方が登録済みと誤認されて反映されません。
   # 衝突しても評価は通り、
@@ -77,10 +70,6 @@ in
   containers.ollama.config =
     { config, lib, ... }:
     let
-      # loaderの生成はコンテナのモジュール内で完結させる。
-      # ホスト側のletから`containers.ollama.config`のパッケージを読んで、
-      # 結果を再び同じ`config`へ注入すると評価が往復し、
-      # 将来packageが他のコンテナ内オプションに依存したときに無限再帰になりうる。
       # nixpkgsのOllamaモジュールは`loadModels`が空で`syncModels`も無効なら、
       # `ollama-model-loader`を定義しない。
       # 全てのモデルをGGUFから組み立てるホストではpullするものが残らないため、
@@ -88,6 +77,10 @@ in
       modelLoader = lib.optional (
         config.services.ollama.loadModels != [ ] || config.services.ollama.syncModels
       ) "ollama-model-loader.service";
+      # loaderの生成はコンテナのモジュール内で完結させる。
+      # ホスト側のletから`containers.ollama.config`のパッケージを読んで、
+      # 結果を再び同じ`config`へ注入すると評価が往復し、
+      # 将来packageが他のコンテナ内オプションに依存したときに無限再帰になりうる。
       loader = pkgs.writeShellApplication {
         name = "ollama-gguf-model-loader";
         runtimeInputs = [ config.services.ollama.package ];

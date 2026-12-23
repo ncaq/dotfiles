@@ -12,8 +12,6 @@
   ...
 }:
 let
-  # 人がブラウザで開くのと同じURL。
-  # Open WebUI自身へ渡す`WEBUI_URL`と同じ値を`option.nix`から引く。
   url = config.local.openWebui.url;
   # 推論に使う上流モデル。
   # 拒否挙動を除去してあるので、
@@ -64,7 +62,7 @@ in
     # コンテナは`ENABLE_PERSISTENT_CONFIG = "False"`で動いていて、
     # この種の設定はDBへ残らずプロセス内にしか無いため、
     # コンテナが再起動するとOpen WebUI標準の英語のテンプレートへ戻ってしまう。
-    # 同期はRemainAfterExitのoneshotなので放っておくと再実行されず、
+    # 同期は終わった後もRemainAfterExitでactiveに残るので放っておくと再実行されず、
     # 人格側のModelの話し方が壊れたまま気付かれずに残る。
     # コンテナの起動と停止に追従させて、その度に同期をやり直す。
     #
@@ -75,7 +73,6 @@ in
     # `wantedBy`のWantsは既にactiveなユニットを再実行しない。
     # `bindsTo`なら予期しない停止でも同期がinactiveへ落ちて、
     # 次のコンテナ起動で確実に引き込み直される。
-    # `mcp-nixos.nix`の`mcp-nixos-traffic-control`も同じ形で追従させている。
     wantedBy = [ "container@open-webui.service" ];
     bindsTo = [ "container@open-webui.service" ];
     # Knowledgeのアップロードでは1ファイルごとに埋め込みが走る。

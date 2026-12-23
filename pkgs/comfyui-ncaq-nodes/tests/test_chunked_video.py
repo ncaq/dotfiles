@@ -11,7 +11,6 @@
 
 # PyAVの`add_stream`や`encode`や`mux`のスタブに型が付いておらず、
 # 呼ぶだけでstrictのUnknown系が出る。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownArgumentType=none
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
@@ -140,7 +139,6 @@ def test_to_fraction(value: AVRational, expected: Fraction | None) -> None:
     [
         (12, 5, 2, [[0, 1, 2, 3, 4], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10], [9, 10, 11]]),
         # 11個は5個ずつ2個重ねると、ちょうど3つで終わる。
-        # 持ち越した重なりだけでもう1つ作ると、同じ要素を2回渡すことになる。
         (11, 5, 2, [[0, 1, 2, 3, 4], [3, 4, 5, 6, 7], [6, 7, 8, 9, 10]]),
         (3, 5, 2, [[0, 1, 2]]),
         (6, 3, 0, [[0, 1, 2], [3, 4, 5]]),
@@ -157,7 +155,6 @@ def test_overlapping_windows(
 @pytest.mark.parametrize(
     ("size", "overlap"),
     [
-        # 重なりがまとまりと同じ大きさだと、新しい要素を読めずに残りを落としてしまう。
         (5, 5),
         (5, 6),
         (5, -1),
@@ -267,7 +264,6 @@ def write_identity(source: Path, output: Path, chunk_frames: int, overlap: int) 
         width,
         height,
         # ノードが受け付ける中で最も速いプリセット。
-        # SVT-AV1 4.1.0は11以上のロスレスで読めないストリームを出す。
         preset=10,
     ) as write:
         chunked_video.write_processed(
@@ -282,7 +278,6 @@ def decoded_video(path: Path) -> tuple[list[float], NDArray[np.float32]]:
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
         time_base = stream.time_base
-        # PyAVは設定されていない時間基準を、`None`ではなく偽になる値で返す。
         assert time_base
         times: list[float] = []
         frames: list[NDArray[np.float32]] = []

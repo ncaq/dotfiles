@@ -6,12 +6,9 @@ from test_driver.machine import BaseMachine
 
 
 class MachineEgress(TypedDict):
-    """マシン1つ分の、転送の許可の宣言です。
+    """`local.machineEgress.<name>`の宣言のうち、テストが読むものです。
 
-    `interface`は、マシンのホスト側のインタフェースです。
-    `destinations`は、許す宛先のIPv6アドレスです。
-    `internet`は、インターネットへ出るのを許すかどうかです。
-    `lan`は、自宅LANへ出るのも許す時の、自宅LANのIPv4サブネットです。
+    `destinations`は、許す宛先のIPv6アドレスだけを並べたものです。
     """
 
     interface: str
@@ -47,12 +44,14 @@ def test(
     egress_forward = machine.succeed(f"{nft} list chain inet {egress_table} forward")
     assert "jump egress" in egress_forward, egress_forward
 
+    # 自宅LANとDNAT後のコンテナは`192.168.0.0/16`に含まれます。
     private_networks = machine.succeed(
         f"{nft} list set inet {egress_table} private-networks"
     )
     for prefix in ["192.168.0.0/16", tailscale_ipv4_range]:
         assert prefix in private_networks, private_networks
 
+    # tailnetと他のコンテナは、ULA全体の`fc00::/7`に含まれます。
     private_networks6 = machine.succeed(
         f"{nft} list set inet {egress_table} private-networks6"
     )
@@ -95,6 +94,9 @@ def test(
         lan4 = any(f"ip daddr {lan}" in r for r in machine_accepts)
         assert lan4 == (lan is not None), machine_rules
         assert "drop" in machine_rules[-1].split(), machine_rules
+        # マシン同士はIPv6で繋ぐので、`ip daddr`になると宛先へ届かなくなります。
+        # 宛先の型は省略しない書き方や大文字も受け付け、nftは省略した小文字で出力するので、
+        # 文字列ではなくアドレスの値として比べます。
         machine_daddrs = ip6_daddrs(machine_accepts)
         for destination in declared["destinations"]:
             assert ipaddress.IPv6Address(destination) in machine_daddrs, machine_rules

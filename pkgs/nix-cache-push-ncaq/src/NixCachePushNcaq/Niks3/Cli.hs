@@ -2,8 +2,6 @@
 --
 -- sopsで暗号化されたシークレットファイルからAPIトークンを復号して、
 -- 自分のniks3サーバに`niks3 push`を実行する。
---
--- `app/niks3-push-ncaq/Main.hs`は環境を用意してここを呼ぶだけにする。
 module NixCachePushNcaq.Niks3.Cli
   ( run
   , runWith
@@ -44,15 +42,6 @@ run args = withTerminationAsExit do
 -- 引数があれば、全て`niks3 push`の後ろへ渡す。
 -- 引数が無ければ、標準入力からstoreパスを1行ずつ読んで渡す。
 -- 標準入力にstoreパスが1つも無ければ、`niks3`を呼ばずに成功で終わる。
--- `niks3`はstoreパスが無いと失敗するので、渡すものが無いだけで失敗に見えるのを避ける。
--- 標準入力を読むのは、一時ファイルの置き場所を選んで認証トークンを得た後である。
--- 設定が誤っている時に入力を待たない。
---
--- 認証トークンは一時ファイルに書いて`niks3`へ渡す。
--- 置き場所は先に選ぶが、平文のファイルがある時間を短くするために、
--- ファイルを作るのは標準入力を読み終えてからにする。
---
--- 終了の仕方は`finish`に書いてある。
 runWith
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => Sops m
@@ -64,9 +53,14 @@ runWith
   -> m ()
 runWith sops niks3 selectDirectory lookupVariable readInput args = finish do
   config <- configFrom lookupVariable
+  -- 認証トークンを書く一時ファイルの置き場所は先に選ぶが、
+  -- 平文のファイルがある時間を短くするために、ファイルを作るのは標準入力を読み終えてからにする。
   directory <- selectDirectory config.runtimeDirectory
   token <- authTokenFrom sops "api_token" config.secretsFile
+  -- 標準入力を読むのは、置き場所を選んで認証トークンを得た後にする。
+  -- 設定が誤っている時に入力を待たない。
   paths <- if null args then storePathsFrom <$> readInput else pure args
+  -- `niks3`はstoreパスが無いと失敗するので、渡すものが無いだけで失敗に見えるのを避ける。
   if null paths
     then ExitSuccess <$ logInfoN "標準入力にstoreパスが無いので、何も転送しません"
     else withTokenFile directory token \tokenFile ->

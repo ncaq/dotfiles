@@ -4,43 +4,12 @@
 
   中のjournalは、構造化されたフィールドを保ったままホストへ送らせている。
   送り方と、その方法にしている理由は`journal-forward.nix`に書いている。
-  ここではホストでマシンごとに受けて書き、
-  それを読む`machine-log`コマンドを提供する。
-
-  ```console
-  machine-log                    # マシンの一覧
-  machine-log forgejo            # forgejoのコンテナのログ
-  machine-log mcp-nixos -f       # 引数はjournalctlへそのまま渡る
-  machine-log garage -b --grep=error
-  machine-log forgejo _SYSTEMD_UNIT=forgejo.service
-  ```
+  コンソールの出力はここでは受けないので、`machine-log`では読めない。
+  コンソールの扱いはマシンの種類ごとの層の`log.nix`に書いている。
+  使い方はリポジトリのCLAUDE.mdに書いている。
 
   コマンドにしているのは、
   ログを置くディレクトリを知らなくても、マシンの名前だけで読めるようにするため。
-
-  # 受け手
-
-  マシンごとに`machine-log-receiver@<名前>.socket`がソケットを用意して、
-  最初の接続で`machine-log-receiver@<名前>.service`の`systemd-journal-remote`を起動する。
-  受けたログは`/var/log/journal/remote/<名前>/`へjournalのファイルとして書く。
-
-  ソケットのパスと、そこへマシンの中から届くように繋ぐことは、
-  マシンの種類ごとの層が`local.machines.<名前>.logSocket`と一緒に受け持つ。
-  コンテナは`nixos/container/log.nix`、microVMは`nixos/microvm/log.nix`で、
-  それぞれのコンソールの扱いもそちらに書いている。
-
-  ホストの既定のjournalと同じく、`wheel`と`adm`のユーザがsudo無しで読めるようにする。
-  systemdのtmpfilesが`/var/log/journal/<machine-id>`へ付けているのと同じACLを、
-  マシンごとのディレクトリへ付ける。
-  受け手が作るファイルはディレクトリの既定のACLを引き継ぐ。
-  ディレクトリを`LogsDirectory=`で作らないのは、
-  systemdが作るディレクトリは親の既定のACLを引き継がず、
-  そこへ書かれるファイルも読めなくなるため。
-  ホストのjournaldが書くのは`/var/log/journal/<machine-id>`だけなので、
-  ホストのjournalには混ざらない。
-
-  nixpkgsの`services.journald.remote`は、
-  TCPのポートでHTTPを受けるインスタンスを1つ作ることしかできないので使わない。
 
   # 押し出し
 
@@ -56,8 +25,6 @@
   大量に書くゲストが押し出せるのは、そのゲスト自身の古いログだけになる。
   ゲストがVMMや受け手を乗っ取った場合にこれが崩れることは、
   `journal-forward.nix`に書いている。
-  上限は`journal-remote.conf`の`MaxUse=`で、
-  受け手ごとに設定する方法がsystemd 260には無いので、全ての受け手で共通になる。
 */
 {
   lib,
@@ -71,11 +38,11 @@ let
   machines = config.local.machines;
   machineNames = lib.attrNames machines;
 
-  # マシンのログを書くディレクトリ。
+  # ホストのjournaldが書くのは`/var/log/journal/<machine-id>`だけなので、
+  # ホストのjournalには混ざらない。
   logDirectoryOf = name: "/var/log/journal/remote/${name}";
 
-  # コマンドの中身は`pkgs/machine-log`にあります。
-  # このホストのマシンの一覧と、稼働中のsystemdと同じパッケージの`journalctl`を渡します。
+  # 受け手の`systemd-journal-remote`が書いたファイルを、同じパッケージの`journalctl`で読む。
   machineLog = pkgs.machine-log.override {
     selectors = lib.genAttrs machineNames (name: "--directory=${logDirectoryOf name}");
     systemd = config.systemd.package;
@@ -86,8 +53,11 @@ in
     environment = {
       systemPackages = [ machineLog ];
 
-      # nixpkgsの`services.journald.remote`も同じファイルを作るので、
-      # あちらを有効にすると定義が衝突して評価が止まる。
+      # nixpkgsの`services.journald.remote`は、
+      # TCPのポートでHTTPを受けるインスタンスを1つ作ることしかできないので使わない。
+      # あちらも同じファイルを作るので、有効にすると定義が衝突して評価が止まる。
+      #
+      # `MaxUse=`を受け手ごとに設定する方法がsystemd 260には無いので、上限は全ての受け手で共通になる。
       etc."systemd/journal-remote.conf".text = ''
         [Remote]
         MaxUse=${journalForward.maxUse}
@@ -105,6 +75,13 @@ in
     };
 
     systemd = {
+      # ホストの既定のjournalと同じく、`wheel`と`adm`のユーザがsudo無しで読めるようにする。
+      # systemdのtmpfilesが`/var/log/journal/<machine-id>`へ付けているのと同じACLを、
+      # マシンごとのディレクトリへ付ける。
+      # 受け手が作るファイルはディレクトリの既定のACLを引き継ぐ。
+      # ディレクトリを`LogsDirectory=`で作らないのは、
+      # systemdが作るディレクトリは親の既定のACLを引き継がず、
+      # そこへ書かれるファイルも読めなくなるため。
       tmpfiles.settings.machine-log = lib.genAttrs' machineNames (
         name:
         lib.nameValuePair (logDirectoryOf name) {

@@ -6,7 +6,6 @@
 }:
 let
   # 他のSSDに入っているWindows環境の一覧。
-  # Limineのメニューエントリ名とESPパーティションのGPT PARTUUIDの対応。
   windows = {
     game = {
       entryName = "Windows Game";

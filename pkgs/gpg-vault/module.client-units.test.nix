@@ -3,10 +3,6 @@
 #
 # `clientUnits`のユニットを起動するとagentが引き込まれて先に起動することは、
 # `nixos-test.nix`が実際のユニットを動かして見ている。
-# ここでは、その順序がagentのユニットの`before`に書かれていることを見る。
-#
-# `module.nix`だけを`lib.evalModules`で読み込み、
-# 参照している他のオプションは最小の形で用意する。
 { lib, localLib }:
 let
   stub = {
@@ -36,9 +32,6 @@ let
                     type = lib.types.listOf lib.types.str;
                     default = [ ];
                   };
-                  # `preStart`はパッケージを文字列へ埋め込む。
-                  # オプションとして分けておくと、読まない限り評価されない。
-                  # `anything`でまとめて受けると、`before`を読むだけでパッケージが要る。
                   preStart = lib.mkOption {
                     type = lib.types.lines;
                     default = "";
@@ -65,7 +58,6 @@ let
 
   evaluated =
     (lib.evalModules {
-      # ホストでは`specialArgs`から届く引数を、モジュールだけを読むここでも渡す。
       specialArgs = { inherit (localLib) hardening; };
       modules = [
         ./module.nix

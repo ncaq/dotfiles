@@ -112,9 +112,6 @@ in
   local.machineEgress.stalwart-mcp.internet = true;
 
   containers.stalwart-mcp = {
-    # ホストのrootとしてsopsのテンプレートを読み、コンテナのPID 1のcredentialへ渡す。
-    # privateUsersでUIDが変換されるため、
-    # ホスト側のroot専用のファイルをそのままbindしてもコンテナからは読めない。
     extraFlags = [
       "--load-credential=${credentialName}:${config.sops.templates.${credentialName}.path}"
     ];
@@ -135,11 +132,7 @@ in
           # コンテナのアドレスを直接書くと、
           # 起動直後のIPv6のアドレスが重複検出を終えるまではbindに失敗する。
           ExecStart = "${lib.getExe pkgs.stalwart-mcp} --config ${configFile} serve --bind [::]:${toString port}";
-          # コンテナのPID 1が受け取ったシステムのcredentialを直接読む。
-          # `/run/credentials/@system`はコンテナの中でもroot専用で、
-          # DynamicUserのプロセスからは読めない。
-          # `LoadCredential`と`%d`の組み合わせを使わないのは、
-          # systemdがサービス個別のcredentialを用意するより前にEnvironmentFileを読み込むため。
+          # 渡し方は`nixos/README.md`の「コンテナとmicroVM」に書いている。
           EnvironmentFile = systemCredential;
           Restart = "on-failure";
           # 全てのアカウントの接続に失敗すると起動が終了する。
@@ -150,10 +143,6 @@ in
       # Tailscale Serveの転送はホストのtailscaledから、
       # Cloudflare Tunnelの転送はホストのcloudflaredから来る。
       # どちらも送信元はvethのホスト側のアドレスになるので、そこからの接続だけを許可する。
-      #
-      # `extraInputRules`はnftables backendでしか適用されず、
-      # iptables backendでは何の警告もなく無視される。
-      # 全てのコンテナのbackendは`nixos/container/template.nix`がnftablesにしている。
       networking.firewall.extraInputRules = ''
         ip6 saddr ${addr.host6} tcp dport ${toString port} accept
       '';
@@ -161,7 +150,7 @@ in
   };
 
   # Caddyで中継せずにコンテナへ直接転送する。
-  # 理由は`nixos/core/tailscale-serve.nix`の「転送先」に書いている。
+  # 直接転送できる条件は`nixos/core/tailscale-serve.nix`に書いている。
   local.tailscaleServe.services.stalwart-mcp = {
     service = "svc:${serviceName}";
     label = "stalwart-mcp";

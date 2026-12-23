@@ -2,7 +2,6 @@
 --
 -- 先頭に目印のコメントを置き、同じPRで次に走った時に自分のコメントを見つけて書き換える。
 -- 見出しはnvdの区分をそのまま使い、各区分は表にする。
--- `nixos-system-*`はdotfilesの更新で必ず変わるノイズなので載せない。
 module NvdPrDiff.Markdown
   ( marker
   , render
@@ -29,6 +28,7 @@ render host baseRef report =
       <> [renderClosure report.closure, ""]
  where
   sections = filter (not . null . (.packages)) (fmap dropNoise report.sections)
+  -- `nixos-system-*`はdotfilesの更新で必ず変わるノイズなので載せない。
   dropNoise section = section{packages = filter (not . isSystem) section.packages}
   isSystem package = "nixos-system-" `isInfixOf` package.name
 

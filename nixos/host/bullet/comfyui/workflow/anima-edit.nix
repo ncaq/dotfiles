@@ -1,17 +1,7 @@
 # Animaによる通常のimg2img画像編集。
-# 入力画像をQwen-Image VAEでlatent化し、start_at_stepで元画像を残す強さを調整する。
-# 入力画像はアスペクト比を維持して約1MPへスケールし、
-# VAEEncodeが端を切り落とさないように各辺を8の倍数へ揃える。
-# 目標画素数はApp Modeのmegapixels入力で変更できる。
 # 指示箇所だけを変更するqwen-editと違い、画像全体をプロンプトに沿って描き直す。
 #
-# start_at_stepの目安(全30ステップ):
-# 20から24で色や線を維持した微調整(denoise 0.2から0.35相当)、
-# 14から20で一般的な描き直し(denoise 0.35から0.55相当)、
-# 8から14で大幅なスタイルや内容の変更(denoise 0.55から0.75相当)。
-#
-# ポジティブをタグの欄と文の欄に分けて文の欄だけを翻訳する理由は、
-# `anima-standard.nix`の冒頭に書いている。
+# モデルの読み込みとLoRAとサンプラの設定はanima-standardと同じ。
 { lib, ... }:
 let
   name = "anima-edit";
@@ -51,6 +41,9 @@ in
           height = 140;
           description = "画像に含めたくない内容";
         })
+        # 目安は、20から24で色や線を維持した微調整(denoise 0.2から0.35相当)、
+        # 14から20で一般的な描き直し(denoise 0.35から0.55相当)、
+        # 8から14で大幅なスタイルや内容の変更(denoise 0.55から0.75相当)。
         (mkAppInputWith 9 "start_at_step" {
           description = "全30ステップ中のどこから描き直すか。21で微調整、15で描き直し、9で大幅に変更";
         })
@@ -122,8 +115,6 @@ in
         ];
         widgets = [ "qwen_image_vae.safetensors" ];
       })
-      # Anima公式はLLM adapterを学習しないよう推奨しているため、
-      # 通常のAnima LoRAはMODELだけへ適用してCLIPを素通しする。
       (mkLoraLoader {
         id = 10;
         title = "Anima LoRA (MODEL only)";
@@ -135,9 +126,6 @@ in
         modelLink = 1;
         modelLinks = [ 4 ];
       })
-      # 描き直す内容を文で書く欄。
-      # 日本語で書けば英語へ翻訳され、ASCIIだけの英語で書けば翻訳せずにそのまま通る。
-      # 空なら翻訳サーバへは何も送らない。
       (mkNode {
         id = 13;
         type = "TranslateTextToEnglish";
@@ -154,12 +142,9 @@ in
         outputs = [ (mkOutput "english_text" "STRING" [ 14 ]) ];
         widgets = [
           ""
-          # 翻訳モデルへ伝える用途。Animaで描き直した後の画像の説明。
-          "anima-edit"
+          "anima-edit" # context
         ];
       })
-      # タグの欄は翻訳せずにそのまま使い、後ろへ翻訳した文をつなぐ。
-      # 文が空ならタグの欄をそのまま返す。
       (mkNode {
         id = 14;
         type = "JoinTagsAndSentences";
@@ -182,8 +167,6 @@ in
         ];
         widgets = [ "masterpiece, best quality" ];
       })
-      # 実行時に最終的なプロンプトを表示する。
-      # 意図と違う訳になっていないか確認する用。
       (mkNode {
         id = 15;
         type = "PreviewAny";
@@ -260,7 +243,8 @@ in
         ];
       })
       # ImageScaleToTotalPixelsのresolution_stepsはComfyUI 0.28.2の定義に合わせている。
-      # アスペクト比を維持して約1MPへスケールし、Qwen-Image VAEの8倍圧縮に合わせて8の倍数へ丸める。
+      # アスペクト比を維持して約1MPへスケールし、
+      # VAEEncodeが端を切り落とさないように、Qwen-Image VAEの8倍圧縮に合わせて各辺を8の倍数へ丸める。
       (mkNode {
         id = 7;
         type = "ImageScaleToTotalPixels";

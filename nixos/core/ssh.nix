@@ -5,8 +5,6 @@
   ...
 }:
 {
-  # tailnetとLAN(`nixos/server/ssh.nix`)に同じ組を開けるので、
-  # 1箇所で定義してmoshの範囲などの直し漏れを防ぐ。
   options.local.ssh.acceptedHolders = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     description = ''
@@ -17,6 +15,8 @@
     '';
   };
 
+  # tailnetとLAN(`nixos/server/ssh.nix`)に同じ組を開けるので、
+  # 1箇所で定義してmoshの範囲などの直し漏れを防ぐ。
   options.local.ssh.firewallRule = lib.mkOption {
     # `nixos/server/ssh.nix`は各キーを個別に読んでnftablesのルールを組み立てるので、
     # キーを増やす時はそちらも直す。
@@ -101,17 +101,14 @@
         # 主な用途のgpg-agentのソケットの転送は、gpg-vaultがあるので要らない。
         AllowStreamLocalForwarding = "no";
         # `AllowTcpForwarding`は上流の既定の許可に任せる。
-        # 使うことも稀にあるため。
-        # 明示的に`yes`を入れないのは、
-        # 上流が何かしらのポリシーで止めても使うほどの情熱は持っていないため。
-        # 別に`yes`になっていても転送全般の事情と同じで現状セキュリティ上の問題は無い。
-        #
         # tailnetのfirewallはssh/mosh以外を閉じているので、
-        # 他のホストのloopbackにだけ開いている開発サーバは`ssh -L`で中継して見る。
+        # 他のホストのloopbackにだけ開いている開発サーバは、稀に`ssh -L`で中継して見る。
         # 止めるとそのたびにfirewallを開けることになり、かえって届く範囲が広がる。
         # 転送の接続はログインしたユーザの権限で張られ、firewallからはシェルの接続と同じに見える。
+        # 明示的に`yes`を入れないのは、
+        # 上流が何かしらのポリシーで止めたら、こういった使い方をやめれば済む程度の用途だから。
+        #
         # `-R`で開かせるポートは、他のホストに晒さずloopbackにだけ開く。
-        # 上流が`AllowTcpForwarding`を不許可にしたらこういった使い方もやめる。
         GatewayPorts = "no";
         PermitTunnel = "no";
 
@@ -126,31 +123,13 @@
     };
     networking.firewall.interfaces.${config.services.tailscale.interfaceName} =
       config.local.ssh.firewallRule;
-    # 下に並べたholderが持っている、認証の能力のある鍵を受け入れる(`key/holder-module.nix`)。
+    # 下に並べたholderが持っている、認証の能力のある鍵を受け入れる。
     # 既に並べたholderに鍵を発行した時は、`key/holders.json`に書けば全てのホストへ行き渡る。
-    # 新しいholderからsshを受け入れるには、`key/holders.json`に加えて`local.ssh.acceptedHolders`にも名前を足す。
+    # 新しいholderからsshを受け入れるには、`key/holders.json`に加えてここにも名前を足す。
     #
-    # 受け入れるholderはここで名前で選ぶ。
+    # 鍵の能力ではなくholderの名前で選ぶ(`key/holder-module.nix`の`keysByHolder`)。
     # 鍵の能力だけで選ぶと、AIエージェント向けの環境などに認証の能力の付いた鍵を誤って配った時に、
-    # その環境から全てのホストのシェルを取れてしまうから。
-    # forgejoのような別の受け入れ先では別のholderを選べるように、holderの側には許可を書かない。
-    # ここに並べるのは全てのホストで受け入れるholderで、
-    # AIエージェント向けの環境のholderは、それを受け入れるホストの設定でだけ足す。
-    #
-    # 鍵を選ぶのは、`authorizedKey`を持っているかどうかで決める。
-    # `gpg-earendel`は認証の能力があって失効していない鍵にだけ書き出すので、
-    # `keysByHolder`が失効した鍵を除くのと二重に、失効した鍵が入らないようにしている。
-    #
-    # sshdはOpenPGPの有効期限を見ないので、
-    # `authorizedKey`には鍵自身と主鍵の早い方の期限が`expiry-time`として付いている。
-    # 純粋な評価では現在時刻と比べられないので、期限切れの判定はsshdに任せる。
-    #
-    # 行のコメントの末尾に、その鍵を持っている全てのholderを`holders:SSD0086,bullet`の形で足す。
-    # 受け入れるholderに限らず並べるのは、
-    # 受け入れていないholderでも同じ鍵を持っていれば、そこから接続できるから。
-    # sshdのログには鍵のフィンガープリントしか出ないので、
-    # `ssh-keygen -lf /etc/ssh/authorized_keys.d/${username}`でフィンガープリントとコメントを突き合わせて、
-    # どこから接続された可能性があるかを調べる。
+    # その環境から全てのホストのシェルを取れてしまう。
     local.ssh.acceptedHolders = [
       "SSD0086"
       "bullet"
@@ -158,6 +137,16 @@
       "nix-on-droid"
       "seminar"
     ];
+    # 認証の能力があって失効していない鍵にだけ`authorizedKey`がある(`pkgs/gpg-earendel`)。
+    # 期限切れの鍵は`authorizedKey`に付いている`expiry-time`でsshdが弾くので、
+    # 現在時刻と比べられない純粋な評価の中では期限を見ない。
+    #
+    # 行のコメントの末尾に、その鍵を持っている全てのholderを`holders:SSD0086,bullet`の形で足す。
+    # 受け入れるholderに限らず並べるのは、
+    # 受け入れていないholderでも同じ鍵を持っていれば、そこから接続できるから。
+    # sshdのログには鍵のフィンガープリントしか出ないので、
+    # `ssh-keygen -lf /etc/ssh/authorized_keys.d/${username}`でフィンガープリントとコメントを突き合わせて、
+    # どこから接続された可能性があるかを調べる。
     users.users.${username}.openssh.authorizedKeys.keys =
       let
         inherit (config.local.keyHolder) keysByHolder;

@@ -9,14 +9,11 @@ lib.mkMerge [
     nix = {
       settings = {
         experimental-features = [
-          # 下の`auto-allocate-uids`の設定を使えるようにします。
           "auto-allocate-uids"
           # uidの範囲を持つビルドはcgroupの中で動かす決まりなので、
           # 下の`uid-range`を提供するために要ります。
           "cgroups"
-          # このリポジトリの前提であるNix Flakes。
           "flakes"
-          # Nix Flakesを扱う`nix`コマンド。
           "nix-command"
         ];
         # ビルドに使うuidを`nixbld`のユーザからではなく動的に割り当てます。
@@ -26,13 +23,10 @@ lib.mkMerge [
         # NixOS Testのマシンを、
         # QEMUのVMではなくsystemd-nspawnのコンテナ(`containers`)で動かせるようにします。
         extra-system-features = [ "uid-range" ];
-        # URLと鍵はhome-managerと共有するので`lib/nix-caches.nix`に書いています。
         # 読み取りに認証の要るniks3-privateは、
         # 認証情報と一緒に`nixos/core/niks3.nix`で足しています。
         substituters = map (cache: cache.url) localLib.nixCaches.public;
-        # 既定では問い合わせず、
-        # flakeの`nixConfig`などで有効にした時だけ使うsubstituterです。
-        # ここに載せておくと信頼されないクライアントからも有効にできるので、
+        # `optIn`のキャッシュは、ここに載せておくと信頼されないクライアントからも有効にできるので、
         # GitHub Actionsのランナのジョブでも使えます。
         # `./check.sh`の子のnixのプロセスはflakeの`nixConfig`を読まないので、
         # `pkgs/dotfiles-check`が`NIX_CONFIG`で渡しています。
@@ -48,7 +42,6 @@ lib.mkMerge [
         # その無効化は`fallback`が有効な時しか働きません。
         fallback = true;
         cores = 0; # `make -j$NIX_BUILD_CORES`のようにコンパイルの並列度に使われます。0だと全コア。
-        # Nixが同時に実行するビルド(derivation)の数。
         # `nix-fast-build`は、同時にビルドする属性の数の既定値にもこれを使います。
         # `ciJobs`にはブートテストが3つあり、先頭で評価されて枠を取ります。
         # 3だとVMを起動して時間のかかるブートテストが枠を全て占めてしまうので、
@@ -56,8 +49,8 @@ lib.mkMerge [
         max-jobs = 4;
         # ビルドの途中でストアのファイルシステムの空きがこれを下回ると、
         # その場でGCして空きを取り戻します。
-        # ホストのストアが埋まりきって、ホストが完全に立ち往生するのを防ぐためのものです。
-        # 定期のGCまで待っていると大きなビルドで埋まりきってしまう事態への緊急用です。
+        # 定期のGCを待つ間に大きなビルドでストアが埋まりきって、
+        # ホストが完全に立ち往生するのを防ぐ緊急用です。
         # CIのジョブが後で使うつもりのパスが消えることはありえますが、
         # 緊急用なので許容します。
         min-free = 30 * 1024 * 1024 * 1024;
@@ -75,13 +68,12 @@ lib.mkMerge [
       buildLogRetention = "365d";
     };
   }
-  # トークンはsops-nixで復号できるホストでだけ渡します。
-  # 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するためです(`nixos/core/sops.nix`)。
-  # 渡さなくてもGitHubとHugging Faceには匿名で問い合わせるだけで、
+  # 暗号鍵を持たないホストではトークンを渡しませんが、
+  # GitHubとHugging Faceには匿名で問い合わせるだけで、
   # レート制限に当たりやすくなる他は変わりません。
   (lib.mkIf config.local.keyHolder.capabilities.encrypt {
+    # `nix profile add`などがGitHubのAPIのレート制限に当たらないように、
     # nix-daemonにGitHubのアクセストークンを渡します。
-    # `nix profile add`などを実行した際のGitHubのAPI rate limitを回避するために有用です。
     # `access-tokens`はクライアントからdaemonに転送されない設定のため、
     # 直接設定する必要があります。
     # nix-daemonはホスト全体で共有されるため、
@@ -119,7 +111,7 @@ lib.mkMerge [
           '';
           owner = "root";
           group = "wheel"; # 信頼できるとしたユーザも読めるようにしておきます。
-          mode = "0440"; # グループ所属のユーザも読み取れます。
+          mode = "0440";
         };
         "nix-daemon-huggingface-token.env" = {
           content = ''
@@ -131,9 +123,7 @@ lib.mkMerge [
         };
       };
       secrets = {
-        # 最小限の権限で`access-tokens`を設定します。
-        # こちらはtemplatesが作れれば良いため、
-        # rootさえ読めれば問題ありません。
+        # templatesを作れれば良いので、rootさえ読めれば問題ありません。
         "github-nix-avoid-rate-limit-token" = {
           sopsFile = ../../secrets/github-nix-avoid-rate-limit.yaml;
           key = "nix-avoid-rate-limit";

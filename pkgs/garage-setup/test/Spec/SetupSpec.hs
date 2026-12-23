@@ -181,7 +181,6 @@ tests = describe "setup" do
                  , (Post, "/v2/DeleteKey", [("id", "GKolder")])
                  ]
   it "キーの一覧を取れなくても、キーを消さずに成功する" do
-    -- 古いキーは期限切れで片付くので、バケットを使うサービスの起動を止めない。
     (result, calls, files) <- prepared healthy{keyListing = Nothing}
     result `shouldBe` Done
     files `shouldBe` keyFiles
@@ -232,8 +231,6 @@ tests = describe "setup" do
     ]
     \(name, lookupResult, expected) ->
       it ("バケットの情報を取る時に" <> name <> "なら、バケットを作りに行かずに失敗する") do
-        -- 無いと分かった時にだけ作る。分からない時に作りに行くと、
-        -- 一時的な不調のたびに作成の要求が飛ぶ。
         prepared healthy{bucketLookup = lookupResult}
           >>= (`shouldBe` (expected, [health, createKey, bucketInfo], keyFiles))
   it "バケットの情報にIDが無ければ、バケットを作りに行かずに失敗する" do

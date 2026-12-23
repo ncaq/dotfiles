@@ -1,4 +1,4 @@
-# actionlintがubuntu-26.04系統のランナーラベルに未対応なので既知のラベルとして登録する。
+# actionlintがubuntu-26.04系統のランナのラベルに未対応なので既知のラベルとして登録する。
 # https://github.com/rhysd/actionlint/issues/682
 self-hosted-runner:
   labels:

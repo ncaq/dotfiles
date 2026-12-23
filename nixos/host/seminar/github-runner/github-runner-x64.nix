@@ -4,24 +4,19 @@
   ランナの中ではリポジトリのワークフローが持ち込んだコードが動きます。
   動かすのは自分のリポジトリへコミットされたものだけなので、
   隔離は仮想マシンではなくコンテナにしています。
-  microVMで動かしていた頃は、VMの中に別のnix-daemonとストアの層を持たせていて、
-  細かいI/Oが遅く、デバッグと運用も重くなっていました。
-
-  コンテナの定型は`nixos/container/template.nix`が、
-  ホスト側のユニットのハードニングは`nixos/container/hardening.nix`が足します。
-  ここにはランナに固有のことだけを書きます。
+  microVMにすると、VMの中に別のnix-daemonとストアの層を持たせることになり、
+  細かいI/Oが遅く、デバッグと運用も重くなります。
 
   # 隔離
 
-  - ユーザ名前空間は`privateUsers = "pick"`のままです。
-    コンテナの中のrootも、ジョブを動かす`github-runner`も、ホストでは権限の無いUIDです
+  - ユーザ名前空間は`nixos/container/template.nix`の既定の`privateUsers = "pick"`のままです
   - ホストのnix-daemonの`trusted-users`には入れません。下の「ストア」に書いています
   - 出口はインターネットだけです。
     コンテナからの転送は`local.machineEgress`が絞ります。
     ジョブがホストのnix-daemonに頼んだビルドの出口は`build-egress.nix`が絞ります
   - GitHubへ登録するための権限は、1時間で切れる登録トークンだけを渡します。
     トークンを発行するPATはホストのrootだけが持ちます
-  - コンテナの全てのプロセスに`NoNewPrivileges`が掛かるので、
+  - `nixos/container/hardening.nix`がコンテナの全てのプロセスに`NoNewPrivileges`を掛けるので、
     ジョブは中でsetuidのプログラムを使ってもrootになれません
 
   # ストア
@@ -34,9 +29,8 @@
 
   `pick`が割り当てるUIDはホストに居ないユーザなので、
   ホストのnix-daemonはジョブを信頼されないクライアントとして扱います。
-  以前のコンテナはUIDを分離せず、
-  ランナのユーザをホストのnix-daemonの`trusted-users`に入れていました。
-  これはジョブにホストのrootを渡すのと変わりません。
+  ランナのユーザをホストのnix-daemonの`trusted-users`に入れると、
+  ジョブにホストのrootを渡すのと変わりません。
 
   信頼されないので、ジョブは`post-build-hook`を設定できず、
   ホストが持っていないsubstituterを足すこともできません。
@@ -55,9 +49,6 @@
   どちらも、動かすのが自分のリポジトリへコミットされたものだけなので受け入れています。
   接続元ごとにsubstituterを絞る設定はnix-daemonに無く、
   塞ぐにはniks3-privateの認証を持たないnix-daemonをランナ専用に動かす必要があります。
-
-  ビルドはホストのnix-daemonの側で動くので、下のCPUとメモリの制限には入りません。
-  制限に入るのは、ランナと評価のプロセスです。
 
   ジョブが`--out-link`で作るGCのルートは、ホストからは辿れないので効きません。
   リンクの先がコンテナの中のパスで、ホストには無いためです。
@@ -119,7 +110,6 @@ let
   tokenMount = "/run/runner-registration-token";
   # systemdのメモリの上限の書き方。
   gibibytes = number: "${toString number}G";
-  # GitHub Actionsのランナのコンテナを生成する関数。
   mkRunnerContainer =
     name:
     {
@@ -127,7 +117,6 @@ let
       basename,
       # GitHub Actionsランナの並列数。
       runnerNum,
-      # リポジトリのURL。
       url,
       # ランナ1つのジョブが使えるメモリの上限(GiB)。
       memoryGiB,
@@ -154,8 +143,8 @@ let
         imports = [ ./rerun-with-backoff.nix ];
         # 上流のモジュールはephemeralなランナを`Restart=on-success`にするので、
         # 失敗で終わったランナは、コンテナを再起動するまで登録が消えたままになります。
-        # 実際に止まったのは、ジョブがOOMで殺された時と、
-        # 強制終了された後に前のセッションと衝突して終了コード1で終わった時です。
+        # 失敗で終わるのは、ジョブがOOMで殺された時や、
+        # 強制終了された後に前のセッションと衝突して終了コード1で終わる時です。
         #
         # 上流が成功だけにしているのは、公式のラッパが終了コード1を再試行しないのに揃っているだけです。
         # 公式が再試行しないのは、登録を保持するランナは同じ認証情報で起動し直しても直らないからです。
@@ -219,9 +208,6 @@ in
   containers = lib.mapAttrs mkRunnerContainer runnerContainerDefs;
 
   local = {
-    # Caddyがコンテナの中の名前を向けるためと、
-    # Mackerelのチェックがランナの登録を確かめるために読みます。
-    # ブートテストがランナのサービスの再起動の設定を確かめるためにも読みます。
     githubRunnerContainers = lib.mapAttrs (_: def: {
       repository = repositoryOf def;
       runnerNames = runnerNamesOf def;
@@ -280,6 +266,8 @@ in
             # 発行したトークンが消えないように残します。
             RuntimeDirectoryPreserve = true;
           };
+          # 環境変数の意味は、
+          # `pkgs/github-runner-registration-token/src/GithubRunnerRegistrationToken/Config.hs`に書いてあります。
           environment = {
             GITHUB_RUNNER_REGISTRATION_TOKEN_REPOSITORY = repositoryOf def;
             GITHUB_RUNNER_REGISTRATION_TOKEN_API = "https://api.github.com";
@@ -299,7 +287,7 @@ in
           serviceConfig = {
             # CIジョブがホストのリソースを過剰に消費しないよう制限します。
             # ビルドはホストのnix-daemonの側で動くので、ここには入りません。
-            # CPUQuotaはスレッド数×100%で指定する必要があります。
+            # 制限に入るのは、ランナと評価のプロセスです。
             CPUQuota = "${toString (def.cpuThreads * 100)}%";
             # ランナのサービスごとの上限を、コンテナ全体でも越えられないようにします。
             MemoryMax = gibibytes (def.memoryGiB * def.runnerNum);

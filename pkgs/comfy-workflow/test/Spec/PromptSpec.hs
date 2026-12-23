@@ -35,6 +35,7 @@ tests :: TopSpec
 tests = describe "Prompt" do
   describe "fixupPrompt" do
     it "LoraManagerのtextを拡張が描く位置から埋める" do
+      -- comfy-cli 1.25.0の変換結果。
       fixup
         [aesonQQ|{
           "16": {
@@ -187,13 +188,11 @@ tests = describe "Prompt" do
       case readHistory "abc" history of
         Right (Failed reason) -> do
           reason `textShouldContain` "error"
-          -- どのノードで何が起きたのかは`messages`にしか無い。
           reason `textShouldContain` "boom"
           -- 非ASCIIをエスケープせずそのまま見せる。
           reason `textShouldContain` "日本語"
         other -> expectationFailure ("失敗として報告されていません: " <> show other)
     it "statusの無い履歴は失敗にしない" do
-      -- 上流が形を変えた時に、成功した生成が失敗するようになる方が困る。
       readHistory "abc" [aesonQQ|{"abc": {"outputs": {}}}|] `shouldBe` Right (Succeeded [])
     it "履歴に無いprompt_idはエラー" do
       isLeft (readHistory "zzz" [aesonQQ|{}|]) `shouldBe` True

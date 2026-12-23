@@ -28,7 +28,6 @@ inputs.nix-on-droid.lib.nixOnDroidConfiguration {
     {
       # nix-on-droidが受け付ける最新のバージョン。
       system.stateVersion = "24.05";
-      # 常に有効にしておく機能をランタイムでも有効化。
       nix.extraOptions = ''
         experimental-features = flakes nix-command
       '';
@@ -49,7 +48,6 @@ inputs.nix-on-droid.lib.nixOnDroidConfiguration {
           nameserver 100.100.100.100
         '';
       };
-      # Nix-on-Droid特有のAndroid連携設定。
       android-integration = {
         am.enable = true;
         termux-open.enable = true;
@@ -70,7 +68,6 @@ inputs.nix-on-droid.lib.nixOnDroidConfiguration {
         userName = username;
         shell = "${pkgs.zsh}/bin/zsh";
       };
-      # 今後home-managerに設定を委任。
       home-manager = {
         useGlobalPkgs = true;
         useUserPackages = true;
@@ -88,13 +85,12 @@ inputs.nix-on-droid.lib.nixOnDroidConfiguration {
         sharedModules = [
           inputs.sops-nix.homeManagerModules.sops
           keyHolderModule
-          # 端末の名前を中から読めないので、全ての端末で1つの名前にまとめる(`key/holder-module.nix`)。
+          # 全ての端末で1つの名前にまとめる理由は`key/holder-module.nix`に書いている。
           { local.keyHolder.name = "nix-on-droid"; }
         ];
         config = ../home;
       };
     }
   ];
-  # set path to home-manager flake
   home-manager-path = home-manager.outPath;
 }

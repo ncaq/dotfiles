@@ -7,16 +7,13 @@
 let
   # `/mnt/noa`のbtrfsを構成するメンバの番号。
   # ディスクを足す時はここを増やす。
-  # diskoの定義とmkfsの引数とbcacheのキャッシュモードの設定が、
+  # diskoの定義とmkfsの引数とbcacheの書き戻しの設定が、
   # この一覧から作られる。
   noaMemberIndices = lib.range 0 3;
   # ファイルシステムの定義を持たせるメンバ。
   # diskoはこのメンバのマッパを`/mnt/noa`のマウント元にする。
   noaFirstIndex = lib.head noaMemberIndices;
   noaMappers = map (index: "/dev/mapper/noa${toString index}") noaMemberIndices;
-  # メンバ1台分のdiskoの定義。
-  # bcacheのデバイスの上にGPTを切って、
-  # 全体をLUKSにする。
   # `extraLuksContent`はLUKSの定義に足す属性で、
   # ファイルシステムを持つメンバだけが渡す。
   mkNoaMember = index: extraLuksContent: {
@@ -58,7 +55,7 @@ in
   assertions = [
     {
       # 理由は下の`environment.etc.crypttab`のコメントに書いている。
-      # `boot.nix`の`nixos-root`にならってinitrdへ戻すと、
+      # `boot.nix`の`nixos-root`にならってinitrdで解錠すると、
       # ディスクが揃っていても`/mnt/noa`がマウントされなくなる。
       assertion = !lib.any (lib.hasPrefix "noa") (lib.attrNames config.boot.initrd.luks.devices);
       message = "noaのLUKSはinitrdで解錠しないでください。diskoの定義で`initrdUnlock = false`にします。";
@@ -129,8 +126,8 @@ in
                       ++ restrictMountOptions;
                     };
                     # microVMの置き場所。
-                    # 仮想マシンのイメージは置きません。
-                    # 中身はどれも作り直せるので、snapperの`root`のスナップショットから外しています。
+                    # 仮想マシンのイメージは置かない。
+                    # 中身はどれも作り直せるので、snapperの`root`のスナップショットから外している。
                     # microvm.nixのユニットは`<stateDir>/<名前>/current/bin/`の下を実行するが、
                     # `current`はストアへのシンボリックリンクなので`noexec`に掛からない。
                     "@microvms" = {
@@ -141,8 +138,6 @@ in
                       ]
                       ++ restrictMountOptions;
                     };
-                    # スナップショットの中の古い世代のsetuidの実行ファイルを、
-                    # ここから実行できないようにする。
                     "@snapshots" = {
                       mountpoint = "/.snapshots";
                       mountOptions = [
@@ -223,7 +218,7 @@ in
             # 状況を確かめてから手で`-o degraded`を付けてマウントする。
           ]
           # bind mountはフラグを引き継ぐので、
-          # コンテナへ渡しているステージングなどにも効く。
+          # コンテナへ渡しているgarageのデータやSambaの共有などにも効く。
           # snbkの転送やsnapperのスナップショットで、
           # 保存されるファイルのモードは変わらない。
           ++ restrictMountOptions;

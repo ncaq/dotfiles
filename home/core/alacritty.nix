@@ -9,7 +9,6 @@
 }:
 let
   inherit (osConfig.wsl) windowsAppData;
-  # UNIX環境で最優先される設定パスの場所は`$XDG_CONFIG_HOME/alacritty/alacritty.toml`です。
   alacrittyConfigFile = config.xdg.configFile."alacritty/alacritty.toml".source;
   # Windows環境(WSLではなく)では設定パスの場所は`%APPDATA%\alacritty\alacritty.toml`です。
   windowsAlacrittyConfigFile = "${windowsAppData}/alacritty/alacritty.toml";
@@ -18,13 +17,10 @@ in
 # WSLではホストのWindowsのAlacrittyへ設定ファイルを配るので含めます。
 lib.mkIf (isClient || isWSL) {
   programs.alacritty = {
-    # WSL環境ではホストのWindowsのAlacrittyを使用したほうが良いため、
-    # 本来はWSL環境では有効にする必要はありません。
-    # しかし有効にしないと設定ファイルも生成されないため、
-    # ややこしくなります。
-    # よってWSLでも`enable`にしています。
-    # 軽量なパッケージなのでインストールの負担にはあまりなりません。
-    # WindowsホストのAlacrittyはwingetでインストールすることを想定しています。
+    # WSLではホストのWindowsのAlacrittyを使いますが、
+    # 有効にしないと配る設定ファイルも生成されないので有効にします。
+    # 軽いパッケージなのでWSLに入っても負担はあまりありません。
+    # WindowsのAlacrittyはwingetでインストールする想定です。
     enable = true;
     # 画像表示対応版を選択。
     package = pkgs.alacritty-graphics;
@@ -32,8 +28,8 @@ lib.mkIf (isClient || isWSL) {
 
     settings = {
       window = {
-        decorations = "None"; # タイトルバーを消す。
-        startup_mode = "Maximized"; # 起動時に最大化する。
+        decorations = "None";
+        startup_mode = "Maximized";
       };
       font = {
         normal = {
@@ -76,11 +72,8 @@ lib.mkIf (isClient || isWSL) {
   };
 
   home.activation.deployAlacrittyConfigToWindows = lib.mkIf isWSL (
-    # WSL環境ではホストのWindows環境に設定ファイルを書き込みます。
-    # ブートストラップ問題は、
-    # これのインストール時ぐらいは、
-    # Windows Terminalとか適当なターミナルを使えばいいので、
-    # 深刻に考えていません。
+    # 設定を配る前のWindowsのAlacrittyはWSLのシェルを起動しませんが、
+    # 最初の適用はWindows Terminalなどの他のターミナルから行えば済むので気にしません。
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       if [ -d ${lib.escapeShellArg windowsAppData} ]; then
         $DRY_RUN_CMD mkdir -p "$(dirname ${lib.escapeShellArg windowsAlacrittyConfigFile})"

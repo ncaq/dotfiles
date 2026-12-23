@@ -7,7 +7,6 @@ import GitRepoSubscribe.Failure (BranchNameError (..))
 import Himari
 import Test.Sandwich
 
--- | 受け付けるべきブランチ名。
 accepted :: [Text]
 accepted =
   [ "master"
@@ -23,7 +22,6 @@ accepted =
     "c1\x80"
   ]
 
--- | 拒否すべきブランチ名。
 rejected :: [Text]
 rejected =
   [ ""

@@ -1,7 +1,5 @@
 # このdotfilesの統合チェックを、今のマシンに合った設定の`nix-fast-build`で実行するコマンド。
-#
 # リポジトリルートの`check.sh`が`nix run .#dotfiles-check`で呼ぶ。
-# 評価するflakeの出力の選択や、メモリに合わせたワーカ数の計算のような処理は全てこちらに置く。
 {
   lib,
   flakeNixConfig,
@@ -13,8 +11,6 @@
   niks3,
 }:
 let
-  # 動かすものだけをstoreへ入れる。
-  # ディレクトリをそのまま渡すと`dist-newstyle`のような作業中のファイルまで付いてくる。
   source = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [

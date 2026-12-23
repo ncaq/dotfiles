@@ -20,9 +20,7 @@ import Himari
 import System.Process.Typed qualified as Process
 import Test.Sandwich (shouldBe)
 
--- | 実行した結果を期待する値と比べる。
---
--- sandwichには無いので足す。
+-- | sandwichには無いので足す。
 shouldReturn :: (Eq a, HasCallStack, MonadIO m, Show a) => m a -> a -> m ()
 shouldReturn action expected = action >>= (`shouldBe` expected)
 
@@ -42,14 +40,20 @@ data Generated = Generated
   -- ^ `first`の主鍵がユーザIDを証明した、別の証明書。
   , uidlessFile :: FilePath
   -- ^ ユーザIDを全て落とした`second`の証明書だけを書き出したファイル。
+  -- `--import`は捨てるが`--import-options show-only`は一覧に出す証明書を再現する。
   , disguisedFile :: FilePath
   -- ^ `certified`の後ろに、`first`の副鍵を主鍵に見せかけたパケットを足したファイル。
+  -- ユーザIDの無い主鍵のパケットなので`--import`は捨てるが、
+  -- `show-only`では検証のための証明書の副鍵と同じフィンガープリントの主鍵に見える場合を再現する。
   , revokingFile :: FilePath
   -- ^ `file`の後ろに、`certified`の失効証明書を足したファイル。
+  -- 検証のためのファイルにある単独の失効証明書が、読む対象に合わさる場合を再現する。
   , shadowedFile :: FilePath
   -- ^ `shadowed`だけを書き出したファイル。
   , shadowed :: Text
   -- ^ 主鍵と同じ鍵が、別の証明書の副鍵にもなっている証明書。
+  -- `--check-sigs`が副鍵のフィンガープリントにも一致して、
+  -- 検証のための証明書まで一覧に出す場合を再現する。
   , shadowingFile :: FilePath
   -- ^ `shadowed`の主鍵と同じ鍵を副鍵に持つ証明書だけを書き出したファイル。
   }
@@ -81,19 +85,6 @@ instance Exception FixtureError
 -- 別の主鍵で証明した鍵を、その主鍵の公開鍵と分けて置く場合を再現する。
 --
 -- 他に、取り込みの時に食い違いが起きる中身のファイルを書き出す。
---
--- - `uidlessFile`: ユーザIDを全て落とした2つ目の証明書。
---   `--import`は捨てるが`--import-options show-only`は一覧に出す証明書を再現する
--- - `disguisedFile`: 3つ目の証明書の後ろに、1つ目の副鍵のパケットを主鍵のタグに書き換えて足したもの。
---   ユーザIDの無い主鍵のパケットなので`--import`は捨てるが、
---   `show-only`では検証のための証明書の副鍵と同じフィンガープリントの主鍵に見える場合を再現する
--- - `revokingFile`: 1つ目と2つ目の証明書の後ろに、3つ目の失効証明書を足したもの。
---   検証のためのファイルにある単独の失効証明書が、読む対象に合わさる場合を再現する
--- - `shadowedFile`と`shadowingFile`: 読む対象の主鍵と、検証のための証明書の副鍵が同じ鍵になっている組。
---   `--check-sigs`が副鍵のフィンガープリントにも一致して、検証のための証明書まで一覧に出す場合を再現する。
---   フィンガープリントは鍵の素材と作成日時から決まるので、
---   読む対象の主鍵を作った日時に時刻をそろえ、その鍵を既存の鍵として副鍵に足す。
---   副鍵は主鍵より古くできないので、検証のための証明書の主鍵はそれより前に作る
 --
 -- `home`は空の、本人しか読めないディレクトリにする。
 -- 鍵の生成にはgpg-agentが要るので起動させ、終わったら止める。
@@ -166,12 +157,9 @@ generateKeyring home = do
     let certifiedFile = home </> "certified.asc"
     (certifiedExported, _) <- gpg ["--armor", "--export", convert certified]
     writeBinaryFile certifiedFile (BL.toStrict certifiedExported)
-    -- ユーザIDを全て落とした`second`の証明書。
-    -- `--import`はユーザIDの無い証明書を捨てるが、`--import-options show-only`は一覧に出す。
     let uidlessFile = home </> "uidless.gpg"
     (uidless, _) <- gpg ["--export", "--export-filter", "keep-uid=uid = nobody", convert second]
     writeBinaryFile uidlessFile (BL.toStrict uidless)
-    -- `certified`の後ろに、`first`の副鍵のパケットを主鍵のタグに書き換えて足したもの。
     let disguisedFile = home </> "disguised.gpg"
     (certifiedBinary, _) <- gpg ["--export", convert certified]
     (firstBinary, _) <- gpg ["--export", firstArg]
@@ -191,6 +179,9 @@ generateKeyring home = do
     writeBinaryFile
       revokingFile
       (BL.toStrict exported <> TE.encodeUtf8 (T.replace (":" <> armorBegin) armorBegin revocation))
+    -- フィンガープリントは鍵の素材と作成日時から決まるので、
+    -- 読む対象の主鍵を作った日時に時刻をそろえ、その鍵を既存の鍵として副鍵に足す。
+    -- 副鍵は主鍵より古くできないので、検証のための証明書の主鍵はそれより前に作る。
     let shadowedUid = "Shadowed Key <shadowed@example.com>"
         shadowingUid = "Shadowing Key <shadowing@example.com>"
         shadowedTime = ["--faked-system-time", "20210101T000000!"]

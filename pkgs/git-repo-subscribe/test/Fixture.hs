@@ -1,8 +1,4 @@
 -- | テストで使う、一時ディレクトリの中のリモートと作業用のリポジトリ。
---
--- リモートには2つのコミットを置く。
--- 最初のコミットにだけあるblobを`historicalBlob`として覚えておき、
--- partial cloneがそれを取ってきていないことを確かめられるようにする。
 module Fixture
   ( Fixture (..)
   , withFixture
@@ -43,9 +39,11 @@ data Fixture = Fixture
   , hooks :: FilePath
   -- ^ 開発環境のフックを走らせないための空のディレクトリ。
   , historicalBlob :: Text
+  -- ^ 最初のコミットにだけあるblob。
+  -- partial cloneがそれを取ってきていないことを確かめるのに使う。
   }
 
--- | リモートを用意して渡し、終わったら一時ディレクトリごと消す。
+-- | リモートに2つのコミットを置いて渡し、終わったら一時ディレクトリごと消す。
 withFixture :: (MonadThrow m, MonadUnliftIO m) => (Fixture -> m a) -> m a
 withFixture action = withSystemTempDirectory "git-repo-subscribe" \root -> do
   let remote = root </> "remote.git"
@@ -139,7 +137,6 @@ isolated extra args = do
 git :: (MonadIO m) => [String] -> m ()
 git = isolated [] >=> void . readProcess_
 
--- | 指定のリポジトリでGitを実行する。
 gitIn :: (MonadIO m) => FilePath -> [String] -> m ()
 gitIn path args = git (["-C", path] <> args)
 

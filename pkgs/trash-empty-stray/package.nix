@@ -14,8 +14,6 @@
   util-linux,
 }:
 let
-  # 動かすものだけをstoreへ入れる。
-  # ディレクトリをそのまま渡すと`dist-newstyle`のような作業中のファイルまで付いてくる。
   source = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
@@ -52,7 +50,6 @@ let
     '';
   }) package;
   # sandwichのテストの実行ファイルも入れたビルド。下の`testSuite`が中身を取り出す。
-  # 配るものにテストの実行ファイルを入れないように、別のderivationにする。
   withTestExecutable = haskell.lib.compose.overrideCabal (old: {
     # テストは配るもののビルドが実行するので、ここではビルドするだけにする。
     # `doCheck`を偽にすると、テストの実行ファイルがビルドされなくなる。
@@ -62,8 +59,7 @@ let
     '';
   }) package;
   # sandwichのテストの実行ファイルだけを持つパッケージ。
-  # 権限を落とす場面のテストは、一般ユーザとして走る`checkPhase`では保留になる。
-  # `nixos-test.nix`がこれをコンテナの中でrootとして走らせる。
+  # `nixos-test.nix`がこれをrootとして走らせる。
   #
   # テストの実行ファイルだけを取り出すのは、
   # 上のビルドが持つ`trash-empty-stray`が、テストのマシンで配るものと名前がぶつからないようにするため。
@@ -74,7 +70,6 @@ let
 in
 lib.pipe wrapped [
   haskell.lib.compose.justStaticExecutables
-  # 配るもののstoreパスに関わらないように、`checkPhase`ではなく`passthru.tests`に置く。
   (
     package:
     package.overrideAttrs (old: {

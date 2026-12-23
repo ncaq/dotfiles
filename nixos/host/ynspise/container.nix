@@ -4,11 +4,6 @@
   カーネルやブートローダを持たないことなどは、
   nixpkgsの`container-config.nix`が`boot.isNspawnContainer`を見て揃える。
   ここにはそれで足りないものを書く。
-
-  コンテナの外枠は`nixos/host/seminar/ynspise.nix`にある。
-  `nixos/container/template.nix`が他のコンテナの中へ入れている既定値は、
-  構成をホストの外に持つこのコンテナには入らないので、
-  このディレクトリの構成が自分で持つ。
 */
 { localLib, ... }:
 {

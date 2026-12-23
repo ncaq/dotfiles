@@ -12,7 +12,6 @@
   - microVMのsystemd-networkd(`nixos/microvm/tap.nix`)
   - NixOS Containerのゲストとして動くホストのsystemd-resolvedのフォールバック(`nixos/host/ynspise/network.nix`)
 
-  ゲストとして動くホストは`hardware/`を読み込まないので、全てのホストが読む`core/`に置く。
   それぞれに書くと、
   サーバを入れ替えた時や並び順を変えた時に片方だけが古いまま残る。
 
@@ -24,19 +23,14 @@
   アドレスファミリごとにフィールドを分けているのは、
   使う側がアドレスの文字列からアドレスファミリを推測せずに済むようにするため。
 
-  CloudflareのDNSリゾルバが稀に不調になることがあるためGoogleでも解決できるように、
-  両者を混在させる。
-
-  `name`はDNS over TLSでサーバの証明書を確かめる名前。
-  systemd-resolvedには`"<address>#<name>"`の形で渡す。
-  その形にする`toResolved`もここに置いて、
-  ホストとコンテナで組み立て方が食い違わないようにする。
-
   tailnetの端末が使うDNSサーバは、
   infra.ncaq.netの`tailscale/dns.tf`に同じ方針で別に書いている。
 */
 {
   _module.args.publicDns = {
+    # CloudflareのDNSリゾルバが稀に不調になることがあるためGoogleでも解決できるように、
+    # 両者を混在させる。
+    # `name`はDNS over TLSでサーバの証明書を確かめる名前。
     ipv6 = [
       # Cloudflare
       {
@@ -78,7 +72,8 @@
       }
     ];
 
-    # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの形にする。
+    # systemd-resolvedへ渡す、DNS over TLSで確かめる名前付きの`"<address>#<name>"`の形にする。
+    # ここに置いて、ホストとコンテナで組み立て方が食い違わないようにする。
     toResolved = map (server: "${server.address}#${server.name}");
   };
 }

@@ -3,7 +3,6 @@ let
   user = config.serviceUser.healthcheck;
 in
 {
-  # ヘルスチェックに使うシステムユーザ。
   # Mackerelのエージェント(`mackerel.nix`)とそのチェックはこのユーザで動きます。
   users = {
     users.healthcheck = {

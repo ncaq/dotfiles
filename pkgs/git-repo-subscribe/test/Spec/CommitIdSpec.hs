@@ -6,7 +6,6 @@ import GitRepoSubscribe.Failure (CommitIdError (..))
 import Himari
 import Test.Sandwich
 
--- | 1つの文字を繰り返した値。
 filledWith :: Int -> Char -> Text
 filledWith count = convert . replicate count
 

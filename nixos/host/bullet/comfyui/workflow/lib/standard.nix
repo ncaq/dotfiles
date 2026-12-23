@@ -3,17 +3,9 @@
 # 解像度と保存名を変えたワークフローを作るための共有部品で、
 # ワークフローとして直接は配置されない。
 #
-# hires fixは2倍アップスケール後に0.75倍へ縮小するので、
-# 最終出力は生成解像度の1.5倍になる。
-#
-# FaceDetailerの`widgets_values`の並びは、
-# ComfyUI-Impact-Pack 9.3.1の定義に合わせている。
-#
-# `promptNodes`が使うノード1から5と16、
-# リンク1から8と28/29は避けて番号を振る必要がある。
-# ここはノード15とリンク27まで使っていて、
-# 次の空き番号が`promptNodes`のLoraLoaderに当たるため、
-# ノードやリンクを足す時は16と28/29を飛ばして17と30から振る。
+# ここはノード15とリンク27まで使っている。
+# その次のノード16とリンク28/29は`promptNodes`のLoraLoaderが使っているので、
+# ノードやリンクを足す時は17と30から振る。
 {
   lib,
   width,
@@ -175,7 +167,6 @@ mkWorkflow {
         outputs = [ (mkOutput "LATENT" "LATENT" [ 17 ]) ];
       })
       # 2パス目。低めのdenoiseで書き込みを増やす。
-      # stepsは`stepsForDenoise`で素の生成と刻み密度を揃える。
       (mkNode {
         id = 11;
         type = "KSampler";
@@ -239,6 +230,7 @@ mkWorkflow {
         ];
         widgets = [ "bbox/face_yolov9c.pt" ];
       })
+      # `widgets_values`はComfyUI-Impact-Pack 9.3.1の定義に合わせている。
       (mkNode {
         id = 14;
         type = "FaceDetailer";

@@ -15,9 +15,7 @@ import Himari
 --
 -- 1つのリポジトリが失敗しても、理由をログに出して他の購読は続ける。
 --
--- 名前解決を待つ秒数を渡すと、それぞれのリポジトリは、
--- リモートのホストの名前が解決できるようになるまで待ってから購読する。
--- 待つのはリポジトリごとなので、手元のリモートや先に繋がったホストの購読は他を待たずに始まる。
+-- 名前解決はリポジトリごとに待つので、手元のリモートや先に繋がったホストの購読は他を待たずに始まる。
 -- 時間内に解決できなければ警告を出して、購読はそのまま試みる。
 subscribeAll
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
@@ -30,7 +28,6 @@ subscribeAll resolveTimeout repositories =
     for_ resolveTimeout \seconds -> waitForRemote seconds name repository
     subscribeNamed name repository
 
--- | リモートのホストの名前が解決できるようになるまで待つ。
 waitForRemote :: (MonadLogger m, MonadUnliftIO m) => Int -> Text -> Repository -> m ()
 waitForRemote seconds name repository =
   for_ (remoteHost repository.remote) \host -> do

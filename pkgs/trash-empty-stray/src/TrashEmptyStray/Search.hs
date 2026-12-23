@@ -23,7 +23,6 @@ data Pending = Pending AbsDir DeviceID
 -- | ディレクトリを読んで分かったこと。
 data Visited = Visited
   { trashDirs :: [FoundTrashDir]
-  -- ^ 見つけたゴミ箱。
   , children :: [Pending]
   -- ^ 続けて読むディレクトリ。
   }
@@ -47,10 +46,6 @@ instance Monoid Visited where
 -- - ホームのゴミ箱(`.local/share/Trash`)の中へは降りない。
 --   捨てたディレクトリの中にあるゴミ箱まで掃除すると、捨てたものの中身を書き換えてしまう
 -- - 存在しない起点と、読めないディレクトリは、警告を出して飛ばす
---
--- 並列にするために、まず起点から浅い階層だけを順に読んで、探す範囲をディレクトリの単位に分ける。
--- 分けたディレクトリを1つずつワーカーへ渡して、ワーカーはその下を1人で最後まで辿る。
--- ワーカーどうしは何も共有せず、それぞれが見つけたものを最後に集める。
 findTrashDirs :: (MonadLogger m, MonadUnliftIO m) => [AbsDir] -> m [FoundTrashDir]
 findTrashDirs roots = do
   rootPending <- fmap catMaybes . for roots $ \root ->
@@ -58,6 +53,9 @@ findTrashDirs roots = do
       Right status | isDirectory status -> pure (Just (Pending root (deviceID status)))
       Right _ -> Nothing <$ warn (fromAbsDir root) "ディレクトリではありません"
       Left exception -> Nothing <$ warn (fromAbsDir root) (displayException exception)
+  -- 並列にするために、まず起点から浅い階層だけを順に読んで、探す範囲をディレクトリの単位に分ける。
+  -- 分けたディレクトリを1つずつワーカへ渡して、ワーカはその下を1人で最後まで辿る。
+  -- ワーカどうしは何も共有せず、それぞれが見つけたものを最後に集める。
   shallow <- splitIntoUnits rootPending
   beneath <- pooledForConcurrently shallow.children (walk . pure)
   -- 起点が重なっていると同じゴミ箱を2回見つけるので、重複を除く。
@@ -65,10 +63,10 @@ findTrashDirs roots = do
   -- 親と一緒に起点として渡されると、その下を2回辿ることになる。
   pure (nubOrd (sort (shallow.trashDirs <> concat beneath)))
 
--- | ワーカーへ渡す単位がこの数に届くまで、階層を順に読み進める。
+-- | ワーカへ渡す単位がこの数に届くまで、階層を順に読み進める。
 --
 -- 起点は数個しか無く、大きさも偏っているので、起点の単位では並列にならない。
--- 単位が少ないと、大きな単位を引いたワーカーだけが最後まで残って、並列にした分が活きない。
+-- 単位が少ないと、大きな単位を引いたワーカだけが最後まで残って、並列にした分が活きない。
 -- 多すぎると、分けるための順の読み取りが長くなる。
 enoughUnits :: Int
 enoughUnits = 4096
@@ -112,13 +110,11 @@ visit (Pending directory device) = do
               | isTrashDirName name ->
                   pure mempty{trashDirs = [FoundTrashDir{path, identity = identityOf status}]}
               | isHomeTrashDir path -> pure mempty
-              -- 降りて良いのは、起点と同じデバイスにあるディレクトリだけである。
               | deviceID status == device -> pure mempty{children = [Pending path device]}
               | otherwise -> pure mempty
              where
               path = directory </> relative
 
--- | ディレクトリの中の名前を返す。`.`と`..`は除く。
 readNames :: (MonadUnliftIO m) => AbsDir -> m [PosixPath]
 readNames directory =
   liftIO . bracket (openDirStream (fromAbsDir directory)) closeDirStream $ \stream ->

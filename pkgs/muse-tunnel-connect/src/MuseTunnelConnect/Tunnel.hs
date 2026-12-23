@@ -148,6 +148,5 @@ relay streams socket leftover = do
       chunk <- liftIO (recv socket chunkLength)
       unless (B.null chunk) (liftIO (B.hPut streams.output chunk) *> continue)
 
--- | 一度に読むバイト数の上限。
 chunkLength :: Int
 chunkLength = 64 * 1024

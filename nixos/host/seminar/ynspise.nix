@@ -3,27 +3,8 @@
 
   ynspiseは`flake.nix`の`hostInfo`に載った独立したホストで、
   中の構成は`nixos/host/ynspise.nix`にあります。
-  何のための環境かは`nixos/host/ynspise/README.md`に書いています。
+  何のための環境かと、seminarとの分担は`nixos/host/ynspise/README.md`に書いています。
   ここにはコンテナの外枠だけを書きます。
-  コンテナの定型は`nixos/container/template.nix`が、
-  ホスト側のユニットのハードニングは`nixos/container/hardening.nix`が足します。
-
-  # 中のシステム
-
-  他のコンテナと違って、中のシステムをこのホストの構成の一部にしません。
-  `containers.<name>.flake`を書くと、nixpkgsのコンテナのモジュールは、
-  `/nix/var/nix/profiles/per-container/ynspise`のプロファイルからコンテナを起動します。
-  そのディレクトリはコンテナの中の`/nix/var/nix/profiles`でもあるので、
-  中で`./install.sh`を実行して`nixos-rebuild switch`すれば、世代がそこへ積まれます。
-  seminarへ設定を適用しても中のシステムは変わらず、
-  ynspiseの構成を変えて試すのにseminarの適用は要りません。
-
-  `flake`の値そのものは使いません。
-  nixpkgsはプロファイルが無い時に`nixos-container update`でこのflakeをビルドしますが、
-  `nixos-container`は設定ファイルから読んだflakeの属性名を`container`に決め打ちするので失敗します。
-  成功したとしても、コンテナのユニットの中で、
-  起動の制限時間の内に、GitHubから取得した構成を評価することになります。
-  プロファイルは下の`ynspise-profile-seed.service`が先に置くので、その経路は通りません。
 
   # 最初のシステム
 
@@ -37,29 +18,6 @@
   外枠と中の構成が食い違っていないことも確かめます。
   ブートテストのVMでも実機と同じynspiseが起動します。
 
-  # 隔離
-
-  - ユーザ名前空間は`privateUsers = "pick"`のままです。
-    中のrootもホストでは権限の無いUIDです
-  - `NoNewPrivileges`は外します。
-    掛けるとコンテナの中身全体に効いて、中で`sudo`が使えません。
-    中のシステムを中から切り替えるのに要ります
-  - 出口はインターネットと自宅LANです。
-    他のコンテナには届きません。
-    自宅LANを許すのは、持ち込まれたコードではなく自分のエージェントが操作する環境だからです。
-    tailnetへは中のtailscaledがWireGuardで繋ぎます。
-    自宅LANを塞ぐと、bulletのような同じLANのホストとも直接繋げずに中継になります
-  - garageとniks3の`ncaq.net`の名前へは、GitHub Actionsのランナのコンテナと同じく、
-    ホスト上のCaddyへ直接繋ぎます(`caddy.nix`)。
-    公開DNSで引いてCloudflare Tunnelを往復させません。
-    niks3のTailscale Serviceへは、中のtailscaledからseminarへ直接届きます
-  - 残すディレクトリはidmapで渡すので、所有者の数値のIDがホストとコンテナで同じになります。
-    中のrootはそこへホストのrootの所有のファイルを作れます。
-    setuidを付けた実行ファイルを置かれると、
-    ホストの権限の無いユーザが実行するだけでホストのrootになれてしまいます。
-    残すディレクトリを置く場所は`nosuid`の無い`/`の上なので、
-    自分自身へのbind mountを重ねて`nosuid`を付けます(下の`fileSystems`)
-
   # スナップショット
 
   残すディレクトリは全て1つのサブボリュームの下に置いて、
@@ -70,25 +28,10 @@
 
   スナップショットは`snapshots-to-noa.nix`でnoaへ転送して、
   中からは転送した後のnoaのものだけを`/.snapshots`で読み取り専用で見せます。
-  中の構成がsnapperのrootのconfigを持っていた時と同じ場所と形になります。
-  SSDの上のスナップショットは見せません。
-  見せても困りませんが、同じものが2箇所に見えて分かりにくい割に得るものが少ないからです。
   SSDの上に一度スナップショットを作るのは、
   btrfsのsendが同じファイルシステムの読み取り専用のスナップショットを元にするからです。
-
-  中の内容はエージェントが自動で書き換えたものが多く、
-  消してしまったことに後から気付くまでの期間も長くなりがちなので、
-  noaでは他のバックアップより下限も上限も多く残します。
-  下限が多いので、noaの空き容量が逼迫した時は、
-  他のconfigの古い世代の方が先に消えていきます。
-
   スナップショットのnoaへの転送とbind mountのために、
   noaがマウントされていないとこのコンテナは起動しません。
-
-  ストアの扱いと、それで中のユーザへ許しているものは、
-  GitHub Actionsのランナのコンテナと同じです。
-  `github-runner/github-runner-x64.nix`の「ストア」に書いています。
-  中のユーザが頼んだビルドの出口は`github-runner/build-egress.nix`が絞ります。
 */
 {
   lib,
@@ -104,7 +47,6 @@ let
   lan = config.local.lan.ipv4Subnet;
   # 中の`/etc/hosts`でホスト上のCaddyへ向ける名前。`caddy.nix`が決めています。
   caddyHosts = config.local.caddyMachineHosts.${name};
-  # 中の構成。
   guest = inputs.self.nixosConfigurations.${name}.config;
   # nixpkgsのコンテナのモジュールが、`flake`を書いたコンテナを起動するプロファイルのディレクトリ。
   profileDirectory = "/nix/var/nix/profiles/per-container/${name}";
@@ -142,7 +84,13 @@ let
 in
 {
   containers.${name} = {
-    # 値の意味は冒頭に書いています。
+    # 中のシステムを`profileDirectory`のプロファイルから起動させるために書きます。
+    # 値そのものは使いません。
+    # nixpkgsはプロファイルが無い時に`nixos-container update`でこのflakeをビルドしますが、
+    # `nixos-container`は設定ファイルから読んだflakeの属性名を`container`に決め打ちするので失敗します。
+    # 成功したとしても、コンテナのユニットの中で、
+    # 起動の制限時間の内に、GitHubから取得した構成を評価することになります。
+    # プロファイルは下の`ynspise-profile-seed.service`が先に置くので、その経路は通りません。
     flake = "github:ncaq/dotfiles#${name}";
     # 中のsystemdが起動を終えるまでが制限時間に入り、
     # home-managerの有効化もそこに含まれます。
@@ -169,7 +117,10 @@ in
         isReadOnly = false;
       }) guest.local.guestPersist
       // {
-        # noaへ転送したスナップショット。理由は冒頭の「スナップショット」に書いています。
+        # noaへ転送したスナップショット。
+        # rootのsnapperのconfigと同じ場所と形になります。
+        # SSDの上のスナップショットは見せません。
+        # 見せても困りませんが、同じものが2箇所に見えて分かりにくい割に得るものが少ないからです。
         # idmapで渡すので、中のrootからはホストと同じくrootの所有に見えて、中のrootだけが読めます。
         "/.snapshots".hostPath = config.local.snapshotsToNoa.${name}.targetSnapshots;
       };
@@ -184,8 +135,7 @@ in
     SUBVOLUME = stateRoot;
     TIMELINE_CREATE = true;
     TIMELINE_CLEANUP = true;
-    # 範囲指定が必要な理由やSPACE_LIMITを使わない理由は、
-    # rootの設定がある`nixos/kernel/snapper.nix`に書いています。
+    # rootの設定(`nixos/kernel/snapper.nix`)と同じ値にします。
     FREE_LIMIT = "0.2";
   };
 
@@ -199,7 +149,10 @@ in
       yearly = 0;
     };
     # rootの転送先(`root-snapshots-to-noa.nix`)より下限も上限も多くします。
-    # 理由は冒頭の「スナップショット」に書いています。
+    # 中の内容はエージェントが自動で書き換えたものが多く、
+    # 消してしまったことに後から気付くまでの期間も長くなりがちだからです。
+    # 下限が多いので、noaの空き容量が逼迫した時は、
+    # 他のconfigの古い世代の方が先に消えていきます。
     targetMinimum = {
       daily = 30;
       monthly = 12;
@@ -216,7 +169,11 @@ in
   };
 
   # 残すディレクトリを置く場所を、`nosuid`と`nodev`の付いたマウントにします。
-  # 理由は冒頭の「隔離」に書いています。
+  # 残すディレクトリはidmapで渡すので、所有者の数値のIDがホストとコンテナで同じになり、
+  # 中のrootはそこへホストのrootの所有のファイルを作れます。
+  # setuidを付けた実行ファイルを置かれると、
+  # ホストの権限の無いユーザが実行するだけでホストのrootになれてしまいます。
+  # 置く場所は`nosuid`の無い`/`の上なので、自分自身へのbind mountを重ねて付けます。
   # `samba.nix`の状態のディレクトリと同じやり方です。
   # ホームディレクトリを含んでいて、中で作った実行ファイルを動かすので、`noexec`は付けません。
   # コンテナへのidmapのbindはこのマウントを複製するので、コンテナの中でも同じフラグになります。
@@ -233,15 +190,19 @@ in
     ];
   };
 
-  # github.comはIPv4でしか繋がらないので、IPv4も持たせています(`machine-mapping.nix`)。
+  # 出口はインターネットと自宅LANです。
+  # 他のコンテナには届きません。
+  # 自宅LANを許すのは、持ち込まれたコードではなく自分のエージェントが操作する環境だからです。
+  # tailnetへは中のtailscaledがWireGuardで繋ぎます。
+  # 自宅LANを塞ぐと、bulletのような同じLANのホストとも直接繋げずに中継になります。
   local.machineEgress.${name} = {
     internet = true;
     inherit lan;
   };
 
   systemd = {
-    # snapperは`SUBVOLUME`と、その中の`.snapshots`の両方がbtrfsのサブボリュームであることを求めます。
-    # `v`はbtrfsの上ならサブボリュームを作ります。
+    # `snapshots-to-noa.nix`の転送先と同じく、
+    # snapperのために`SUBVOLUME`とその中の`.snapshots`をサブボリュームにします。
     # ホストの一般ユーザから中のファイルを辿れないように、`stateRoot`はrootだけが辿れるようにします。
     # コンテナへは残すディレクトリを個別にbind mountするので、中からの見え方には影響しません。
     tmpfiles.rules = [
@@ -259,7 +220,9 @@ in
 
     services = {
       "container@${name}".serviceConfig = {
-        # 中で`sudo`を使えるようにします。理由は冒頭に書いています。
+        # 中のシステムを中から切り替えるのに`sudo`が要るので外します。
+        # 掛けたままだと`nixos/container/hardening.nix`に書いた通りコンテナの中身全体に効いて、
+        # 中で`sudo`が使えません。
         NoNewPrivileges = lib.mkForce false;
         # seminarの他の処理のために1スレッドを残します。
         # 中のユーザが頼んだNixのビルドはseminarのnix-daemonの側で動くので、ここには入りません。

@@ -8,13 +8,6 @@
 let
   email = "ncaq@ncaq.net";
 
-  # コミットに書くメールアドレスに紐付く鍵のうち、作成日時が最も新しいものを選ぶ。
-  # 選び方は`key/mk-holders.nix`の`signerFor`に書いている。
-  # 該当する鍵を持っていない環境では、署名の設定を何も書かない。
-  # 署名を既定にしたままだとコミットのたびに鍵が見つからずに失敗するので。
-  # 署名しないと明示もしないのは、
-  # GitHub Codespacesのように環境が自前の署名の仕組みをシステムの設定で用意している時に、
-  # ユーザの設定で打ち消さないため。
   signer = config.local.keyHolder.signerFor email;
 in
 {
@@ -23,6 +16,11 @@ in
     git = {
       enable = true;
       lfs.enable = true;
+      # コミットに書くメールアドレスで署名する鍵を持っていない環境では、署名の設定を何も書かない。
+      # 署名を既定にしたままだとコミットのたびに鍵が見つからずに失敗するので。
+      # 署名しないと明示もしないのは、
+      # GitHub Codespacesのように環境が自前の署名の仕組みをシステムの設定で用意している時に、
+      # ユーザの設定で打ち消さないため。
       # home-managerは`null`の項目に対応する設定を書かない。
       # `format`も`gpg.openpgp.program`を書いてシステムの`gpg.program`より優先させるので`null`にする。
       signing =

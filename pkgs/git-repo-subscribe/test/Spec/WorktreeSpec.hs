@@ -52,7 +52,6 @@ tests = describe "detectConcurrentChange" do
     initial <- worktreeState "master" "file:///remote" '0'
     current <- worktreeState "topic" "file:///remote" '0'
     detectConcurrentChange initial current mustNotInspect `shouldBe` Right (Just BranchChanged)
-  -- 追跡先はブランチから決まるので、切り替えで両方変わった時はブランチの変化として報告する。
   it "ブランチと追跡先が両方変わっていたらブランチの変化として報告する" do
     initial <- worktreeState "master" "file:///remote" '0'
     current <- worktreeState "topic" "file:///other" '0'

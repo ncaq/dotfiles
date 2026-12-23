@@ -25,7 +25,8 @@ in
   machineAddresses.comfyui = {
     host6 = "fdf2:a855:5a3f:100::10";
     guest6 = "fdf2:a855:5a3f:100::11";
-    # Hugging Faceのモデルの配信元など(下の`local.machineEgress`を参照)。
+    # Hugging Faceのモデルの配信元のcas-bridge.xethub.hf.coのような、
+    # IPv4にしか無い宛先へ出るため。
     # 導いた先はLANの192.168.10.0/24と重複しない範囲になる。
     ipv4 = true;
   };
@@ -76,7 +77,7 @@ in
           enable = true;
           # nixpkgsの`comfyui`は既定ではCPU版のtorchで組まれるので、
           # CUDAを有効にしたパッケージセットのものを使う。
-          # torchを含む依存は、NixOSのCUDAチームのキャッシュ(`nixos/core/nix-daemon.nix`)から取れる。
+          # torchを含む依存は、NixOSのCUDAチームのキャッシュ(`lib/nix-caches.nix`)から取れる。
           #
           # torchだけをビルド済みの`torch-bin`へ差し替える方法は採らない。
           # torchに依存するパッケージがどのキャッシュにも無いものへ変わり、
@@ -98,12 +99,6 @@ in
             # この計算はzramを意図的にディスクswapから除外する。
             # pinned memoryはカーネルが回収もswap outもできないので、
             # ホストの他のプロセスやページキャッシュの分が残らない。
-            #
-            # 動画生成のモデルがWan 2.2だった頃に、実際にanime-videoでOOM killerが発動した。
-            # Wan 2.2のhigh/lowが27GiBずつとumt5_xxl_fp16の11GiBで、
-            # プロセスのanon-rssは65.0GiBに達していた。
-            # cgroupの`MemoryMax`(84.3GiB)には届いていないためそちらでは止まらず、
-            # 回収できないinactive_anonを47GiB抱えたままglobal OOMになった。
             #
             # このフラグを付けるとdynamic VRAMのsignatureを持つ層で、
             # `pin_memory`を呼ばずにmmapから直接転送する経路を通るため、
@@ -131,10 +126,10 @@ in
             # comfy-kitchen同梱のINT8 attentionで、
             # 動画生成の大半を占めるattentionを近似計算して高速化する。
             #
-            # 自前ビルドのSageAttention 2.2.0から乗り換えた。
+            # SageAttention 2.2.0はCUDAのソースから自前でビルドすることになるので使わない。
             # (h=40, s=32760, d=128)のマイクロベンチではRTX 5090上で、
             # PyTorch SDPAの99.12msに対しSageAttentionが37.65ms、こちらが39.75msで、
-            # ガウス乱数入力の相対誤差は前者0.0385に対しこちらが0.0160だった。
+            # ガウス乱数入力の相対誤差はSageAttentionの0.0385に対しこちらが0.0160だった。
             # 5%の速度差と引き換えにCUDAソースビルドを1つ丸ごと減らせる。
             #
             # ComfyUI 0.45.4で外して測ると、
@@ -146,17 +141,16 @@ in
           ];
         };
       };
-      # コンテナ内のfirewallを開ける。到達できるのはvethを持つホストのみ。
+      # 到達できるのはvethを持つホストだけ。
       networking.firewall.allowedTCPPorts = [ port ];
       systemd.services.comfyui = {
         path = with pkgs; [
           ffmpeg-headless
           oxipng
         ];
-        # nixpkgsのモジュールは`dataDir`をStateDirectoryにして、モードを`0700`にしている。
-        # StateDirectoryのモードは起動ごとにsystemdが強制するため、
-        # `local.persist`がホスト側に用意する`0750`と揃えないと、
-        # ブート直後とサービスの起動後でモードが変わってしまう。
+        # `local.persist`がホスト側に用意する`0750`と揃える。
+        # nixpkgsのモジュールが`dataDir`のStateDirectoryのモードを`0700`にしているので、
+        # `mkForce`で上書きする。
         serviceConfig.StateDirectoryMode = lib.mkForce "0750";
       };
     };
@@ -166,33 +160,20 @@ in
   # 利用者はTailscale Serviceからホストの中継を経て繋ぎに来る側なので、
   # 自宅LANやtailnetや他のコンテナへ出る理由は無い。
   # カスタムノードは任意のPythonコードなので、出口を絞る価値はCIランナと変わらない。
-  #
-  # Hugging Faceのモデルの配信元のcas-bridge.xethub.hf.coはIPv4にしか無いので、
-  # IPv4も持たせている。
   local.machineEgress.comfyui.internet = true;
-  # サービスが起動するパッケージを、定期的にビルドしてキャッシュへ載せる。
   # カスタムノードの依存を`extraPackages`で足したPython環境はここにしか無いので、
   # どのキャッシュにも無い。
-  # torchなどのCUDAを使う依存は、普段はNixOSのCUDAチームのキャッシュから取るだけで済む。
-  # そちらがnixpkgsの更新に追い付いていない間は、ランナがソースからビルドすることになる。
+  # CUDAチームのキャッシュがnixpkgsの更新に追い付いていない間は、
+  # torchなどのCUDAを使う依存もランナがソースからビルドすることになる。
   # モデルはこのパッケージのクロージャに入らないので、ランナで落としてくることはない。
   local.hotCacheJobs.comfyui = config.containers.comfyui.config.services.comfyui.finalPackage;
   systemd = {
     services."container@comfyui".serviceConfig = {
-      # OSや他の処理のための分を残したCPU予算を使う。
       CPUQuota = "${toString (config.local.cpuBudgetThreads * 100)}%";
       # VRAMだけでなくシステムRAMも大量に使うことがあり、
       # モデルのロードやオフロードの挙動次第でホスト全体が応答しなくなるため上限を設ける。
       #
-      # `--fast-disk`を付ける前は重みがpinned memoryに常駐して、
-      # Wan 2.2の動画生成が実測でピーク67.9GiBを正当に必要としていた。
-      # 当時`MemoryHigh`をそれより下に置くと、
-      # 超過分を回収しようにも回収できるものがないため、
-      # プロセスを同期回収に付き合わせ続けて生成が進まなくなった。
-      # 実際に50%(46.8GiB)ではGPU使用率が0%のまま、
-      # `memory.pressure`のfullが69%に達して停止していた。
-      #
-      # 現在はMiniMax H3のanime-videoの実測でプロセスのピークRSSが8.9GiBに収まる。
+      # MiniMax H3のanime-videoの実測では、プロセスのピークRSSは8.9GiBに収まる。
       # cgroupの`memory.peak`は54.1GiBまで伸びるが、
       # その大半はmmapしたモデルファイルのページキャッシュなので、
       # 圧力がかかればカーネルが回収でき、同期回収に張り付くことはない。
@@ -207,7 +188,10 @@ in
       # ただしこの上限はホスト保護の保証にはならない。
       # 回収できないメモリを抱えた場合は、
       # `MemoryMax`へ達する前にホスト全体のRAMが尽きてglobal OOMになる。
-      # pinned memoryが常駐していた頃のOOMが実際にそうだった。
+      # `--fast-disk`を外して重みがpinned memoryに常駐すると、これが起きる。
+      # その時に`MemoryHigh`を回収できない分より下に置くと、
+      # 超過分を回収しようにも回収できるものがないため、
+      # プロセスが同期回収に付き合わされ続けて生成が進まなくなる。
       MemoryHigh = "85%"; # ソフトリミット。これを超えるとメモリを積極的に解放する。
       MemoryMax = "90%"; # ハードリミット。超えたらcgroupの中でOOM killする。
     };

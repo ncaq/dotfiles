@@ -40,9 +40,7 @@ cases =
     , Just 0.004
     )
   ,
-    ( -- `-c 1`でDERP経由のpongだけが返ると、直接の経路ができなかったことが標準エラー出力へ出る。
-      -- 標準出力とまとめて受け取るので、pongの後ろに行が続く。
-      "pongの後ろに直接の経路ができなかった行が続いても読む"
+    ( "pongの後ろに直接の経路ができなかった行が続いても読む"
     , "pong from seminar (fd7a:115c:a1e0::b934:6c4a) via DERP(tok) in 38ms\n"
         <> "direct connection not established\n"
     , Just 0.038

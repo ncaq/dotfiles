@@ -1,6 +1,5 @@
 -- | 主鍵の鍵束でのgpgの呼び出し。
 --
--- 環境変数の`GNUPGHOME`を書き換えずに、`--homedir`で鍵束を渡す。
 -- パスフレーズは引数やファイルには書かず、`--pinentry-mode loopback`で標準入力から渡す。
 module GpgEarendel.Offline.Run
   ( Home (..)

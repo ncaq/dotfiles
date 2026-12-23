@@ -10,11 +10,10 @@
 {
   options = {
     /**
-      microVMのvsock CID割り当て一覧です。
       vsock CIDは仮想マシンを識別するための32bit整数値で、
       以下の値が予約されています:
 
-      - 0: ハイパバイザ
+      - 0: ハイパーバイザ
       - 1: ループバック
       - 2: ホスト
       - 0xFFFFFFFF: VMADDR_CID_ANY

@@ -6,7 +6,6 @@ import IdleFreeMemory.Run (run)
 
 main :: IO ()
 main = runSimpleEnv do
-  -- 受け取るのはホストとポートだけで、スキームはこちらが決める。
   authority <- convert <$> getEnv "COMFYUI_AUTHORITY"
   pollIntervalSeconds <- secondsFrom "POLL_INTERVAL_SECONDS"
   idleSeconds <- secondsFrom "IDLE_SECONDS"

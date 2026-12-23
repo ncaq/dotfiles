@@ -18,12 +18,6 @@
   成功で終わった時は`OnSuccess=`で呼ばれる別のユニットが起動し直します。
   自動の再起動ではない起動なので、回数が0に戻り、次の失敗はまた最短の間隔から始まります。
 
-  間隔は5秒から始まり、14秒、39秒、108秒と伸びて、5分で頭打ちになります。
-  5秒は公式のラッパが再試行できるエラーで待つ時間です。
-  回数では諦めません。
-  ランナが強制終了された後は、前のセッションが切れるまで10分ほど登録に失敗し続けるからです。
-  最短でも5秒空くので、systemdの起動回数の上限(10秒に5回)には届きません。
-
   `OnSuccess=`は手で止めた時にも呼ばれるので、
   対象のサービスは`systemctl stop`しても起動し直されます。
   止めておきたい時は、先に`<名前>-rerun.service`を`systemctl mask --runtime`します。
@@ -41,7 +35,6 @@
 }:
 let
   cfg = config.local.rerunWithBackoff;
-  # 稼働中のsystemdと同じパッケージの`systemctl`。
   systemctl = lib.getExe' config.systemd.package "systemctl";
   # 成功で終わったサービスを起動し直すユニットの名前。
   rerunUnitOf = unit: "${unit}-rerun";
@@ -66,6 +59,11 @@ in
           # 対象のサービスを定義するモジュールの値を上書きします。
           # github-runnersモジュールは`on-success`を通常の優先度で定義しています。
           Restart = lib.mkForce "on-failure";
+          # 間隔は5秒から始まり、14秒、39秒、108秒と伸びて、5分で頭打ちになります。
+          # 5秒は公式のラッパが再試行できるエラーで待つ時間です。
+          # 回数では諦めません。
+          # ランナが強制終了された後は、前のセッションが切れるまで10分ほど登録に失敗し続けるからです。
+          # 最短でも5秒空くので、systemdの起動回数の上限(10秒に5回)には届きません。
           RestartSec = "5s";
           RestartSteps = 4;
           RestartMaxDelaySec = "5min";

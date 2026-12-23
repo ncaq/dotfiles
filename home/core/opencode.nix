@@ -9,7 +9,6 @@
 {
   programs.opencode = {
     enable = true;
-    # コーディングエージェントは更新が早くサーバも最新バージョンを要求しがちなのでunstableを使います。
     package = pkgs-unstable.opencode;
     # グローバル指示です。
     # `~/.config/opencode/AGENTS.md`に配置されます。

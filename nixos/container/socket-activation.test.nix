@@ -1,34 +1,12 @@
-# `socket-activation.nix`が作るproxyを確認します。
+# `socket-activation.nix`が作るproxyの、待ち受けと中継を確認します。
 #
-# 待ち受けは、IPv6のloopbackに加えて、
-# 既定の接続先を`127.0.0.1`で持つ外部のツールのためにIPv4のloopbackでも意図して残しています。
-# 片方が消えても、評価とブートは通ったまま退行します。
-#
-# 転送先のIPv6アドレスを角括弧で囲まずに書くのは、
-# `systemd-socket-proxyd`が角括弧付きの書き方を名前として引いて失敗するからです。
-# 直感に反するので、「直す」つもりで囲むと壊れます。
-# 囲まずに書いていること自体は、モジュールだけで決まるので、
-# `socket-activation.exec-start.test.nix`が見ています。
-#
-# systemd-nspawnのコンテナの中で、
-# モジュールだけを読み込んでproxyを1つ宣言したマシンを動かします。
-# proxyの形は宣言したホストの全てで同じなので、ホストをブートするテストではなくここに置いています。
-# 実機の宣言がproxyへ繋がっていることは、ホストをブートするテストで見ています。
-# 実行するnix-daemonに要る設定は`nixos/core/nix-daemon.nix`に書いてあります。
-#
-# 以下を見ます。
-#
-# - socketがIPv6とIPv4のloopbackの両方で待ち受けていること。
-#   接続すると起動の引き金になって中のコンテナが起き上がろうとするので、`ss`で見ます
-# - proxyのユニットの`ExecStart`をそのまま動かすと、転送先へ中継できること。
-#   テストのマシンの中でさらにコンテナを起動することはできないので、
-#   転送先のアドレスをloopbackに付けて、そこへ代わりのHTTPサーバを立てます
+# 待ち受けるIPv6とIPv4のloopbackは、片方が消えても評価とブートは通ったまま退行します。
+# 実機の宣言がproxyへ繋がっていることは、ブートテストの`test/nixos-boot/script/socket-activation.nix`が見ます。
 { testers, localLib }:
 let
-  # 中継先になるコンテナ側のアドレスとポート。
   targetAddress = "fd00::2";
   targetPort = "8000";
-  # 代わりに待ち受けるポートは、実際のsocketのポートと重ならない番号にします。
+  # 実際のsocketのポートと重ならない番号にします。
   checkPort = "47000";
 in
 testers.runNixOSTest {
@@ -71,7 +49,6 @@ testers.runNixOSTest {
         target_address = targetAddress;
         target_port = targetPort;
         check_port = checkPort;
-        # proxyのユニットが動かすコマンド。
         exec_start = containers.machine.systemd.services.demo-proxy.serviceConfig.ExecStart;
       };
     };

@@ -23,13 +23,11 @@ import Text.Megaparsec.Char
 
 type Parser = Parsec Failure Text
 
--- | パースの失敗の全体。
 type Bundle = ParseErrorBundle Text Failure
 
 -- | 文法では表せない失敗。
 newtype Failure
-  = -- | エスケープを戻したバイト列がUTF-8として読めない。
-    InvalidUtf8 ByteString
+  = InvalidUtf8 ByteString
   deriving stock (Eq, Ord, Show)
 
 instance ShowErrorComponent Failure where
@@ -39,19 +37,15 @@ instance ShowErrorComponent Failure where
 -- | 文字列の全体をパーサで読む。
 --
 -- 読み残しは想定外の入力として失敗にする。
--- 失敗は`wrap`で呼び出し側の例外に包んで投げる。
 parseText :: (Exception e, MonadThrow m) => (Bundle -> e) -> Parser a -> Text -> m a
 parseText wrap parser text = either (throwM . wrap) pure (runParser (parser <* eof) "" text)
 
--- | 16進数の1桁。
 hexDigit :: (Num a) => Parser a
 hexDigit = token (fmap fromIntegral . digitToIntMay) mempty <?> "16進数の数字"
 
--- | 16進数の2桁で書いた1バイト。
 hexByte :: (Num a) => Parser a
 hexByte = (\high low -> high * 16 + low) <$> hexDigit <*> hexDigit
 
--- | フィンガープリントやkeygripのような、16進数の並び。
 hexText :: Parser Text
 hexText = takeWhile1P (Just "16進数の数字") isHexDigit
 

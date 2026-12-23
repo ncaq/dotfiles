@@ -13,13 +13,14 @@
 { lib, config, ... }:
 {
   local.openWebui.environment = {
-    # nixpkgsのモジュールが`http://localhost:8080`を渡すため、
-    # 宣言だけが実際の公開先と食い違った状態になっていた。
+    # nixpkgsのモジュールは`http://localhost:8080`を渡すので、
+    # 指定しないと実際の公開先と食い違う。
     #
-    # 0.11.0でこの値を読むのは、
-    # フロントエンドへ設定として返す箇所と、
-    # Google Programmable Search Engineを検索に使う場合のRefererヘッダだけである。
-    # 後者では外部の検索APIへこのURLがそのまま送られるが、
+    # 0.13.4ではこの値を、
+    # チャットの通知やOpenSearchの記述に載せるリンクのような、
+    # Open WebUIが自分を指すURLとして使う。
+    # Google Programmable Search Engineを検索に使う場合は、
+    # Refererヘッダとして外部の検索APIへもそのまま送られるが、
     # tailnetの名前はこのリポジトリで公開しているので隠すべき情報ではない。
     WEBUI_URL = config.local.openWebui.url;
 
@@ -59,16 +60,7 @@
     # 大学入試の語彙やローマ帝国の豆知識といった内容で、
     # このインスタンスの用途とは何一つ噛み合っていない。
     #
-    # 消したいところだが、消す手段が無い。
-    # `config.py`は空のリストを渡されると、
-    # 環境変数を読んだ直後の`if default_prompt_suggestions == []`で既定へ戻す。
-    # JSONのパースに失敗した場合も同じ経路を通る。
-    # APIで空にすることはできるが、
-    # `ENABLE_PERSISTENT_CONFIG`が無効なのでプロセスの中にしか残らず、
-    # 維持するにはコンテナへ追従する同期が要る。
-    # 表示を消すためだけに状態を持つ仕組みを増やすのは釣り合わない。
-    #
-    # 埋めるしかないので、モデルの様子を見るための入口にする。
+    # 代わりに、モデルの様子を見るための入口を置く。
     # ここはModelを選ぶ前の画面なので、
     # Knowledgeを引けるかどうかのように、
     # 特定のModelでなければ意味を持たない確認は置かない。
@@ -117,10 +109,9 @@
     #
     # 同じ効果は`OFFLINE_MODE`でも得られるが、そちらは使わない。
     # あちらは`HF_HUB_OFFLINE`も立てる。
-    # 埋め込みをOllamaへ移した今もfaster-whisperは、
-    # 初めて書き起こす時に`WHISPER_MODEL`をHugging Faceから取得する。
-    # それが離れた場所で壊れて原因を探すことになるので、
-    # 止めたい挙動だけを狙えるこちらを使い続ける。
+    # faster-whisperは初めて書き起こす時に`WHISPER_MODEL`をHugging Faceから取得するので、
+    # それが離れた場所で壊れて原因を探すことになる。
+    # 止めたい挙動だけを狙えるこちらを使う。
     ENABLE_VERSION_UPDATE_CHECK = "False";
 
     # 埋め込みはコンテナ内のsentence-transformersではなくOllamaで行う。
@@ -138,13 +129,8 @@
 
     # 既定の`sentence-transformers/all-MiniLM-L6-v2`は英語専用の小型モデルで、
     # `blue-prompt.nix`が登録する日本語のKnowledgeをほとんど引けない。
-    # 上記の実測ではmultilingual-e5-largeがtop3命中率0.70/MRR 0.605で、
-    # 測った中のMRR首位はbge-m3の0.640だった。
-    # 差は20問では統計的に語れないため、
-    # 実測済みで現行と埋め込みが変わらないe5-largeを維持して、
-    # モデルの乗り換えはblue-prompt#196の決着に任せる。
     #
-    # 名前の実体は`lib/ollama-model-names.nix`にあり、
+    # 名前の実体と選んだ理由は`lib/ollama-model-names.nix`にあり、
     # GGUFの登録は`nixos/ollama/model.nix`が行う。
     RAG_EMBEDDING_MODEL = lib.head config.local.ollama.models.embedding;
 

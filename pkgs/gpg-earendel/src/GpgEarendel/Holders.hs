@@ -35,15 +35,13 @@ newtype Holder = Holder
   deriving (FromJSON, ToJSON) via CustomJSON '[RejectUnknownFields] Holder
 
 data HoldersError
-  = -- | ファイルを`holders.json`として読めない。
-    InvalidHolders FilePath String
+  = InvalidHolders FilePath String
   deriving stock (Eq, Show)
 
 instance Exception HoldersError where
   displayException = \case
     InvalidHolders path message -> path <> "を読めません: " <> message
 
--- | 公開鍵のファイルと同じディレクトリにある`holders.json`のパス。
 holdersPath :: FilePath -> FilePath
 holdersPath publicKey = takeDirectory publicKey </> "holders.json"
 
@@ -52,15 +50,12 @@ readHolders path =
   liftIO (B.readFile path)
     >>= either (throwM . InvalidHolders path) pure . eitherDecodeStrict
 
--- | holderが持っている鍵のフィンガープリント。載っていないholderは`Nothing`。
 keysOf :: Text -> Holders -> Maybe [Text]
 keysOf name file = (.keys) <$> Map.lookup name file.holders
 
--- | holderが持っている鍵を置き換える。載っていないholderは足す。
 setKeys :: Text -> [Text] -> Holders -> Holders
 setKeys name keys file = Holders{holders = Map.insert name Holder{keys} file.holders}
 
--- | いずれかのholderが持っている鍵のフィンガープリント。
 heldFingerprints :: Holders -> Set Text
 heldFingerprints file = foldMap (\holder -> Set.fromList holder.keys) file.holders
 

@@ -30,36 +30,20 @@ import TrashEmptyStray.FoundTrashDir (DirIdentity, identityOf)
 -- root所有のディレクトリは他の者には作れず、通常は中も書き換えられない。
 -- 誰でも書き込める権限で残っている時のように、この前提が崩れる場合への備えは、
 -- `TrashEmptyStray.Clean`の`isOwnDirectoryOrMissing`にある。
---
--- 手順は以下の通りである。
---
--- - シンボリックリンクを辿らずにディレクトリを開いて、開いたものの所有者を見る
--- - 開いたディレクトリを作業ディレクトリにしてコマンドを起動する
--- - 所有者が今の実効ユーザと違えば、`setpriv`を挟んで権限を落とす
---
--- 作業ディレクトリは見つけた時のパスではなく、`/proc/self/fd`の下の開いたディレクトリで指す。
--- 所有者を見た後に親のディレクトリを差し替えられても、見た実体を掴んだままにするためである。
---
--- 権限を落とすのを`setpriv`に任せるのは、スレッドを持つこのプロセスの中でuidを変えないためである。
--- グループは所有者の主グループにして、補助グループは`setpriv`が空にする。
---
--- 開いたものが、探索で見つけた時と同じ実体かも確かめる。
--- シンボリックリンクを辿らないのはパスの最後の要素だけなので、
--- 見つけてから開くまでの間に途中のディレクトリをリンクへ差し替えられると、
--- 探索が除いた場所にあるゴミ箱を開いてしまう。
--- 違う実体だった時は`ReplacedSinceFound`を投げて、何も実行しない。
---
--- コマンドが成功で終わらなかった時は`ChildFailed`を投げる。
 runAsOwnerInside
   :: (MonadThrow m, MonadUnliftIO m) => DirIdentity -> FilePath -> FilePath -> [String] -> m ()
 runAsOwnerInside expected path command arguments =
   bracket (liftIO (openFd path ReadOnly flags)) (liftIO . closeFd) \fd -> do
     status <- liftIO (getFdStatus fd)
+    -- シンボリックリンクを辿らないのはパスの最後の要素だけなので、
+    -- 見つけてから開くまでの間に途中のディレクトリをリンクへ差し替えられると、
+    -- ホームのゴミ箱の中や別のデバイスのような、探索が除いた場所にあるゴミ箱を開いてしまう。
     unless (identityOf status == expected) (throwM ReplacedSinceFound)
     effective <- liftIO getEffectiveUserID
     let owner = fileOwner status
     group <- primaryGroupOf owner
     let
+      -- 権限を落とすのを`setpriv`に任せるのは、スレッドを持つこのプロセスの中でuidを変えないためである。
       process
         | effective == owner = proc command arguments
         | otherwise =
@@ -71,6 +55,8 @@ runAsOwnerInside expected path command arguments =
               , command
               ]
                 <> arguments
+    -- 作業ディレクトリは見つけた時のパスではなく、`/proc/self/fd`の下の開いたディレクトリで指す。
+    -- 所有者を見た後に親のディレクトリを差し替えられても、見た実体を掴んだままにするためである。
     code <- runProcess (setWorkingDir ("/proc/self/fd" </> show fd) process)
     unless (code == ExitSuccess) (throwM (ChildFailed code))
  where

@@ -30,7 +30,6 @@ data Probe = Probe
   }
   deriving stock (Eq, Show)
 
--- | 今の環境を調べる。
 probe :: (MonadIO m) => m Probe
 probe =
   fromSystemId

@@ -5,11 +5,6 @@
 -- 普段の鍵束とそのagentには触らない。
 --
 -- 外から使うものだけをここから公開する。
---
--- - `GpgEarendel.Offline.Session`: 鍵束を使い始めて、使い終える
--- - `GpgEarendel.Offline.Key`: 使い始めた鍵束への、鍵の操作
--- - `GpgEarendel.Offline.Run`: gpgの呼び出し
--- - `GpgEarendel.Offline.Error`: 失敗
 module GpgEarendel.Offline
   ( Offline
   , OfflineError (..)

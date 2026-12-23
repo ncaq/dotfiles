@@ -1,8 +1,6 @@
 // -*- mode: jsonc -*-
 // vim: set filetype=jsonc:
-// `install.sh`がMuseのVMで`node`に直接渡すTypeScriptの型検査の設定です。
-// Node.jsは型を取り除いて実行するだけでこのファイルを読まないので、
-// 型の除去だけでは動かない書き方を`tsc`で先に検出します。
+// `tsc`での型検査だけに使う設定で、`node`はこのファイルを読みません。
 // 各項目の意味は`pkgs/github-runner-job-started-hook/tsconfig.json`と同じです。
 {
   "$schema": "https://json.schemastore.org/tsconfig",

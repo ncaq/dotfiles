@@ -17,8 +17,7 @@ cases =
   , ("1.5", Nothing)
   , ("1e3", Nothing)
   , ("", Nothing)
-  , -- `Read`は前後の空白を読み飛ばすが、書き損じなので通さない。
-    ("60 ", Nothing)
+  , ("60 ", Nothing)
   , (" 60", Nothing)
   , ("+60", Nothing)
   , -- 先頭のゼロは数字だけの文字列なので、そのまま10進数として読む。
@@ -39,8 +38,7 @@ authorities =
   , ("localhost:8188", True)
   , -- ポートを省くとHTTPの既定の80になる。
     ("[::1]", True)
-  , -- `parseRequest`はホストが空でも通すので、こちらで弾く。
-    ("", False)
+  , ("", False)
   , (":8188", False)
   , ("[::1]:99999", False)
   , ("[::1]:x", False)

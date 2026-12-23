@@ -1,15 +1,4 @@
 -- | 公式CLIとComfyUIのHTTP APIを呼ぶ。
---
--- 公式の`comfy`には`--json`を付けて封筒の形で受け取る。
--- 終了コードが0でなくても封筒は出るので、
--- 封筒の`error`を読んで理由を見せる。
---
--- 投入と履歴の取得だけは直接HTTPを叩く。
--- 公式の`comfy run`は投げる前に自前の検証を通し、
--- `Lora Loader (LoraManager)`の`text`のような拡張だけが知る型を
--- 「リンクに値が書かれている」として弾く。
--- サーバ自身は受け付けるので、
--- 検証を飛ばして投げるにはこちらから`POST /prompt`するしかない。
 module ComfyWorkflow.Comfy
   ( Target (..)
   , parseAuthority
@@ -31,10 +20,11 @@ data Target = Target
   }
   deriving stock (Eq, Show)
 
--- | `host:port`を分ける。
+-- | 環境変数の`host:port`を、公式CLIへ別々に渡す`--host`と`--port`に分ける。
 --
--- 公式CLIは`--host`と`--port`を別々に受け取るので、
--- 環境変数の`host:port`をここで分ける。
+-- IPv6のアドレスは角括弧で囲んで書く。
+-- 最後の`:`で分けるので角括弧の中の`:`は分けずに済み、
+-- ポートを省いた`[::1]`は、分けた後の`1]`がポートとして読めないことで弾かれる。
 parseAuthority :: Text -> Either Text Target
 parseAuthority authority = case break (== ':') (reverse (convert authority)) of
   (reversedPort, ':' : reversedHost)
@@ -54,6 +44,9 @@ authorityOf target = target.host <> ":" <> convert (show target.port)
 
 -- | `comfy --json <args>`を走らせて、封筒の中身を返す。
 --
+-- 終了コードが0でなくても封筒は出るので、
+-- 終了コードではなく封筒の`error`を読んで理由を見せる。
+--
 -- 標準エラー出力は繋いだままにする。
 -- 変換の警告などはそちらに出るので、見えた方が良い。
 comfyJson :: (FromJSON a, MonadIO m, MonadLogger m, MonadThrow m) => [Text] -> m a
@@ -72,7 +65,13 @@ comfyJson args = do
 
 -- | API形式のプロンプトを`POST /prompt`へ投げて`prompt_id`を返す。
 --
--- 検証で弾かれた場合は本文にどのノードの何が悪いのかが入っているので、
+-- 公式の`comfy run`は投げる前に自前の検証を通し、
+-- `Lora Loader (LoraManager)`の`text`のような拡張だけが知る型を
+-- 「リンクに値が書かれている」として弾く。
+-- サーバ自身は受け付けるので、
+-- 検証を飛ばして投げるにはこちらから`POST /prompt`するしかない。
+--
+-- サーバの検証で弾かれた場合は本文にどのノードの何が悪いのかが入っているので、
 -- 本文ごと見せる。
 --
 -- ソケットアクティベーションで寝ているComfyUIを起こすのは、

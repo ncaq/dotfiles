@@ -5,11 +5,8 @@
   ここにはアドレスを書かない。
   割り当ては`nixos/host/seminar/machine-mapping.nix`にある。
 
-  名前解決はコンテナの中のsystemd-resolvedに任せる。
-  seminarの`resolv.conf`が指すのはseminarのloopbackのスタブで、
-  自分のネットワークを持つコンテナからは届かない。
-  コンテナはDNSサーバを教わらないので、フォールバックの一覧がそのまま使われる。
-  他のコンテナ(`nixos/container/dns.nix`)と同じく、IPv6のサーバを先に並べる。
+  名前解決とフォールバックのDNSサーバは、
+  他のコンテナへ`nixos/container/template.nix`と`nixos/container/dns.nix`が入れている設定と揃える。
   IPv4も持っているので、IPv4のサーバも予備として並べる。
 
   tailnetの名前は、tailscaledがsystemd-resolvedへ登録するMagicDNSで引ける。
@@ -21,12 +18,9 @@
     useDHCP = false;
     useHostResolvConf = false;
 
-    # garageとniks3へは、公開DNSで引いてCloudflare Tunnelを往復するのではなく、
-    # 同じサーバ上のseminarのCaddyへ直接繋ぐ。
-    # アドレスはvethのseminar側のもので、
-    # Caddyの待ち受けとfirewallの許可は`nixos/host/seminar/caddy.nix`が同じ対応から組み立てる。
+    # garageとniks3の名前を、vethのseminar側のアドレスで待ち受けるseminarのCaddyへ向ける。
+    # 向ける名前とアドレスは`nixos/host/seminar/caddy.nix`の`local.caddyMachineHosts`が決めていて、
     # このホストはseminarの構成を読めないので、同じ値をここにも書く。
-    # 食い違っていないかは`nixos/host/seminar/ynspise.nix`が確かめる。
     hosts."fdf2:a855:5a3f:100::130" = [
       "garage.ncaq.net"
       "niks3-private.ncaq.net"

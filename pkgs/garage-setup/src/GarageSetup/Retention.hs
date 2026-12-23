@@ -38,6 +38,7 @@ keepCount = 2
 --
 -- 名前が一致するキーを新しい順に並べて、今作ったキーと合わせて`keepCount`個を残し、残りを返す。
 -- 今作ったキーは作成日時によらず必ず残す。
+-- 時計のずれなどで古く見えても、サービスへ渡したキーを消してはいけないからである。
 -- 作成日時の無いキーは最も古いものとして扱う。
 staleKeys :: KeyName -> AccessKeyId -> [KeySummary] -> [AccessKeyId]
 staleKeys name current keys =

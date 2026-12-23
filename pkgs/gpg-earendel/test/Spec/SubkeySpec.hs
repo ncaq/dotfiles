@@ -11,7 +11,6 @@ tests = do
     for_ ["rsa4096", "ed25519", "cv25519", "brainpoolP256r1", "default", "future-default"] \name ->
       it (show name <> "を読んで、そのままgpgへ渡す") do
         (algorithmArgument <$> parseAlgorithm name) `shouldBe` Just (convert name)
-    -- ハイフンで始まるものは、gpgがオプションとして読んでしまう。
     for_ ["", "rsa 4096", "ed25519,sign", "--yes", "-default", "rsa4096\n"] \name ->
       it (show name <> "は読まない") do
         parseAlgorithm name `shouldBe` Nothing

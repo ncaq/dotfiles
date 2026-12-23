@@ -4,9 +4,6 @@
 # `home/core/hardware.nix`でPATHへ入れていて、対象のホストで引数無しで実行する。
 # Android端末の方は`pkgs/android-fetch-hardware`が同じ形で出す。
 #
-# 普段の`fastfetch`の設定(`home/core/fastfetch.nix`)はその時の状態も見るために項目が多いので、
-# ここではハードウェアの説明に要るモジュールだけを並べた設定を持つ。
-#
 # fastfetchを呼んで行頭に`- `を付けるだけなので、シェルスクリプトにしています。
 {
   lib,
@@ -17,6 +14,8 @@
   fastfetch,
 }:
 let
+  # 普段の`fastfetch`の設定(`home/core/fastfetch.nix`)はその時の状態も見るために項目が多いので、
+  # ここではハードウェアの説明に要るモジュールだけを並べた設定を持つ。
   config = (formats.json { }).generate "fastfetch-hardware.json" {
     "$schema" = "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json";
     logo = "none";
@@ -92,7 +91,6 @@ let
 
   mkPcFetchHardware =
     {
-      # `fastfetch`コマンドを持つパッケージ。
       fastfetch,
     }:
     writeShellApplication {
@@ -101,7 +99,7 @@ let
       meta.license = lib.licenses.mit;
       text = ''
         # `--pipe`で色付けのエスケープシーケンスを出さないようにします。
-        # パイプへ出す時は自動で付きますが、端末へ出して写す時も同じ結果にします。
+        # fastfetchの出力先は`while`へのパイプなので自動の判定でも同じになりますが、判定に頼らずに明示します。
         fastfetch --config ${config} --pipe "$@" |
           while IFS= read -r line; do
             printf -- '- %s\n' "$line"

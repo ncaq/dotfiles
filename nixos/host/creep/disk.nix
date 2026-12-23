@@ -1,7 +1,7 @@
 { restrictMountOptions, ... }:
 {
-  # diskoは一つのディスクでのデュアルブートには対応していない。
-  # よってプリインストールされているWindowsのパーティションを残す必要があるためdiskoは使えない。
+  # プリインストールされているWindowsのパーティションを同じディスクに残すので、
+  # 1つのディスクでのデュアルブートに対応していないdiskoは使えない。
   fileSystems = {
     # Windowsと共有しているが、
     # マウントオプションが効くのはLinuxから見た時だけ。
@@ -52,8 +52,6 @@
       ]
       ++ restrictMountOptions;
     };
-    # スナップショットの中の古い世代のsetuidの実行ファイルを、
-    # ここから実行できないようにする。
     "/.snapshots" = {
       device = "/dev/mapper/nixos-root";
       fsType = "btrfs";

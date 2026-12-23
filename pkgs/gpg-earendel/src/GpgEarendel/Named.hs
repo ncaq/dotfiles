@@ -115,7 +115,6 @@ signatureClass =
     , (0x50, "thirdPartyConfirmation")
     ]
 
--- | 失効の理由。
 revocationReason :: Int -> Named
 revocationReason =
   named

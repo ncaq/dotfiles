@@ -90,6 +90,7 @@ setup environment name = do
   --
   -- 無いバケットを引くとGarageは成功ではない状態コードを返すので、それを無いものとして扱う。
   -- 通信の失敗はここでは吸収せず、上へ通す。
+  -- 無いと分からない時に作りに行くと、一時的な不調のたびに作成の要求が飛ぶ。
   existingBucket =
     tryJust unexpectedStatus (environment.transport (bucketInfo name)) >>= \case
       Left _ -> pure Nothing

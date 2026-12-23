@@ -60,7 +60,6 @@ let
   backups = lib.mapAttrsToList (source: device: rec {
     inherit source;
     target = device.backupTarget;
-    # snbkのbackup configの名前と、送り先の世代を掃除するsnapperのconfigの名前。
     name = "${target}-backup-${source}";
     subvolume = "/mnt/${target}/backup-snapshots/${source}";
   }) (lib.filterAttrs (_name: device: device.backupTarget != null) cfg.devices);
@@ -69,16 +68,14 @@ let
   # 他のデバイスのスナップショットを受け取るデバイスは、
   # 自分の中身を持たないので、取っても空のスナップショットが溜まるだけになる。
   # 取らないデバイスにはsnapperのconfigも作らない。
+  # snapperのconfigを作らない設定の時は、取ろうとすると失敗するので取らない。
   takesOwnSnapshots = name: cfg.snapper && !(lib.any (backup: backup.target == name) backups);
 
-  # マウントとアンマウントの中身。`pkgs/removable-crypt`にあります。
+  # 稼働中のsystemdと同じパッケージの`systemd-cryptsetup`を使います。
   removable-crypt = pkgs.removable-crypt.override {
     systemd = config.systemd.package;
   };
 
-  # デバイスごとの`mnt-<名前>`と`umnt-<名前>`と、
-  # `backupTarget`がある時の`backup-<名前>`。
-  # サブコマンドとデバイスごとの引数を付けて包みます。
   mkCommands =
     name: device:
     let
@@ -202,8 +199,6 @@ in
     environment.systemPackages = allCommands;
 
     # snbkは`/etc/snapper/backup-configs/<名前>.json`のファイル名を、backup configの名前にする。
-    # 送るのは両方を挿してマウントした時だけなので、
-    # snbkのtimerで自動で送らせる`automatic`は切る。
     environment.etc = lib.listToAttrs (
       map (
         backup:
@@ -211,6 +206,8 @@ in
           text = builtins.toJSON {
             config = backup.source;
             target-mode = "local";
+            # 送るのは両方を挿してマウントした時だけなので、
+            # snbkのtimerで自動で送らせる`automatic`は切る。
             automatic = false;
             source-path = "/mnt/${backup.source}";
             target-path = "${backup.subvolume}/.snapshots";
@@ -228,7 +225,6 @@ in
         TIMELINE_CLEANUP = false;
 
         # マウント時に実行する`snapper cleanup timeline`が読む。
-        # 空き容量が逼迫した時に世代数の下限まで追加で削除する。
         # 範囲指定が必要な理由やSPACE_LIMITを使わない理由は、
         # rootの設定がある`nixos/kernel/snapper.nix`に書いている。
         TIMELINE_LIMIT_HOURLY = "2-${toString sourceLimitMax}";
@@ -248,7 +244,6 @@ in
             TIMELINE_CREATE = false;
             TIMELINE_CLEANUP = false;
 
-            # 下限を`sourceLimitMax`にしている理由は`sourceLimitMax`に書いている。
             # hourlyは古い世代を残す意味が薄いので単一の値にして、それ以外を長く残す。
             # 単一の値は範囲のmin=maxとして扱われるので、
             # hourlyは`FREE_LIMIT`による追加の削除の対象にならない。

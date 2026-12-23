@@ -29,7 +29,6 @@ data WorktreeState = WorktreeState
   }
   deriving stock (Eq, Show)
 
--- | 今のworktreeの状態を読む。
 readWorktreeState :: (MonadIO m, MonadThrow m) => FilePath -> m WorktreeState
 readWorktreeState path = do
   branch <- currentBranch path

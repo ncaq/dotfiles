@@ -50,34 +50,32 @@ WSLのホストが読み込むのは`core/`と`wsl/`だけです。
 NixOS Containerのゲストとして動くホスト(ynspise)が読み込むのは`core/`だけです。
 コンテナやWSLでは動かないものは、何を直接扱うかで`kernel/`と`hardware/`に分けます。
 
-- `kernel/`: カーネルの機能を直接扱うもの。
-  binfmt_misc、カーネルの設定、マウントオプション、zram、btrfsのスナップショットや重複排除など
-- `hardware/`: ハードウェアやファームウェアを直接扱うもの。
-  ブートローダとEFI変数、ファームウェアの更新、ディスクのSMART、TPM、Bluetooth、
+- `kernel/`: binfmt_misc、カーネルの設定、マウントオプション、zram、btrfsのスナップショットや重複排除など
+- `hardware/`: ブートローダとEFI変数、ファームウェアの更新、ディスクのSMART、TPM、Bluetooth、
   YubiKey、物理NICを管理するNetworkManagerとその上の名前解決やmDNSなど
 
 ハードウェアを扱うホストは実機のカーネルの上で動くので、`hardware/`は`kernel/`を前提にします。
 コンテナやmicroVMを動かすホストに要るのはカーネルの機能なので、`isolate/`は`kernel/`だけを前提にします。
 どちらにも依らずにゲストでも要るものは`core/`に置きます。
+
 `client/`か`server/`を、前提を辿って間接的に読み込むホストも含めて、
 `flake.nix`の`hostInfo`にも`client = true`か`server = true`を書きます。
 ゲストとして動くホストには`container = true`を書きます。
-home-managerは`client`を見てGUIの設定を読み込みます。
 
 ## コンテナとmicroVM
 
-NixOS Containerの定義の定型は、
-`container/template.nix`が既定値と`containers.<name>.local`の宣言から生成します。
-個々のコンテナの定義には、そのコンテナに固有のことだけを書きます。
-microVMも同じく、全てのmicroVMに共通の設定は`microvm/`に置き、
-個々のmicroVMの定義にはそのmicroVMに固有のことだけを書きます。
-コンテナとmicroVMで共用する出口の制限やログの受け取りやアドレスの割り当ては`isolate/`にあり、
-種類を問わずに扱うために`local.machines`の一覧だけを読みます。
-コンテナとmicroVMの層は、それぞれ自分のマシンをその一覧に登録します。
-仕組みは`isolate/machines.nix`に書いてあります。
+個々のコンテナとmicroVMの定義には、そのマシンに固有のことだけを書きます。
+コンテナの定義の定型は`container/template.nix`が生成します。
+コンテナとmicroVMを種類を問わずに扱う仕組みは`isolate/machines.nix`にあります。
 
-## ディレクトリの読み込み
-
-各ディレクトリの`default.nix`は`importDirModules`で中の`.nix`を全て読み込むので、
-ファイルを足すだけで有効になります。
-仕組みは`lib/import-dir-modules.nix`に書いてあります。
+コンテナへ秘密情報を渡す時は、
+`extraFlags`の`--load-credential`でコンテナのPID 1へ渡します。
+nspawnがホストのrootとして読んで渡すので、
+UIDの対応付けやbind mountの権限に依らずに、
+ホスト側のファイルをroot専用のままにできます。
+環境変数で受け取るサービスは、
+`EnvironmentFile`で`/run/credentials/@system/<名前>`を直接読みます。
+このディレクトリはコンテナの中でもroot専用なので、
+サービスのユーザを含む他のプロセスからは読めません。
+`LoadCredential`と`%d`を組み合わせないのは、
+systemdがサービス個別のcredentialを用意するより前に`EnvironmentFile`を読むからです。

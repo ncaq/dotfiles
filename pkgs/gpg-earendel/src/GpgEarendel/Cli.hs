@@ -1,6 +1,4 @@
 -- | コマンドライン引数の解釈と実行。
---
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
 module GpgEarendel.Cli
   ( Operation (..)
   , CliError (..)
@@ -26,22 +24,16 @@ import GpgEarendel.Subkey
 import Himari
 import Options.Applicative
 
--- | 実行する操作。
 data Operation
-  = -- | 公開鍵のファイルを読んで、隣にJSONを書き出す。
-    -- 前の引数は、署名を検証するためだけに使う公開鍵のファイル。
+  = -- | 前の引数は署名を検証するためだけに使う公開鍵のファイルで、後の引数は読む公開鍵のファイル。
     Json [FilePath] FilePath
-  | -- | 副鍵を発行して、holderへ割り当てる。
-    Issue IssueOptions
-  | -- | holderが持っている副鍵の秘密鍵を書き出す。
-    Export ExportOptions
-  | -- | 公開鍵を、宣言された送り先へ配る。
-    Publish PublishOptions
+  | Issue IssueOptions
+  | Export ExportOptions
+  | Publish PublishOptions
   deriving stock (Eq, Show)
 
 newtype CliError
-  = -- | 書き出す先が元のファイルと同じになる。
-    SameOutputPath FilePath
+  = SameOutputPath FilePath
   deriving stock (Eq, Show)
 
 instance Exception CliError where
@@ -60,10 +52,8 @@ run argv = do
       keyring <- loadVerifiers verifiers >>= (`readKeyring` path)
       writeBinaryFile output (encodeKeyring keyring)
       logInfoN (convert output <> "を書き出しました")
-    -- 鍵束と記録のファイルを書き換える操作は、読み取りから書き出しまでの全体を1つずつ走らせる。
     Issue options -> withGlobalLock (issue options)
     Export options -> withGlobalLock (export options)
-    -- GitHubの公開鍵は消してから登録し直すので、2つの実行が重なると互いの登録を消し合う。
     Publish options -> withGlobalLock (publish options)
 
 parserInfo :: ParserInfo Operation
@@ -212,9 +202,6 @@ capabilityReader =
     "auth" -> Just Authenticate
     _ -> Nothing
 
--- | 署名を検証するためだけに使う公開鍵のファイル。
---
--- `json`と`issue`で同じ意味なので、同じ定義を使う。
 verifiersOption :: Parser [FilePath]
 verifiersOption =
   many

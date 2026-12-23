@@ -6,14 +6,11 @@
 }:
 {
   sops = {
-    # sops-install-secrets.serviceを生成し、他のサービスから明示的に依存可能にする。
+    # `sops-install-secrets.service`を生成して、他のサービスから明示的に依存できるようにします。
     useSystemdActivation = true;
-    # gnupgの設定を明示的に指定します。
-    # 秘密鍵はgpg-vaultユーザに隔離されているため(gpg-vault.nix)、
-    # そちらのGNUPGHOMEを参照します。
-    # 復号はvault agentにソケット経由で委譲されるため、
-    # gpg-vault.nixの`clientUnits`に`sops-install-secrets.service`を入れています。
-    # それを受けて`pkgs/gpg-vault/module.nix`が、agentをこのユニットより前に起動します。
+    # 秘密鍵はgpg-vaultユーザに隔離されているので、そちらのGNUPGHOMEを参照します。
+    # 復号はvaultのagentに委譲されるので、
+    # agentをこのユニットより前に起動させる順序を`gpg-vault.nix`の`clientUnits`で付けています。
     gnupg = {
       home = config.services.gpg-vault.gnupgHome;
       sshKeyPaths = [ ];
@@ -27,6 +24,7 @@
   # 構成の切り替えが失敗で終わり、シークレットを読むユニットも起動できなくなります。
   # シークレットを足す時に`capabilities.encrypt`の条件を書き忘れても評価で気付けるようにします。
   #
+  # シークレットは使う各モジュールで宣言します。
   # 条件で囲むのは、どのホストでも読み込まれうる層のモジュールだけです。
   # `nixos/host/`の下のホストに固有のモジュールは、
   # そのホストが暗号鍵を持っていると決まっているので囲んでいません。
@@ -40,15 +38,4 @@
       '';
     }
   ];
-
-  # 個別のシークレットは使用する各モジュールで定義します。
-  # 層のモジュールでは、上の通りシークレットとそれを参照する宣言を条件で囲みます。
-  # 例:
-  # lib.mkIf config.local.keyHolder.capabilities.encrypt {
-  #   sops.secrets."something/api-token" = {
-  #     sopsFile = ../../../secrets/something.yaml;
-  #     key = "api_token";
-  #   };
-  #   services.something.tokenFile = config.sops.secrets."something/api-token".path;
-  # }
 }

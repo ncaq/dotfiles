@@ -9,14 +9,9 @@ let
 in
 {
   systemd = {
-    # 画面消灯までの時間を30分に設定。
-    # xss-lockはXのスクリーンセーバタイムアウトをトリガにするため、
-    # xsetでタイムアウトを設定します。
-    # 消灯でnotifierが起動され、
-    # サイクル時間の30秒が経過するとロックされます。
+    # 30分の無操作で消灯して、そこから30秒でロックされます(`nixos/client/screen-lock.nix`)。
     # ラップトップは外に持ち出すためセキュリティを重視して、
     # デスクトップと違い猶予は短めにしています。
-    # 仕組みの詳細はclientのscreen-lock.nixを参照。
     user.services.screensaver-timeout = {
       description = "Set X screensaver timeout";
       serviceConfig = {

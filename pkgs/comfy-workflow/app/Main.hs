@@ -17,11 +17,11 @@ main = do
         when (debug || level >= LevelInfo) (defaultLogAction loc source level message)
   runSimpleEnvWith emitLog $ handle reportFailure do
     case args of
-      (name : workflowPath : rest) -> run (convert name) workflowPath rest
       -- 名前とパスを別々に受け取る。
       -- パスはstoreの中にあり、
       -- ファイル名の頭にハッシュが付くのでそこからは名前を取れない。
       -- 使い方を誤った時のメッセージに出るのは名前の方である。
+      (name : workflowPath : rest) -> run (convert name) workflowPath rest
       _ -> throwM (ComfyFailure "引数はワークフローの名前とJSONのパスです")
  where
   reportFailure (ComfyFailure reason) = do

@@ -1,17 +1,7 @@
-# gpg-vaultのagentのGNUPGHOMEへ置く設定ファイル。
-#
-# 入っているのは以下のファイルで、どの鍵を使うかには依らない。
-#
-# - `gpg-agent.conf`
-# - ソケットを`socketDir`に作らせるリダイレクトのファイル。ソケットごとに1つ
+# gpg-vaultのagentのGNUPGHOMEへ置く設定ファイルのうち、どの鍵を使うかに依らないもの。
 #
 # `module.nix`がこれらをgpg-vaultユーザのGNUPGHOMEへリンクして、gpg-agentを動かす。
 # 鍵ごとに変わる`gpg.conf`と`sshcontrol`はここには無く、鍵をオプションで受け取る`module.nix`が作る。
-#
-# ソケットの場所と名前は`passthru`にも出している。
-# `module.nix`は、パスを自分では書かずにそこから引く。
-#
-# gpg-vaultが何のための仕組みかと、使い方は`README.md`に書いてある。
 {
   lib,
   pinentry-curses,
@@ -35,14 +25,12 @@ let
   # 署名と復号はできるが、秘密鍵のエクスポートやインポートや削除はagentが拒否する。
   # gpg-agentは設定しなくてもこのソケットを作る。
   extraSocketName = "S.gpg-agent.extra";
-  # `socketDir`に作らせる全てのソケットの名前。
   socketNames = [
     agentSocketName
     extraSocketName
     sshSocketName
   ];
   # 通常ユーザのgpgとsshが探すソケットの名前から、その先に置くvaultのソケットの名前への対応。
-  # gpgが普通のソケットとして探す名前の先を、制限付きのソケットにする。
   clientSocketLinks = {
     ${agentSocketName} = extraSocketName;
     ${sshSocketName} = sshSocketName;
@@ -88,6 +76,7 @@ symlinkJoin {
   ++ map socketRedirect socketNames;
   meta.license = lib.licenses.gpl3Plus;
   passthru = {
+    # `module.nix`とテストは、ソケットの場所と名前を自分では書かずにここから引く。
     inherit
       agentSocketName
       clientSocketLinks
@@ -97,7 +86,6 @@ symlinkJoin {
       socketNames
       sshSocketName
       ;
-    # ソケットの権限と、他のユーザから鍵が読めないことは、実際のユニットを動かさないと確かめられない。
     tests.nixos = import ./nixos-test.nix {
       inherit
         lib

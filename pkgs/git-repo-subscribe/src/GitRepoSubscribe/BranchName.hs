@@ -12,12 +12,10 @@ import Himari
 
 -- | Gitの参照名の規則を満たす、`refs/heads/`を除いたローカルブランチ名。
 --
--- 構築子は公開せず、検証を通った値しか作れないようにする。
--- 不正な値を後続の`git fetch`のrefspecへ埋め込まないためである。
+-- 後続の`git fetch`のrefspecへ埋め込むので、検証を通った値しか作れないようにする。
 newtype BranchName = BranchName Text
   deriving stock (Eq, Show)
 
--- | `refs/heads/`を除いたブランチ名。
 branchNameText :: BranchName -> Text
 branchNameText (BranchName value) = value
 

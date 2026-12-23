@@ -1,10 +1,6 @@
 /**
   自分の証明書の識別子。
 
-  識別子は手で書かずに、`gpg-earendel`が公開鍵から生成した`ncaq-public-key.json`から読む。
-  公開鍵を更新すればJSONを生成し直すだけで全てが追従するようにして、
-  同じことを手で二重に書いて食い違うのを避けるため。
-
   どの副鍵を使うかは、ここでは決めない。
   副鍵は環境ごとに持っているものが違い得るので、
   署名の副鍵は`holder-module.nix`の`local.keyHolder.signerFor`でメールアドレスから選び、
@@ -22,12 +18,9 @@ let
       throw "ncaq-public-key.jsonの証明書が1つではありません: ${toString (builtins.length certificates)}個";
 in
 {
-  # 主鍵のフィンガープリント。
   inherit (certificate.primaryKey) fingerprint;
 
-  # 主鍵の鍵ID。
   primaryKeyId = certificate.primaryKey.keyId;
 
-  # 公開鍵ファイルのパス。
   publicKeyFile = ./ncaq-public-key.asc;
 }

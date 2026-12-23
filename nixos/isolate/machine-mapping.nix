@@ -1,8 +1,9 @@
 /**
   コンテナとmicroVMのアドレスと、ホストと揃えるサービスユーザのIDの割り当て。
 
-  ここはオプションと検査だけを持ち、値はコンテナを持つホストやモジュールが宣言する。
+  ここはオプションと検査だけを持ち、値はコンテナやmicroVMを持つホストやモジュールが宣言する。
   `nixos/container/template.nix`が、コンテナと同じ名前の宣言を引いてコンテナへ割り当てる。
+  microVMへは、個々のmicroVMの定義が同じ名前の宣言を`nixos/microvm/tap.nix`の`microvmTap`へ渡す。
   vsock CIDのようなmicroVMだけの割り当ては`nixos/microvm/mapping.nix`が持つ。
 */
 {
@@ -28,7 +29,17 @@ let
           description = "Guest-side IPv6 address (ULA, container or microVM)";
         };
         # IPv4はIPv6から導くので宣言せず、持たせるかどうかだけを選ぶ。
-        # 導き方と、ULAにしている理由は`machine-address4.nix`に書いてある。
+        # 導き方は`machine-address4.nix`に書いてある。
+        #
+        # ULAを送信元に持つ機器はRFC 6724の宛先選択でIPv4を先に並べるので、
+        # IPv4も持つマシンがインターネットへ出る時は、
+        # getaddrinfoの順に繋ぐ実装(Goのnetやurllib3など)ではIPv4が先になり、
+        # グローバルなIPv6を持つ場合のようにIPv6が優先はされない。
+        # curlのようにHappy EyeballsでIPv6から試す実装ではIPv6が先になる。
+        # どちらでもIPv6でしか繋がらない宛先に届き、
+        # IPv4側が不調の時はIPv6へ倒れる。
+        # ホストやコンテナの間はIPv6のアドレスを直接指定して繋ぐので、
+        # この並び順の影響は受けない。
         ipv4 = lib.mkOption {
           type = lib.types.bool;
           default = false;
@@ -88,9 +99,10 @@ in
     networking = lib.mkIf (config.machineAddresses != { }) {
       nat = {
         enable = true;
-        # ULAを持つコンテナとmicroVMをIPv6で外へ出す。
-        # ホストにはLANの/64しか無くprefix delegationも無いので、
-        # IPv4と同じくmasqueradeで出すしかない(`machine-address4.nix`)。
+        # ホストが上流から貰えるIPv6は自宅LANの/64が1つだけで、
+        # prefix delegationは無いのでコンテナやmicroVMへ配れるグローバルなプレフィックスが無い。
+        # なのでコンテナとmicroVMにはULA(RFC 4193)を付けて、
+        # IPv4と同じくmasqueradeして外へ出す。
         enableIPv6 = true;
         # 転送を通すホスト側のインタフェースは、マシンの種類ごとの層が足す。
       };

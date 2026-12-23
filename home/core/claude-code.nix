@@ -22,7 +22,6 @@
 {
   programs.claude-code = {
     enable = true;
-    # コーディングエージェントは更新が早くサーバも最新バージョンを要求しがちなのでunstableを使います。
     package = pkgs-unstable.claude-code;
 
     # `CLAUDE.md`と同等です。
@@ -32,18 +31,13 @@
     enableMcpIntegration = true;
 
     settings = {
-      # 応答に使う自然言語です。
       language = "japanese";
-      # 常にフルの表示を要求します。
       verbose = true;
-      # デフォルトモデルを設定する`model`値は、
-      # 頻繁に最適な値が変わるので、
-      # 設定するその時に最適なものを選びます。
-      # 今は普段はOpusを使って重要なものにFableの高エフォートを使う運用にしています。
-      # 現在の`model`のデフォルト値は運用と合っていてOpusなので、
-      # あえて`model`は指定せず上流に任せます。
+      # `model`は指定せず上流の既定に任せます。
+      # 普段はOpusを使い、重要なものにFableの高エフォートを使う運用で、
+      # 今の既定値のOpusと合っているためです。
+      # 最適な値は頻繁に変わるので、合わなくなったらその時に最適なものを選びます。
 
-      # `model`が使えないときに自動で使う候補のモデルです。
       fallbackModel = [
         "fable"
         "sonnet"
@@ -68,13 +62,12 @@
       attribution = false;
       # ちらつきが少ないことが期待できる表示方法を選びます。
       tui = "fullscreen";
-      # statuslineを設定します。
       statusLine = {
         type = "command";
         # ccstatuslineを使用して豪華な表示にします。
         command = lib.getExe pkgs.ccstatusline;
       };
-      inputNeededNotifEnabled = true; # 入力待ちのときに通知を出す。
+      inputNeededNotifEnabled = true;
       env = {
         # Bashツールが使うシェルを、ログインシェルのzshではなくbashにします。
         # Claudeはbashを前提にコマンドを書くので、
@@ -139,7 +132,6 @@
       permissions = {
         defaultMode = "auto";
         additionalDirectories = [
-          # コーディングエージェント向けに用意した作業ディレクトリは当然読み書きを許可します。
           codingAgentWorkDirFullPath
           # nixのビルド結果の`result`はシンボリックリンクで`/nix/store/`を見ているので、
           # ビルド結果を参照する時いちいち許可を求められないようにします。
@@ -256,7 +248,6 @@
   # 制限は持たせず、
   # `systemd-cgls`や`systemctl --user status`で、
   # Claude Codeのセッション群をまとめて観察するためだけのsliceです。
-  # Termuxなどsystemdの無い環境では単にスキップされます。
   systemd.user.slices.claude-code = {
     Unit.Description = "Claude Code sessions";
   };
@@ -270,7 +261,6 @@
       pkgs.writeShellApplication {
         name = "claude";
         # `systemd-run`をPATH経由の偶然に頼らずNixの依存として明示します。
-        # パッケージは`home/core/systemd.nix`が稼働中のsystemdに揃えて配布しています。
         runtimeInputs = [ systemdPackage ];
         text = ''
           claude=${config.programs.claude-code.finalPackage}/bin/claude
@@ -327,7 +317,6 @@
             claudeInChromeDefaultEnabled = false;
             # 外部エディタでプロンプトを編集するとき最後の応答がエディタに表示される。
             externalEditorContext = true;
-            # 起動時にリモートコントロールを有効にする。
             remoteControlAtStartup = true;
           };
           overrideJson = pkgs.writeText "overrides.json" (builtins.toJSON claudeJsonOverrides);
@@ -347,23 +336,19 @@
               exit 0
             fi
 
-            # jqを使ってマージします。
             if ! MERGED=$(${pkgs.jq}/bin/jq \
               -S --slurpfile overrides ${overrideJson} '. * $overrides[0]' "$CLAUDE_JSON"); then
-              # マージが失敗したらエラーを出して終了します。
               echo "Failed to merge Claude Code config, invalid JSON format."
               exit 1
             fi
 
             CURRENT=$(${pkgs.jq}/bin/jq -S . "$CLAUDE_JSON")
 
-            # マージ結果と既存の内容が同じならスキップ。
             if [ "$MERGED" = "$CURRENT" ]; then
               # スキップするのは何事もないときなので特にメッセージは出力しません。
               exit 0
             fi
 
-            # 書き込みを行います。
             echo "$MERGED" \
               | $DRY_RUN_CMD ${pkgs.coreutils}/bin/install -m 644 /dev/stdin "$CLAUDE_JSON"
 

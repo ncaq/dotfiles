@@ -1,6 +1,4 @@
 -- | 引数と環境変数からの設定の読み取りと、結果の終了コードへの変換。
---
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
 module MuseTunnelConnect.Cli
   ( run
   , runWith
@@ -41,7 +39,6 @@ runWith settings streams lookupVariable arguments =
     proxy <- proxyFrom lookupVariable
     tunnel settings streams proxy destination
 
--- | 想定している失敗を、ログに出して`ExitFailure 1`にする。
 report :: forall e m a. (Exception e, MonadLogger m, MonadThrow m) => e -> m a
 report failure = do
   logErrorN (convert (displayException failure))

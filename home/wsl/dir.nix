@@ -16,11 +16,9 @@ in
     "Videos" = {
       source = config.lib.file.mkOutOfStoreSymlink "/mnt/s/Videos";
     };
-    # WSLで便利なリンク。
     "WinHome" = {
       source = config.lib.file.mkOutOfStoreSymlink windowsUserHome;
     };
-    # WSLで便利なリンク。
     "WinDownloads" = {
       source = config.lib.file.mkOutOfStoreSymlink (windowsUserHome + "/Downloads");
     };

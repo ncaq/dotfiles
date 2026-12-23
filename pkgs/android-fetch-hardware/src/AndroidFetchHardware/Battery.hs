@@ -1,4 +1,4 @@
--- | バッテリーの容量の読み方。
+-- | バッテリの容量の読み方。
 module AndroidFetchHardware.Battery
   ( batteryCapacity
   ) where

@@ -1,6 +1,4 @@
 -- | マッパの名前とデバイスのIDの検査のテスト。
---
--- ここを通った値はルートの権限でパスの一部として使われる。
 module Spec.DeviceMapperNameSpec (tests) where
 
 import Himari

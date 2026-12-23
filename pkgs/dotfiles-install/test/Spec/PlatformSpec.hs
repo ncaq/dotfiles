@@ -8,7 +8,7 @@ import DotfilesInstall.Probe (Probe (..))
 import Himari
 import Test.Sandwich
 
--- | NixOSでもTermuxでもないx86_64のLinux。
+-- | NixOSでもTermuxでもMuseでもないx86_64のLinux。
 plain :: Probe
 plain =
   Probe

@@ -38,7 +38,7 @@
 
     nix-on-droid = {
       # 最後のリリースブランチの`release-24.05`が同梱するprootは、
-      # glibc 2.42以降の`tcgetattr`が発行するioctlを処理できず、nixpkgs 26.05では適用に失敗する。
+      # glibc 2.42以降の`tcgetattr`が発行するioctlを処理できず、nixpkgs 26.05以降では適用に失敗する。
       # 新しいprootを指しているのはmasterだけなので、リリースブランチではなくmasterを使う。
       # [Activation failed with nixos-unstable and 26.05](https://github.com/nix-community/nix-on-droid/issues/495)
       url = "github:nix-community/nix-on-droid";
@@ -179,15 +179,10 @@
         "x86_64-linux"
       ];
 
-      # `lib/`の定義をまとめたもの。
-      # モジュールやパッケージやテストへ`localLib`として配るので、使う側は`import`せずに引数で受け取る。
       localLib = import ./lib { inherit lib inputs; };
       inherit (localLib)
-        # ディレクトリ内の全`.nix`ファイルをimportするヘルパ関数。
         importDirModules
-        # nixpkgsの共通設定。
         nixpkgsConfig
-        # `pkgs/`の自作パッケージをトップレベルに生やすoverlay。
         localPackagesOverlay
         ;
       # 全環境で共通のoverlays。
@@ -195,29 +190,23 @@
         localPackagesOverlay
         inputs.firge-nix.overlays.default
       ];
-      # system固有のpkgsを生成する関数。
       importPkgsFor =
         pkgset: system:
         import pkgset {
           inherit system overlays;
           config = nixpkgsConfig;
         };
-      # systemごとにpkgsをメモ化するヘルパ。
-      # 複数ホストやcheck/test-nixos-bootから同じ`system`で繰り返し呼ばれても、
-      # 同じpkgs実体を返すようにして、評価時のメモリ消費を削減する。
+      # 複数のホストやチェックから同じ`system`で繰り返し呼ばれても、
+      # 同じpkgsの実体を返して、評価時のメモリ消費を抑える。
       memoizePkgsPerSystem =
         f:
         let
           memo = lib.genAttrs systems f;
         in
         system: memo.${system};
-      # systemを受け取り安定版のpkgsを生成する。
       importPkgsStable = memoizePkgsPerSystem (importPkgsFor nixpkgs);
-      # systemを受け取り不安定版のpkgsを生成する。
       importPkgsUnstable = memoizePkgsPerSystem (importPkgsFor nixpkgs-unstable);
 
-      # 自分がどの鍵の持ち主かを表すオプションのモジュール。
-      # NixOSとhome-managerの全ての構成へ読み込ませる。
       keyHolderModule = ./key/holder-module.nix;
 
       mkNixosSystem = import ./nixos/mk-nixos-system.nix {
@@ -232,16 +221,16 @@
       };
 
       # 各ホストの静的な情報。
-      # NixOSのoptionはホストの構成内で閉じていて他のホストからは参照できないため、
-      # 他のホストが知る必要のある情報はここに書いて、
       # `specialArgs`の`hostInfo`として全ホストのモジュールに渡す。
+      # NixOSのoptionはホストの構成内で閉じていて他のホストからは参照できないため、
+      # 他のホストが知る必要のある情報をここに書く。
+      # 構成から導ける情報でも、構成を評価せずに読みたいものはここに静的に書く。
+      # 構成と食い違っていないかは`nixos/core/host-info.nix`が確かめる。
       hostInfo = {
         "SSD0086" = {
           system = "x86_64-linux";
           # WSL2の上で動くホストかどうか。
-          # 構成の`wsl.enable`を見ると、ホストの一覧を絞るだけで全ホストの構成を評価することになるので、
-          # ここに静的に書く。
-          # 構成と食い違っていないかは`nixos/core/host-info.nix`が確かめる。
+          # 構成の`wsl.enable`を見ると、ホストの一覧を絞るだけで全ホストの構成を評価することになる。
           wsl = true;
         };
         "bullet" = {
@@ -250,9 +239,7 @@
           # seminarがWake-on-LANのmagic packetを送る宛先に使う。
           macAddress = "34:5a:60:bf:07:ad";
           # `client`層を読み込むクライアントPCかどうか。
-          # home-managerがGUIの設定を読み込むかを、
-          # NixOSの構成を評価せずに決めるために静的に書く。
-          # 構成と食い違っていないかは`nixos/core/host-info.nix`が確かめる。
+          # home-managerがGUIの設定を読み込むかを、NixOSの構成を評価せずに決めるのに使う。
           client = true;
         };
         "creep" = {
@@ -262,7 +249,6 @@
         "seminar" = {
           system = "x86_64-linux";
           # `server`層を読み込むサーバかどうか。
-          # 構成と食い違っていないかは`nixos/core/host-info.nix`が確かめる。
           server = true;
         };
         # Muse向けの作業環境。
@@ -270,8 +256,7 @@
         "ynspise" = {
           system = "x86_64-linux";
           # NixOS Containerのゲストとして動くホストかどうか。
-          # VMとしてはブートできないので、ブートテストの対象から静的に外すために書く。
-          # 構成と食い違っていないかは`nixos/core/host-info.nix`が確かめる。
+          # VMとしてはブートできないので、ブートテストの対象から静的に外すのに使う。
           container = true;
         };
       };
@@ -375,10 +360,7 @@
         }:
         let
           pkgsUnstable = importPkgsUnstable system;
-          # overlayが生やす`pkgs/`の自作パッケージの名前。
           localPackageNames = pkgs.localPackagesInfo.names;
-          # `pkgs/`の自作パッケージ。
-          # overlayを`pkgs`に当てた結果から、overlayが生やした名前の分だけを取り出す。
           localPackages = lib.getAttrs localPackageNames pkgs // {
             # モデルとドラフトはラッパの検査の分岐を通すためだけの値で、
             # 検査は推論しないので実在しなくてよい。
@@ -387,10 +369,7 @@
               draftModel = "pfnet/plamo-3-translate-0.8b-GGUF:Q4_0";
             };
           };
-          # 自作のパッケージが`passthru.tests`に置いたテスト。
-          # パッケージ自身の`checkPhase`に入れると、
-          # テストを書き換えただけでパッケージのstoreパスが変わってしまう時に使う。
-          # `<パッケージの名前>-test-<テストの名前>`という名前で1つのderivationへ束ねる。
+          # 自作のパッケージが`passthru.tests`に置いたテストを、1つのderivationへ束ねたもの。
           #
           # テストごとに`checks`の属性にしないのは、
           # 属性の名前を決めるのに全てのパッケージの`tests`を見ることになるから。
@@ -404,7 +383,6 @@
           );
           # 自作のパッケージの名前がnixpkgsの属性と重なっていないかのチェック。
           # 重なった時に何が起きるかは`lib/local-packages-overlay.nix`に書いてある。
-          # 黙って差し替わらないように評価を止めて、移行するか名前を変えるかを決める。
           # overlayはunstableにも当てるので、unstableの属性とも比べる。
           # 強制をenv属性の中に置く理由は下の`nixosEvalChecks`と同じ。
           localPackagesNameCollision =
@@ -457,13 +435,10 @@
           # 手元の`./check.sh`を軽くするためのもので、
           # 実際にビルドする`ciJobs`では要らなくなる。
           evalChecks = nixosEvalChecks // hmEvalChecks;
-          # 実装の隣に置いたテスト(`*.test.nix`)を、ファイルごとにderivationにしたもの。
-          # 実装のファイルに書けない評価のテストと、モジュールだけを動かすNixOS Testがある。
           nixTests = import ./test/collect-nix-tests.nix {
             inherit lib localLib;
             inherit (pkgs) runCommand testers;
           };
-          # リポジトリ内のPythonをpyrightで型検査するためのderivation群。
           pythonPyright = import ./test/python-pyright.nix { inherit pkgs; };
         in
         {
@@ -522,7 +497,6 @@
                 );
                 includes = [
                   "*.cabal"
-                  # Haskellソースファイルの変更を検知するために含める
                   "*.hs"
                   "*.lhs"
                   "*.hsc"
@@ -533,9 +507,6 @@
               };
               # 自作のHaskellパッケージのcabalファイルから、
               # `callPackage`で読む式を`cabal2nix.nix`として隣に生成します。
-              # `callCabal2nix`は評価の時にIFDでcabal2nixを走らせるので、
-              # キャッシュから取れない環境では評価のためだけにGHCとcabal2nixを取得してしまいます。
-              # 生成した式をコミットしておけば評価にビルドは要りません。
               # treefmtのチェックが生成し直した結果との差分を見るので、
               # cabalファイルだけを書き換えて生成し忘れても検出できます。
               cabal2nix = {
@@ -589,10 +560,6 @@
           # 評価のチェック、ビルド、ブートテストを別々のジョブに分けると、
           # 同じホストをジョブごとに評価し直すことになる。
           # まとめれば評価は1回で済み、`nix-eval-jobs`のワーカへ並列に割り振られる。
-          #
-          # `nix-eval-jobs`は属性を名前の順に評価して、評価が済んだものからビルドが始まる。
-          # 全体の時間を決めるのは評価、ビルド、VMのブートが直列に並ぶブートテストなので、
-          # 先頭で評価されるように`boot-test-`という名前にしている。
           ciJobs =
             removeAttrs config.checks (builtins.attrNames evalChecks)
             // lib.mapAttrs' (
@@ -601,34 +568,26 @@
             // lib.mapAttrs' (
               name: _: lib.nameValuePair "home-manager-${name}" homeConfigurations.${name}.activationPackage
             ) homeInfoOfSystem
+            # `nix-eval-jobs`は属性を名前の順に評価して、評価が済んだものからビルドが始まる。
+            # 全体の時間を決めるのは評価、ビルド、VMのブートが直列に並ぶブートテストなので、
+            # 先頭で評価されるように`boot-test-`という名前にしている。
             // lib.mapAttrs' (name: lib.nameValuePair "boot-test-${name}") (
               lib.filterAttrs (name: _: hostDefsOfSystem ? ${name}) testNixosBoot
             );
 
           # Nix-on-Droidの実機で使うものを、CIがビルドしてキャッシュへ載せておくためのもの。
           # `./check.sh --nix-on-droid-jobs`で実行する。
-          # Nix-on-Droidの構成の評価は`builtins.storePath`を使うので`--impure`が要り、
-          # `pkgs/dotfiles-check`がこの出力を評価する時に足している。
           #
           # `install.sh`が呼ぶ`dotfiles-install`も含める。
           # 実機ではソースを展開できずビルドできないので、キャッシュから取れるようにしておく。
           # `checks`にも含まれるが、CIがビルドする`checks`はx86_64-linuxの分だけ。
-          #
-          # Nix-on-Droidの構成はaarch64-linuxなので、他のシステムでは空にする。
           nixOnDroidJobs = lib.optionalAttrs (system == "aarch64-linux") {
             activation = nixOnDroidConfigurations.default.activationPackage;
             inherit (localPackages) dotfiles-install;
           };
 
-          # 公式のキャッシュに無くビルドが重いものを、
-          # `flake.lock`の更新で入ってくる前にキャッシュへ載せておくためのもの。
-          # `.github/workflows/hot-cache.yml`が、
-          # nixpkgsをstableとunstableの先頭へ差し替えて定期的にビルドする。
-          #
-          # 何を載せるかは各ホストの構成の`local.hotCacheJobs`で、
-          # パッケージを定義しているモジュールが登録している。
-          # 決まりは`nixos/core/hot-cache-jobs.nix`に書いている。
-          # ここではそれを集めて、`<属性名>-<ホスト名>`という名前にする。
+          # `.github/workflows/hot-cache.yml`が定期的にビルドしてキャッシュへ載せるもの。
+          # 各ホストの構成の`local.hotCacheJobs`(`nixos/core/hot-cache-jobs.nix`)を集める。
           # 属性名を数えるだけで全ホストの構成を評価するが、
           # 登録の条件を見るだけなので重くはない。
           hotCacheJobs = lib.concatMapAttrs (
@@ -639,14 +598,12 @@
           checks =
             evalChecks
             // nixTests
-            # `nix-fast-build`が見るのは`.#checks`だけで、
             # `packages`へ置いただけではCIでビルドされないので、
-            # 自作のパッケージは全てビルドとderivationの中のテストを確かめる。
+            # 自作のパッケージも全て加えて、ビルドとderivationの中のテストを確かめる。
             // localPackages
             // {
               local-package-tests = localPackageTests;
               local-packages-name-collision = localPackagesNameCollision;
-              # ComfyUIのカスタムノードも含めた、リポジトリ内の全てのPythonの型検査。
               pyright = pythonPyright.check;
             };
 
@@ -658,7 +615,6 @@
               home-manager
               nix-fast-build
               ;
-            # pyrightがimport解決に使うPython環境とソースを並べたディレクトリ。
             # `.envrc`が`.typecheck`という名前のout-linkを張ります。
             typecheck = pythonPyright.typecheckDir;
           };
@@ -680,10 +636,8 @@
               zizmor
 
               # リポジトリ内のPythonの型検査。
-              # `.envrc`が用意する`.typecheck`と`pyrightconfig.json`を読みます。
               pyright
 
-              # GitHub関連ツール。
               gh
             ];
           };
@@ -691,8 +645,7 @@
     };
 
   nixConfig = {
-    # 自前のniks3が落ちていても再試行を繰り返して極端に遅くならないようにします。
-    # NixOS以外の環境にも効くようにここでも有効にします。
+    # 一部のキャッシュサーバが落ちていてもビルドが極端に遅くならないようにします。
     # 理由は`nixos/core/nix-daemon.nix`の`fallback`のコメントに書いています。
     fallback = true;
     extra-substituters = [
@@ -701,7 +654,6 @@
       "https://ncaq.cachix.org/"
       "https://nix-community.cachix.org/"
       # このリポジトリはCUDAを使うパッケージをビルドするので有効にします。
-      # NixOSでは全体の既定に入れずに`trusted-substituters`に置いています。
       "https://cache.nixos-cuda.org/"
     ];
     extra-trusted-public-keys = [

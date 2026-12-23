@@ -1,9 +1,12 @@
 # Open WebUIの利用者ごとの設定を宣言してAPIで流し込む。
 #
 # `environment.nix`が扱うインスタンス全体の設定は`config`表に入り、
-# 0.11.0ではその鍵の全てに対応する環境変数がある。
+# 0.13.4ではその鍵のほとんどに対応する環境変数がある。
+# 無いのは画像や動画の生成の既定のモデルと、UIの翻訳だけである。
 # 対してここで扱うのは`user`表に入る利用者ごとのデータで、
-# 環境変数からは一切届かず、HTTP APIで書き込むしかない。
+# 環境変数からは書き込めず、HTTP APIで書き込むしかない。
+# `DEFAULT_INTERFACE_SETTINGS`は全ての利用者の`ui`の既定値を与えるだけで、
+# 利用者が書き込んだ値の方が優先される。
 # 認証を無効にしていて利用者は一人しかいないが、
 # 置き場としては利用者ごとのデータのままである。
 #
@@ -82,8 +85,6 @@ let
   # `settings.ui`へ宣言する設定。
   #
   # ここに書いた鍵だけが上書きされ、書いていない鍵は実体のまま残る。
-  # 全置換にしないのは、最後に選んだModelを覚える`models`のように、
-  # 人が触った結果をそのまま持たせたい鍵が同じ階層に同居しているためである。
   #
   # ただしシステムプロンプトの`system`の鍵だけは例外で、同期のたびに取り除かれる。
   # 同期へシステムプロンプトを渡していないためで、UIで設定しても次の同期で消える。
@@ -100,7 +101,7 @@ let
   # 同期の成功だけを見ていては静かな無効化に気付けない。
   # 上流の版を上げる時は、
   # 変更点(Release Notes)を見てここに書いた鍵の名前がまだ存在するかを、
-  # 設定画面のUIかソースの`Settings`配下の該当コンポーネントと突き合わせる。
+  # 設定画面のUIかソースの該当コンポーネントと突き合わせる。
   #
   # 既定値と同じ値は原則として書かない。
   # 書く理由が無い上に、
@@ -141,7 +142,7 @@ let
     #
     # Markdownを直接書く用途では往復の揺れが要らない。
     # 表示の側は変わらないので、
-    # 受け取った応答は今まで通り整形されて出る。
+    # 受け取った応答は整形されたまま出る。
     richTextInput = false;
 
     # 添付したファイルを断片ではなく全文でコンテキストへ入れる。
@@ -178,7 +179,7 @@ let
     # ただしブラウザ側の許可はこの宣言では与えられない。
     # 設定画面のトグルは偽の時にだけ`Notification.requestPermission()`を呼ぶ作りで、
     # 既に真ならば無効にする方向へしか動かない。
-    # 宣言で真にするとUIから許可を求める経路には入れなくなるので、
+    # 宣言で真にすると、UIから許可を求めるには一度切ってから入れ直すことになるので、
     # 許可はブラウザのサイトごとの設定から与える。
     notificationEnabled = true;
 
@@ -196,28 +197,27 @@ let
 
     # LLMが生成したHTMLを表示する枠のサンドボックスを緩めない。
     #
-    # どちらも既定は偽だが、
-    # UIのトグル一つで真にできてしまう。
+    # どちらもUIのトグル一つで真にできてしまう。
     # 生成物を同一オリジンで走らせると、
     # ブラウザがトークンを置いている`localStorage`へ手が届く。
     # フォームの送信を許せば、
     # 生成されたページが任意の宛先へ入力内容を送れる。
     #
+    # `iframeSandboxAllowSameOrigin`の既定は偽で、
     # 既定と同じ値をあえて宣言するのは、
     # 一度緩めた状態がDBに残り続けるのを防ぐためである。
+    # `iframeSandboxAllowForms`は、0.13.4ではほとんどの表示で既定が真になっている。
     iframeSandboxAllowForms = false;
     iframeSandboxAllowSameOrigin = false;
   };
 
-  # 同期の中身は`pkgs/open-webui-user-settings-sync`にある。
-  # 宣言はJSONのファイルにして、下のサービスの環境変数でパスを渡す。
   sync = pkgs.open-webui-user-settings-sync;
 in
 {
   systemd.services.open-webui-user-settings-sync = {
     description = "Sync declarative Open WebUI user settings";
 
-    # Serviceがadvertiseされる前に同期が走ると名前を引けても接続先が居ない。
+    # Serveの登録とコンテナの後に動かす理由は`blue-prompt.nix`の同期と同じ。
     requires = [ "tailscale-serve-open-webui.service" ];
     after = [
       "tailscale-serve-open-webui.service"
@@ -230,12 +230,7 @@ in
     # こちらの`user`表はDBへそのまま永続するので揮発しない。
     # ここでの理由は冒頭のコメントの通り、
     # UIから書き換えられた値を次のコンテナ起動で宣言へ戻すことである。
-    #
-    # `partOf`ではなく`bindsTo`を選ぶ機構の理由は`blue-prompt.nix`と共通で、
-    # `partOf`が明示的なstopやrestartのジョブでしか伝播しないため、
-    # 異常終了して起動し直された場合に同期が`active (exited)`のまま取り残される。
-    # `bindsTo`なら予期しない停止でも一度inactiveへ落ちて、
-    # 次のコンテナ起動で確実に引き込み直される。
+    # `partOf`ではなく`bindsTo`にする理由は`blue-prompt.nix`に書いている。
     wantedBy = [ "container@open-webui.service" ];
     bindsTo = [ "container@open-webui.service" ];
 
@@ -258,12 +253,10 @@ in
       ExecStart = lib.getExe sync;
       DynamicUser = true;
 
-      # ヘルス待ちだけで最大10分を使うため、
-      # oneshotの既定の90秒では待ち切る前に殺される。
+      # oneshotの起動には既定では上限が無いので、
+      # 想定を超えた時にfailとしてジャーナルに残って気付けるように上限を置く。
+      # ヘルス待ちだけで最大10分を使うので、
       # 待った後のAPIの呼び出しも合わせて余裕を持たせる。
-      #
-      # 上限を外さないのは`blue-prompt.nix`と同じ理由で、
-      # 想定を超えた時にfailとしてジャーナルに残って気付けるようにするためである。
       TimeoutStartSec = "15m";
 
       # 恒久的に起動できない状態で短い間隔の再試行を繰り返さないよう、

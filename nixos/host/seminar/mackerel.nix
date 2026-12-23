@@ -70,7 +70,6 @@ let
       ++ extraArgs
     );
   # GitHub Actionsのランナのチェック。
-  # ランナが全てGitHubに登録されていてonlineであることを、GitHubのAPIで確かめます。
   # APIはランナの一覧を読むだけのPATで読みます。
   # 登録トークンを発行するPATは書き込みの権限を持つので使い回しません。
   githubRunnerCheck =
@@ -109,7 +108,7 @@ in
       host_status.on_stop = "working";
       # disk I/Oメトリクスを物理ディスク単位だけに絞ってノイズを削減する。
       # この正規表現はデバイス名に部分一致したものを収集対象から除外する。
-      # 残したいのは物理ディスク全体(nvme0n1, nvme1n1, sda, sdb, sdc)のI/Oだけ。
+      # 残したいのはNVMeとHDDの物理ディスク全体のI/Oだけ。
       # 除外対象は以下の通り。
       # - loop: 中身が空のループバックデバイス。
       # - zram: 圧縮スワップ。物理ディスクアクセスではない。
@@ -121,7 +120,6 @@ in
       # - sd[a-z][0-9]+: SCSI/SATAディスクのパーティション(現状は無いが将来用)。
       # なおdm-*はmackerel-agentが標準で除外するため明示不要。
       disks.ignore = "loop|zram|bcache|nvme[0-9]+n[0-9]+p[0-9]+|sd[a-z][0-9]+";
-      # ヘルスチェックプラグイン
       plugin.checks = {
         ssh = systemdUnitCheck "sshd.service";
         # 正常にする条件は、コマンドの側(`pkgs/mackerel-check-tailscale`)に書いています。
@@ -174,11 +172,11 @@ in
         # admin APIの軽量なlivenessエンドポイント/healthを使います。
         # /healthは認証不要で、quorumを満たせば200、不足すれば503を返します。
         #
-        # 2026-06にここが時々異常になった原因は、
-        # niks3が`CreateMultipartUpload`だけを呼んで完了させず、
-        # 数万件の未完了のマルチパートがメタデータのGCとIOを取り合ったことでした。
-        # 上流のniks3の修正(Mic92/niks3#426)で収まっています。
-        # 再発した時はGarageの`/metrics`で、
+        # ここが時々異常になる時は、
+        # 未完了のマルチパートアップロードが溜まって、メタデータのGCとIOを取り合っていないかを疑います。
+        # niks3が`CreateMultipartUpload`だけを呼んで完了させない不具合(Mic92/niks3#426で修正済み)で、
+        # 数万件溜まったことがあります。
+        # Garageの`/metrics`で、
         # `CreateMultipartUpload`に対して`UploadPart`と`CompleteMultipartUpload`が伸びているかを見ます。
         # 残骸は`garage bucket cleanup-incomplete-uploads`で手動でも掃除できます。
         garage = httpCheck { url = "http://[${config.machineAddresses.garage.guest6}]:3903/health"; };
@@ -253,7 +251,7 @@ in
     };
   };
   sops = {
-    # Mackerel APIキー(純粋なキー文字列)をsopsで管理
+    # 中身はMackerelのAPIキーの文字列だけで、設定ファイルの形は下の`templates`で作ります。
     secrets."mackerel-api-key" = {
       sopsFile = ../../../secrets/seminar/mackerel.yaml;
       key = "api_key";
@@ -263,7 +261,6 @@ in
     };
     # GitHub Actionsのランナの登録を確かめるためのPAT。
     # ランナを置いているリポジトリの`Administration: Read-only`だけを持つfine-grained PATです。
-    # ランナの一覧を読むのに、これより狭い権限はありません。
     # チェックはエージェントと同じユーザで動くので、そのユーザだけが読めるようにします。
     secrets."github-runner-read-pat" = {
       sopsFile = ../../../secrets/seminar/mackerel.yaml;
@@ -272,7 +269,6 @@ in
       group = "healthcheck";
       mode = "0400";
     };
-    # sops.templatesでTOML形式の設定ファイルを生成
     # エージェントが読むので、エージェントのユーザだけが読めるようにします。
     templates."mackerel-api-key.conf" = {
       content = ''

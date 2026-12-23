@@ -16,11 +16,11 @@
           # キー名に反して動画も含む全てのプレビュー可能な型に効く。
           show-image-thumbnails = "always";
           # サムネイル生成のファイルサイズ上限。
-          # 単位はバイト。
-          # Nautilusのデフォルトは50MB程度しかなく、
+          # 単位はMB。
+          # Nautilusのデフォルトは50MBしかなく、
           # 動画ではほぼ全滅する。
           # メモリ上で安全に取り扱えるレベルの4GBに設定しておく。
-          thumbnail-limit = lib.gvariant.mkUint64 (4 * 1024 * 1024 * 1024);
+          thumbnail-limit = lib.gvariant.mkUint64 (4 * 1024);
         };
       };
     }

@@ -16,11 +16,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797998845,
-        "narHash": "sha256-752OGNoMq8yfgxYsfhIlQFDC5Kpu1/O/aKL3Xtl4Y2E=",
+        "lastModified": 1798047810,
+        "narHash": "sha256-w7AFIJTxi7km9rbTiH6zKJKTGmsnSzm67XjtuhG6dxM=",
         "owner": "ncaq",
         "repo": "blue-prompt",
-        "rev": "7d68b40d809d8483b9bd96c15ca57f7f0a16f5a2",
+        "rev": "3d19c9e2556a56d5ba4ffd4f0a7b272ffdb29290",
         "type": "github"
       },
       "original": {
@@ -36,11 +36,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797945340,
-        "narHash": "sha256-utn1ERSfwtF1bp4ME+IUt/VoYOV1n5KdnnBTisAgA+k=",
+        "lastModified": 1798030534,
+        "narHash": "sha256-Gb9rZuYZ/QJh39he68bTUnIT+C7l8RqTlkZ18yWUMTc=",
         "owner": "nmcbride",
         "repo": "claude-desktop-nix",
-        "rev": "09ace224fac3a6f6c0c71ced568922d3de5e9205",
+        "rev": "f9ffabce05420f7a0a53957154e666a1d7248bc7",
         "type": "github"
       },
       "original": {
@@ -216,11 +216,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797998946,
-        "narHash": "sha256-ZjXjoHG4jYIXwBP365CiTTxilh6biuZ6C0PzYELXvGU=",
+        "lastModified": 1798038834,
+        "narHash": "sha256-HpdGSNzRy7N2sVFSeWgJQVvOoPs7M+aIcph+xCJd6HE=",
         "owner": "ncaq",
         "repo": "git-hooks",
-        "rev": "97301fbe57da06ca3615bea804589478d631f678",
+        "rev": "3093f86863d258b601b9437f0b5409d3a87062bf",
         "type": "github"
       },
       "original": {
@@ -283,11 +283,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797998790,
-        "narHash": "sha256-VTqjp7sop9dd/QyNplpsOAg3gbAfjfVIT+NzVi67NFQ=",
+        "lastModified": 1798050225,
+        "narHash": "sha256-5nT7pLan4vdTs5thZJTIr51nlrGYK+dqJughUyTjSCU=",
         "owner": "ncaq",
         "repo": "konoka",
-        "rev": "ffe6eb3bd2e07d66804b46c352c923ac90450e07",
+        "rev": "c2552a9779f095e821c1d4bfa8b551711088a947",
         "type": "github"
       },
       "original": {
@@ -510,11 +510,11 @@
     "www-ncaq-net": {
       "flake": false,
       "locked": {
-        "lastModified": 1797644045,
-        "narHash": "sha256-/pBfo2znkH4Q8H6ZfPMI+jctxIwPh3j9Lj3tn5lv66E=",
+        "lastModified": 1798000475,
+        "narHash": "sha256-K7q/c/lSTxGRMgBMaaM/9LOWRuKJJkljUUsN4qKrETg=",
         "owner": "ncaq",
         "repo": "www.ncaq.net",
-        "rev": "46b542c02941c0672293af0e346e2c5730d298b5",
+        "rev": "71e5d4af66db7396786c45a0d1f8cece2e1cd493",
         "type": "github"
       },
       "original": {

@@ -8,6 +8,8 @@
 
   `/`には付けない。
   使い方を絞れずに、何が壊れるかを確かめきれないため。
+  `/`のスナップショットを置く`/.snapshots`には付けて、
+  スナップショットの中の古い世代のsetuidの実行ファイルを、そこから実行できないようにする。
 
   `/nix/store`はnixpkgsの`boot.nixStoreMountOpts`が、
   起動時に`ro,nosuid,nodev`のbind mountを重ねているので付けない。

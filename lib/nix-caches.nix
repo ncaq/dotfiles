@@ -15,26 +15,6 @@
 
   どれも`{ url, key }`のリスト。
 
-  - `public`: 既定で問い合わせるキャッシュ。認証無しで誰でも読める
-  - `private`: 既定で問い合わせるキャッシュのうち、tailnetの中にあるもの。
-    読み取りにも認証が要るので、使う側がnetrcも用意する。
-    認証情報はキャッシュごとに違い、URLからnetrcの行を導けないので、
-    netrcの行は使う側がキャッシュごとに書く。
-    今の使う側は`nixos/core/niks3.nix`と`home/core/niks3-private.nix`で、
-    どちらもniks3-privateの行だけを書いている。
-    ここに足す時はそちらにも行を足す
-  - `optIn`: 既定では問い合わせず、
-    使うリポジトリのflakeの`nixConfig`で有効にするキャッシュ。
-    `trusted-substituters`に載せておくと、信頼されないクライアントからも有効にできる
-
-  `private`のURLはtailnetの名前から組み立てる。
-  NixOSの`local.tailscale.tailnet`は`lib/tailnet.nix`を既定値にした読み取り専用のオプションなので、
-  ここで`lib/tailnet.nix`を直接読んでも同じ値になる。
-
-  flakeの`nixConfig`はNixが評価せずに読むリテラルなので、ここを参照できない。
-  `nixConfig`と、ブートストラップ用の`install.sh`がここと食い違っていないかを、
-  このファイルの末尾で確かめる。
-
   ```nix
   extra-substituters = map (cache: cache.url) localLib.nixCaches.public;
   ```
@@ -42,6 +22,7 @@
 { lib }:
 let
   nixCaches = {
+    # 既定で問い合わせるキャッシュ。認証無しで誰でも読める。
     public = [
       {
         url = "https://cache.nixos.org/";
@@ -60,6 +41,13 @@ let
         key = "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=";
       }
     ];
+    # 既定で問い合わせるキャッシュのうち、tailnetの中にあるもの。
+    # 読み取りにも認証が要るので、使う側がnetrcも用意する。
+    # 認証情報はキャッシュごとに違い、URLからnetrcの行を導けないので、
+    # netrcの行は使う側がキャッシュごとに書く。
+    # 今の使う側は`nixos/core/niks3.nix`と`home/core/niks3-private.nix`で、
+    # どちらもniks3-privateの行だけを書いている。
+    # ここに足す時はそちらにも行を足す。
     private = [
       {
         url = import ./niks3-tailscale-url.nix { inherit lib; } {
@@ -69,6 +57,8 @@ let
         key = "niks3-private.ncaq.net-1:YWkzGum1FwpNpWndvuWOrTFCFtDRAYLWFCeH9h78/u0=";
       }
     ];
+    # 既定では問い合わせず、使うリポジトリのflakeの`nixConfig`で有効にするキャッシュ。
+    # `trusted-substituters`に載せておくと、信頼されないクライアントからも有効にできる。
     optIn = [
       # NixOSのCUDAチームのキャッシュ。
       # unfreeなのでcache.nixos.orgに無いCUDAのパッケージを、
@@ -83,9 +73,10 @@ let
     ];
   };
 
-  # このリポジトリはCUDAを使うパッケージをビルドするので、
-  # flakeの`nixConfig`では`optIn`のものも有効にしている。
-  # `private`はnetrcが無いと読めないので、flakeの`nixConfig`には載せていない。
+  # flakeの`nixConfig`はNixが評価せずに読むリテラルなので、ここを参照できない。
+  # 食い違っていないかを下の`assert`で確かめる。
+  # flakeの`nixConfig`は`optIn`のものも有効にしていて、
+  # `private`はnetrcが無いと読めないので載せていない。
   all = nixCaches.public ++ nixCaches.optIn;
   flakeNixConfig = (import ../flake.nix).nixConfig;
   installScript = builtins.readFile ../install.sh;

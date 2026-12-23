@@ -71,7 +71,6 @@ tests = describe "runWith" do
     called (replicate 10 False) "failed to connect to local tailscaled" ["wlp1s0", "up"]
       >>= (`shouldBe` [Ready, Ready, Ready, Ready, Ping "seminar", SetExitNode (Via "seminar")])
   it "問い合わせが返らなくても、全体の上限で打ち切って進む" do
-    -- tailscaledが接続を受け付けたまま応答しない時がこれに当たる。
     calledWith (forever (threadDelay 1000000)) "failed to connect" ["wlp1s0", "up"]
       >>= (`shouldBe` [Ready, Ping "seminar", SetExitNode (Via "seminar")])
   for_ [["wlp1s0", "down"], ["wlp1s0", "pre-up"], ["wlp1s0"], []] \argv ->

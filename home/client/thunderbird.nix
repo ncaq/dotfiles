@@ -1,5 +1,3 @@
-# Thunderbirdの設定です。
-#
 # アカウントのうちクライアントに依らない部分は`../core/accounts.nix`に書いて、
 # ここではThunderbirdで使うことだけを宣言します。
 # home-managerがアカウントの設定を`user.js`に書くので、
@@ -39,12 +37,12 @@ let
     # `user.js`で作ったアカウントにはprefの既定値の0が効くので、明示します。
     "mail.identity.default.reply_on_top" = 1;
     "mail.shell.checkDefaultClient" = false; # 既定のクライアント確認は宣言的に設定している
-    "mail.showCondensedAddresses" = false; # 完全なアドレス表示
+    "mail.showCondensedAddresses" = false;
     "mail.spam.manualMark" = true; # 迷惑メールとマークしたら迷惑メールフォルダへ移動
     "mail.uidensity" = 0; # コンパクト表示
     "mailnews.default_news_sort_order" = 1;
     "mailnews.default_sort_order" = 1; # 昇順ソート
-    "mailnews.message_display.disable_remote_image" = false; # リモート画像表示
+    "mailnews.message_display.disable_remote_image" = false;
   };
 
   # Provider for Google CalendarがサインインするGoogleアカウントです。

@@ -191,6 +191,9 @@ def check_vault_generates_key(env: Env) -> None:
 
 def check_member_signs_and_decrypts(env: Env) -> None:
     # このユーザのgpgは、モジュールが置いたリンクと全体の`gpg.conf`だけでagentへ繋ぎます。
+    # テストはこのユーザの`~/.gnupg`に`gpg.conf`を置かないので、
+    # リンクの先が`socket_dir`からずれたり、全体の設定がこのユーザに効かなくなったりすると、
+    # 署名が通らなくなるか、警告が出ます。
     env.machine.succeed(env.as_member(ASK_RESTRICTED))
     output = env.machine.succeed(env.as_member(f"( {SIGN} ) 2>&1"))
     # 秘密鍵の一覧を取る近道が拒否された警告は、全体の`gpg.conf`の`quiet`で出なくなります。

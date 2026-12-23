@@ -26,7 +26,6 @@ tests = describe "plan" do
     it "接続処理中のWiFiも接続を切る" do
       plan [wired Connected, wifi Connecting] `shouldBe` [Disconnect "wlp8s0"]
     it "既に切れているWiFiには何もしない" do
-      -- 切れているデバイスへの切断はエラーになる。
       plan [wired Connected, wifi Disconnected] `shouldBe` []
     it "使えないWiFiには何もしない" do
       plan [wired Connected, wifi (OtherState "unavailable")] `shouldBe` []
@@ -40,7 +39,6 @@ tests = describe "plan" do
       plan [wired (OtherState "unavailable"), wifi Disconnected]
         `shouldBe` [EnableAutoconnect "wlp8s0", Connect "wlp8s0"]
     it "接続処理中のWiFiは自動接続を戻すだけで、重ねて接続を要求しない" do
-      -- 重ねて要求すると完了待ちで90秒ブロックし、無限ループになる。
       plan [wired Disconnected, wifi Connecting] `shouldBe` [EnableAutoconnect "wlp8s0"]
     it "繋がっているWiFiは自動接続を戻すだけ" do
       plan [wired Disconnected, wifi Connected] `shouldBe` [EnableAutoconnect "wlp8s0"]

@@ -14,12 +14,10 @@ import Network.URI (URI (..), URIAuth (..), parseURI, uriToString)
 
 -- | `https`か`ssh`か`file`のスキームを持つGitのリモートのURL。
 --
--- 構築子は公開せず、検証を通った値しか作れないようにする。
 -- 文字列ではなく解釈済みのURIで持つので、スキームやホストを検証した結果と中身がずれない。
 newtype RemoteUrl = RemoteUrl URI
   deriving stock (Eq, Show)
 
--- | 設定ファイルの値。検証に落ちた理由をそのまま説明にする。
 instance FromJSON RemoteUrl where
   parseJSON = withText "RemoteUrl" (either (fail . displayException) pure . parseRemoteUrl)
 

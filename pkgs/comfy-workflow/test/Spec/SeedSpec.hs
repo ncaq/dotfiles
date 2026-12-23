@@ -46,7 +46,6 @@ tests = describe "Seed" do
         slots = concatMap samplerSlots ["7", "14", "17"]
     seedTargets nodes slots `shouldBe` [("7", "seed"), ("14", "seed"), ("17", "seed")]
   it "fixedのseedには触らない" do
-    -- UIで意図して固定したものが、APIから投げた時だけ動くのはおかしい。
     seedTargets [sampler "5" "fixed"] (samplerSlots "5") `shouldBe` []
   it "incrementやdecrementも振り直す" do
     seedTargets [sampler "5" "increment"] (samplerSlots "5") `shouldBe` [("5", "seed")]

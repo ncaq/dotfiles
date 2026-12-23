@@ -3,8 +3,6 @@
 -- sopsで暗号化されたシークレットファイルからAPIトークンを復号して、
 -- `niks3`が読む環境変数を足して、渡されたコマンドを実行する。
 -- `nix-fast-build`のように、自分で`niks3 push`を呼ぶコマンドに登録させるために使う。
---
--- `app/niks3-run-ncaq/Main.hs`は環境を用意してここを呼ぶだけにする。
 module NixCachePushNcaq.Niks3.Run
   ( Launcher (..)
   , systemLauncher
@@ -49,17 +47,6 @@ run args = withTerminationAsExit do
 --
 -- 引数の先頭が実行するコマンドで、残りがその引数である。
 -- 引数が無ければ、復号する前に`MissingCommand`を投げる。
---
--- コマンドには`niks3`が読む2つの環境変数を足す。
---
--- * `NIKS3_SERVER_URL`: niks3サーバのURL。
--- * `NIKS3_AUTH_TOKEN_FILE`: 認証トークンを書いた一時ファイルのパス。
---
--- トークンそのものは環境変数に入れない。
--- コマンドの子孫のプロセス全てへ引き継がれて、`/proc`からも読めるようになる。
--- 一時ファイルの扱いは`withTokenFile`に書いてある。
---
--- 終了の仕方は`finish`に書いてある。
 runWith
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => Sops m
@@ -76,6 +63,8 @@ runWith sops launcher selectDirectory lookupVariable args = finish do
   directory <- selectDirectory config.runtimeDirectory
   token <- authTokenFrom sops "api_token" config.secretsFile
   let ServerUrl url = config.serverUrl
+  -- トークンそのものは環境変数に入れずに、書いた一時ファイルのパスを渡す。
+  -- 環境変数はコマンドの子孫のプロセス全てへ引き継がれて、`/proc`からも読めるようになる。
   withTokenFile directory token \tokenFile ->
     launcher.launch
       [("NIKS3_SERVER_URL", convert url), ("NIKS3_AUTH_TOKEN_FILE", tokenFile)]

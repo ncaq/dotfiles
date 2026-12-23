@@ -1,17 +1,6 @@
 # Animaによるtxt2imgの標準構成。
 # LoRA、1.5倍のhires fix、FaceDetailerを一つのパイプラインで適用する。
-# 高品質と一貫性を優先してAesthetic v1.1をデフォルトにする。
-# Baseは多様性とLoRA利用向けにモデル一覧から切り替えられる。
-# FaceDetailerのwidgets_valuesはComfyUI-Impact-Pack 9.3.1の定義に合わせている。
-#
-# ポジティブはタグの欄と文の欄に分ける。
-# Animaは文も受け付けるが、テキストエンコーダへの入口のT5のトークナイザが、
-# 日本語の文を丸ごと`<unk>`1つに潰すので、文は英語で渡す必要がある。
-# 文の欄だけを翻訳し、
-# `@`付きのアーティスト名や`score_7`のように変わると困るタグは翻訳に通さない。
-#
-# ネガティブは翻訳しない。
-# 公式が勧めるネガティブはタグだけで、文が効くかどうかの根拠も無いからである。
+# hires fixの組み方は`lib/standard.nix`と同じ。
 { lib, ... }:
 let
   name = "anima-standard";
@@ -142,9 +131,6 @@ in
           21
         ];
       })
-      # 情景や位置関係や動作を文で書く欄。
-      # 日本語で書けば英語へ翻訳され、ASCIIだけの英語で書けば翻訳せずにそのまま通る。
-      # 空なら翻訳サーバへは何も送らない。
       (mkNode {
         id = 19;
         type = "TranslateTextToEnglish";
@@ -161,12 +147,9 @@ in
         outputs = [ (mkOutput "english_text" "STRING" [ 29 ]) ];
         widgets = [
           ""
-          # 翻訳モデルへ伝える用途。Animaで生成する画像の情景の説明。
-          "anima"
+          "anima" # context
         ];
       })
-      # タグの欄は翻訳せずにそのまま使い、後ろへ翻訳した文をつなぐ。
-      # 文が空ならタグの欄をそのまま返す。
       (mkNode {
         id = 20;
         type = "JoinTagsAndSentences";
@@ -189,8 +172,6 @@ in
         ];
         widgets = [ "masterpiece, best quality" ];
       })
-      # 実行時に最終的なプロンプトを表示する。
-      # 意図と違う訳になっていないか確認する用。
       (mkNode {
         id = 21;
         type = "PreviewAny";
@@ -371,8 +352,6 @@ in
         ];
         outputs = [ (mkOutput "IMAGE" "IMAGE" [ 12 ]) ];
       })
-      # 2倍アップスケール後に0.75倍へ縮小し、全体で1.5倍にする。
-      # 縮小を挟むのはスーパサンプリングになってエッジが整うため。
       (mkNode {
         id = 12;
         type = "ImageScaleBy";
@@ -430,7 +409,6 @@ in
           (mkInput "latent_image" "LATENT" 17)
         ];
         outputs = [ (mkOutput "LATENT" "LATENT" [ 18 ]) ];
-        # stepsは`stepsForDenoise`で素の生成と刻み密度を揃える。
         # 1536x1536の1ステップは1024x1024の2.6倍かかるため、ここのstepsが最も効く。
         widgets = seedWidgets ++ [
           (stepsForDenoise animaBaseSteps hiresDenoise) # steps
@@ -459,6 +437,7 @@ in
         ];
         outputs = [ (mkOutput "IMAGE" "IMAGE" [ 20 ]) ];
       })
+      # `widgets_values`はComfyUI-Impact-Pack 9.3.1の定義に合わせている。
       (mkNode {
         id = 17;
         type = "FaceDetailer";

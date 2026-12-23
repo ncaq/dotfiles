@@ -4,10 +4,6 @@
 -- 普段の鍵束を触らないためである。
 -- `--show-keys`なら取り込まずに読めるが、署名の検証と`--edit-key`と`--export-ssh-key`は、
 -- 鍵束にある鍵にしか使えない。
---
--- 別の主鍵が証明した署名は、その主鍵が鍵束に無いと検証できずに`missingKey`になる。
--- 検証のためだけに別の公開鍵のファイルも取り込めるようにして、
--- 書き出すのは読む対象のファイルにある証明書だけにする。
 module GpgEarendel.Gpg
   ( GpgError (..)
   , Verifiers
@@ -33,16 +29,11 @@ import Himari
 import System.Process.Typed qualified as Process
 
 data GpgError
-  = -- | gpgが失敗した。
-    GpgFailed [String] ExitCode Text
-  | -- | gpgの出力がUTF-8として読めない。
-    InvalidOutput [String]
-  | -- | 検証のための証明書に、読む対象と同じ主鍵の証明書がある。
-    VerifierOverlaps [Text]
-  | -- | 公開鍵のファイルのはずのものに、秘密鍵が入っている。
-    SecretKeyIncluded FilePath
-  | -- | 公開鍵のファイルのはずのものに、取り込める証明書が無い。
-    NoPublicKey FilePath
+  = GpgFailed [String] ExitCode Text
+  | InvalidOutput [String]
+  | VerifierOverlaps [Text]
+  | SecretKeyIncluded FilePath
+  | NoPublicKey FilePath
   deriving stock (Eq, Show)
 
 instance Exception GpgError where
@@ -78,15 +69,13 @@ data Verifiers = Verifiers
   -- ^ 全ての証明書を書き出したもの。
   }
 
--- | 公開鍵のファイルを、検証のための証明書として読む。
+-- | ファイルは渡された順に空の鍵束へ取り込む。
 --
--- 全てのファイルを渡された順に空の鍵束へ取り込み、取り込まれた証明書を書き出し直す。
 -- それまでに取り込んだ証明書に合わさらない失効証明書があると、
 -- gpgは取り込みに失敗するので、そこで止まる。
 -- 先に取り込んだ別のファイルの鍵の失効証明書は、その鍵に合わさって止まらない。
 -- 黙って捨てられる署名やユーザIDの無い証明書は、書き出し直したものには入らない。
 loadVerifiers :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [FilePath] -> m Verifiers
--- 検証のための証明書を使わない時は、gpgを呼ばずに空にする。
 loadVerifiers [] = pure Verifiers{fingerprints = [], exported = ""}
 loadVerifiers paths = withSystemTempDirectory "gpg-earendel-verifiers" \home -> do
   environment <- gpgEnvironment
@@ -109,7 +98,7 @@ listPrimaryFingerprints environment home = do
 -- | 公開鍵のファイルを読む。
 --
 -- `verifiers`の証明書は、`path`の署名を検証するためだけに鍵束へ取り込み、書き出さない。
--- `path`と同じ主鍵の証明書が`verifiers`にあると評価を止める。
+-- `path`と同じ主鍵の証明書が`verifiers`にあると止まる。
 -- 同じ証明書は取り込んだ時に1つに合わさり、
 -- `verifiers`の側にだけある署名や失効までが`path`のものとして書き出されてしまうためである。
 readKeyring
@@ -222,7 +211,7 @@ noveltiesOver base path = importOnto base path >>= novelties
 --
 -- 他の鍵による証明を除いて配る相手と比べるのに使う。
 -- `import-minimal`は、取り込む時にユーザIDごとの最新の自己署名だけを残して、他の署名を落とす。
--- 副鍵と、副鍵の失効と、期限の更新は落とさないので、今まで通り数える。
+-- 副鍵と、副鍵の失効と、期限の更新は落とさないので、`noveltiesOver`と同じく数える。
 ownNoveltiesOver
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => ByteString -> FilePath -> m [Novelty]
 ownNoveltiesOver base path =

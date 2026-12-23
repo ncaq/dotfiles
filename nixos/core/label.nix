@@ -10,7 +10,6 @@
   ...
 }:
 let
-  # コミットリビジョン。
   # `install.sh`が呼ぶ`pkgs/dotfiles-install`が、
   # 最後のコミット情報ファイルをstagingするため必ずdirtyになります。
   # "-dirty"サフィックスは自前の注入によるものなので除去します。

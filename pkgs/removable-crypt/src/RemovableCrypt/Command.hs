@@ -36,11 +36,9 @@ attach :: MapperName -> DeviceId -> Command
 attach name deviceId =
   Command "systemd-cryptsetup" ["attach", convert (mapperNameText name), devicePath deviceId]
 
--- | 復号を解く。
 detach :: MapperName -> Command
 detach name = Command "systemd-cryptsetup" ["detach", convert (mapperNameText name)]
 
--- | 復号したデバイスをマウントポイントへマウントする。
 mountFilesystem :: MapperName -> [MountOption] -> Command
 mountFilesystem name options =
   Command "mount" ["-o", convert (joinMountOptions options), mapperPath name, mountPoint name]
@@ -67,7 +65,6 @@ createSnapshot name description =
     , convert description
     ]
 
--- | timelineの規則で古いスナップショットを掃除する。
 cleanupSnapshots :: MapperName -> Command
 cleanupSnapshots name =
   Command "snapper" ["-c", convert (mapperNameText name), "cleanup", "timeline"]

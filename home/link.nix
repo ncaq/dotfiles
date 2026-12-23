@@ -4,10 +4,8 @@
 let
   baseDir = ./linked;
 
-  # 再帰的にファイルだけを取得。
   files = lib.filesystem.listFilesRecursive baseDir;
 
-  # baseDirからの相対パスを作るユーティリティ。
   relPath =
     absPath:
     let
@@ -16,7 +14,7 @@ let
     in
     lib.removePrefix baseStr absStr;
 
-  # `home.file` 用の1要素を生成。Nixストアにコピーされる標準方式。
+  # リポジトリのファイルを直接は指さず、storeへコピーしたものへリンクする標準の方式。
   mkPair = absPath: lib.nameValuePair (relPath absPath) { source = absPath; };
 
   homeFileAttrs = builtins.listToAttrs (map mkPair files);

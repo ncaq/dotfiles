@@ -1,6 +1,5 @@
 # PFNの翻訳特化モデルPLaMo Translateをローカルで動かすCLI。
 #
-# nixpkgsにはまだ無いので自前でパッケージ化している。
 # Linuxでは推論をllama.cppの`llama-server`へ任せ、
 # モデルをHugging Faceのリポジトリ名で指定した場合は、
 # 初回の実行時にHugging Faceのキャッシュへ取得する。
@@ -23,11 +22,9 @@
   draftModel ? null,
 }:
 let
-  # 上流は`mcp<2`を要求するが、nixpkgsのmcpは2系になり、
-  # 使っている`streamablehttp_client`が無くなった。
+  # 上流は`mcp<2`を要求し、2系で無くなった`streamablehttp_client`を使っている。
+  # nixpkgsのmcpは2系なので、
   # 上流が2系に対応するまで、1系の最後の版をこのパッケージの中でだけ使う。
-  # 依存は1系の`pyproject.toml`に合わせる。
-  # テストは2系の定義に合わせたものなので走らせない。
   mcp = python3Packages.mcp.overridePythonAttrs (old: rec {
     version = "1.30.0";
     src = fetchFromGitHub {
@@ -36,6 +33,7 @@ let
       tag = "v${version}";
       hash = "sha256-EkmTqsK+vBJcURuwFkhtNJMFgtzgw/7Cd+Fpav4P/ko=";
     };
+    # 1系の`pyproject.toml`に合わせる。
     dependencies =
       with python3Packages;
       [
@@ -54,6 +52,7 @@ let
         uvicorn
       ]
       ++ pyjwt.optional-dependencies.crypto;
+    # テストの設定はnixpkgsの2系の定義のままなので走らせない。
     doCheck = false;
     meta = old.meta // {
       changelog = "https://github.com/modelcontextprotocol/python-sdk/releases/tag/v${version}";
@@ -105,8 +104,7 @@ python3Packages.buildPythonApplication rec {
   ];
 
   # 上流のテストはモデルの取得や推論を伴うものが多いので走らせない。
-  # Pythonの派生は`doCheck`を`doInstallCheck`へ写すので、
-  # `versionCheckHook`を動かすには`doCheck`の方を立てる必要がある。
+  # `doCheck`は下の検査を動かすために立てる。
   doCheck = true;
   pythonImportsCheck = [ "plamo_translate" ];
   nativeInstallCheckInputs = [ versionCheckHook ];

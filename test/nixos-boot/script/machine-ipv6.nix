@@ -3,28 +3,6 @@
 # 許可リストはfilterテーブルのルールの形しか見ないので、
 # NATモジュールの`enableIPv6`が外れてIPv6のmasqueradeが消えても、
 # vethやTAPへのULAの付与が設定から抜けても通ってしまいます。
-#
-# 以下を見ます。
-#
-# - IPv6のNATテーブルにmasqueradeがあること
-# - IPv6アドレスを持つコンテナの設定ファイルに、ホスト側とコンテナ側のIPv6アドレスが書かれていること。
-#   コンテナのinitはこのファイルを読んでコンテナ側のアドレスと経路を付けます
-# - ホスト側のsystemd-networkdの設定ファイルに、宣言したIPv6アドレスが書かれていること。
-#   コンテナのvethのホスト側とmicroVMのTAPはこちらで付けます
-# - microVMのTAPに実際にIPv6アドレスが付くこと
-#
-# 2つの設定ファイルの中身は実機の構成を評価した結果で決まるので、
-# テストVMの中で読まずに`assert`で確かめます。
-#
-# コンテナのvethは実際のインタフェースを見ません。
-# テストVMでは秘密情報が無いので大半のコンテナが起動せず、
-# vethが作られないからです。
-#
-# microVMは、テストVMでも起動するものだけ実際のインタフェースを見ます。
-# 起動しないmicroVMも、networkdの設定ファイルの検査の対象には入っています。
-#
-# TAPの名前はVMの名前から導かず、VMの`microvm.interfaces`から引きます。
-# インタフェース名は15文字までなので、VMの名前より短い名前を付けることがあります。
 {
   lib,
   pkgs,
@@ -47,6 +25,7 @@ let
   missingLines =
     file: lines: expected:
     map (line: "${file}: ${line}") (lib.subtractLists lines expected);
+  # コンテナのinitは設定ファイルを読んでコンテナ側のアドレスと経路を付けます。
   missingContainerLines = lib.concatLists (
     lib.mapAttrsToList (
       name: c:
@@ -56,6 +35,7 @@ let
       ]
     ) ipv6Containers
   );
+  # コンテナのvethのホスト側とmicroVMのTAPは、ホストのsystemd-networkdが付けます。
   missingNetworkLines = lib.concatLists (
     lib.mapAttrsToList (
       name: n:
@@ -69,6 +49,12 @@ let
     ) ipv6Networks
   );
 
+  # 実際のインタフェースを見るのは、テストVMでも起動するmicroVMのTAPだけです。
+  # コンテナはテストVMでは秘密情報が無いので大半が起動せず、vethが作られません。
+  # 起動しないmicroVMも、networkdの設定ファイルの検査の対象には入っています。
+  #
+  # TAPの名前はVMの名前から導かず、VMの`microvm.interfaces`から引きます。
+  # インタフェース名は15文字までなので、VMの名前より短い名前を付けることがあります。
   ipv6VmTaps = lib.filter (t: ipv6Networks ? "20-${t.tap}") (
     lib.concatLists (
       lib.mapAttrsToList (
@@ -80,7 +66,6 @@ let
       ) (lib.filterAttrs (name: _: startsInTestVm name) (config.microvm.vms or { }))
     )
   );
-  # テストVMの中で、TAPに実際に付いていることを見るIPv6アドレス。
   tapAddresses = lib.concatMap (
     t:
     map (a: {
@@ -89,7 +74,6 @@ let
       address = a.Address;
     }) (lib.filter (a: isIpv6 a.Address) ipv6Networks."20-${t.tap}".addresses)
   ) ipv6VmTaps;
-  # ホストがIPv6のNATをする構成かどうか。
   masquerade = nat.enable && nat.enableIPv6;
 in
 assert lib.assertMsg (

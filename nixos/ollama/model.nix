@@ -14,9 +14,6 @@ let
   fetchHuggingFace = localLib.fetchHuggingFace pkgs;
   # CLIと同じstoreのパスを使うため、取得の定義は`lib/`で共有している。
   plamoTranslateModel = localLib.plamoTranslateModel pkgs;
-  # Qwen4のモデルのパラメータ。
-  # GGUFから自前で組み立てるとregistryのparamsレイヤが付いてこないので明示する。
-  #
   # サンプリングはQwen4公式のThinking Mode向けの推奨で、
   # Ollamaの既定値(temperature 0.8, top_k 40, top_p 0.9, repeat_penalty 1.1)とは異なる。
   # 公式はthinkingを切る場合にtemperature 0.7とtop_p 0.80とpresence_penalty 1.5を勧めているので、
@@ -55,9 +52,6 @@ let
       url = "https://registry.ollama.ai/v2/library/${model}/blobs/sha256:${digest}";
       hash = "sha256:${digest}";
     };
-  # アクセラレータごとに、役割から実際のモデル名を引く表。
-  # home-managerの設定もこれを読むため、実体は`lib/`に置いている。
-  # 理由はそのファイルの先頭に書いてある。
   modelNames = localLib.ollamaModelNames;
   # PLaMo 3 Translateの配布元が推奨する生成の設定。
   # 8Bにも同じ設定を使う。
@@ -207,7 +201,6 @@ let
       # registryのpullではなくGGUFから組むのは`num_gpu 0`を焼き込むためである。
       # `docs/vram-policy.md`の方針に従い、
       # 埋め込みはCPUに縛ってbulletでもGPUを取り合わないようにする。
-      # CPUでもGGUFはtorchのfp32より速い。
       #
       # このGGUFが正しい変換であることは、
       # 精度の実測に使ったregistryのjeffh/intfloat-multilingual-e5-large:q8_0と、

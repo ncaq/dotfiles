@@ -5,9 +5,7 @@ module GitRepoSubscribe.Git.Environment
 
 import Himari
 
--- | 継いだ環境変数から、Gitへ渡す環境変数を作る。
---
--- 操作の対象や設定の探し方を差し替えられる変数は取り除き、
+-- | 操作の対象や設定の探し方を差し替えられる変数は取り除き、
 -- グローバルとシステムの設定を読ませず、認証の入力を求めさせない値を足す。
 -- 通信が止まった時は60秒で打ち切らせる。
 gitEnvironment :: [(String, String)] -> [(String, String)]

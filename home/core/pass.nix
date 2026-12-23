@@ -38,11 +38,9 @@ let
 in
 # passのストアは暗号鍵が無いと復号できず使い道が無いので、
 # 暗号鍵を持つ環境でだけモジュール全体を有効にします。
-# 使わないパッケージを取得せずに済み、
-# 暗号鍵が無い環境でsops-nixのシークレットを宣言してactivationが失敗することも避けられます。
+# 使わないパッケージを取得せずにも済みます。
 # gitのcredential helperの紐付けも`git.nix`で同じ条件にしています。
 lib.mkIf config.local.keyHolder.capabilities.encrypt {
-  # GPGによる暗号化を行うpassを使用します。
   # あくまでメインのパスワードマネージャはKeePassXCです。
   # しかしdbusのAPIに対応したsecret serviceがあると便利なので併用します。
   # プレーンテキストよりはマシだと思います。
@@ -54,7 +52,6 @@ lib.mkIf config.local.keyHolder.capabilities.encrypt {
     settings = {
       # XDGデータディレクトリ以下にストアを置くため明示的に指定します。
       PASSWORD_STORE_DIR = "${config.xdg.dataHome}/password-store";
-      # 暗号化先のGPG鍵を宣言的に指定します。
       PASSWORD_STORE_KEY = primaryKeyId;
     };
   };
@@ -79,7 +76,6 @@ lib.mkIf config.local.keyHolder.capabilities.encrypt {
     username=ncaq
   '';
 
-  # sopsで管理されているForgejoのトークンを長期管理します。
   sops.secrets."forgejo/token/normal" = {
     sopsFile = ../../secrets/forgejo.yaml;
     key = "token/normal";
@@ -88,8 +84,8 @@ lib.mkIf config.local.keyHolder.capabilities.encrypt {
 
   systemd.user = {
     # `programs.password-store`による変数設定は、
-    # GUIアプリやsystemdサービス(`emacs.service`など)には届かない。
-    # その結果magit経由のpushなどが失敗していました。
+    # GUIアプリやsystemdサービス(`emacs.service`など)には届かず、
+    # magit経由のpushなどが失敗します。
     # ここで設定すればsystemdユーザマネージャ配下の全プロセスに伝播します。
     sessionVariables = {
       inherit

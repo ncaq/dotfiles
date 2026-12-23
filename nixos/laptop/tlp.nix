@@ -13,27 +13,19 @@
     tlp = {
       enable = true;
       settings = {
-        # CPU動作モードを明示。
         # amd-pstateを想定しています。
         # kernelが自動で`active`を選びますが念の為設定しています。
         CPU_DRIVER_OPMODE_ON_AC = "active";
         CPU_DRIVER_OPMODE_ON_BAT = "active";
 
-        # ガバナーも明示。
-        # amd-pstateのactive modeでは`powersave`一択。
-        # `performance`は無意味に発熱します。
-        # 負荷が高いときはCPUが自律的に周波数を上げるので、
-        # 性能が犠牲になることはありません。
+        # `powersave`にする理由は`nixos/desktop/power-management.nix`と同じです。
         CPU_SCALING_GOVERNOR_ON_AC = "powersave";
         CPU_SCALING_GOVERNOR_ON_BAT = "powersave";
 
         # EPPはデフォルトでは`balance_performance`/`balance_power`になります。
         # AC接続時は性能を重視したいので、
         # デフォルト値の`balance_performance`を念の為明示的に設定します。
-        # `performance`にすることはあまり意味がありません。
-        # amd-pstateのactive modeでは、
-        # CPUが自律的に周波数を上げるので、
-        # アイドル時にも無意味に発熱することになり、
+        # `performance`にするとアイドル時にも無意味に発熱して、
         # 皮肉なことに性能が下がってしまうことがあります。
         CPU_ENERGY_PERF_POLICY_ON_AC = "balance_performance";
         # バッテリ時は電力を更に重視したいので、

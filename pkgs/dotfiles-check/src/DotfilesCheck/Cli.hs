@@ -1,6 +1,4 @@
 -- | コマンドライン引数の解釈と、失敗の終了コードへの変換。
---
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
 module DotfilesCheck.Cli
   ( Options (..)
   , optionsArguments
@@ -33,8 +31,6 @@ data Options = Options
   deriving stock (Eq, Show)
 
 -- | 引数を解釈して、チェックを実行する。
---
--- 引数が誤っている時は、使い方を標準エラー出力へ出して`ExitFailure 1`にする。
 run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [String] -> m ()
 run args = do
   options <- liftIO . handleParseResult $ execParserPure defaultPrefs parserInfo args
@@ -61,17 +57,6 @@ checkWithPublicToken options = do
   unless (code == ExitSuccess) (throwM code)
 
 -- | 今のマシンを調べて、作業ディレクトリのflakeの出力を`nix-fast-build`で評価してビルドする。
---
--- `nix-fast-build`は1回に1つの出力しか受け取らないので、出力ごとに順に起動する。
--- 失敗した時は、説明は`nix-fast-build`自身が既に出しているので、
--- 残りの出力を処理せずに、その終了コードをそのまま伝える。
---
--- 登録先がある時は、flakeのinputのソースを`pushFlakeInputs`で登録する。
--- その失敗だけは、全ての出力を処理した後で`ExitFailure 1`にする。
--- `nix-fast-build`がキャッシュ済みとして飛ばした属性も、
--- 終わった後に`pushCachedOutputs`で登録する。
--- `--dry-run`で評価だけを行う時は、キャッシュ済みの出力の登録は行わない。
--- それ以外の想定している失敗は理由をログに出して`ExitFailure 1`にする。
 check :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Options -> m ()
 check options = do
   (plan, niks3) <- handle (report @MemoryFailure) do
@@ -95,6 +80,9 @@ check options = do
                 <> convert (displayException failure)
             )
           pure False
+  -- `nix-fast-build`は1回に1つの出力しか受け取らないので、出力ごとに順に起動する。
+  -- 失敗した時は、説明は`nix-fast-build`自身が既に出しているので、
+  -- 残りの出力を処理せずに、その終了コードをそのまま伝える。
   for_ options.outputs \output -> do
     let fastBuild resultFile = do
           let arguments =

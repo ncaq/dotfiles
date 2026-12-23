@@ -9,7 +9,6 @@
 #
 # PyAVの`add_stream`のスタブは追加のキーワード引数に型を付けていないので、
 # 呼ぶだけでstrictのUnknown系が出る。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
 from fractions import Fraction
@@ -53,7 +52,11 @@ def add_video_stream(
     height: int,
     preset: int,
 ) -> av.VideoStream:
-    """`container`へSVT-AV1の10-bitロスレスの映像ストリームを足す。"""
+    """`container`へSVT-AV1の10-bitロスレスの映像ストリームを足す。
+
+    SVT-AV1 4.1.0はプリセット11以上のロスレスで、デコードできないストリームを出力する。
+    `preset`は10以下にする。
+    """
     stream = container.add_stream("libsvtav1", rate=frame_rate, time_base=time_base)
     stream.width = width
     stream.height = height

@@ -1,7 +1,6 @@
 /**
   自宅LANの機器の`.local`の名前を、mDNSで引けるようにする。
 
-  vethの先に居るのはseminarだけで、LANのマルチキャストはそのままでは届かない。
   seminarのavahiが、LANとこのコンテナのvethの間でmDNSを中継する(`nixos/host/seminar/avahi-reflector.nix`)。
   引いたアドレスへは、自宅LANへの出口を許しているので繋げる(`nixos/host/seminar/ynspise.nix`)。
 

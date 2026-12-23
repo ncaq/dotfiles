@@ -12,11 +12,6 @@
 -- ソースは評価の途中で取得するだけでビルドの出力ではないので、
 -- `nix-fast-build`の登録にも`post-build-hook`にも載らない。
 -- そのためここで別に登録する。
---
--- 載せるのはinputだけで、このflake自身のソースは載せない。
--- 自身のソースはコミットごとに変わって溜まっていくのに、
--- `github:ncaq/dotfiles`のように参照する側はnarHashを知らないので、
--- substituterから取ることが無いためである。
 module DotfilesCheck.FlakeInput
   ( inputPaths
   , pushFlakeInputs
@@ -46,6 +41,10 @@ instance FromJSON ArchivedFlake where
 -- | `nix flake archive --json`の出力から、入れ子のものも含めたinputのソースのstoreパスを取り出す。
 --
 -- このflake自身のソースは含めない。
+-- 自身のソースはコミットごとに変わって溜まっていくのに、
+-- `github:ncaq/dotfiles`のように参照する側はnarHashを知らないので、
+-- substituterから取ることが無いためである。
+--
 -- `path`の無いinputは飛ばして、そのinputのinputは辿る。
 inputPaths :: Value -> Either String [Text]
 inputPaths value = case fromJSON value of

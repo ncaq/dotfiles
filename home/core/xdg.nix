@@ -9,7 +9,7 @@ in
   xdg = {
     enable = true;
     autostart = {
-      # ここでまとめてenableにします。
+      # 各モジュールが足す自動起動の項目を、ここでまとめて有効にします。
       enable = true;
     };
     userDirs = {
@@ -31,8 +31,7 @@ in
   };
 
   home.file = {
-    # 共通で`Pictures`はGoogle Driveの`Pictures`フォルダを参照します。
-    # Google Driveをどちらで解決するかは別のモジュールに任せます。
+    # `GoogleDrive`は、ネイティブのLinuxでは`grive.nix`が、WSLでは`home/wsl/dir.nix`が用意します。
     "Pictures".source = config.lib.file.mkOutOfStoreSymlink "${homeDir}/GoogleDrive/Pictures";
   };
 }

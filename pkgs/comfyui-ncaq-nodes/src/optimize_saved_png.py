@@ -15,7 +15,6 @@
 #
 # 包む対象の`nodes.SaveImage.save_images`はComfyUI本体の関数で型注釈が無く、
 # 参照するだけでstrictのUnknown系が出る。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownArgumentType=none
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
@@ -37,7 +36,7 @@ def saved_png_paths(saver: nodes.SaveImage, result: object) -> Iterator[Path]:
     """`save_images`の戻り値から、書き出されたPNGのパスを取り出す。
 
     本体の戻り値には型注釈が無いので、形を確かめながら読む。
-    期待した形でなければ、黙って最適化をやめずに例外にする。
+    期待した形でなければ例外にする。
     """
     match result:
         case {"ui": {"images": [*images]}}:

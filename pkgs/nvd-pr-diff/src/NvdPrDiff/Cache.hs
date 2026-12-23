@@ -22,7 +22,6 @@ import NvdPrDiff.StorePath (StorePath, storePathText)
 
 -- | キャッシュへ登録されるまで、合計で30分ほど待つ。
 --
--- 最初は短い間隔で確かめて、間隔を30秒まで広げていく。
 -- baseのブランチへのpushで動くCIは普段は数分で終わる。
 -- それより長く待っても登録されないなら、CIが失敗しているか、CIの無いブランチがbaseである。
 availabilityPolicy :: (MonadIO m) => RetryPolicyM m
@@ -38,10 +37,6 @@ decodeClosure root =
 --
 -- キャッシュにまだ無い時は、渡された待ち方で引き直す。
 -- 途中のパスだけが無い時も失敗するので、登録の途中に当たっても引き直しで揃う。
---
--- `narinfo-cache-negative-ttl`を0にするのは、
--- 無かったという結果をNixが1時間覚えていて、登録された後も無いと答え続けるため。
--- JSONの形式を1に固定するのは、既定の形式が将来変わると予告されているため。
 queryClosure
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => RetryPolicyM m -> Text -> StorePath -> m Closure
@@ -51,6 +46,9 @@ queryClosure policy cache root = do
   unless (code == ExitSuccess) (throwM (ClosureUnavailable root code))
   decodeClosure root out
  where
+  -- `narinfo-cache-negative-ttl`を0にするのは、
+  -- 無かったという結果をNixが1時間覚えていて、登録された後も無いと答え続けるため。
+  -- JSONの形式を1に固定するのは、既定の形式が将来変わると予告されているため。
   query =
     readProcessStdout
       ( proc

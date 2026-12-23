@@ -13,14 +13,10 @@ import TrashEmptyStray.TrashDir (TrashDir (..))
 
 -- | 期限切れのエントリを消して、空になったらゴミ箱ごと消す。
 --
--- 期限の判定とエントリの削除は`trash-empty`に任せる。
---
 -- 空になったゴミ箱をゴミ箱ごと消すのは、
 -- うっかり作られた場所に空のディレクトリが残り続けて、手で消して回ることになるためである。
 -- 捨てている最中のゴミ箱を壊さないように、
 -- `.trashinfo`が先に書かれる`info`が空の時だけ`files`へ進む。
---
--- `info`か`files`が、掃除する者の所有する本物のディレクトリでない時は、警告を出して何もしない。
 cleanTrashDir
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => RetentionDays -> TrashDir -> m ()
 cleanTrashDir (RetentionDays days) trashDir = do

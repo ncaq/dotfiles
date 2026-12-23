@@ -1,16 +1,10 @@
 -- | コマンドライン引数の解釈と、結果の終了コードへの変換。
---
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
---
--- 1つのコマンドに`mount`と`unmount`と`backup`のサブコマンドを持つ。
--- `module.nix`がデバイスごとに引数を付けて、`mnt-<名前>`と`umnt-<名前>`と`backup-<名前>`として包む。
---
--- lensの`argument`はoptparse-applicativeの位置引数と名前がぶつかるので、Himariの側を隠す。
 module RemovableCrypt.Cli
   ( run
   , runWith
   ) where
 
+-- lensの`argument`はoptparse-applicativeの位置引数と名前がぶつかるので、Himariの側を隠す。
 import Himari hiding (argument)
 import Options.Applicative
 import RemovableCrypt.Backup (backup)
@@ -39,9 +33,6 @@ run argv = do
   runWith realSystem (\name -> convert <$> lookup (convert name) environment) argv
 
 -- | システムへの操作と環境変数を引く関数を受け取って実行する。
---
--- 失敗した時は理由をログに出して`ExitFailure 1`にする。
--- 引数が誤っている時は、使い方を標準エラー出力へ出して`ExitFailure 1`にする。
 runWith
   :: (MonadLogger m, MonadThrow m, MonadUnliftIO m)
   => System m

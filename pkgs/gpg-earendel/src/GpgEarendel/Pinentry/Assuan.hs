@@ -27,7 +27,6 @@ data Reply
     Closed
   deriving stock (Eq, Show)
 
--- | 命令を1行送る。
 sendLine :: (MonadIO m) => Handle -> Text -> m ()
 sendLine peer line = liftIO (B.hPut peer (TE.encodeUtf8 line <> "\n") *> hFlush peer)
 

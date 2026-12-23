@@ -65,7 +65,6 @@ findExisting :: Text -> Text -> [Comment] -> Maybe Integer
 findExisting author marker =
   fmap (.commentId) . find \comment -> comment.author == author && marker `isPrefixOf` comment.body
 
--- | 目印で始まる自分のコメントがあれば書き換え、無ければ作る。
 upsertComment :: (MonadIO m, MonadLogger m, MonadThrow m) => Target -> Text -> Text -> m Upsert
 upsertComment target marker body = do
   comments <- listComments target

@@ -1,19 +1,4 @@
 -- | UI形式のワークフローから、このコマンドが見る部分だけを取り出す。
---
--- 見るのは2つである。
---
--- * ノードの一覧。
---   ノードIDとノード型とタイトルと、`widgets_values`の値の並び。
---   タイトルはフラグ名の候補に、
---   `widgets_values`はseedの振り直しの約束を読むのに使う。
--- * `extra.linearData.inputs`。
---   ComfyUIのApp Modeが画面へ並べる入力の定義で、
---   そのワークフローで人が触る値だけを`[ノードID, ウィジェット名]`で列挙している。
---   これをそのままコマンドラインのフラグにする。
---
--- UI形式からAPI形式への変換はここではやらない。
--- 公式の`comfy run`がやるので、
--- ここが`widgets_values`の何番目が何かを知る必要は無い。
 module ComfyWorkflow.Workflow
   ( Workflow (..)
   , Node (..)
@@ -24,6 +9,10 @@ module ComfyWorkflow.Workflow
 
 import Himari
 
+-- | ノード1つのうち、このコマンドが見る部分。
+--
+-- タイトルはフラグ名の候補に、
+-- `widgets_values`はseedの振り直しの約束と、拡張が描くウィジェットの値を読むのに使う。
 data Node = Node
   { nodeId :: Text
   , nodeType :: Text
@@ -42,6 +31,10 @@ data AppInput = AppInput
 data Workflow = Workflow
   { nodes :: [Node]
   , appInputs :: [AppInput]
+  -- ^ `extra.linearData.inputs`。
+  -- ComfyUIのApp Modeが画面へ並べる入力の定義で、
+  -- そのワークフローで人が触る値だけを列挙している。
+  -- これをそのままコマンドラインのフラグにする。
   }
   deriving stock (Eq, Show)
 

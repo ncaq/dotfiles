@@ -3,7 +3,6 @@
 # ワークフローごとの`comfy-<名前>`ラッパから呼ぶ。
 # ラッパは`passthru.mkCommand`で作る。
 # `nixos/host/bullet/comfyui/workflow/cli.nix`が、宣言したワークフローの全てをそうしている。
-# 中身は公式の`comfy-cli`を呼ぶので、PATHへ足して包む。
 {
   lib,
   haskell,
@@ -14,8 +13,6 @@
   comfy-cli,
 }:
 let
-  # 動かすものだけをstoreへ入れる。
-  # ディレクトリをそのまま渡すと`dist-newstyle`のような作業中のファイルまで付いてくる。
   source = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
@@ -29,6 +26,7 @@ let
     localHaskellPackages.callPackage ./cabal2nix.nix { }
   );
   comfyWorkflow = lib.pipe package [
+    # 中身は公式の`comfy-cli`を呼ぶので、PATHへ足して包む。
     (haskell.lib.compose.overrideCabal (old: {
       buildTools = (old.buildTools or [ ]) ++ [ makeWrapper ];
       postInstall = (old.postInstall or "") + ''
@@ -65,9 +63,6 @@ let
       # bullet以外から`COMFYUI_AUTHORITY=bullet:8188`で叩けるようにするため。
       export COMFYUI_AUTHORITY="''${COMFYUI_AUTHORITY:-${authority}}"
       export COMFYUI_OUTPUT_DIR="''${COMFYUI_OUTPUT_DIR:-${outputDir}}"
-      # 名前を別に渡す。
-      # storeのファイル名は頭にハッシュが付くので、
-      # パスからはワークフローの名前を取れない。
       exec ${lib.getExe comfyWorkflow} ${name} ${jsonFormat.generate "${name}.json" workflow} "$@"
     '';
 in

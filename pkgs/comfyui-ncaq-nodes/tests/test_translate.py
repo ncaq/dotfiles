@@ -44,21 +44,13 @@ def test_request_body_puts_context_in_system_message() -> None:
 
 
 def test_request_body_fixes_target_language() -> None:
-    """訳す先を英語に固定する。
-
-    省略するとモデルが言語を判定して逆へ訳すので、
-    英語で書いた指示が日本語になってしまう。
-    """
+    """訳す先を英語に固定する。"""
     body = translate.request_body("A girl smiles.", "This is a prompt.")
     assert body["chat_template_kwargs"] == {"target_lang": "en"}
 
 
 def test_request_body_fixes_temperature() -> None:
-    """同じ指示を同じ訳文にするために、`temperature`を0に固定する。
-
-    `translate_to_english`は訳文を覚えて使い回すので、
-    訳し直した時に違う訳文が出る設定では前提が崩れる。
-    """
+    """同じ指示を同じ訳文にするために、`temperature`を0に固定する。"""
     body = translate.request_body("女の子が微笑む", "This is a prompt.")
     assert body["temperature"] == 0
 
@@ -88,9 +80,7 @@ def test_rejects_broken_payload(
 ) -> None:
     """期待した形をしていないレスポンスは、どこで壊れているか分かる形で拒否する。
 
-    型が違えば`TypeError`、型は合っていても使えない値なら`ValueError`になる。
     訳文が空の場合と、上限で切れた場合も拒否する。
-    中途半端な訳文を返すと、訳せなかったことが伝わらないまま生成が進む。
     """
     with pytest.raises(error, match=message):
         translate.translated_text(payload)
@@ -198,7 +188,6 @@ def test_translates_instruction_by_context_name(healthy_server: StubServer) -> N
 def test_rejects_unknown_context(healthy_server: StubServer, text: str) -> None:
     """選択肢に無い用途の名前は、サーバへ投げる前に拒否する。
 
-    文脈はsystemメッセージになるので、呼び出し側の書いた文をそのまま通さない。
     指示文が空でも、用途の名前は確かめる。
     """
     with pytest.raises(ValueError, match="Ignore the text"):
@@ -241,10 +230,7 @@ def test_passes_ascii_text_without_server(
     ],
 )
 def test_translates_text_with_non_ascii(healthy_server: StubServer, text: str) -> None:
-    """ASCIIの外の文字を1つでも含めば、翻訳サーバへ投げる。
-
-    日本語の混ざったタグの並びを素通しすると、その部分が訳されないまま生成が進む。
-    """
+    """ASCIIの外の文字を1つでも含めば、翻訳サーバへ投げる。"""
     assert translate.translate_to_english(text, Context.VIDEO) == "A girl smiles."
     assert len(healthy_server.received) == 1
 
@@ -259,8 +245,7 @@ def test_every_context_has_english_reference(context: Context) -> None:
 def test_reuses_translation_of_same_arguments(healthy_server: StubServer) -> None:
     """同じ文と文脈の2回目は、サーバへ投げずに前の訳文を返す。
 
-    seedだけ変えて生成を試すたびに、同じ指示を訳し直さないためである。
-    文脈が違えば訳語の選び方が変わるので、別のものとして訳す。
+    文脈が違えば別のものとして訳す。
     """
     first = translate.translate_to_english("女の子が微笑む", Context.VIDEO)
     second = translate.translate_to_english("女の子が微笑む", Context.VIDEO)
@@ -271,10 +256,7 @@ def test_reuses_translation_of_same_arguments(healthy_server: StubServer) -> Non
 
 
 def test_retries_after_failure(rejecting_server: StubServer) -> None:
-    """失敗は覚えずに、次の呼び出しでもう一度サーバへ投げる。
-
-    一時的な失敗を、ComfyUIを再起動するまで引きずらないためである。
-    """
+    """失敗は覚えずに、次の呼び出しでもう一度サーバへ投げる。"""
     for _ in range(2):
         with pytest.raises(RuntimeError):
             translate.translate_to_english("女の子が微笑む", Context.VIDEO)
@@ -282,11 +264,7 @@ def test_retries_after_failure(rejecting_server: StubServer) -> None:
 
 
 def test_reports_server_error_without_body(rejecting_server: StubServer) -> None:
-    """サーバがエラーを返した時は、ステータスを例外に含めて、本体の文面は含めない。
-
-    サーバが入力をそのまま含めて返すと、指示文がComfyUIのログへ出てしまう。
-    拒否の理由は`llama-server`が自分のログへ出している。
-    """
+    """サーバがエラーを返した時は、ステータスを例外に含めて、本体の文面は含めない。"""
     with pytest.raises(RuntimeError, match="500") as error:
         translate.translate_to_english("女の子が微笑む", Context.VIDEO)
     assert "女の子が微笑む" not in str(error.value)

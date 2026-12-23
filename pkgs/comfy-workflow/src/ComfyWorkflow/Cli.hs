@@ -1,7 +1,5 @@
--- | ComfyUIのワークフローを名前付きのオプションで投げるコマンド。
---
--- `local.comfyui.workflows`が宣言しているワークフローごとに、
--- `comfy-<ワークフロー名>`という名前で呼べるようにするための本体である。
+-- | `local.comfyui.workflows`が宣言したワークフローごとの、
+-- `comfy-<ワークフロー名>`というコマンドの本体。
 --
 -- > comfy-anima-standard --positive-prompt "1girl, blue hair" --seed 314
 --
@@ -13,17 +11,6 @@
 -- * `POST /prompt`へ投げて、`comfy jobs wait`で結果を待つ
 --
 -- UI形式からAPI形式への変換と、ウィジェットの型や選択肢の把握は公式CLIに任せる。
--- どちらも動いているComfyUIの`/object_info`が要るので、
--- `--help`だけでもComfyUIを起こす。
--- ソケットアクティベーションで寝ている時は、
--- オプションの一覧を見るためだけにコンテナが起きることになる。
---
--- 接続先とワークフローの出力ディレクトリは環境変数から取る。
--- どちらもNixの側が知っていて、`cli.nix`がラッパへ埋め込む。
---
--- 標準出力へ出すのは結果として使えるものだけにする。
--- 保存されたファイルのパスと、`--dry-run`のAPI形式のプロンプトがそれで、
--- 進捗の報告はロガーを通して標準エラー出力へ出す。
 module ComfyWorkflow.Cli
   ( run
   , Options (..)
@@ -133,6 +120,8 @@ typeName (OtherWidget other) = other
 -- | ワークフローの名前とUI形式のJSONのパスと、残りのコマンドライン引数を受けて実行する。
 run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Text -> FilePath -> [String] -> m ()
 run name workflowPath argv = do
+  -- 接続先と出力ディレクトリはNixの側が知っている値で、`cli.nix`がラッパへ埋め込んで渡す。
+  --
   -- 既定の接続先はアドレスファミリを決めずに`localhost`で書く。
   -- ComfyUI自身の既定の待ち受けは127.0.0.1なので、
   -- `::1`に決め打ちすると何も設定していないComfyUIへ繋がらない。
@@ -142,6 +131,10 @@ run name workflowPath argv = do
   workflowValue <- readWorkflow workflowPath
   workflow <- either (throwM . ComfyFailure) pure (parseWorkflow workflowValue)
   let targetArgs = ["--host", target.host, "--port", convert (show target.port)]
+  -- オプションを組み立てるのに要るウィジェットの型と選択肢は、
+  -- 公式CLIが動いているComfyUIの`/object_info`から取るので、`--help`だけでもComfyUIを起こす。
+  -- ソケットアクティベーションで寝ている時は、
+  -- オプションの一覧を見るためだけにコンテナが起きることになる。
   Slots slots <- comfyJson (["workflow", "slots", convert workflowPath] <> targetArgs)
   params <- either (throwM . ComfyFailure) pure (parameters workflow slots)
   let parserInfo = optionsParser name params
@@ -198,6 +191,10 @@ run name workflowPath argv = do
               putLine (convert (maybe file (</> file) outputDir))
 
 -- | 結果を1行として標準出力へ出す。
+--
+-- 標準出力へ出すのは、保存されたファイルのパスと`--dry-run`のAPI形式のプロンプトのような、
+-- 結果として使えるものだけにする。
+-- 進捗の報告はロガーを通して標準エラー出力へ出す。
 --
 -- `LANG`に左右されないように、常にUTF-8で書く。
 putLine :: (MonadIO m) => Text -> m ()

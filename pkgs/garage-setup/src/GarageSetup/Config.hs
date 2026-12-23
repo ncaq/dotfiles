@@ -1,7 +1,6 @@
 -- | 起動時に受け取る設定。環境変数から受け取る。
 --
--- * `GARAGE_SETUP_NAME`: バケットのグローバルエイリアス。
---   キーの名前と、キーファイルを渡すユーザとグループの名前も兼ねる。
+-- * `GARAGE_SETUP_NAME`: バケットのグローバルエイリアス(`GarageSetup.BucketName`)。
 --   この名前のユーザとグループがホストに無いと、キーファイルの所有者を変えるところで失敗する。
 -- * `GARAGE_SETUP_API`: GarageのAdmin APIのURL。`http://[2001:db8::1]:3903`のようにパスを付けずに書く。
 -- * `GARAGE_SETUP_ADMIN_TOKEN_FILE`: Admin APIのトークンが書かれたファイル。

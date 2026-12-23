@@ -5,13 +5,9 @@
 # どのノードがあるかは`src/__init__.py`に並んでいる。
 #
 # Pythonで書いているのは、ComfyUIがノードをPythonのモジュールとして読み込むからである。
-# 補助プログラムの言語の基準では、ライブラリが言語を決める場合に当たる。
 #
-# ビルドにComfyUIのPython環境は使わず、インタプリタだけを借りる。
-# CUDA版torchを含む環境は巨大だからである。
-# バイトコンパイルとテストだけならインタプリタと少しのライブラリで足りる。
-# ComfyUI本体やtorchに触れる部分の誤りは、
-# ComfyUIの環境を見る`checks.pyright`が型検査で拾う。
+# 型注釈の無い上流に触れるファイルは、strictのUnknown系をそのファイルの`# pyright:`で落とし、
+# 上流に型が付いたら外す。
 {
   lib,
   stdenvNoCC,
@@ -27,13 +23,15 @@ let
   # ComfyUIが使うPythonでバイトコンパイルしてテストする。
   # 版を手で書くと、nixpkgsがComfyUIのPythonを変えた時に追従し忘れて、
   # ComfyUIのPythonに無い構文に依存してもテストで気付けなくなる。
+  #
+  # ComfyUIのPython環境は使わず、インタプリタだけを借りる。
+  # torchを含む環境は巨大で、
+  # バイトコンパイルとテストだけならインタプリタと少しのライブラリで足りる。
+  # ComfyUI本体やtorchに触れる部分の誤りは、
+  # ComfyUIの環境を見る`checks.pyright`が型検査で拾う。
   inherit (comfyui) python;
   # ComfyUI本体やtorchに触れないモジュールのpytest。
   # 動画の読み書きのテストのためにPyAVとnumpyを足す。
-  #
-  # 配るderivationの`checkPhase`では走らせない。
-  # テストを入力に含めると、テストを書き換えただけで配るノードのstoreパスが変わり、
-  # 適用のたびにComfyUIのコンテナが再起動してモデルを読み直すことになる。
   pytestCheck =
     runCommand "comfyui-ncaq-nodes-pytest"
       {
@@ -59,10 +57,10 @@ let
         PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider
         touch $out
       '';
-  # RewriteEditPromptが使うPE-I2Iは公式のシステムプロンプトと組で学習されているので、
-  # そのファイルを公式リポジトリから取ってノードの隣へ置く。
+  # RewriteEditPromptがPE-I2Iへ渡す公式のシステムプロンプト。
   # Qwen Research Licenseのファイルなので、
-  # 本文をこのリポジトリへ取り込んで再配布することはしない。
+  # 本文をこのリポジトリへ取り込んで再配布することはせず、
+  # 公式リポジトリから取ってノードの隣へ置く。
   qwenImage21 = fetchFromGitHub {
     owner = "QwenLM";
     repo = "Qwen-Image-2.1";
@@ -74,7 +72,9 @@ stdenvNoCC.mkDerivation {
   pname = "comfyui-ncaq-nodes";
   version = "0.1.0";
 
-  # 配るものだけを入力にする。
+  # 配るものだけを入力にして、テストは`passthru.tests`で走らせる。
+  # テストを書き換えただけで配るノードのstoreパスが変わると、
+  # 適用のたびにComfyUIのコンテナが再起動してモデルを読み直すことになる。
   src = lib.fileset.toSource {
     root = ./.;
     fileset = ./src;
@@ -84,10 +84,7 @@ stdenvNoCC.mkDerivation {
 
   # nixpkgsのPythonパッケージと同じく、バイトコードをビルド時に作って一緒に配る。
   # storeは読み取り専用なので、配らなければComfyUIは起動のたびにコンパイルし直す。
-  #
-  # 文法エラーがあるとここで落ちる。
-  # 以前は構文検査だけのために自前で`compile()`を呼んでいたが、
-  # ビルドの成果物として作れば検査は副産物になる。
+  # 文法エラーもここで落ちるので、構文の検査を別に用意しなくて済む。
   #
   # stdenvが`SOURCE_DATE_EPOCH`を設定しているので、
   # バイトコードはソースの更新日時ではなくハッシュで照合する形式になり、
@@ -107,7 +104,6 @@ stdenvNoCC.mkDerivation {
     runHook postInstall
   '';
 
-  # flakeが自作パッケージの`tests`を`checks`へ加える。
   passthru.tests.pytest = pytestCheck;
 
   meta = {

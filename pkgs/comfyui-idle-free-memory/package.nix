@@ -15,8 +15,6 @@
   localLib,
 }:
 let
-  # 動かすものだけをstoreへ入れる。
-  # ディレクトリをそのまま渡すと`dist-newstyle`のような作業中のファイルまで付いてくる。
   source = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
@@ -33,32 +31,27 @@ let
     haskell.lib.compose.justStaticExecutables
   ];
   inherit (localLib) hardening;
-  # 同梱するユニット。
   unit = writeText "${mainProgram}.service" (
     lib.generators.toINI { listsAsDuplicateKeys = true; } {
       Unit = {
         Description = "Free ComfyUI memory while idle";
-        After = "comfyui.service";
-        # 依存関係で縛らない。
+        # 順序だけを付けて、依存関係では縛らない。
         # ComfyUIが落ちている間はHTTPが失敗するだけで、
         # プログラムはそれを記録して次の周回へ進む。
         # 縛って止めるより、動いていない相手を叩き続けて勝手に復帰する方が単純である。
+        After = "comfyui.service";
       };
       Service = hardening.network // {
         ExecStart = lib.getExe executable;
         DynamicUser = true;
         Environment = [
-          # 渡すのはホストとポートだけにして、スキームはプログラムの側で固定する。
-          # comfy-workflowの`COMFYUI_AUTHORITY`と同じ形に揃える。
           # 既定は同じマシンで動くComfyUIの既定のポート。
           "COMFYUI_AUTHORITY=[::1]:8188"
-          # 確認の間隔。
           # 活動時刻はComfyUI自身の記録から取るので、
           # 間隔を詰めても取りこぼしは減らない。
           # 解放が実際に走るのが最後の活動から`IDLE_SECONDS`後ちょうどではなく、
           # そこから最大でこの秒数だけ遅れる、という意味しか持たない。
           "POLL_INTERVAL_SECONDS=300"
-          # これだけ何もしていなければ解放する。
           # 短くすると、少し考えてから次の生成を回す間に降ろされて載せ直しになる。
           "IDLE_SECONDS=600"
         ];
@@ -70,9 +63,7 @@ let
         # 10秒固定のままだと、
         # systemdの既定の起動レート制限(10秒に5回)に掛からないため、
         # 直らない状態で10秒間隔の再起動を永久に繰り返す。
-        #
-        # `nixos/container/socket-activation.nix`が`comfyui-proxy`へ入れているものと同じ、
-        # nixpkgsの`ollama-model-loader`由来の指数バックオフで抑える。
+        # nixpkgsの`ollama-model-loader`に倣った指数バックオフで抑える。
         Restart = "always";
         RestartSec = "10s";
         RestartMaxDelaySec = "2h";

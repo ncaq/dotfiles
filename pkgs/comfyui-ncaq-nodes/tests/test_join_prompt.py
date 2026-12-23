@@ -11,10 +11,7 @@ from core.join_prompt import join_tags_and_sentences
 )
 @pytest.mark.parametrize("sentences", ["", " \n"])
 def test_keeps_tags_without_sentences(tags: str, sentences: str) -> None:
-    """文が空ならタグの並びを書いたまま返す。
-
-    文の欄を使わない時に、ノードを通さない時とプロンプトが変わらないようにする。
-    """
+    """文が空ならタグの並びを書いたまま返す。"""
     assert join_tags_and_sentences(tags, sentences) == tags
 
 
@@ -27,10 +24,7 @@ def test_keeps_tags_without_sentences(tags: str, sentences: str) -> None:
     ],
 )
 def test_joins_with_period(tags: str) -> None:
-    """公式のモデルカードの例と同じく`. `で区切る。
-
-    タグの末尾に残った区切りの`,`や空白は落とす。
-    """
+    """`. `で区切り、タグの末尾に残った区切りの`,`や空白は落とす。"""
     assert (
         join_tags_and_sentences(tags, "An anime girl smiles.\n")
         == "masterpiece, @big chungus. An anime girl smiles."

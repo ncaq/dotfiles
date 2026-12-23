@@ -28,7 +28,6 @@ tests = describe "staleKeys" do
       [madeAt "GKold" 100, madeAt "GKcurrent" 400, madeAt "GKprevious" 300, madeAt "GKolder" 50]
       `shouldBe` ["GKold", "GKolder"]
   it "今作ったキーは、作成日時が最も古く見えても残す" do
-    -- 時計のずれなどで今作ったキーが古く見えても、サービスへ渡したキーを消してはいけない。
     staleKeys name "GKcurrent" [madeAt "GKcurrent" 1, madeAt "GKa" 300, madeAt "GKb" 200]
       `shouldBe` ["GKb"]
   it "名前が違うキーは消さない" do

@@ -11,9 +11,9 @@
     device = "/mnt/noa/backup.encrypted";
     fsType = "fuse.gocryptfs";
     options = [
-      "noauto" # 起動時に自動マウントしない。
-      "nofail" # 失敗を許容する。
-      "allow_other" # 通常ユーザがアクセス出来るようにする。
+      "noauto"
+      "nofail"
+      "allow_other" # `sudo`でrootとしてマウントするので、通常ユーザからもアクセスできるようにする。
     ]
     # バックアップの置き場所なので、
     # 中のファイルを実行することはない。
@@ -23,7 +23,6 @@
   };
   environment.systemPackages = [ pkgs.gocryptfs ];
   systemd.tmpfiles.rules = [
-    # gocryptfs backup mountpoint
     "d /mnt/noa/backup 0000 ${username} users -"
   ];
 }

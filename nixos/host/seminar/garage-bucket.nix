@@ -7,10 +7,8 @@
   その2つのファイルをコンテナへ同じパスで読み取り専用で渡し、
   キーが書き出されてからコンテナを起動する。
 
-  `garage-setup-<name>.service`は起動のたびにidempotentにキーを作って、バケットに権限を付与する。
-  キーは使い捨てで、起動のたびに新しいキーが生成される。
-  古いキーは今のキーと1つ前のキーだけを残して消す。
-  どれを残すかとその理由は`pkgs/garage-setup/src/GarageSetup/Retention.hs`に書いてある。
+  キーは起動のたびに作り直して、古いキーは消す。
+  何をするかは`pkgs/garage-setup/src/GarageSetup/Setup.hs`に書いてある。
 
   キーのファイルはコンテナと同じ名前のユーザの所有になるので、
   `local.serviceUser`も有効にして、ホストにもそのユーザを作る。
@@ -50,8 +48,8 @@ let
       ];
       ExecStart = lib.getExe pkgs.garage-setup;
     };
-    # 環境変数の意味は`pkgs/garage-setup/src/GarageSetup/Config.hs`に書いてあります。
-    # キーファイルの書き出し先は`RuntimeDirectory`からsystemdが`RUNTIME_DIRECTORY`として渡します。
+    # 環境変数の意味は`pkgs/garage-setup/src/GarageSetup/Config.hs`に書いてある。
+    # キーファイルの書き出し先の`RUNTIME_DIRECTORY`は、`RuntimeDirectory`からsystemdが渡す。
     environment = {
       GARAGE_SETUP_NAME = name;
       GARAGE_SETUP_API = "http://[${config.machineAddresses.garage.guest6}]:3903";

@@ -1,12 +1,4 @@
 -- | 引数の解釈から終了までのテスト。
---
--- `sweep`はゴミ箱ごとに実行ファイル自身を`clean-here`として起動するので、
--- PATHにある、ビルドした`trash-empty-stray`を使う。
--- cabalで動かす時は`build-tool-depends`に書いたものがPATHへ入る。
--- Nixのビルドではそれが入らないので、`package.nix`の`preCheck`がPATHへ足している。
---
--- 他の所有者の権限へ落とす場面は、rootとして走らせた時だけ確かめる。
--- 保留になる条件は`Privilege`に書いてある。
 module Spec.CliSpec (tests) where
 
 import Data.Text.IO.Utf8 (readFile)
@@ -24,7 +16,7 @@ import System.Posix.Files (createSymbolicLink, setFileMode)
 import Test.Sandwich
 import TrashEmptyStray.Cli (runWith)
 
--- | ビルドした実行ファイルを`clean-here`の起動に使って、ログを出さずに実行する。
+-- | PATHにある、ビルドした実行ファイルを`clean-here`の起動に使って、ログを出さずに実行する。
 runBuilt :: (MonadIO m) => [String] -> m ()
 runBuilt = runQuiet . runWith "trash-empty-stray"
 
@@ -79,7 +71,6 @@ tests = describe "runWith" do
         putEntry (root </> "home/.Trash-0") "old" Expired
         runBuilt ["sweep", "--days", "7", root]
         listTree root >>= (`shouldBe` ["home"])
-    -- 消したユーザや、他のホストから持ってきたデータの所有者が当たる。
     -- 主グループを引けない時の扱いが壊れると、そのゴミ箱ごとに毎日失敗し続ける。
     it "ユーザの一覧に無いuidが所有するゴミ箱を掃除する" do
       withPrivilegedRoot \root -> do
@@ -129,8 +120,6 @@ tests = describe "runWith" do
       liftIO (createSymbolicLink (root </> "outside/.Trash-1000") (root </> "inside/.Trash-1000"))
       runBuilt ["sweep", "--days", "7", root </> "inside"]
       doesFileExist (root </> "outside/.Trash-1000/files/old") >>= (`shouldBe` True)
-  -- マウントポイントの直下のように親がrootの場所では、空になったゴミ箱自体を消せないのが正常である。
-  -- 警告にすると、そのゴミ箱が空である限り毎日同じ警告が出続ける。
   it "clean-hereは、親に書き込めなければ、空になったゴミ箱を残して警告も出さない" do
     withRoot \root -> withSystemTempFile "trash-empty-stray-test-log" \logPath logHandle -> do
       let

@@ -14,31 +14,8 @@
 # 入力はanime-videoかこのワークフローが作った、音付きで24fpsの動画を前提にする。
 # 音声の無い動画を入れると、元動画の音声と新区間の音声を連結する所で失敗する。
 #
-# 任意で区間の終了ポーズも画像で指定できる。
-# 成り行き生成では5秒以内に動作が完結せず中途半端なポーズで終わって、
-# 次の継ぎ足しが破綻しやすい。
-# 「終了ポーズの画像」ノードで画像を選ぶと、
-# MiniMaxH3ImageToVideoが末尾フレームを指定画像へ固定するため、
-# 動作が区間内で必ず完結し、
-# キーフレームを先に用意しておけば長尺の動きを計画的に設計できる。
-# 終了ポーズの画像は元動画の最終フレームを元に、
-# sdxl-editやqwen-editなどで先に作っておく。
-# ノード内部で生成解像度へ中央クロップされるため、
-# 元動画と同じアスペクト比の画像を用意するのが安全。
-# (none)のままなら自作のLoadImageOptionalがNoneを出力して、
-# last_frameは未指定扱いになり、
-# 開始フレームのみの成り行き生成になる。
-#
-# モデル構成とサンプリング設定はanime-videoと同じ。
-# MiniMax H3にlightx2vの8ステップ蒸留LoRAを効かせて、8ステップで生成する。
-#
-# 新区間の先頭フレームは元動画の最終フレームとほぼ同じ絵になるが、取り除かずにそのまま連結する。
-# 1フレームの重複をなくすことより、区間の映像と音声の長さに手を入れない単純さを取る。
-#
-# 「続きから」の指示なので直前の動きから繋がる動作を書くと自然になる。
-# 出力は自作保存ノードによるSVT-AV1 losslessの映像とOpusの音声のWebM。
-# 保存するのは元動画と連結済みの動画だけで、新区間のみの動画は保存しない。
-# 新区間だけが欲しくなった時は、連結済み動画から切り出せば得られる。
+# モデル構成とサンプリング設定はanime-videoと同じで、
+# 共通するノードの設定の理由はそちらに書いている。
 { lib, ... }:
 let
   name = "anime-video-extend";
@@ -54,8 +31,7 @@ let
     mkFilenamePrefix
     seedWidgets
     ;
-  # 実写や3Dへ寄るのを避けるために常にプロンプトへ前置するスタイル指定。
-  # anime-videoと同じ値。
+  # anime-videoと同じ値にする。
   animeStylePrefix = "Anime style, 2D cel animation, flat colors.";
 in
 {
@@ -94,7 +70,6 @@ in
           "default" # weight_dtype
         ];
       })
-      # 8ステップで生成できるようにする蒸留LoRA。常に効かせる。
       (mkNode {
         id = 29;
         type = "LoraLoaderModelOnly";
@@ -115,8 +90,6 @@ in
           1 # strength_model
         ];
       })
-      # オプショナルなLoRA適用。
-      # MiniMax H3のLoRAは拡散モデルにだけ作用するのでCLIPは繋がない。
       (mkLoraLoader {
         id = 30;
         title = "LoRA";
@@ -128,7 +101,6 @@ in
         modelLink = 2;
         modelLinks = [ 3 ];
       })
-      # 蒸留LoRAの学習時のshiftへ合わせる。
       (mkNode {
         id = 7;
         type = "MiniMaxH3SigmaShift";
@@ -210,8 +182,6 @@ in
         outputs = [ (mkOutput "VAE" "VAE" [ 9 ]) ];
         widgets = [ "minimax_h3_audio_vae_fp32.safetensors" ];
       })
-      # 動画を読み込むとプレビューがここより下へ展開されて伸びる。
-      # その分の場所は`lib/overlap.nix`の`previewHeight`が見込んで空けさせている。
       (mkNode {
         id = 9;
         type = "LoadVideo";
@@ -228,9 +198,12 @@ in
         outputs = [ (mkOutput "VIDEO" "VIDEO" [ 10 ]) ];
         widgets = [ "example.webm" ];
       })
-      # 区間の終了時点のポーズを指定する任意入力。
-      # 自作のLoadImageOptionalで、(none)のままなら未指定扱いになる。
-      # 元動画と同じキャラ・同じ画風・同じアスペクト比の画像を使う。
+      # 区間の最後に到達させたいポーズの画像。
+      # 成り行き生成では5秒以内に動作が完結せず中途半端なポーズで終わって、
+      # 次の継ぎ足しが破綻しやすい。
+      # 扱いはanime-videoの終了ポーズの画像と同じで、
+      # こちらは元動画の最終フレームを元に作っておく。
+      # キーフレームを先に用意しておけば、長尺の動きを計画的に設計できる。
       (mkNode {
         id = 27;
         type = "LoadImageOptional";
@@ -327,7 +300,6 @@ in
           32 # resolution_steps
         ];
       })
-      # スケール後の実寸をMiniMaxH3ImageToVideoへ渡す。
       (mkNode {
         id = 22;
         type = "GetImageSize";
@@ -347,8 +319,7 @@ in
           (mkOutput "batch_size" "INT" [ ])
         ];
       })
-      # 続きの動きの指示をここに書く。
-      # 日本語で書けば英語へ翻訳され、ASCIIだけの英語で書けば翻訳せずにそのまま通る。
+      # 「続きから」の指示なので直前の動きから繋がる動作を書くと自然になる。
       (mkNode {
         id = 19;
         type = "TranslateTextToEnglish";
@@ -365,11 +336,9 @@ in
         outputs = [ (mkOutput "english_text" "STRING" [ 20 ]) ];
         widgets = [
           "カメラはゆっくりと近づく。キャラクターは穏やかに微笑み、髪と服が風に揺れる。"
-          # 翻訳モデルへ伝える用途。動画生成の動きの指示。
-          "video"
+          "video" # context
         ];
       })
-      # アニメスタイル指定を動きの指示の前に固定で結合する。
       (mkNode {
         id = 18;
         type = "StringConcatenate";
@@ -396,8 +365,6 @@ in
           " " # delimiter
         ];
       })
-      # 実行時に最終的な英語プロンプトを表示する。
-      # 意図と違う訳になっていないか確認する用。
       (mkNode {
         id = 20;
         type = "PreviewAny";
@@ -413,12 +380,6 @@ in
         order = 15;
         inputs = [ (mkInput "source" "*" 22) ];
       })
-      # 指示文と元動画の最終フレームから条件付けと空のlatentを作る。
-      # latentは映像と音声を1つにまとめたもので、
-      # サンプリングの後でそれぞれのVAEが自分の分だけを取り出して復元する。
-      # last_frameは任意入力で、終了ポーズ画像が指定されている時だけ、
-      # 末尾フレームが指定画像へ固定される。
-      # 解像度はソケット経由で自動で入るので手動調整は不要。
       (mkNode {
         id = 12;
         type = "MiniMaxH3ImageToVideo";
@@ -481,7 +442,6 @@ in
         outputs = [ (mkOutput "SAMPLER" "SAMPLER" [ 26 ]) ];
         widgets = [ "res_multistep" ];
       })
-      # ステップ数は蒸留LoRAの推奨の8。
       (mkNode {
         id = 33;
         type = "BasicScheduler";
@@ -583,7 +543,8 @@ in
         ];
         outputs = [ (mkOutput "AUDIO" "AUDIO" [ 36 ]) ];
       })
-      # 元動画のフレーム列の後ろへ新区間を連結する。
+      # 新区間の先頭フレームは元動画の最終フレームとほぼ同じ絵になるが、取り除かずにそのまま連結する。
+      # 1フレームの重複をなくすことより、区間の映像と音声の長さに手を入れない単純さを取る。
       (mkNode {
         id = 26;
         type = "BatchImagesNode";
@@ -603,7 +564,6 @@ in
         ];
         outputs = [ (mkOutput "IMAGE" "IMAGE" [ 37 ]) ];
       })
-      # 元動画の音声の後ろへ新区間の音声を連結する。
       (mkNode {
         id = 37;
         type = "AudioConcat";
@@ -624,7 +584,8 @@ in
         outputs = [ (mkOutput "AUDIO" "AUDIO" [ 38 ]) ];
         widgets = [ "after" ]; # direction
       })
-      # MiniMax H3は24fpsで学習されているのでfpsは24のまま使う。
+      # 保存するのは元動画と連結済みの動画だけで、新区間のみの動画は保存しない。
+      # 新区間だけが欲しくなった時は、連結済み動画から切り出せば得られる。
       (mkNode {
         id = 17;
         type = "SaveSvtAv1";

@@ -7,7 +7,6 @@
 -- 状態の1文字目はクロージャの中でどう変わったか、2文字目は`environment.systemPackages`に選ばれているかで、
 -- 対応表は'installStateCode'と'selectionStateCode'にある。
 -- バージョンが複数ある時は`, `で並び、同じものが続く分は` xN`でまとまる。
--- 差分の求め方は`NvdPrDiff.Diff`に書いてある。
 module NvdPrDiff.Report
   ( Report (..)
   , Section (..)

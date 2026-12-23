@@ -2,7 +2,6 @@
   ホスト上のポートをTailscale Serviceとしてtailnet内へ公開するモジュール。
 
   公開したいモジュールが`local.tailscaleServe.services.<name>`を設定する。
-  生成されるユニット名は`tailscale-serve-<name>`になる。
   Serviceを1つも設定しないホストには何も足さない。
 
   ```nix
@@ -15,60 +14,6 @@
     };
   }
   ```
-
-  HTTPSへのリダイレクタもこのモジュールが同時に定義する。
-  利用側に別の設定を書かせるとホストを増やした時に忘れて、
-  80番にTCP接続はできるのに転送先が居ないという実行時にしか出ない壊れ方をする。
-  公開するServiceが何個あってもリダイレクタの定義は1つに保たれる。
-
-  # 登録の直列化
-
-  `tailscale serve --service=`はtailscaledのprefsにある`AdvertiseServices`を、
-  読み込んでから書き戻す形で更新する。
-  ホストが複数のServiceを公開していると、
-  systemdが順序を持たないユニットを同時に起動した際に更新が互いを上書きして、
-  advertiseされないServiceが出る。
-  実際にbulletで複数のServiceを同時に再起動すると、
-  毎回どれかが落ちる状態を再現している。
-  落ちたServiceはDNSこそ引けるので、
-  接続がタイムアウトするまで気付けない。
-
-  ホスト上の全てのserveユニットで同じロックを取り、
-  Serviceの登録と解除を直列に実行する。
-
-  # 転送先
-
-  転送先は既定ではホストのloopbackで待ち受けるポート。
-  socket activationのproxyを指すこともでき、
-  その場合は`socket`にそのsocketユニットを渡すとtailnet経由の初回アクセスでも、
-  オンデマンド起動が機能する。
-
-  `address`でprivateNetworkのコンテナのアドレスを直接指すこともできる。
-  `tailscale serve`はloopback以外の転送先を、
-  tailscaledのソケットがSO_MARKで経路を選べない環境ではエラーにして登録しない。
-  macOSのネットワーク拡張と、
-  `TS_FORCE_LINUX_BIND_TO_DEVICE`やuserspace networkingのLinuxがそれに当たる。
-  このリポジトリのホストはどれもカーネルのTUNで動かしていてSO_MARKが使える。
-  seminarではLocalAPIの`check-so-mark-in-use`が`UseSOMark: true`を返すことを確認済み。
-  tailscaledの接続の送信元はコンテナのvethのホスト側のアドレスになるので、
-  コンテナの中のfirewallはそのアドレスからの接続だけを開ければよい。
-
-  HTTPSに加えて80番のHTTPリスナも張り、
-  HTTPSへリダイレクトを返すだけのCaddyへ転送する。
-  Serve自体にリダイレクトを返すターゲットが無いため転送先が要る。
-  80番が閉じたままだと`http://`で飛んできた時にTCP接続ごと拒否される。
-  80番はTailscale Serviceの定義側でも開ける必要があり、
-  infra.ncaq.netの`tailscale/service.tf`と`tailscale/access-policy.tf`に`tcp:80`が要る。
-
-  # ハードニング
-
-  tailscale CLIはtailscaledのLocalAPIにUNIXソケット経由で接続するだけで、
-  実際のプロキシ転送はtailscaled側が行うため、
-  UNIXソケットのみ許可のハードニングまで絞れる。
-  このサンドボックス下でServiceの登録、
-  drainによる停止、
-  再起動での再advertise、
-  公開URLへのHTTPSアクセスが通ることをbullet上で確認済み。
 */
 {
   pkgs,
@@ -81,6 +26,18 @@
 let
   cfg = config.local.tailscaleServe;
   tailscale = config.services.tailscale.package;
+  # `tailscale serve --service=`はtailscaledのprefsにある`AdvertiseServices`を、
+  # 読み込んでから書き戻す形で更新する。
+  # ホストが複数のServiceを公開していると、
+  # systemdが順序を持たないユニットを同時に起動した際に更新が互いを上書きして、
+  # advertiseされないServiceが出る。
+  # 実際にbulletで複数のServiceを同時に再起動すると、
+  # 毎回どれかが落ちる状態を再現している。
+  # 落ちたServiceはDNSこそ引けるので、
+  # 接続がタイムアウトするまで気付けない。
+  #
+  # ホスト上の全てのserveユニットで同じロックを取り、
+  # Serviceの登録と解除を直列に実行する。
   lockFile = "/run/lock/tailscale-serve.lock";
   serialize = command: "${lib.getExe' pkgs.util-linux "flock"} ${lockFile} ${command}";
 in
@@ -153,7 +110,8 @@ in
     systemd.services = lib.mapAttrs' (
       name: serveCfg:
       let
-        # オンデマンド起動しない転送先にはsocketが無いので、依存に足す分だけを組み立てる。
+        # 転送先がsocket activationのproxyなら、そのsocketユニットを依存に足して、
+        # tailnet経由の初回アクセスでもオンデマンド起動が機能するようにする。
         socketUnits = lib.optional (serveCfg.socket != null) serveCfg.socket;
       in
       lib.nameValuePair "tailscale-serve-${name}" {
@@ -171,16 +129,34 @@ in
         ]
         ++ socketUnits;
         wantedBy = [ "multi-user.target" ];
+        # tailscale CLIはtailscaledのLocalAPIにUNIXソケット経由で接続するだけで、
+        # 実際のプロキシ転送はtailscaled側が行うため、
+        # UNIXソケットのみ許可のハードニングまで絞れる。
+        # このサンドボックス下でServiceの登録、
+        # drainによる停止、
+        # 再起動での再advertise、
+        # 公開URLへのHTTPSアクセスが通ることをbullet上で確認済み。
         serviceConfig = hardening.unixSocket // {
+          # Tailscale Serviceは設定をtailscaledへ永続化してコマンド自体は終了する。
           Type = "oneshot";
           RemainAfterExit = true;
-          # Tailscale Serviceは設定をtailscaledへ永続化してコマンド自体は終了する。
           ExecStart = [
             # 転送先はIPv6で書く。
             # 既定の`::1`は、`tailscale serve`が`127.0.0.1`や`localhost`と同じくローカルの転送先として扱う。
             # `address`にコンテナのアドレスを渡した時は、リモートの転送先になる。
-            # 使える条件は冒頭の「転送先」に書いている。
+            #
+            # `tailscale serve`はリモートの転送先を、
+            # tailscaledのソケットがSO_MARKで経路を選べない環境ではエラーにして登録しない。
+            # macOSのネットワーク拡張と、
+            # `TS_FORCE_LINUX_BIND_TO_DEVICE`やuserspace networkingのLinuxがそれに当たる。
+            # このリポジトリのホストはどれもカーネルのTUNで動かしていてSO_MARKが使える。
+            # seminarではLocalAPIの`check-so-mark-in-use`が`UseSOMark: true`を返すことを確認済み。
+            # tailscaledの接続の送信元はコンテナのvethのホスト側のアドレスになるので、
+            # コンテナの中のfirewallはそのアドレスからの接続だけを開ければよい。
             (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --https=443 http://[${serveCfg.address}]:${toString serveCfg.port}")
+            # 80番のHTTPリスナも張り、HTTPSへリダイレクトを返すだけのCaddyへ転送する。
+            # 80番はTailscale Serviceの定義側でも開ける必要があり、
+            # infra.ncaq.netの`tailscale/service.tf`と`tailscale/access-policy.tf`に`tcp:80`が要る。
             (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --http=80 http://[::1]:${toString cfg.redirectPort}")
           ];
           # endpoint設定は残して、次回起動時にそのまま再advertiseできるようにする。
@@ -198,14 +174,18 @@ in
     # `tailscale serve`のターゲットに指定できるのはファイルやディレクトリやURLなどだけで、
     # リダイレクトを返す手段が無いため、転送先として最小のHTTPサーバを用意する。
     #
+    # 利用側に別の設定を書かせるとホストを増やした時に忘れて、
+    # 80番にTCP接続はできるのに転送先が居ないという実行時にしか出ない壊れ方をするので、
+    # このモジュールがServiceと同時に定義する。
+    # 公開するServiceが何個あってもリダイレクタの定義は1つに保たれる。
+    #
     # Tailscale ServeはバックエンドへHostヘッダをそのまま渡すので、
     # Service名ごとにvhostを分けなくても1つのvhostで全Serviceを賄える。
     # 実際にServe経由のリクエストで`Host: comfyui.border-saurolophus.ts.net`が、
     # そのまま届くことをbullet上で確認済み。
     #
-    # ホスト名なしのアドレスにしてHTTPだけで待ち受ける。
-    # Caddy v2では`localhost`もlocal CAによる自動HTTPSの対象になるため、
-    # ホスト名を書くとHTTPSが有効化されてServeからのHTTP転送が失敗する。
+    # ホスト名を書くと自動HTTPSの対象になり(`caddy.nix`の死活監視のエンドポイントと同じ)、
+    # ServeからのHTTP転送が失敗するので、ホスト名なしのアドレスにしてHTTPだけで待ち受ける。
     services.caddy = {
       enable = true;
       virtualHosts.":${toString cfg.redirectPort}".extraConfig = ''

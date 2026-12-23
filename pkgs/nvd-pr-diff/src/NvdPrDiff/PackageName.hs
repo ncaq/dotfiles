@@ -16,7 +16,6 @@ import Data.Char (isDigit)
 import Data.Text qualified as T
 import Himari
 
--- | storeパスの名前を受け取って、パッケージ名と、あればバージョンを返す。
 splitVersion :: Text -> (Text, Maybe Text)
 splitVersion raw = case find versioned (T.breakOnAll "-" name) of
   Just (pname, rest) -> (pname, Just (T.drop 1 rest))

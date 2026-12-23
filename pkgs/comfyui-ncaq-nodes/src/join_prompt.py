@@ -5,7 +5,6 @@
 # タグは`TranslateTextToEnglish`へ通さない。
 # 翻訳モデルが`@`付きのアーティスト名や`score_7`や`(tag:1.5)`を、
 # 書いたまま保つ保証が無いからである。
-# 文の欄は`TranslateTextToEnglish`で英語にしてから`sentences`へ繋ぐ。
 from typing import Final
 
 from comfy.comfy_types import IO, ComfyNodeABC, InputTypeDict

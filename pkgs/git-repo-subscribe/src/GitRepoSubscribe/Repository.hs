@@ -17,7 +17,6 @@ data Repository = Repository
   }
   deriving stock (Eq, Show)
 
--- | 設定ファイルの1つの購読。
 instance FromJSON Repository where
   parseJSON = withObject "Repository" \o ->
     Repository <$> o .: "url" <*> o .: "path" <*> o .: "partialCloneFilter"

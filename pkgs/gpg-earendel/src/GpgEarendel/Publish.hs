@@ -1,10 +1,6 @@
 -- | 公開鍵の配布。
 --
--- `certificates.json`に書かれた全ての証明書を、それぞれに書かれた全ての送り先へ配る。
--- 元にするのは公開鍵のファイルだけで、主鍵の鍵束もパスフレーズも要らない。
---
 -- どの送り先でも、送る前に載っているものと比べて、公開鍵のファイルにあるものが全て載っていれば何もしない。
--- 何度実行しても同じ結果になるので、副鍵をいくつか発行した後にまとめて実行すればよい。
 module GpgEarendel.Publish
   ( PublishOptions (..)
   , Services (..)
@@ -34,9 +30,7 @@ import Himari
 
 data PublishOptions = PublishOptions
   { dryRun :: Bool
-  -- ^ 送る必要があるかを調べるだけで、何も送らない。
   , declaration :: FilePath
-  -- ^ `key/certificates.json`のような、証明書と送り先を書いたファイル。
   }
   deriving stock (Eq, Show)
 
@@ -61,7 +55,6 @@ defaultServices =
     , keysOpenpgpOrg = "https://keys.openpgp.org"
     }
 
--- | 全ての証明書を本物の全ての送り先へ配り、配れなかった組があれば最後に失敗にする。
 publish :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => PublishOptions -> m ()
 publish = publishWith defaultServices
 

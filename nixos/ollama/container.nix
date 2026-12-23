@@ -34,16 +34,15 @@ in
   machineAddresses.ollama = {
     host6 = "fdf2:a855:5a3f:100::20";
     guest6 = "fdf2:a855:5a3f:100::21";
-    # 手でpullするhf.coのモデルの配信元のcas-bridge.xethub.hf.co
-    # (下の`local.machineEgress`を参照)。
+    # 手で`ollama pull hf.co/...`する時のHugging Faceの配信元のcas-bridge.xethub.hf.coは、
+    # IPv4にしか無い。
+    # registry.ollama.aiとモデルの実体を置くCloudflare R2はIPv6で届く。
     ipv4 = true;
   };
 
   # DynamicUserにはせずIDを固定する。
   # コンテナの中のGGUFの登録(`gguf-model-loader.nix`)が、
   # Ollama本体と同じユーザでデータ領域にマーカを書く。
-  # bind mountしたデータ領域の所有者も、
-  # ephemeralなコンテナの再作成をまたいで同じIDに揃っている必要がある。
   serviceUser.ollama = {
     uid = 501;
     gid = 501;
@@ -53,13 +52,11 @@ in
 
   containers.ollama = {
     local = {
-      # ホスト側のsocketへの初回アクセスで起動する。
       socketActivation = {
         label = "Ollama";
         inherit port;
         healthPath = "/api/tags";
       };
-      # 可変データを永続化する。
       persist = [ dataDir ];
     };
     allowedDevices = lib.optionals enableCuda (
@@ -145,13 +142,12 @@ in
             };
           };
         };
-        # nixpkgsのOllamaモジュールは固定ユーザを指定してもDynamicUserを有効にするため、
-        # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。
         systemd.services = {
           ollama.serviceConfig = {
+            # nixpkgsのOllamaモジュールは固定ユーザを指定してもDynamicUserを有効にするため、
+            # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。
             DynamicUser = lib.mkForce false;
-            # StateDirectoryのモードは起動ごとにsystemdが強制するため、
-            # tmpfilesで宣言するだけでは既定の0755へ戻されてしまう。
+            # `local.persist`がホスト側に用意する`0750`と揃える(`nixos/container/template.nix`)。
             StateDirectoryMode = "0750";
           };
           # nixpkgsのモジュールは取得するモデルが無い時はこのサービスを定義しない。
@@ -167,10 +163,9 @@ in
 
   systemd = {
     services."container@ollama".serviceConfig = {
-      # OSや他の処理のための分を残したCPU予算を使う。
+      CPUQuota = "${toString (config.local.cpuBudgetThreads * 100)}%";
       # CPU推論のホストではメモリを大量に使うため、
       # 推論の速度よりホスト全体のメモリ保護を優先する。
-      CPUQuota = "${toString (config.local.cpuBudgetThreads * 100)}%";
       MemoryHigh = "50%";
       MemoryMax = "60%";
     };
@@ -181,9 +176,5 @@ in
   # モデルの取得(`ollama pull`)でregistry.ollama.aiへ繋ぐ。
   # 推論のクライアントはTailscale Serviceからホストの中継を経て繋ぎに来る側なので、
   # 自宅LANやtailnetや他のコンテナへ出る理由は無い。
-  #
-  # registry.ollama.aiとモデルの実体を置くCloudflare R2はIPv6で届くが、
-  # 手で`ollama pull hf.co/...`する時のHugging Faceの配信元(cas-bridge.xethub.hf.co)はIPv4にしか無い。
-  # そのためにIPv4も持たせている。
   local.machineEgress.ollama.internet = true;
 }

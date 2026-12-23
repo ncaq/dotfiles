@@ -6,9 +6,6 @@
 }:
 let
   cfg = config.custom.tailscale-exit-node;
-  # tailscale pingのレイテンシでローカルネットワークにいるかを判定し、
-  # exit nodeの設定を切り替えるスクリプト。
-  # 中身は`pkgs/tailscale-exit-node`にあります。
   tailscaleExitNodeScript = lib.getExe (
     pkgs.tailscale-exit-node.override {
       tailscale = config.services.tailscale.package;

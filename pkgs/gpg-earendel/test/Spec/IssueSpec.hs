@@ -57,26 +57,22 @@ runIssue = runSimpleNoLogEnv . issue
 runExport :: (MonadUnliftIO m) => ExportOptions -> m ()
 runExport = runSimpleNoLogEnv . export
 
--- | holderが持っている鍵のフィンガープリント。
 heldBy :: (MonadIO m, MonadThrow m) => Scratch -> Text -> m (Maybe [Text])
 heldBy scratch holder = keysOf holder <$> readHolders scratch.holdersFile
 
--- | 公開鍵のファイルの副鍵の、フィンガープリントと能力。
 published :: (MonadThrow m, MonadUnliftIO m) => Scratch -> m [(Text, String)]
 published scratch = subkeysOf scratch.publicKey
 
--- | 書き出した秘密鍵のファイルにある副鍵のフィンガープリント。
 secretSubkeys :: (MonadThrow m, MonadUnliftIO m) => Scratch -> FilePath -> m [Text]
 secretSubkeys scratch path = do
   records <- offlineGpg scratch.home ["--with-colons", "--show-keys", path] >>= parseRecords
   pure [field 10 r | (p, r) <- zip records (drop 1 records), p.kind == "ssb", r.kind == "fpr"]
 
--- | 主鍵の鍵束に、`issue`を通さずに副鍵を足す。発行が途中で止まった状態を再現する。
+-- | 発行が途中で止まった状態を再現する。
 addOrphan :: (MonadThrow m, MonadUnliftIO m) => Scratch -> String -> String -> m Text
 addOrphan scratch algorithm usage =
   withAgent scratch (addDirectly scratch.home scratch.primary algorithm usage)
 
--- | 主鍵の鍵束のagentを起動している間だけ`action`を実行する。
 withAgent :: (MonadUnliftIO m) => Scratch -> m a -> m a
 withAgent scratch =
   bracket_
@@ -105,8 +101,6 @@ tests = do
         secretSubkeys scratch output `shouldReturn` issued
     it "--with-encryptは、まだ誰にも配っていないものも含めて、暗号の副鍵を全て割り当てる" do
       withScratch \scratch -> do
-        -- 足したばかりの暗号の副鍵は、どのholderにも載っていない。
-        -- `--with-encrypt`が割り当てるものなので、`--adopt`に書かなくても止まらない。
         second <- addOrphan scratch "cv25519" "encr"
         runIssue
           (issueOptions scratch "new")
@@ -298,7 +292,6 @@ tests = do
         runExport (exportOptions scratch "old" output)
         secretSubkeys scratch output `shouldReturn` [scratch.encryption]
     it "公開鍵のファイルにあるものが主鍵の鍵束に無ければ、書き出さずに止まる" do
-      -- 公開鍵のファイルでは失効した副鍵を、失効を知らない古い鍵束から配り直さないためである。
       withScratch \scratch -> do
         stale <- makeStale scratch
         let output = scratch.work </> "stale.asc"
@@ -306,12 +299,10 @@ tests = do
         isStale result `shouldBe` True
         doesFileExist output `shouldReturn` False
  where
-  -- 主鍵の鍵束が公開鍵のファイルより古いことを理由に止まったか。
   isStale :: Either IssueError () -> Bool
   isStale = \case
     Left (StaleOffline _) -> True
     _ -> False
-  -- 主鍵の鍵束にある副鍵の数。
   offlineSubkeyCount :: (MonadThrow m, MonadUnliftIO m) => Scratch -> m Int
   offlineSubkeyCount scratch = do
     records <- offlineGpg scratch.home ["--with-colons", "--list-keys"] >>= parseRecords

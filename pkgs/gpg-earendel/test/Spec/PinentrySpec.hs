@@ -13,7 +13,6 @@ import GpgEarendel.Pinentry.Terminal (selectTty)
 import Himari
 import Test.Sandwich
 
--- | `script`を中身にした、実行できるファイルを書く。
 writeProgram :: (MonadIO m) => FilePath -> ByteString -> m ()
 writeProgram path script = do
   writeBinaryFile path ("#!/bin/sh\n" <> script)
@@ -29,7 +28,6 @@ answering =
 prompt :: Prompt
 prompt = Prompt{description = "テスト", errorMessage = Just "誤り"}
 
--- | `programs`を順に試して受け取ったパスフレーズか、失敗。
 received :: (MonadUnliftIO m) => NonEmpty FilePath -> m (Either PinentryError Text)
 received programs = try (unPassphrase <$> runSimpleNoLogEnv (askPassphrase programs prompt))
 
@@ -41,8 +39,7 @@ tests = do
       , ("100%25", "100%")
       , ("a%0Ab%0Dc", "a\nb\rc")
       , ("%e3%81%82", "\227\129\130")
-      , -- 16進数として読めないパーセントはそのまま残す。
-        ("50%", "50%")
+      , ("50%", "50%")
       , ("%zz%2", "%zz%2")
       , ("", "")
       ]
@@ -56,7 +53,6 @@ tests = do
         (False, Just "pipe:[12345]", Just "/dev/pts/1", Just "/dev/pts/1")
       , (False, Just "/home/user/input", Just "/dev/pts/1", Just "/dev/pts/1")
       , -- `/dev`の下にあっても端末ではないものは、標準入力の端末として使わない。
-        -- スクリプトやエディタから起動されると、標準入力が`/dev/null`になる。
         (False, Just "/dev/null", Just "/dev/pts/1", Just "/dev/pts/1")
       , (False, Nothing, Just "/dev/pts/1", Just "/dev/pts/1")
       , (True, Just "/dev/pts/3", Nothing, Just "/dev/pts/3")

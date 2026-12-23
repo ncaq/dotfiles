@@ -11,10 +11,6 @@
 #
 # `niks3-{push,run}-ncaq-{public,private}`はどれもTailscale Service経由でniks3へ繋ぐので、
 # tailnetの中からしか使えない。
-#
-# 実行ファイルは`cachix-push-ncaq`と`niks3-push-ncaq`と`niks3-run-ncaq`の3つで、
-# 復号して転送するコマンドへ渡す部分を共有している。
-# `niks3-{push,run}-ncaq-{public,private}`は、それぞれの実行ファイルに既定の環境変数を足して包んだものである。
 {
   lib,
   haskell,
@@ -26,8 +22,6 @@
   localLib,
 }:
 let
-  # 動かすものだけをstoreへ入れる。
-  # ディレクトリをそのまま渡すと`dist-newstyle`のような作業中のファイルまで付いてくる。
   source = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
@@ -40,25 +34,22 @@ let
   package = haskell.lib.compose.overrideCabal { src = source; } (
     localHaskellPackages.callPackage ./cabal2nix.nix { }
   );
-  # 接続先ごとに包む実行ファイル。
   niks3Programs = [
     "niks3-push-ncaq"
     "niks3-run-ncaq"
   ];
-  # 接続先はniks3のインスタンスごとに、
-  # 静的なAPIトークンを使えるTailscale Service経由の入口にする。
-  # インターネット側の入口では静的なAPIトークンをCloudflareのWAFで拒否している(`nixos/host/seminar/niks3.nix`)。
-  # シークレットファイルはsops暗号化済みなので、
-  # Nix storeに取り込んでビルド時に解決する。
   niks3Variants = lib.genAttrs [ "public" "private" ] (
     variant:
     let
       name = "niks3-${variant}";
     in
     {
+      # シークレットファイルはsops暗号化済みなので、
+      # Nix storeに取り込んでビルド時に解決する。
       secretsFile = ../../secrets + "/${name}.yaml";
-      # overlayで全環境共通のパッケージとして生やすためNixOSの`config`は読めない。
-      # `lib/tailnet.nix`の案内通り`localLib.tailnet`を渡す。
+      # 接続先はniks3のインスタンスごとに、
+      # 静的なAPIトークンを使えるTailscale Service経由の入口にする。
+      # インターネット側の入口では静的なAPIトークンをCloudflareのWAFで拒否している(`nixos/host/seminar/niks3.nix`)。
       serverUrl = localLib.niks3TailscaleUrl {
         inherit name;
         inherit (localLib) tailnet;

@@ -9,17 +9,6 @@
   `network.target`より前に順序付けられるため、
   `network.target`より後に作成されるTAPインタフェースと相性が悪い。
 
-  ホストとゲストはTAPで1対1に繋がるだけなので、
-  ホスト側は/128のアドレスにゲストへのルートを足す。
-  ゲスト側はホストをゲートウェイにして、
-  名前解決は`nixos/core/public-dns.nix`の公開DNSへ投げる。
-  ゲストの出口はホストの`local.machineEgress`で絞るので、
-  LANのDNSは使わせない。
-
-  IPv4は`addr`がIPv4のアドレスを持つ時だけ同じ形で足す。
-  持たせる基準は`nixos/isolate/machine-address4.nix`に書いてある。
-  IPv4を持たないゲストからはIPv4の公開DNSにも届かないので、それも外す。
-
   `host`は`systemd.network.networks`へマージできる属性セットを、
   `guest`はゲストの`systemd.network`にそのまま渡せる属性セットを返す。
 
@@ -54,9 +43,12 @@ let
     let
       hasIpv4 = addr.guest4 != null;
       ipv4 = list: if hasIpv4 then list else [ ];
+      # IPv4を持たないゲストからはIPv4の公開DNSにも届かないので外す。
       dns = dnsAddresses (publicDns.ipv6 ++ ipv4 publicDns.ipv4);
     in
     {
+      # ホストとゲストはTAPで1対1に繋がるだけなので、
+      # ホスト側は/128のアドレスにゲストへのルートを足す。
       host."20-${tap}" = {
         matchConfig.Name = tap;
         addresses = [
@@ -75,6 +67,7 @@ let
           networkConfig = {
             Address = [ "${addr.guest6}/64" ] ++ ipv4 [ "${addr.guest4}/24" ];
             Gateway = [ addr.host6 ] ++ ipv4 [ addr.host4 ];
+            # ゲストの出口はホストの`local.machineEgress`で絞るので、LANのDNSは使わせない。
             DNS = dns;
           };
         };
@@ -103,9 +96,6 @@ let
   # モジュールの外側に置くと、
   # 表明が読む`publicDns`を解決するのにこのモジュールの形が要り、無限再帰になる。
   microvmTap =
-    # IPv4を持つマシンにはIPv6とIPv4の両方を、
-    # 持たないマシンにはIPv6だけを設定することを確かめる。
-    #
     # IPv4を持つかどうかで出し分けているので、
     # 条件を取り違えると、
     # IPv4を持たないゲストに`null/24`のような壊れた値やIPv4のDNSが入ったり、

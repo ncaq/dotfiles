@@ -60,7 +60,7 @@
       # (`builtin`を渡すと`network "pasta" requires port driver "none" or "implicit"`で起動しない)。
       # `implicit`ではpastaの`--tcp-ports=auto`と`--udp-ports=auto`が、
       # RootlessKitの名前空間の中でlistenされたポートをホスト側でも同じ番号でbindして転送する。
-      # slirp4netns時代の`builtin`と違って`-p`で明示した公開だけに限られず、
+      # `builtin`のポートドライバと違って`-p`で明示した公開だけに限られず、
       # `--network host`のコンテナのように名前空間を共有するプロセスが開いたポートもホストへ出る。
       # bulletで実測した挙動は以下の通り。
       #

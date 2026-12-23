@@ -6,9 +6,8 @@
   ...
 }:
 let
-  # コンテナ内へbind mountされる環境ファイルのパス。
-  # sops-nixの展開先はramfsでidmapped mountに対応していないため、
-  # container@garageのExecStartPreがtmpfsである/runへ複製したものをbind mountする。
+  # コンテナへbind mountする環境ファイルの置き場所。
+  # sopsのテンプレートを下の`container@garage`が複製して置く。
   envDir = "/run/garage";
   envFile = "${envDir}/garage.env";
   garageWithEnv = pkgs.writeShellApplication {
@@ -77,13 +76,13 @@ in
       };
       # ホスト側bind mountの所有権と一致する明示的なUIDを使うためDynamicUserを無効化する。
       #
-      # DynamicUserへ戻すには、データを全てStateDirectoryの下へ置いて、
+      # DynamicUserで動かすには、データを全てStateDirectoryの下へ置いて、
       # 所有者をsystemdに任せることになる。
       # しかしコンテナのルートはephemeralで、StateDirectoryの親は起動のたびに作り直される。
       # systemdは親の所有者が合わなければ中身を再帰的にchownするので、
       # HDDの上の全てのデータブロックを起動のたびに辿ることになる。
       #
-      # DynamicUser=trueが暗黙に有効化していたセキュリティ設定を再有効化し、
+      # DynamicUser=trueなら暗黙に有効になるセキュリティ設定を有効にし直し、
       # さらに追加のハードニングを上乗せする。
       # GarageはRustバイナリで、必要なのはS3/RPC/Admin APIのTCP通信と、
       # bind mountされたmetadata_dirとdata_dirへのファイルアクセスだけ。
@@ -92,7 +91,7 @@ in
         DynamicUser = lib.mkForce false;
         User = "garage";
         Group = "garage";
-        # DynamicUser=trueが暗黙に有効化していたIPC隔離を再有効化する。
+        # DynamicUser=trueなら暗黙に有効になるIPC隔離を有効にし直す。
         RemoveIPC = true;
       };
       environment.systemPackages = [ pkgs.garage_2 ];

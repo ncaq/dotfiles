@@ -26,7 +26,6 @@
           # デフォルトのwallpaperStyle(stretched)でも歪みません。
           wallpapers = [ ../../wallpaper/hare-sitting-at-the-pc-and-looking-back.png ];
         };
-        # セキュアブート設定。
         secureBoot = {
           # `/var/lib/sbctl`の鍵でlimineバイナリをsbctl署名します。
           enable = true;
@@ -39,7 +38,6 @@
             # ファームウェア特有の事情がない限り`extraArgs`の設定は基本的に不要です。
           };
         };
-        # Nixが直接対応していない設定を直接書き込みます。
         extraConfig = ''
           # 最後に起動したエントリを記憶して次回起動時に自動選択します。
           remember_last_entry: yes

@@ -1,10 +1,3 @@
-# stalwart-mcp - MCP server for Stalwart Mail Server
-# https://github.com/webpatser/stalwart-mcp
-# StalwartへJMAPで接続するMCPサーバです。
-# 管理APIを使わずアカウント本人の資格情報だけで動きます。
-#
-# 上流はGitHub Releasesにバイナリを置いていないので、
-# タグのソースをビルドします。
 {
   lib,
   rustPlatform,

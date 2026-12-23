@@ -8,18 +8,12 @@
 # 書き出してから次のチャンクへ進む。
 # RAMの使用量はチャンクの大きさだけで決まり、動画の長さに依存しない。
 #
-# チャンクの境界は`chunk_overlap`フレームだけ重ねて読み、
-# 両方のチャンクで処理した結果を混ぜてつなぐ。
-# 読み書きとつなぎ方は`core/chunked_video.py`にある。
-#
-# 出力はSVT-AV1の10-bitロスレスのWebMで、元動画の音声も入れる。
-#
-# 汎用ノードGetVideoSize(VIDEOから幅と高さを取得)も同梱する。
-# ワークフロー側で元動画の比率から出力解像度を自動計算するために使う。
+# チャンクの境界の重ね方と、
+# 元動画の音声も入れたSVT-AV1の10-bitロスレスのWebMへの書き出しは、
+# `core/chunked_video.py`にある。
 #
 # 本体の`comfy`と`comfy_extras`と`nodes`には型注釈がほとんど無く、
 # 呼ぶだけでstrictのUnknown系が出る。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownArgumentType=none
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
@@ -61,7 +55,7 @@ from .video_output import VideoResult, reserve_video_output, video_result, writi
 logger = logging.getLogger(__name__)
 
 # リサイズをGPUで行う時に一度に送るフレーム数。
-# 4Kでも1フレーム約100MBなので、この程度ならVRAMを圧迫しない。
+# この程度のフレーム数なら4KでもVRAMを圧迫しない。
 RESIZE_BATCH_FRAMES: Final = 8
 
 # 本体の後処理へ一度に渡すフレーム数。
@@ -244,6 +238,8 @@ def stream_source_path(video: Input.Video) -> str:
     return source
 
 
+# VIDEOから幅と高さを取る汎用ノード。
+# ワークフロー側で元動画の比率から出力解像度を自動計算するために使う。
 class GetVideoSize(ComfyNodeABC):
     @classmethod
     def INPUT_TYPES(cls) -> InputTypeDict:
@@ -290,8 +286,7 @@ class SeedVR2StreamingVideoUpscaler(ComfyNodeABC):
                 "sampling_frames": (IO.INT, {"default": 0, "min": 0, "max": 16384}),
                 "sampling_overlap": (IO.INT, {"default": 1, "min": 0, "max": 16}),
                 "filename_prefix": (IO.STRING, {"default": "seedvr2"}),
-                # SVT-AV1 4.1.0はプリセット11以上のロスレスで、
-                # デコードできないストリームを出力する。
+                # 上限は`core/lossless_av1.py`の`add_video_stream`に書いた制約に合わせる。
                 "preset": (IO.INT, {"default": 4, "min": 0, "max": 10}),
             }
         }
@@ -344,8 +339,6 @@ class SeedVR2StreamingVideoUpscaler(ComfyNodeABC):
         output = reserve_video_output(filename_prefix, output_width, output_height)
         with (
             writing(output) as partial_path,
-            # 元動画の音声が出力へ入れられない形式なら、
-            # 重い推論を始める前に書き出しの準備で失敗させる。
             lossless_av1_writer(
                 str(partial_path),
                 source_path,

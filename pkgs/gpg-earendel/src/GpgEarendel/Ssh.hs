@@ -11,8 +11,7 @@ import Text.Megaparsec hiding (many, some, try)
 import Text.Megaparsec.Char
 
 newtype SshError
-  = -- | OpenSSHの公開鍵の1行として読めない。
-    InvalidSshKey Bundle
+  = InvalidSshKey Bundle
   deriving stock (Eq, Show)
 
 instance Exception SshError where
@@ -22,7 +21,6 @@ instance Exception SshError where
 
 -- | `ssh-ed25519 AAAA... openpgp:0x6A6E5D0A`のような、OpenSSHの公開鍵の1行を読む。
 --
--- 鍵の種類、Base64の鍵、コメントを空白で区切った1行が、改行で終わる。
 -- `authorized_keys`にそのまま書けるように、末尾の改行を除いた行を返す。
 parseSshKey :: (MonadThrow m) => Text -> m Text
 parseSshKey = parseText InvalidSshKey (fst <$> match line <* eol)

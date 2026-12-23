@@ -1,7 +1,7 @@
 # コンテナとmicroVMの中のjournalが構造を保ったままホストへ届いていて、
 # `machine-log`(`nixos/isolate/machine-log.nix`)で読めることを確認します。
 # ゲストのjournaldの設定が外れても、評価とブートは通ったまま、
-# ホストにログが残らない状態へ静かに戻ります。
+# 静かにホストにログが残らなくなります。
 # 障害が起きて読もうとした時に初めて気付くことになります。
 {
   lib,
@@ -18,11 +18,6 @@ let
   # 各マシンの定義と合成されることで入るので、
   # 合成が崩れても起動しないマシンでは評価もブートも通ってしまいます。
   # GitHub Actionsのランナのコンテナがちょうど起動しないマシンです。
-  #
-  # 以下を見ます。
-  #
-  # - 全てのコンテナとmicroVMの中で、journaldがソケットへ送る設定になっていること
-  # - 全てのmicroVMのホスト側のユニットが、VMと同じ名前のjournalのnamespaceへコンソールを出すこと
   #
   # 構成をホストの外に持つコンテナ(`nixos/container/template.nix`)は`config`を持たないので、
   # コンテナが渡した中の構成(`local.guestConfig`)から読みます。
@@ -42,25 +37,10 @@ let
     name: (config.systemd.services."microvm@${name}".serviceConfig.LogNamespace or null) != name
   ) (lib.attrNames microvms);
 
-  # 中のsystemdのログが、フィールドで絞り込める形で届いていることを見ます。
-  # `journalctl`は何も無い時に`-- No entries --`を標準出力へ出すので、`--quiet`で消します。
-  # コンソールの1行として入っていた頃は`_PID`や`SYSLOG_IDENTIFIER`が残らず、
-  # この絞り込みでは何も出ませんでした。
-  #
-  # テストVMでも起動するマシンだけを見ます。
+  # 実際のログは、テストVMでも起動するマシンだけで見ます。
   # microVMは`startsInTestVm`のもの、
   # コンテナは秘密情報が無くてもテストVMで起動するpostgresqlです。
-  # 他のトピックがマシンの起動を待った後に走ることには頼らず、
-  # ログを見る前にここでマシンのユニットの起動を待ちます。
-  # 起動に失敗した時は`wait_for_unit`がその時点で落ちるので、
-  # ログが現れるのをタイムアウトまで待ち続けずに済みます。
-  #
-  # `wheel`のユーザがsudo無しで読めることも見ます。
-  # 読めるのは、tmpfilesがマシンごとのディレクトリへACLを付けて、
-  # 受け手が作るファイルがそのディレクトリの既定のACLを引き継ぐからです。
-  # どちらかが崩れても評価とブートは通ったまま、黙って読めなくなります。
   vmNames = lib.filter startsInTestVm (lib.attrNames microvms);
-  # マシンの名前から、そのユニットへの対応。
   startedUnits =
     lib.genAttrs vmNames (name: "microvm@${name}.service")
     // lib.optionalAttrs (config.containers ? postgresql) {
@@ -74,10 +54,6 @@ let
     user.isNormalUser && lib.elem "wheel" user.extraGroups
   ) null (lib.attrNames config.users.users);
 
-  # 起動しないマシンも含めた全てのマシンの名前です。
-  # 引数無しの一覧がこの名前を1行ずつ出すことを見て、
-  # このホストのマシンがコマンドへ渡っていることを確かめます。
-  # コマンド自体の分岐は、パッケージのテスト(`pkgs/machine-log`)で見ています。
   allNames = lib.attrNames config.containers ++ lib.attrNames microvms;
 in
 assert lib.assertMsg (

@@ -63,7 +63,6 @@ targetFrom lookupVariable =
     maybe (Left (MissingVariable name)) Right (mfilter (/= mempty) (lookupVariable name))
   number raw = maybe (Left (InvalidPrNumber raw)) Right (readMay (convert raw))
 
--- | 実際の環境変数から投稿先を読む。
 readTarget :: (MonadIO m, MonadThrow m) => m Target
 readTarget = do
   environment <- getEnvironment

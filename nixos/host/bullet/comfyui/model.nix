@@ -14,7 +14,7 @@
 # リビジョンは`main`ではなくcommit hashで固定する。
 #
 # ライセンスは各モデルの直前のコメントに書く。
-# 同じモデルの部品が並ぶ時は拡散モデル本体の所に書いて、他からはそれを指す。
+# 同じモデルの部品や別版のライセンスは、拡散モデル本体の所にまとめて書く。
 #
 # 新しいモデルを探す時は、キーワードで検索する前に以下の2つを見ると漏れが少ない。
 #
@@ -113,8 +113,7 @@ let
       # 商用目的で生成すること自体がMaterialsの商用利用に当たると読める。
       # 生成物を使ってAIモデルを学習し配布する場合は「Built with Qwen」の表示も要る。
       # https://huggingface.co/Qwen/Qwen-Image-2.1/blob/790c92633540aa0cb11d9abf19eb46d861714758/LICENSE
-      # 以前のQwen-Image-Edit 2511はApache 2.0だったので、
-      # 2.1への乗り換えで制約が強まっている。
+      # 前の版のQwen-Image-Edit 2511はApache 2.0なので、2.1の方が制約が強い。
       #
       # 生成と指示ベースの編集を1つの7Bモデルで行う。
       # Comfy-Org公式の再パッケージ版。
@@ -178,7 +177,6 @@ let
       };
       # 強い復元や輪郭の明瞭化が必要な素材向けの公式sharp版。
       # 過剰なディテールを生成する場合があるため通常版も残す。
-      # ライセンスは通常版の所に書いたApache 2.0。
       "seedvr2_7b_sharp_int8_convrot.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "SeedVR2";
@@ -189,7 +187,6 @@ let
     };
     loras = {
       # MiniMax H3を8ステップで生成できるようにするlightx2vの蒸留LoRA。
-      # ライセンスは拡散モデル本体の所に書いたMiniMax H3 Community License。
       # bulletでの約5秒(124フレーム)の生成は、
       # 蒸留なしの20ステップが1280x704で約118秒、
       # このLoRAの8ステップが1344x768で約60秒だった。
@@ -208,7 +205,6 @@ let
     };
     text_encoders = {
       # Animaが使うQwen3 0.6Bベースのテキストエンコーダ。
-      # ライセンスは拡散モデル本体の所に書いたAnimaのもの。
       "qwen_3_06b_base.safetensors" = fetchHuggingFace {
         owner = "circlestone-labs";
         repo = "Anima";
@@ -217,7 +213,6 @@ let
         hash = "sha256-zSpRIAPi+fPNPDKpw1c/gguyjJQPc8V7Hdqpg9kiPro=";
       };
       # Qwen-Image-2.1で指示文と参照画像を解析するQwen3-VL 8B。
-      # ライセンスは拡散モデル本体の所に書いたQwen Research License。
       # 1回の実行で1度しか回らず速度の寄与が小さいので、
       # 画像理解と複雑な指示の精度を優先してBF16版を使う。
       "qwen3vl_8b_bf16.safetensors" = fetchHuggingFace {
@@ -246,8 +241,8 @@ let
       # このリポジトリはそれをComfy-Orgの`comfy-model-tools`でConvRot INT8へ変換したもの。
       # テンソルの構成と量子化のメタデータはComfy-Org公式のPE-I2Iと一致する。
       # 同梱のシステムプロンプトも公式と同一なので、
-      # `custom-node.nix`が公式リポジトリから配置するものをそのまま使える。
-      # ライセンスは元と同じく拡散モデル本体の所に書いたQwen Research License。
+      # `pkgs/comfyui-ncaq-nodes`が公式リポジトリから取って配置するものをそのまま使える。
+      # 派生物なのでライセンスは元のPE-I2Iと同じ。
       "qwen3.5_9b_qwen_image_2.1_pe_i2i_heretic.int8_convrot.safetensors" = fetchHuggingFace {
         owner = "Adahm";
         repo = "PE-Heretic-INT8-ConvRot-for-Qwen-Image-2.1";
@@ -256,7 +251,6 @@ let
         hash = "sha256-l5uQY90WZF8Bkcn/VapQWRBb/oQJbZaoF6hd7tIiMfA=";
       };
       # MiniMax H3で指示文とキーフレームの画像を解析するQwen3-VL 32B。
-      # ライセンスは拡散モデル本体の所に書いたMiniMax H3 Community License。
       # 1回の実行で1度しか回らず速度の寄与が小さいので、
       # 公式テンプレートのNVFP4 AWQ(14.6GiB)より精度の高いINT8 ConvRot(25.3GiB)を使う。
       # bulletでの実測では、どちらでも1本の生成にかかる時間はほぼ同じだった。
@@ -282,7 +276,6 @@ let
       };
       # Qwen-Image-2.1専用のVAE。
       # 64チャンネルで空間16倍縮小の新しい構造で、RGBAも扱える。
-      # ライセンスは拡散モデル本体の所に書いたQwen Research License。
       "qwen_image_2.1_vae_bf16.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "Qwen-Image-2.1";
@@ -291,7 +284,6 @@ let
         hash = "sha256-uyH3RzBR4aw2hRXdPy4VzUTXoRdI7ogj4d3KPkh2t8k=";
       };
       # MiniMax H3の映像のVAE。
-      # ライセンスは拡散モデル本体の所に書いたMiniMax H3 Community License。
       # 出力の画素に直接効くので、公式テンプレートのINT8 ConvRotではなくFP16を使う。
       # 4.9GiBなのでVRAMには余裕で載る。
       "minimax_h3_video_vae_fp16.safetensors" = fetchHuggingFace {
@@ -302,7 +294,6 @@ let
         hash = "sha256-fB8TFJLn7drKrJBpphuBvdOd5cyWVh5nfF6rHNzl5SI=";
       };
       # MiniMax H3の音声のVAE。配布されているのはFP32だけである。
-      # ライセンスは拡散モデル本体の所に書いたMiniMax H3 Community License。
       "minimax_h3_audio_vae_fp32.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "MiniMax-H3";
@@ -311,7 +302,6 @@ let
         hash = "sha256-jlBdld0VYdR6vUPUI4/UDZuxrp4UftCky6d412rk20g=";
       };
       # SeedVR2のVAE。
-      # ライセンスは拡散モデル本体の所に書いたApache 2.0。
       "seedvr2_ema_vae_fp16.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "SeedVR2";
@@ -361,7 +351,6 @@ let
       # RCAN PixelUnshuffleの読み込みにはspandrel 0.4.1以降が必要。
       # spandrelはnixpkgsのComfyUI経由の推移的依存でこちらでは固定しておらず、
       # アーキテクチャの判定は評価時ではなくUpscaleModelLoaderの実行時に起きる。
-      # 4x-AnimeSharpはESRGAN系で古いspandrelでも読めたため、これは新しく生じた制約になる。
       "2x-AnimeSharpV4_Fast_RCAN_PU.safetensors" = fetchHuggingFace {
         owner = "Kim2091";
         repo = "2x-AnimeSharpV4";

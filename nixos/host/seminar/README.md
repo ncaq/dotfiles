@@ -14,5 +14,4 @@ ynspiseは独立したホストで、概要は`nixos/host/ynspise/README.md`に�
 大容量のデータは`/mnt/noa`のbtrfs RAID1C3に置いています。
 
 PostgreSQLはコンテナで動かしています。
-クライアントはそれぞれ専用のUnixソケット(`/run/postgresql-client/<name>`)へ、
-コンテナの中の中継を通してpeer認証で接続します。
+他のコンテナからは`containers.<name>.local.postgres`で繋ぎます(`postgresql-client.nix`)。

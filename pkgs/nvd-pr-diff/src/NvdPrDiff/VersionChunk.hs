@@ -39,7 +39,6 @@ instance Ord VersionChunk where
   compare (Letters _) (Digits _) = LT
   compare (Letters x) (Letters y) = compare x y
 
--- | バージョンの文字列を、比べるための塊の並びにする。
 versionChunks :: Text -> [VersionChunk]
 versionChunks text = case T.uncons text of
   Nothing -> []

@@ -18,9 +18,7 @@ def test(
     accepted: str,
     accepted_route: str,
 ) -> None:
-    """bulletのGC rootの更新の本体のUIDが、出口を絞るルールへ回ることを見ます。
-
-    `nft_set`は本体の`NFTSet`の値で、`family`と`table`と`users_set`はそれを分けたものです。
+    """`nft_set`は本体の`NFTSet`の値で、`family`と`table`と`users_set`はそれを分けたものです。
     `dropped`は本体から送れないはずの宛先で、`accepted`は送れるはずの宛先です。
     `accepted_route`は、`accepted`へ送るためにテストVMの中で`lo`へ足す経路です。
     """
@@ -47,6 +45,8 @@ def test(
     properties = f"--property=DynamicUser=yes --property=NFTSet={nft_set}"
 
     # 実行中は集合にUIDが入り、止めると外れることを見ます。
+    # 本体そのものはGitHubへ繋ぐので、ネットワークに繋がっていないテストVMでは起動しません。
+    # 本体と同じ`NFTSet`と`DynamicUser`を持つユニットで代わりに見ます。
     probe_unit = "nix-gc-root-bullet-egress-probe.service"
     machine.succeed(f"systemd-run --unit={probe_unit} {properties} {sleep} infinity")
     machine.wait_for_unit(probe_unit)

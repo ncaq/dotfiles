@@ -1,25 +1,4 @@
 # アニメ動画をComfyUI本体のSeedVR2 7Bで4Kへアップスケールするワークフロー。
-#
-# 指定した出力長辺と元動画の比率から幅と高さを自動計算し、
-# アップスケールの目標寸法として渡す。
-# 幅と高さは偶数へ丸める。
-# 出力の4:2:0は色差を縦横半分にするので偶数でなければならない。
-#
-# モデルは本体の`UNETLoader`と`VAELoader`で読み、
-# VRAMへの載せ方は本体のメモリ管理に任せる。
-# 拡散モデルは公式テンプレートと同じConvRot INT8版を使う。
-#
-# 長尺動画でもRAMを使い切らないよう、
-# 自作の`SeedVR2StreamingVideoUpscaler`が動画をチャンク単位で読み、
-# 本体のSeedVR2のノードへ順に通してから逐次書き出す。
-# 中身は`pkgs/comfyui-ncaq-nodes/src/seedvr2_streaming.py`にある。
-#
-# 出力はSVT-AV1の10-bitロスレスの映像と、元動画の音声を持つWebM。
-# SVT-AV1は4:2:0しか扱えないので、
-# RGBからYUVへの変換と色差の間引きの後がロスレスになる。
-# 音声はOpusかVorbisならそのままコピーし、
-# それ以外は十分に高いビットレートのOpusへエンコードし直す。
-# 字幕は引き継がない。
 { lib, ... }:
 let
   name = "anime-video-upscale";
@@ -49,8 +28,6 @@ in
       ];
     };
     nodes = [
-      # 動画を読み込むとプレビューがここより下へ展開されて伸びる。
-      # その分の場所は`lib/overlap.nix`の`previewHeight`が見込んで空けさせている。
       (mkNode {
         id = 1;
         type = "LoadVideo";
@@ -100,6 +77,8 @@ in
           ])
         ];
       })
+      # モデルは本体の`UNETLoader`と`VAELoader`で読み、
+      # VRAMへの載せ方は本体のメモリ管理に任せる。
       (mkNode {
         id = 3;
         type = "UNETLoader";
@@ -207,6 +186,8 @@ in
           "fixed" # control_after_generate
         ];
       })
+      # 指定した出力長辺と元動画の比率から、アップスケールの目標の幅と高さを求める。
+      # 出力の4:2:0は色差を縦横半分にするので、幅と高さは偶数へ丸める。
       (mkNode {
         id = 11;
         type = "ComfyMathExpression";

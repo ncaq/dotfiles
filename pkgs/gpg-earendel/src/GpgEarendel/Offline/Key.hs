@@ -21,7 +21,6 @@ import GpgEarendel.Subkey
   )
 import Himari
 
--- | 主鍵の証明書の公開鍵を、ASCII Armorで書き出す。
 exportPublic :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Offline -> m ByteString
 exportPublic offline =
   runGpgBytes offline.home "" ["--armor", "--export", convert offline.fingerprint]
@@ -56,7 +55,6 @@ addSubkey offline algorithm capability expiration = do
 
 -- | 副鍵の秘密鍵を、ASCII Armorでファイルへ書き出す。
 --
--- 書き出したものは主鍵と同じパスフレーズで保護されたままになる。
 -- ファイルはgpgが本人しか読めない権限で作る。
 -- gpgはbatchでは既にあるファイルを黙って上書きし、無い鍵を頼まれても成功で終わるので、
 -- 前後でこちらが確かめる。

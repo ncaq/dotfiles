@@ -5,13 +5,7 @@
 # 単一のHTTP接続で引くよりGB級のモデルで速くなります。
 #
 # fixed-output derivationなので、
-# `name`と`hash`が同じ限りstoreのパスは`fetchurl`時代から変わりません。
-# 取得済みのモデルが再ダウンロードされることはありません。
-#
-# `HF_TOKEN`が設定されていれば認証付きで取得します(`nixos/core/nix-daemon.nix`)。
-# Hugging Faceのレート制限は匿名だとIPアドレス単位でしか枠が無く、
-# 多数のモデルをまとめて取得すると429で待たされることがあるためです。
-# トークンが無い環境でも公開リポジトリなら取得できるので必須ではありません。
+# storeのパスは`name`と`hash`だけで決まり、取得の仕方には依りません。
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -32,6 +26,11 @@ pkgs.runCommand (baseNameOf file)
 
     # ビルド環境は隔離されているため、
     # 認証情報とプロキシ設定は明示的に持ち込む必要があります。
+    #
+    # `HF_TOKEN`が設定されていれば認証付きで取得します(`nixos/core/nix-daemon.nix`)。
+    # Hugging Faceのレート制限は匿名だとIPアドレス単位でしか枠が無く、
+    # 多数のモデルをまとめて取得すると429で待たされることがあるためです。
+    # トークンが無い環境でも公開リポジトリなら取得できるので必須ではありません。
     impureEnvVars = lib.fetchers.proxyImpureEnvVars ++ [ "HF_TOKEN" ];
 
     SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
@@ -44,9 +43,8 @@ pkgs.runCommand (baseNameOf file)
     HF_XET_HIGH_PERFORMANCE = "1";
     # プログレスバーは端末ではないビルドログでは更新のたびに行を増やすだけなので消します。
     HF_HUB_DISABLE_PROGRESS_BARS = "1";
-    # 起動のたびにPyPIへ新しいバージョンが無いか問い合わせるのを止めます。
     # nixpkgsが固定したバージョンを使う以上、
-    # 更新を促されても取れる行動がありません。
+    # 起動のたびにPyPIへ新しいバージョンを問い合わせて更新を促されても、取れる行動がありません。
     HF_HUB_DISABLE_UPDATE_CHECK = "1";
 
     # ネットワーク待ちが本体なのでリモートビルダに投げる意味がありません。

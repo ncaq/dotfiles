@@ -20,10 +20,8 @@ in
   programs.fzf = {
     enable = true;
 
-    # findの代わりにfdを使う
     defaultCommand = "fd --type f --hidden --exclude .git";
 
-    # ファイル選択(batでプレビュー)
     fileWidget = {
       command = "fd --type f --hidden --exclude .git";
       options = [
@@ -31,7 +29,6 @@ in
       ];
     };
 
-    # ディレクトリ移動(treeでプレビュー)
     changeDirWidget = {
       command = "fd --type d --hidden --exclude .git";
       options = [
@@ -39,7 +36,6 @@ in
       ];
     };
 
-    # 履歴検索
     historyWidget.options = [
       "--exact"
     ];

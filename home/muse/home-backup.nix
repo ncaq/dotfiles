@@ -4,8 +4,7 @@
 # サブボリュームを作れないので、VMの中ではスナップショットを取れません。
 # そこで、ynspiseの同じパスへ最新の状態をrsyncで流し込むだけにして、
 # 履歴はseminarがynspiseの残すディレクトリごと取るスナップショットに任せます。
-# スナップショットはnoaへ転送されて、ynspiseの`/.snapshots`から読み取り専用で見えます。
-# 仕組みは`nixos/host/seminar/ynspise.nix`の「スナップショット」に書いています。
+# スナップショットの見え方は`nixos/host/ynspise/README.md`の「残るもの」に書いています。
 #
 # VMに与える権限は、元から持っているynspiseへのsshとsudoだけで済みます。
 # 経緯は https://github.com/ncaq/dotfiles/issues/2078 に書いています。

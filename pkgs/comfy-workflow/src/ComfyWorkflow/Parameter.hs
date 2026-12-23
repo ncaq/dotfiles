@@ -4,12 +4,6 @@
 -- 「どれが入力か」はApp Modeの定義が宣言していて、
 -- 「その型と選択肢は何か」はスロットの一覧が知っている。
 -- アドレス`<ノードID>.<ウィジェット名>`で両者を突き合わせる。
---
--- seedはパラメータにしない。
--- UIで`randomize`にしてあるseedを振り直しているのはフロントエンドなので、
--- APIから投げると書かれた値のまま固まる。
--- サンプラが複数あるワークフローではその全てを揃って動かしたいので、
--- 1つのノードを指すフラグではなく全体の`--seed`へ寄せる。
 module ComfyWorkflow.Parameter
   ( Parameter (..)
   , parameters
@@ -45,6 +39,10 @@ reservedFlags = ["help", "seed", "repeat", "dry-run", "no-wait"]
 seedWidgetNames :: [Text]
 seedWidgetNames = ["seed", "noise_seed"]
 
+-- | seedの入力はパラメータにせず、全体の`--seed`から配る。
+--
+-- サンプラが複数あるワークフローではその全てを揃って動かしたいので、
+-- 1つのノードを指すフラグにはしない。
 parameters :: Workflow -> [Slot] -> Either Text [Parameter]
 parameters workflow slots = do
   entries <- traverse resolveEntry (filter (not . isSeedInput) workflow.appInputs)

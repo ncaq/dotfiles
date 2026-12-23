@@ -5,12 +5,6 @@
 -- niks3-privateにだけある属性も飛ばされて、niks3-publicには載らないままになる。
 -- 例えばbulletで先にビルドした構成は、bulletの`post-build-hook`がniks3-privateへ登録するので、
 -- その後にCIを通っても登録されない。
---
--- 手元のストアにある属性は、`nix-fast-build`が出力を登録するので、ここでは扱わない。
--- 扱うのは、手元のストアに無くsubstituterにある属性である。
--- そのうち登録先にnarinfoが無い出力だけを取得して、クロージャごと登録する。
--- 登録先にある出力まで取得すると、
--- 手元で`--push-public`を付けた時に、seminarのモデルを含む100GiBを超えるクロージャまで取得してしまう。
 module DotfilesCheck.CachedOutput
   ( cachedOutputs
   , pushCachedOutputs
@@ -46,6 +40,9 @@ instance FromJSON ResultFile where
   parseJSON = withObject "ResultFile" \o -> ResultFile <$> o .: "results"
 
 -- | `nix-fast-build`の`--result-file`のJSONから、キャッシュ済みとして飛ばした属性の出力を取り出す。
+--
+-- 手元のストアにある属性は、`nix-fast-build`が出力を登録するので含めない。
+-- 取り出すのは、手元のストアに無くsubstituterにある属性の出力である。
 cachedOutputs :: LazyByteString -> Either String [Text]
 cachedOutputs = fmap select . eitherDecode
  where
@@ -59,11 +56,13 @@ cachedOutputs = fmap select . eitherDecode
       ]
 
 -- | 結果ファイルを読んで、キャッシュ済みとして飛ばした属性の出力のうち、
--- niks3のサーバにまだ無いものを取得して登録する。
+-- niks3のサーバにまだ無いものを取得して、クロージャごと登録する。
 pushCachedOutputs :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Text -> FilePath -> m ()
 pushCachedOutputs server resultFile = do
   content <- liftIO (BL.readFile resultFile)
   paths <- either (throwM . ResultFileUnreadable resultFile) pure (cachedOutputs content)
+  -- 登録先にある出力まで取得すると、
+  -- 手元で`--push-public`を付けた時に、seminarのモデルを含む100GiBを超えるクロージャまで取得してしまう。
   missing <- missingPaths server paths
   if null missing
     then

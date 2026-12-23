@@ -1,9 +1,6 @@
 -- | コマンドライン引数の解釈と実行。
 --
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
---
 -- NetworkManagerのdispatcherスクリプトとして、デバイスのイベントごとに呼ばれる。
--- 第1引数がインタフェース名、第2引数がアクションである。
 module TailscaleExitNode.Cli
   ( run
   , runWith
@@ -44,16 +41,12 @@ readiness :: (Monad m) => Readiness m
 readiness = Readiness{policy = constantDelay 1000000 <> limitRetries 30, limit = 30000000}
 
 -- | 待ち方と`tailscale`の呼び出しを受け取って実行する。
---
--- インタフェースが繋がった時でなければ何もしない。
--- 人が呼ぶコマンドではないので、引数が足りない時も何もせず成功で終わる。
---
--- tailscaledが待っても応答しない時も、そのまま先へ進む。
--- pingが届かないので外部にいるとみなすことになる。
 runWith
   :: (MonadLogger m, MonadUnliftIO m) => Readiness m -> Tailscale m -> [String] -> m ()
 runWith waiting tailscale argv = case requestedAction argv of
   Just InterfaceUp -> do
+    -- tailscaledが待っても応答しない時も、そのまま先へ進む。
+    -- pingが届かないので外部にいるとみなすことになる。
     void . timeout waiting.limit $
       retrying waiting.policy (\_ isReady -> pure (not isReady)) (const tailscale.ready)
     latency <- parsePingLatency <$> tailscale.ping homeServer

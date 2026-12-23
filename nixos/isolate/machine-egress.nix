@@ -27,69 +27,6 @@
   後からそのポートで待ち受けるサービスを足すと、そのまま届くようになる。
   書き方の例は`nixos/host/seminar/caddy.nix`にある。
   ホストからコンテナへの接続はoutputフックで、これも対象外。
-
-  ホスト自身のプロセスの出口をoutputフックで絞るための`local.internetOnlyOutputRules`も、
-  落とす範囲を揃えるためにここで定義している。
-  このファイルはそれを使わず、
-  使う側(`nixos/host/seminar/github-runner/build-egress.nix`や`nixos/host/seminar/nix-gc-root-bullet.nix`)が、
-  自分のテーブルで絞りたいプロセスのパケットだけをそのルールへjumpさせる。
-
-  # 独立したテーブルにしている理由
-
-  NixOSのfirewallの`extraForwardRules`ではなく専用のテーブルにしているのは、
-  nixos-fwのforward-allowチェインの中での並び順に依存しないため。
-  あちらでは`ct status dnat accept`がどのルールよりも先に評価されるので、
-  DNATされたポート(forgejoの2222など)への転送はdropを素通りするし、
-  NATモジュールの`internalInterfaces`のacceptより前に並ぶことも`mkBefore`の順序に頼ることになる。
-  nftablesでは同じフックの全てのベースチェインを通る必要があり、
-  どこか1つのチェインでdropされたパケットは他のチェインがacceptしていても落ちる。
-  独立したベースチェインに置けば、
-  nixos-fwやnixos-natの中身がどう並んでいても必ず評価される。
-  priorityを`filter - 1`にしてnixos-fwより先に評価させるのは、
-  dropが決まっているパケットに他のチェインの評価を費やさないため。
-
-  送信元アドレスではなくインタフェース名で見るのは、
-  コンテナのrootは自分のnetns内で任意の送信元アドレスを名乗れるため。
-
-  # IPv6
-
-  コンテナとmicroVMにはULA(`machine-address4.nix`)が付いていて、
-  NATモジュールの`enableIPv6`でmasqueradeされて外へ出る。
-  IPv4はIPv4だけのインターネットの宛先へ出るマシンにしか持たせていない。
-  IPv4の`private-networks`に当たる集合はIPv6では`private-networks6`で、
-  tailnetと他のコンテナを含むULA全体とリンクローカルが入る。
-
-  自宅LANの機器が持つグローバルなIPv6アドレスは、
-  IPv4の192.168.0.0/16のような固定の範囲では表せない。
-  LANの/64はルータのRAで配られる動的な値で、
-  ここへ書き写すと変わった時に静かに穴が開く。
-  代わりに経路のnexthopで見分ける。
-  インターネット宛の転送はルータのリンクローカルアドレスをnexthopに持ち、
-  同じリンクにいるLAN機器宛の転送はその機器自身のアドレスがnexthopになる。
-  `rt ip6 nexthop fe80::/10`で前者だけを通せば、
-  LANの/64が何であってもLAN機器へは届かない。
-
-  この判定はホストの経路表に前提を置いていて、
-  崩れた時は許可側に倒れる。
-
-  - LANの/64がon-linkの経路として載っていること。
-    ルータのRAのPrefix InformationでLフラグが立っていれば載る。
-    Lフラグが0のRAや、DHCPv6だけでアドレスを得る構成では載らず、
-    LAN機器宛もルータのリンクローカルがnexthopになってこのルールを通る。
-    前提が崩れたかは`ip -6 route`に`proto ra`の/64があるかで分かる。
-  - 自宅LANが1つのセグメントであること。
-    IPv4の`192.168.0.0/16`はルータ越しの別セグメントも含めて落とすが、
-    IPv6ではルータの先にある別セグメントやルータの別インタフェースのグローバルアドレスは、
-    インターネット宛と区別が付かず通る。
-    今の自宅LANにそのような宛先は無い。
-
-  ルータ役とLAN役を立てる多ノードのVMテストで振る舞いを固定することは見送った。
-  確かめたいのはカーネルの`rt nexthop`がon-linkの宛先で自身を返すことで、
-  そのためだけにテストのトポロジを組む費用に見合わない。
-  ブートテストはルールの形だけを見る。
-
-  `destinations`で個別に許す宛先は同じホスト上の他のマシンで、
-  マシン同士はIPv6で繋ぐのでIPv4の宛先は受け付けない。
 */
 {
   lib,
@@ -153,6 +90,8 @@ let
     let
       names = lib.concatMapStringsSep ", " (m: m.name) group;
       m = lib.head group;
+      # 送信元アドレスではなくインタフェース名で見るのは、
+      # コンテナのrootは自分のnetns内で任意の送信元アドレスを名乗れるため。
       match = ''iifname "${m.interface}"'';
     in
     map (
@@ -164,6 +103,34 @@ let
     ++ lib.optionals m.internet (
       [ ''${match} ip daddr != @private-networks accept comment "${names}: internet"'' ]
       ++ (
+        # 自宅LANの機器が持つグローバルなIPv6アドレスは、
+        # IPv4の192.168.0.0/16のような固定の範囲では表せない。
+        # LANの/64はルータのRAで配られる動的な値で、
+        # ここへ書き写すと変わった時に静かに穴が開く。
+        # 代わりに経路のnexthopで見分ける。
+        # インターネット宛の転送はルータのリンクローカルアドレスをnexthopに持ち、
+        # 同じリンクにいるLAN機器宛の転送はその機器自身のアドレスがnexthopになる。
+        # `rt ip6 nexthop fe80::/10`で前者だけを通せば、
+        # LANの/64が何であってもLAN機器へは届かない。
+        #
+        # この判定はホストの経路表に前提を置いていて、
+        # 崩れた時は許可側に倒れる。
+        #
+        # - LANの/64がon-linkの経路として載っていること。
+        #   ルータのRAのPrefix InformationでLフラグが立っていれば載る。
+        #   Lフラグが0のRAや、DHCPv6だけでアドレスを得る構成では載らず、
+        #   LAN機器宛もルータのリンクローカルがnexthopになってこのルールを通る。
+        #   前提が崩れたかは`ip -6 route`に`proto ra`の/64があるかで分かる。
+        # - 自宅LANが1つのセグメントであること。
+        #   IPv4の`192.168.0.0/16`はルータ越しの別セグメントも含めて落とすが、
+        #   IPv6ではルータの先にある別セグメントやルータの別インタフェースのグローバルアドレスは、
+        #   インターネット宛と区別が付かず通る。
+        #   今の自宅LANにそのような宛先は無い。
+        #
+        # ルータ役とLAN役を立てる多ノードのVMテストで振る舞いを固定することはしない。
+        # 確かめたいのはカーネルの`rt nexthop`がon-linkの宛先で自身を返すことで、
+        # そのためだけにテストのトポロジを組む費用に見合わない。
+        # ブートテストはルールの形だけを見る。
         if m.lan == null then
           [
             ''${match} ip6 daddr != @private-networks6 rt ip6 nexthop fe80::/10 accept comment "${names}: internet (IPv6)"''
@@ -219,9 +186,7 @@ in
     '';
   };
 
-  # ホスト自身のプロセスが出すパケットを、outputのフックでインターネットだけに絞るルール。
-  #
-  # 落とす範囲は`local.machineEgress`の`internet`と同じで、
+  # 落とす範囲を`local.machineEgress`の`internet`と揃えるために、ここで定義する。
   # 自宅LANのグローバルなIPv6アドレスをnexthopで見分けるのも同じ。
   # 加えて、転送では要らなかった以下の宛先を落とす。
   # 転送のフックには元々現れないが、ホスト自身が出すパケットでは届いてしまう。
@@ -319,10 +284,9 @@ in
                 lib.types.submodule {
                   options = {
                     address = lib.mkOption {
-                      # IPv4アドレスや読めないアドレスを書くと評価で止める。
+                      # マシン同士はIPv6で繋ぐので、IPv4アドレスや読めないアドレスを書くと評価で止める。
                       # nftablesの`ip6 daddr`に渡すので、
                       # 通してしまうとルールセットの検査で初めて失敗する。
-                      # プレフィックス長は許すと範囲で許せてしまうので受け付けない。
                       type = localLib.ipv6AddressType;
                       description = "許す宛先のIPv6アドレス。他のマシンのゲスト側アドレスなど。";
                     };
@@ -352,9 +316,21 @@ in
   };
 
   config = {
-    # 宣言が1つも無いホストでもコンテナがあれば検査は走らせる。
-    # テーブルの生成だけを宣言の有無で切ると、
-    # 宣言を全て消した時に検査ごと消えて全開のまま通ってしまう。
+    # NixOSのfirewallの`extraForwardRules`ではなく専用のテーブルにしているのは、
+    # nixos-fwのforward-allowチェインの中での並び順に依存しないため。
+    # あちらでは`ct status dnat accept`がどのルールよりも先に評価されるので、
+    # DNATされたポート(forgejoの2222など)への転送はdropを素通りするし、
+    # NATモジュールの`internalInterfaces`のacceptより前に並ぶことも`mkBefore`の順序に頼ることになる。
+    # nftablesでは同じフックの全てのベースチェインを通る必要があり、
+    # どこか1つのチェインでdropされたパケットは他のチェインがacceptしていても落ちる。
+    # 独立したベースチェインに置けば、
+    # nixos-fwやnixos-natの中身がどう並んでいても必ず評価される。
+    # priorityを`filter - 1`にしてnixos-fwより先に評価させるのは、
+    # dropが決まっているパケットに他のチェインの評価を費やさないため。
+    #
+    # 宣言の有無で切るのはテーブルの生成だけにして、
+    # 検査は宣言が1つも無いホストでもマシンがあれば走らせる。
+    # 検査まで切ると、宣言を全て消した時に検査ごと消えて全開のまま通ってしまう。
     networking.nftables.tables.machine-egress = lib.mkIf (cfg != { }) {
       family = "inet";
       content = ''

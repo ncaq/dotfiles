@@ -40,8 +40,8 @@ def reference(context: Context) -> str:
 
     PLaMo 3 Translateのチャットテンプレートは、
     systemメッセージの本文を訳さない参照文脈として扱う。
-    何のための文なのかを英語で渡すと訳語の選び方が変わり、
-    文脈が無いと`jito eyes`と音訳された「ジト目」が`half-lidded eyes`になった。
+    何のための文なのかを英語で渡すと訳語の選び方が変わる。
+    例えば「ジト目」は、文脈が無いと`jito eyes`と音訳され、文脈を渡すと`half-lidded eyes`になった。
     """
     match context:
         case Context.GENERIC:
@@ -173,8 +173,8 @@ def post_chat_completion(body: RequestBody) -> tuple[int, bytes]:
 # 同じ指示のままseedだけ変えて生成を試す時に、訳し直さずに済ませる。
 # ComfyUIは入力の変わらないノードの出力を使い回すが、
 # ノードの中から呼ぶ翻訳は、seedが変わるたびに走り直す。
-# `temperature`が0なので、同じ引数の訳文は同じになる。
-# 例外は覚えないので、失敗した翻訳は次の呼び出しでやり直す。
+# 例外は覚えないので、失敗した翻訳は次の呼び出しでやり直し、
+# 一時的な失敗をComfyUIの再起動まで引きずらない。
 @functools.lru_cache(maxsize=256)
 def request_translation(text: str, reference_text: str) -> str:
     """参照文脈の英文を付けて、翻訳サーバへテキストを訳させる。"""
@@ -221,7 +221,7 @@ def translate_instruction(text: str, context_name: str) -> str:
     選択肢に無い名前は`ValueError`になり、サーバへは何も送らない。
     """
     context = Context(context_name)
-    # 空の指示文は訳すものが無いので、サーバへ送らずにそのまま返す。
+    # 空白だけの指示文は訳すものが無いので、サーバへ送らずに空文字列を返す。
     if not text.strip():
         return ""
     return translate_to_english(text, context)

@@ -16,8 +16,8 @@
     home-managerからNixOSの`config`を引く`osConfig`は、
     このリポジトリの全ての構成では使えない。
     `homeConfigurations`とnix-on-droidはNixOSモジュール経由ではないので`null`になり、
-    NixOSのホストでも`nixos/ollama`をimportしていないcreepとSSD0086には、
-    `local.ollama`というオプション自体が存在しない。
+    NixOSのホストでも`nixos/ollama`をimportしているのはbulletとseminarだけで、
+    他のホストには`local.ollama`というオプション自体が存在しない。
     参照できない構成のためにリテラルのフォールバックを書くと、
     結局モデル名が二重に書かれることになる。
 
@@ -31,28 +31,13 @@ let
   # bulletでの生成速度は、thinkingを切ったコードで約310トークン/秒。
   # n-gram埋め込み(PLE)のテーブルは、
   # llama.cppがVRAMへ載せずにメインメモリから必要な行だけを読む。
-  #
-  # 素のQwen4は拒否以外の品質が変わらず、
-  # 置いておく利点が無いのに容量を取るので載せていない。
-  #
-  # どちらのアクセラレータでも使うので名前を括り出している。
   qwen4Uncensored = "qwen4-35b-a3b-uncensored-mtp:q4_k_m";
 in
 {
-  # どのモデルもKVキャッシュまで含めて全層がVRAMに載るものを選び、
-  # 互いに同時には載せずに入れ替わりで動かす。
-  # 空きを残す量も含めたVRAMの方針は`docs/vram-policy.md`に書いている。
   # モデルごとのcontextの長さとVRAMの空きの実測は`lib/ollama-context.nix`にある。
   cuda = {
     general = [
       # Googleの31Bのdense。visionに対応する。
-      # registryの既定タグ`gemma4:31b`をblobのダイジェストで固定して組み立てたもの。
-      # Q4_K_Mの本体にMTPのドラフトと投影器が付く。
-      #
-      # bulletでの実測(KVキャッシュq8_0, context 131072)は以下の通り。
-      # - llama-server: 28.1GiBで全層がGPUに載る
-      # - VRAMの空き: 1.6GiB
-      # - 生成速度: 同じ条件で2回測って123.3と132.4トークン/秒
       # 一段上のq8_0は本体だけで30.39GiBあり、KVキャッシュを載せる余地が無い。
       "gemma4-31b-mtp:q4_k_m"
       qwen4Uncensored
@@ -78,7 +63,10 @@ in
   #
   # モデルの選定はblue-promptのKnowledge 10011チャンクと20問での実測に基づく。
   # multilingual-e5-largeはtop3命中率0.70/MRR 0.605で、
-  # sentence-transformersのfp32とGGUFのq8_0で精度は変わらない。
+  # 測った中のMRR首位はbge-m3の0.640だった。
+  # 差は20問では統計的に語れないため、
+  # 実測済みで現行と埋め込みが変わらないe5-largeを維持して、
+  # モデルの乗り換えはblue-prompt#196の決着に任せる。
   # 量子化をq8_0にするのは、
   # f16との精度差が無い一方で、
   # 帯域で頭打ちになる6コアのseminarではq8_0の方が速いため。

@@ -1,4 +1,4 @@
--- | `dumpsys batterystats`のバッテリーの容量の読み方のテスト。
+-- | `dumpsys batterystats`のバッテリの容量の読み方のテスト。
 module Spec.BatterySpec (tests) where
 
 import AndroidFetchHardware.Battery (batteryCapacity)

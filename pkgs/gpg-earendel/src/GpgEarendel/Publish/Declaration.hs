@@ -65,8 +65,7 @@ instance FromJSON Destination where
           )
 
 data DeclarationError
-  = -- | ファイルを`certificates.json`として読めない。
-    InvalidDeclaration FilePath String
+  = InvalidDeclaration FilePath String
   deriving stock (Eq, Show)
 
 instance Exception DeclarationError where

@@ -13,8 +13,6 @@
   systemdの`src/shared/netif-util.c`の`net_shorten_ifname`と同じ計算で、鍵もそこから写している。
   systemdが方式を変えると、ここの結果は実機と合わなくなる。
   その時はこの名前で書いたルールが何にも一致しなくなるので、通信は閉じる側に倒れる。
-
-  振る舞いを末尾の`assert`で固定している。期待する値はseminarの実機で付いた名前。
 */
 { lib }:
 let
@@ -67,6 +65,7 @@ let
         0
       ];
 in
+# 期待する値はseminarの実機で付いた名前。
 assert lib.assertMsg (nspawnIfname "ve-open-webui" == "ve-open-webui") "収まる名前を変えました";
 assert lib.assertMsg (nspawnIfname "ve-niks3-public" == "ve-niks3-public") "ちょうど15文字の名前を縮めました";
 assert lib.assertMsg (nspawnIfname "ve-niks3-private" == "ve-niks3-preMOW") "16文字の名前が実機と違います";

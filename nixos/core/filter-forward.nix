@@ -1,5 +1,4 @@
 {
-  # FORWARDをフィルタする。
   # 既定ではforwardチェインのpolicyがacceptで、
   # NATモジュールがIPv4とIPv6の転送を有効にした時点で、
   # LAN、tailscale0、コンテナのvethの間をホストが無条件に中継する。
@@ -17,7 +16,6 @@
   #
   # netfilterのルールはネットワーク名前空間ごとにあるので、
   # 自分のネットワークを持つNixOS Containerのゲストでも、その中の転送だけに効く。
-  # そのため全てのホストが読む`core/`に置く。
   # WSLは`nixos/wsl/core.nix`がfirewallごと無効にしているので、何も起きない。
   networking.firewall.filterForward = true;
 }

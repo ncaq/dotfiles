@@ -1,35 +1,5 @@
 # microVMからの通知を、ホストのsystemdが処理に遅れても取りこぼさないことを確認します。
 # 取りこぼすと何が起きるかと直し方は、`nixos/microvm/notify.nix`に書いています。
-#
-# 取りこぼしはホストが混んでいる時にしか起きないので、待っているだけでは確かめられません。
-# ホストのsystemdを止めて、確実に遅らせます。
-#
-# - PID 1のcgroupを凍結する
-# - ゲストが通知を送る時にcloud-hypervisorが繋ぐソケットへ、同じように繋いで通知を1つ送る
-# - 接続ごとに作られる中継の子プロセスが、終了して回収されるのを待つ
-# - 凍結を解く
-#
-# 通知を送ったプロセスが処理の時点でもう居ない中継だと、
-# 凍結を解いた後のsystemdは宛先のユニットが分からずに通知を捨てます。
-# microvm.nixのランナの元の中継がその形で、この確認は必ず失敗します。
-#
-# 子プロセスを待つのに固定の時間は使いません。
-# 混んでいて子プロセスが残っているうちに凍結を解くと、
-# systemdが宛先を引けてしまい、元の中継でも通知が届いて確認が通るためです。
-# 終了しただけのゾンビもまだ`/proc/<PID>/cgroup`を読めるので、親に回収されるまで待ちます。
-#
-# 送る通知は`ERRNO=`にします。
-# 届いたことがユニットの`StatusErrno`に残り、ゲストが後から送る通知では上書きされません。
-# `STATUS=`だと、ゲストのsystemdが実行中のジョブを知らせる通知で書き換えられることがあります。
-# `StatusErrno`は表示に使われるだけなので、他のトピックの確認には影響しません。
-#
-# 続けて、ホストのsystemdへ通知を送っている常駐のsocatを止めても、
-# その後の通知が届くことを確認します。
-# 送る役を1つのプロセスに集めているので、
-# そのプロセスが終了したままになると、VMが動いている間の通知が全て届かなくなります。
-# 止めた直後の通知は失われて構わないので、届くまで送り直します。
-#
-# テストVMでも起動するmicroVMだけを見ます。
 {
   lib,
   pkgs,
@@ -39,11 +9,16 @@
 }:
 let
   initScope = "/sys/fs/cgroup/init.scope";
-  # 届いたことを見分けるための値。errnoとして有効な範囲の数なら何でも構いません。
+  # 送る通知は`ERRNO=`にします。
+  # 届いたことがユニットの`StatusErrno`に残り、ゲストが後から送る通知では上書きされません。
+  # `STATUS=`だと、ゲストのsystemdが実行中のジョブを知らせる通知で書き換えられることがあります。
+  # `StatusErrno`は表示に使われるだけなので、他のトピックの確認には影響しません。
+  #
+  # 値はerrnoとして有効な範囲の数なら何でも構いません。
   probeErrno = "123";
-  # 常駐のsocatを止めた後に送る通知の値。上の値と違えば何でも構いません。
+  # 上の値と違えば何でも構いません。
   restartErrno = "124";
-  # 通知をvsockで受け取るmicroVMの名前。
+  # テストVMでも起動して、通知をvsockで受け取るmicroVMだけを見ます。
   vmNames = lib.attrNames (
     lib.filterAttrs (
       name: vm: startsInTestVm name && vm.config.config.microvm.declaredRunner.supportsNotifySocket
@@ -65,7 +40,13 @@ let
     '';
   };
 
-  # PID 1を凍結している間に通知を1つ送り、中継の子プロセスが回収されてから凍結を解きます。
+  # 取りこぼしはホストが混んでいる時にしか起きないので、待っているだけでは確かめられません。
+  # PID 1を凍結して確実に遅らせ、その間に通知を1つ送り、
+  # 中継の子プロセスが回収されてから凍結を解きます。
+  #
+  # 通知を送ったプロセスが処理の時点でもう居ない中継だと、
+  # 凍結を解いた後のsystemdは宛先のユニットが分からずに通知を捨てます。
+  # microvm.nixのランナの元の中継がその形で、この確認は必ず失敗します。
   notifyWhileFrozen = pkgs.writeShellApplication {
     name = "microvm-notify-while-frozen";
     runtimeInputs = [
@@ -105,6 +86,10 @@ let
       microvm-notify-send "$socket" "$message"
 
       # 接続ごとの子プロセスが、待ち受けているsocatに回収されるのを待ちます。
+      # 固定の時間は使いません。
+      # 混んでいて子プロセスが残っているうちに凍結を解くと、
+      # systemdが宛先を引けてしまい、元の中継でも通知が届いて確認が通るためです。
+      # 終了しただけのゾンビもまだ`/proc/<PID>/cgroup`を読めるので、親に回収されるまで待ちます。
       for _ in {1..100}; do
         if ! pgrep --parent "$listener" > /dev/null; then
           break
@@ -118,7 +103,6 @@ let
     '';
   };
 
-  # ホストのsystemdへ通知を送っている常駐のsocatを止めます。
   # ユニットのcgroupのプロセスから、データグラムを受け取る側のsocatを探します。
   killRelay = pkgs.writeShellApplication {
     name = "microvm-notify-kill-relay";
@@ -145,7 +129,6 @@ let
     '';
   };
 in
-# 対象のmicroVMが無い時は、トピックごと省かせる。
 if vmNames == [ ] then
   null
 else

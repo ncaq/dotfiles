@@ -18,6 +18,6 @@
 
   config.home.packages = with pkgs; [
     config.local.dotnet.sdk
-    netcoredbg # デバッガ
+    netcoredbg
   ];
 }

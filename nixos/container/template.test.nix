@@ -3,19 +3,6 @@
 # 実機のコンテナは全て正しく宣言しているので、
 # 条件を取り違えたりフィルタを書き換えたりして導き方が崩れても、
 # 評価は通ったまま気付けないことがある。
-# 以下を見る。
-#
-# - `local.persist`を宣言すると`local.serviceUser`が有効になり、
-#   ホストとコンテナの両方に同じIDのユーザができること
-# - `serviceUser.<name>`の宣言が無い時に評価が止まること
-# - `privateUsers`が`pick`ならidmap付きの`extraFlags`と`RequiresMountsFor`で、
-#   それ以外なら`bindMounts`で、残すディレクトリと`local.idmapBindMounts`を渡すこと
-# - `machineAddresses.<name>`があるコンテナだけに、アドレスと名前解決の設定が入ること
-# - vethのアドレスを持つコンテナだけに、ホスト側のvethの`.network`を作り、`postStart`を空にすること
-# - ホスト側のvethを設定するコンテナが`extraVeths`を持つ時に、表明が落ちること
-#
-# `template.nix`だけを`lib.evalModules`で読み込み、
-# 参照している他のオプションは最小の形で用意する。
 { lib }:
 let
   stub = {

@@ -58,8 +58,6 @@
                     ]
                     ++ restrictMountOptions;
                   };
-                  # スナップショットの中の古い世代のsetuidの実行ファイルを、
-                  # ここから実行できないようにする。
                   "@snapshots" = {
                     mountpoint = "/.snapshots";
                     mountOptions = [

@@ -130,9 +130,6 @@ messageTimestamps entry = fromMaybe [] do
 -- それはこのプロセスが避けようとしている、
 -- 生成の直後に降ろす動作そのものである。
 -- 件が0件の場合と区別して、上流の変化に気付けるようにする。
---
--- `/history?max_items=1`は`offset`の既定値の-1と組み合わさって、
--- `len(history) - max_items`がoffsetになるため新しい方の1件を返す。
 latestActivity :: Value -> Either ResponseFailure (Maybe UTCTime)
 latestActivity response = do
   entries <- orFail HistoryNotObject (objectOf response)

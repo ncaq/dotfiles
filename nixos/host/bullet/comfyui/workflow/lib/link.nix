@@ -1,3 +1,4 @@
+# ワークフローのノードとリンクの間の参照の整合性の検証。
 { lib }:
 let
   self = {
@@ -72,7 +73,6 @@ let
       nodeReferenceErrors ++ linkEndpointErrors;
   };
 
-  # 実装のテスト。全ての表明を通ると`true`になる。
   tests = {
     link =
       let

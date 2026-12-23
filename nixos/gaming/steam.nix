@@ -3,9 +3,7 @@
   programs = {
     steam = {
       enable = true;
-      # Remote Playのホスト・クライアント通信用にポートを開放。
       remotePlay.openFirewall = true;
-      # ローカルネットワーク経由のゲームファイル転送用にポートを開放。
       localNetworkGameTransfers.openFirewall = true;
       # LightDMはこれが登録するWaylandセッションを起動できないが、
       # systemdサービスからの起動に使う`steam-gamescope`コマンドの提供元なので有効にしておく。

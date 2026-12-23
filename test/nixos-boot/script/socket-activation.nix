@@ -7,22 +7,11 @@
 # その設定は`nixos/container/template.nix`の既定値との優先度の組み合わせで決まるので、
 # どちらかを書き換えると、GPUを掴むコンテナがブート時に起動するようになります。
 # テストVMではコンテナが起動できないので、それでも評価とブートは通ったまま退行します。
-#
-# 以下を見ます。
-#
-# - proxyを宣言したコンテナの`autoStart`が切れていること。評価時に見ます
-# - 転送先のアドレスとポートが、コンテナの宣言と一致していること。評価時に見ます
-# - socketが宣言した全てのアドレスで実際に待ち受けていること。
-#   他のユニットとポートが衝突すると、評価は通ったまま待ち受けだけが失敗します。
-#   接続すると起動の引き金になってテストVMの中でコンテナが起き上がるので、`ss`で見ます
-#
-# 対象はユニットの名前ではなく、コンテナの`local.socketActivation`の宣言から選びます。
-# `samba.nix`のように、常に起動しているコンテナへ中継する`-proxy`のsocketもあるからです。
 { lib, config, ... }:
 let
+  # 対象はユニットの名前ではなく、コンテナの`local.socketActivation`の宣言から選びます。
+  # `samba.nix`のように、常に起動しているコンテナへ中継する`-proxy`のsocketもあるからです。
   activated = lib.filterAttrs (_: c: (c.local.socketActivation or null) != null) config.containers;
-  # 全てのproxyのsocketが待ち受けるアドレスとポート。
-  # proxyごとの宣言の噛み合いは、ここで`assert`で確かめる。
   listenStreams = lib.concatLists (
     lib.mapAttrsToList (
       containerName: container:

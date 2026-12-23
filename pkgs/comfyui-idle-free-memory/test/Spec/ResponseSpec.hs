@@ -1,7 +1,6 @@
 -- | 応答の解釈のテスト。
 --
 -- 正常系より異常系が本体である。
--- ComfyUIのAPIには型が無く、
 -- バージョンが上がって形が変わった時に、
 -- 例外ではなく静かに違う値が返ることを防ぐために書いている。
 module Spec.ResponseSpec (tests) where
@@ -35,8 +34,7 @@ brokenQueueResponses =
     , [aesonQQ|{"exec_info": {"queue_remaining": "3"}}|]
     , QueueRemainingNotNumber
     )
-  , -- aesonの`Double`のデコーダは`null`をNaNとして受け入れるので、通さないことを固定する。
-
+  ,
     ( "queue_remainingがnull"
     , [aesonQQ|{"exec_info": {"queue_remaining": null}}|]
     , QueueRemainingNotNumber
@@ -89,8 +87,6 @@ tests = describe "Response" do
     it "0を受け入れる" do
       queueRemaining [aesonQQ|{"exec_info": {"queue_remaining": 0}}|] `shouldBe` Right 0
     it "小数を受け入れる" do
-      -- 上流が数値を浮動小数点数で返すようになっても止まらないようにする。
-      -- 弾くと毎周回が失敗になり、解放が二度と走らない。
       queueRemaining [aesonQQ|{"exec_info": {"queue_remaining": 3.0}}|] `shouldBe` Right 3
     for_ brokenQueueResponses \(caseName, response, failure) ->
       it ("壊れた形を弾く: " <> caseName) do
@@ -102,11 +98,8 @@ tests = describe "Response" do
       it ("壊れた形を飛ばす: " <> caseName) do
         messageTimestamps entry `shouldBe` []
     it "小数を受け入れる" do
-      -- 弾くと全件が飛んで`latestActivity`が失敗を返し続ける。
-      -- 症状は数分おきのログ1行だけで、防ごうとしていたOOMがそのまま再発する。
       messageTimestamps (entryOf [Number 1000.5]) `shouldBe` [1000.5]
     it "Doubleに収まらない数値を飛ばす" do
-      -- 無限大は`maximum`を占有して判定の意味を失わせる。
       messageTimestamps (entryOf [Number 1e400, Number -1e400]) `shouldBe` []
   describe "latestActivity" do
     it "最も新しい時刻を秒にして返す" do
@@ -118,9 +111,4 @@ tests = describe "Response" do
     it "オブジェクトでなければ失敗" do
       latestActivity [aesonQQ|[]|] `shouldBe` Left HistoryNotObject
     it "件があるのに時刻が無ければ失敗" do
-      -- 件はあるのに時刻が1つも取れないのは、上流が形を変えた時の症状である。
-      -- ここで黙ってNothingを返すと、
-      -- 呼び出し側は「一度も実行していない」とみなして、
-      -- 自分の観測だけでアイドルを判定する状態へ静かに退行する。
-      -- それは生成の直後に降ろす動作そのものなので、失敗にして気付けるようにする。
       latestActivity (history [String "1000"]) `shouldBe` Left (HistoryWithoutTimestamps 1)

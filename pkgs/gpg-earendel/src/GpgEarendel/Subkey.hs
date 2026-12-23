@@ -24,9 +24,9 @@ import Text.Megaparsec.Char
 
 -- | 発行する副鍵に持たせる能力。
 --
--- 1つの副鍵には1つの能力だけを持たせる。
--- 署名の鍵だけ、認証の鍵だけを配れるようにするためである。
--- 暗号の副鍵は送る側が宛先を選べるように全てのholderで共通にするので、ここでは発行しない。
+-- 1つの副鍵には1つの能力だけを持たせ、
+-- 暗号の副鍵は全てのholderで共通にするのでここでは発行しない。
+-- 理由は`key/README.md`に書いている。
 data Capability
   = Sign
   | Authenticate
@@ -39,8 +39,6 @@ usageArgument = \case
   Authenticate -> "auth"
 
 -- | `rsa4096`や`ed25519`のような、鍵のアルゴリズムの名前。
---
--- 構築子は公開せず、`parseAlgorithm`で作る。
 newtype Algorithm = Algorithm Text
   deriving stock (Eq, Ord, Show)
 
@@ -66,8 +64,6 @@ defaultAlgorithm :: Algorithm
 defaultAlgorithm = Algorithm "rsa4096"
 
 -- | `2y`や`2028-12-31`のような、gpgが受け付ける形の有効期限。
---
--- 構築子は公開せず、`parseExpiration`で作る。
 newtype Expiration = Expiration Text
   deriving stock (Eq, Ord, Show)
 
@@ -94,7 +90,6 @@ parseExpiration = parseMaybe (Expiration . fst <$> match expiration)
       , digits *> void (optional (oneOf ['d', 'w', 'm', 'y']))
       ]
   digits = void (takeWhile1P (Just "数字") isDigit)
-  -- 決まった桁数の数字。
   fixed :: Int -> Parser ()
   fixed n = void (count n digitChar)
 

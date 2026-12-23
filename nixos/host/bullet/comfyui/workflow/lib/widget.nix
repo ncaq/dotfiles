@@ -2,22 +2,20 @@
 #
 # App Mode入力はウィジェットをスロット番号ではなく名前で指すため、
 # ノード型を差し替えて名前が変わっても参照側は古い名前のまま残る。
-# 実際にKSamplerをKSamplerAdvancedへ替えた時、
-# `seed`が`noise_seed`へ、`denoise`が`start_at_step`へ変わっている。
+# 例えばKSamplerをKSamplerAdvancedへ替えると、
+# `seed`が`noise_seed`へ、`denoise`が`start_at_step`へ変わる。
 # 名前の合わない入力はApp Modeの画面に出ないだけで警告もされないので、
 # App Modeを開いて初めて気付くことになる。
 #
 # `lib/builder.nix`の`promptNodes`はdenoiseの値でノード型を選ぶため、
 # 同じノードID 5がKSamplerにもKSamplerAdvancedにもなる。
 # ノード型は計算で決まるのにウィジェット名は呼び出し元が手で書くので、
-# この食い違いは今後も繰り返し起きる。
-#
-# ワークフローJSONの`widgets_values`は値だけを並べた配列で名前を持たないため、
-# 正しい名前を知るにはノード定義の情報が要る。
-# ComfyUIのノード定義は評価時に参照できないので`widgetNames`へ書き写す。
+# この食い違いは繰り返し起きる。
 { lib }:
 let
   # ノード型ごとのウィジェット名。
+  # ワークフローJSONの`widgets_values`は値だけを並べた配列で名前を持たず、
+  # ComfyUIのノード定義は評価時に参照できないので、ここへ書き写す。
   #
   # ノード定義のINPUT_TYPESのうち、
   # ソケットではなくウィジェットとして描かれる入力の名前を定義順に並べる。

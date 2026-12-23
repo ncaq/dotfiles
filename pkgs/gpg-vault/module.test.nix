@@ -4,16 +4,8 @@
 # 実機の入力は正しいので、
 # 検査が働かなくなっても評価は通ったまま気付けない。
 # `nixos-test.nix`も正しい入力でしかモジュールを動かさない。
-# 以下を見る。
-#
-# - フィンガープリントとkeygripが、40桁の大文字の16進数だけを受け付けること
-# - `users`に入れたユーザにlingerが無いと、そのユーザを名指しして止めること
-#
-# `module.nix`だけを`lib.evalModules`で読み込み、
-# 参照している他のオプションは最小の形で用意する。
 { lib, localLib }:
 let
-  # ホストでは`specialArgs`から届く引数を、モジュールだけを読むここでも渡す。
   specialArgs = { inherit (localLib) hardening; };
   stub = {
     options = {
@@ -94,7 +86,6 @@ let
     sshKeygrips = lib.singleton;
   };
 
-  # 落ちた検査のメッセージの一覧。
   failures =
     module:
     let
@@ -133,7 +124,6 @@ let
       bob.linger = true;
     };
   };
-  # 落ちた検査がちょうど1つで、bobを名指ししていてaliceには触れていないか。
   failsOnlyForBob =
     result:
     lib.length result == 1

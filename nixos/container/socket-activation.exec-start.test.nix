@@ -4,15 +4,11 @@
 # ここで見られるのは`socketProxyd`自身が角括弧を足していないことまで。
 # 呼び出し側が角括弧付きで渡さないことは、`socketProxyd`の`assert`が見る。
 #
-# `systemd-socket-proxyd`は、角括弧付きの書き方を名前として引いて失敗する。
-# 直感に反するので、「直す」つもりで囲むと壊れる。
+# 角括弧で囲まない書き方は直感に反するので「直す」つもりで囲みやすいが、
 # 囲んでも評価は通り、中継だけが失敗する。
 #
 # その`ExecStart`で実際に中継できることは、
 # `socket-activation.test.nix`がproxyを動かして見ている。
-#
-# モジュールだけを`lib.evalModules`で読み込み、
-# 参照している他のオプションは最小の形で用意する。
 { lib, localLib }:
 let
   stub = {
@@ -30,9 +26,6 @@ let
               type = lib.types.attrsOf (
                 lib.types.submodule {
                   freeformType = lib.types.attrsOf lib.types.anything;
-                  # `preStart`はパッケージを文字列へ埋め込む。
-                  # オプションとして分けておくと、読まない限り評価されない。
-                  # `anything`でまとめて受けると、`serviceConfig`を読むだけでパッケージが要る。
                   options.preStart = lib.mkOption {
                     type = lib.types.lines;
                     default = "";
@@ -70,7 +63,6 @@ let
 
   evaluated =
     (lib.evalModules {
-      # ホストでは`specialArgs`から届く引数を、モジュールだけを読むここでも渡す。
       specialArgs = { inherit (localLib) hardening; };
       modules = [
         ./socket-activation.nix

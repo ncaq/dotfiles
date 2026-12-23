@@ -1,11 +1,6 @@
 -- | rootで走らせないと確かめられないテストのための、引数と前提の確認。
 --
 -- 他の所有者の権限へ落とす場面や、別のデバイスをマウントする場面は、rootでないと作れない。
--- 手元の`cabal test`やNixのビルドは一般ユーザとして走るので、そこでは保留にする。
---
--- `nixos-test.nix`はコンテナの中でrootとしてテストを走らせて、`--require-root`を付ける。
--- 付けた時にrootでなければ、保留ではなく失敗にする。
--- 環境を用意したつもりで用意できていない時に、何も確かめないまま通るのを避ける。
 module Privilege
   ( TestOptions (..)
   , chownTree
@@ -27,7 +22,7 @@ import Test.Sandwich
 -- | テストの実行ファイルが独自に受け取る引数。
 newtype TestOptions = TestOptions
   { requireRoot :: Bool
-  -- ^ rootでないと確かめられないテストを、保留にせずに必ず走らせる。
+  -- ^ rootとして走っていない時に、rootでないと確かめられないテストを保留ではなく失敗にする。
   }
 
 testOptionsParser :: Parser TestOptions
@@ -58,12 +53,6 @@ withPrivilegedRoot action = do
 -- rootだと成り立たないテストに使う。
 --
 -- rootはディレクトリの権限に関わらず書き込めるので、権限で拒まれることを確かめられない。
--- rootとして走っている時は、ディレクトリの下を一般ユーザのものにして、`setpriv`を挟んで権限を落とす。
--- 一般ユーザとして走っている時は、そのまま起動する。
---
--- テストのプロセスの中ではuidを変えない。
--- uidはプロセスの全てのスレッドで変わるので、並列に走る他のテストまで落とした権限で走ってしまう。
--- `TrashEmptyStray.Owner`が`setpriv`に任せているのと同じ理由である。
 procAsOrdinaryUser :: (MonadIO m) => FilePath -> FilePath -> [String] -> m (ProcessConfig () () ())
 procAsOrdinaryUser top command arguments = do
   effective <- liftIO getEffectiveUserID

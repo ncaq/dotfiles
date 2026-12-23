@@ -26,13 +26,10 @@ data ErrorOutput
     Discarded
   deriving stock (Eq, Show)
 
--- | 指定のworktreeを対象にする引数を前に付ける。
 inWorktree :: FilePath -> [String] -> [String]
 inWorktree path args = ["-C", path] <> args
 
--- | 固定した環境でGitを起動する設定。
---
--- 作業ディレクトリは`/`にして、呼び出し元がいるリポジトリを拾わせない。
+-- | 作業ディレクトリは`/`にして、呼び出し元がいるリポジトリを拾わせない。
 gitProcess :: (MonadIO m) => [String] -> m (ProcessConfig () () ())
 gitProcess args = do
   inherited <- getEnvironment
@@ -59,7 +56,6 @@ gitText args = gitCapture Inherited args >>= either (throwM . GitFailed args) pu
 gitOptionalText :: (MonadIO m, MonadThrow m) => ErrorOutput -> [String] -> m (Maybe Text)
 gitOptionalText errorOutput args = preview _Right <$> gitCapture errorOutput args
 
--- | Gitを実行して、標準出力か失敗の終了コードを返す。
 gitCapture :: (MonadIO m, MonadThrow m) => ErrorOutput -> [String] -> m (Either ExitCode Text)
 gitCapture errorOutput args = do
   config <- gitProcess args

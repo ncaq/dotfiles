@@ -7,15 +7,8 @@
 }:
 {
   powerManagement = {
-    # デフォルトで`enable`ですが、
-    # わかりやすさのために明示的に有効にします。
     enable = true;
-    # amd-pstate-eppドライバではgovernorは`performance`と`powersave`の2択で、
-    # カーネルデフォルトは`performance`です。
-    # `performance`だとEPP(Energy Performance Preference)も`performance`に固定されます。
-    # `powersave`でもクロック制御はCPUが自律的に行い、
-    # EPPはそのヒントでしかないので、
-    # 性能が低く固定されるわけではありません。
+    # `powersave`にする理由は`nixos/desktop/power-management.nix`と同じです。
     cpuFreqGovernor = "powersave";
     # `powertop.enable`の`powertop --auto-tune`は使いません。
     # 省電力のための値を一括で書き込むので、
@@ -54,8 +47,7 @@
   # governorが`powersave`でもEPPはファームウェアの初期値のまま残り、
   # seminarでは`performance`になっていて、
   # アイドル時でもコアが最大クロック近くまでブーストしていました。
-  # desktopと同様にEPPの設定はpower-profiles-daemonに任せて、
-  # デフォルトの`balanced`プロファイルでEPPを`balance_performance`にします。
+  # デスクトップと同じくEPPの設定はpower-profiles-daemonに任せます。
   services.power-profiles-daemon.enable = true;
   # upstreamのユニットは`WantedBy=graphical.target`ですが、
   # サーバはヘッドレスで`multi-user.target`までしか到達しないため、

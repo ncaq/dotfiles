@@ -1,9 +1,6 @@
 /**
   NixOS Testのテストスクリプトを、`.py`のファイルから組み立てる関数の組。
-
-  テストスクリプトをNixの文字列の中に書くと、
-  エディタの補完も、リポジトリのruffとpyrightも当たらない。
-  Pythonは`.py`のファイルに書いて、Nixの側はそれを読み込んで呼び出すだけにする。
+  テストスクリプトを`.py`に書く理由は`test/README.md`に書いている。
 
   # `.py`の書き方
 
@@ -52,26 +49,15 @@
   test driverは、ビルドの時にテストスクリプトの全体をtyとruffで検査する。
   連結しておけば、`.py`の中身に加えて、足した呼び出しの引数の過不足と型も、
   マシンを起動する前に検査される。
-
-  # 引数
-
-  - `lib`: 文字列の組み立てに使う
-
-  # 返り値
-
-  - `toPython`: Nixの値をPythonのリテラルにする。
-    JSONとほぼ同じ形だが、真偽値とnullの書き方が違うので`builtins.toJSON`は使えない。
-    derivationとパスは、ストアのパスの文字列になる。
-    文字列のコンテキストは保つので、参照したストアのパスはテストのマシンから読める
-  - `call`: `test`を呼び出すPythonの文を返す。
-    `symbols`は、test driverの大域変数のうち、同じ名前の引数として渡すものの名前のリスト。
-    `args`は、名前からNixの値への属性集合で、Pythonのリテラルにして渡す。
-    `subtest`に名前を渡すと、呼び出しをその名前の`subtest`の中に入れる
-  - `fromFile`: `.py`のファイルを読み込んで、その後ろに`call`の結果を足す。
-    最初の引数がファイルで、次の引数は`call`と同じ
 */
 { lib }:
 let
+  /**
+    Nixの値をPythonのリテラルにする。
+    JSONとほぼ同じ形だが、真偽値とnullの書き方が違うので`builtins.toJSON`は使えない。
+    derivationとパスは、ストアのパスの文字列になる。
+    文字列のコンテキストは保つので、参照したストアのパスはテストのマシンから読める。
+  */
   toPython =
     value:
     if value == null then
@@ -93,6 +79,12 @@ let
     else
       throw "Pythonのリテラルにできない値です: ${builtins.typeOf value}";
 
+  /**
+    `test`を呼び出すPythonの文を返す。
+    `symbols`は、test driverの大域変数のうち、同じ名前の引数として渡すものの名前のリスト。
+    `args`は、名前からNixの値への属性集合で、Pythonのリテラルにして渡す。
+    `subtest`に名前を渡すと、呼び出しをその名前の`subtest`の中に入れる。
+  */
   call =
     {
       symbols ? [ ],
@@ -110,6 +102,10 @@ let
       ++ [ "${indent})" ]
     );
 
+  /**
+    `.py`のファイルを読み込んで、その後ろに`call`の結果を足す。
+    最初の引数がファイルで、次の引数は`call`と同じ。
+  */
   fromFile = file: spec: builtins.readFile file + "\n\n" + call spec;
 
   # 以下は末尾の`assert`のための入力。

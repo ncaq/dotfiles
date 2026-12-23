@@ -1,5 +1,4 @@
-# GNU Readline の設定。
-# `.inputrc`の設定でもある。
+# `~/.inputrc`の設定。
 {
   programs.readline = {
     enable = true;

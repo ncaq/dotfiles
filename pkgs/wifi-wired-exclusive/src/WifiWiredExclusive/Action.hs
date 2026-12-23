@@ -1,6 +1,6 @@
 -- | NetworkManagerがdispatcherスクリプトへ渡すアクション。
 --
--- 第2引数として渡される。一覧は`man 8 NetworkManager-dispatcher`にある。
+-- 一覧は`man 8 NetworkManager-dispatcher`にある。
 module WifiWiredExclusive.Action
   ( Action (..)
   , parseAction
@@ -25,9 +25,7 @@ parseAction = \case
   "down" -> Just InterfaceDown
   _ -> Nothing
 
--- | dispatcherスクリプトとして受け取った引数から、アクションを読む。
---
--- 第1引数がインタフェース名、第2引数がアクションである。
+-- | 第1引数がインタフェース名、第2引数がアクションである。
 -- 人が呼ぶコマンドではないので、引数の数が合わない時も失敗にはせず`Nothing`にする。
 requestedAction :: [String] -> Maybe Action
 requestedAction = \case

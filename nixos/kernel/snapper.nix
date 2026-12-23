@@ -31,7 +31,7 @@ in
         # snapperはまず各カテゴリのmax値までcleanupし(1パス目)、
         # それでもFREE_LIMITを満たせない時だけ、
         # min値まで追加で削除する(2パス目)。
-        # maxは従来のデフォルト値、minは容量が逼迫した時に残す最低世代数。
+        # maxはsnapperの既定値と同じ、minは容量が逼迫した時に残す最低世代数。
         # 古い世代を別のディスクへ退避しているホストは上限を下げたいので、
         # ホストの側で上書きできるように`mkDefault`にしている。
         TIMELINE_LIMIT_HOURLY = lib.mkDefault "2-10";
@@ -48,11 +48,11 @@ in
         # full quotaはextentの参照が増減するたびにbackref walkを行うので、
         # beesによる重複排除でextentの共有度が上がるほど、
         # またスナップショットが増えるほどコストが膨らむ。
-        # 実際にbtrfs-transactionとbtrfs-cleanerがカーネル空間のCPUを占有し、
-        # トランザクションコミット待ちで無関係なプロセスまで停止していた。
+        # btrfs-transactionとbtrfs-cleanerがカーネル空間のCPUを占有して、
+        # トランザクションコミット待ちで無関係なプロセスまで止まることが実際にある。
         # 加えてカーネルはsubtree dropが深くなるとqgroupの再計算を放棄して、
         # quotaをinconsistentとしてマークするため、
-        # SPACE_LIMITが読む値自体が信用できない状態になっていた。
+        # SPACE_LIMITが読む値自体が信用できない状態になる。
         #
         # 防ぎたいのはスナップショットで埋まって書き込めなくなる事態であり、
         # それは空き容量で直接判定できるのでFREE_LIMITだけで足りる。

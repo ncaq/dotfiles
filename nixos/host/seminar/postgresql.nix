@@ -55,8 +55,7 @@ in
     containers.postgresql = {
       # nixpkgsのデフォルトは1分ですが、
       # ホストの負荷が高いとコンテナ内のsystemdがreadyを通知するまでに1分を超える事があります。
-      # CIのブートテストで初回起動が64秒で殺されて失敗し、
-      # Restartで上がり直したものの`postgresql-ready.service`が依存失敗のまま放置される事がありました。
+      # CIのブートテストの初回起動でも超えます。
       # 起動が遅いだけでコンテナを殺されないように余裕を持たせます。
       timeoutStartSec = "5min";
       # `machineAddresses`へ意図的に載せず、IPアドレスを持たない状態にしている。
@@ -83,8 +82,6 @@ in
       # クライアントのコンテナにもidmapで同じIDのまま見える。
       # そのためクライアントのユーザのIDはこのコンテナとクライアントで揃える。
       local.idmapBindMounts = {
-        # PostgreSQLのデータディレクトリ。
-        # 永続化が必要。
         "/var/lib/postgresql" = {
           hostPath = "/var/lib/postgresql";
           isReadOnly = false;
@@ -143,7 +140,7 @@ in
             # 書かないとコンテナのタイムゾーンがセッションの既定値になる。
             # `timestamp without time zone`の列へ`now()`を入れるクライアントがいると、
             # コンテナのタイムゾーンを変えた時に、それまでの行と新しい行で基準がずれる。
-            # コンテナのタイムゾーンがUTCだった頃からのデータに合わせて固定する。
+            # 既にあるデータはUTCで入っているので、UTCに固定する。
             settings.timezone = "UTC";
             ensureDatabases = clientNames;
             ensureUsers = map (name: {
@@ -200,7 +197,6 @@ in
                     Group = name;
                     # systemd-socket-proxydは`bin/`ではなく`lib/systemd/`に配置されるため、
                     # `lib.getExe'`は使えない。
-                    # PID 1と別ビルドにならないように、コンテナで稼働中のsystemdと同じパッケージから取る。
                     ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd /run/postgresql/.s.PGSQL.5432";
                   };
                 }
@@ -273,11 +269,6 @@ in
     };
 
     # 名前の参照先が定義済みであることを検査。
-    #
-    # - postgresClientのユーザ名がserviceUserに定義されていること
-    # - postgresExtensionのデータベース名がpostgresClientに定義されていること
-    # - postgresExtensionの拡張名がextensionPackageNamesに定義されていること
-    # - postgresql-readyが借りるクライアントがpostgresClientに定義されていること
     assertions =
       let
         serviceUserNames = lib.attrNames config.serviceUser;

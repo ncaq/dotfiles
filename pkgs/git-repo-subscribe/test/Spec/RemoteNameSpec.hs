@@ -7,23 +7,20 @@ import GitRepoSubscribe.RemoteName
 import Himari
 import Test.Sandwich
 
--- | 受け付けるべきリモートの名前。
 accepted :: [Text]
 accepted =
   [ "origin"
   , "upstream"
   , "nested/remote"
   , "日本語"
-  , -- ブランチ名と違って、参照名の途中に置くので以下もGitは受け付ける。
+  , -- ブランチ名と違って、以下もGitは受け付ける。
     "-option"
   , "HEAD"
   , "@"
   , "trailing."
   ]
 
--- | 拒否すべきリモートの名前。
---
--- ブランチの追跡先に書ける、名前ではない値も含める。
+-- | ブランチの追跡先に書ける、名前ではない値も含める。
 rejected :: [Text]
 rejected =
   [ ""

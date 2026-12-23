@@ -8,26 +8,16 @@ import GpgEarendel.Subkey (Capability, usageArgument)
 import Himari
 
 data IssueError
-  = -- | 発行も割り当ても頼まれていない。
-    NothingToIssue
-  | -- | 同じ能力が2回書かれている。
-    DuplicatedCapability Capability
-  | -- | 公開鍵のファイルの証明書が1つではない。
-    NotSingleCertificate FilePath Int
-  | -- | 公開鍵のファイルが既にJSONである。
-    PublicKeyIsJson FilePath
-  | -- | holderが`holders.json`に載っていない。
-    UnknownHolder Text
-  | -- | 公開鍵のファイルに、主鍵の鍵束には無いものがある。値は無いものの種類。
-    StaleOffline [Novelty]
-  | -- | 主鍵の鍵束に、どのholderにも載っていない副鍵がある。
-    Undistributed [Text]
-  | -- | 割り当てるように頼まれた鍵が、主鍵の鍵束の、失効も期限切れもしていない副鍵に無い。
-    AdoptNotFound [Text]
-  | -- | 失効も期限切れもしていない暗号の副鍵が無い。
-    NoEncryptionSubkey
-  | -- | holderが、主鍵の鍵束から書き出せる副鍵を持っていない。
-    NothingToExport Text
+  = NothingToIssue
+  | DuplicatedCapability Capability
+  | NotSingleCertificate FilePath Int
+  | PublicKeyIsJson FilePath
+  | UnknownHolder Text
+  | StaleOffline [Novelty]
+  | Undistributed [Text]
+  | AdoptNotFound [Text]
+  | NoEncryptionSubkey
+  | NothingToExport Text
   deriving stock (Eq, Show)
 
 instance Exception IssueError where

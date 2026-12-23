@@ -9,7 +9,6 @@ import GitRepoSubscribe.RemoteUrl (remoteUrlText)
 import Himari
 import Test.Sandwich
 
--- | 設定ファイルの置き場所。
 configPath :: Fixture -> FilePath
 configPath fixture = fixture.root </> "config.json"
 

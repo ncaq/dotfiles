@@ -53,7 +53,7 @@ data Declaration = Declaration
 -- | Open WebUIが応答するまで、合計で10分ほど待つ。
 --
 -- コンテナがbootした時点ではまだlistenしていない。
--- 埋め込みモデルの取得やDB migrationを伴う起動では待ち時間が長くなるので、
+-- DB migrationを伴う起動では待ち時間が長くなるので、
 -- 接続が拒否される間も問い合わせ直して起動を待つ。
 -- 最初は短い間隔で確かめて、間隔を2秒まで広げていく。
 healthPolicy :: (MonadIO m) => RetryPolicyM m

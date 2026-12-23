@@ -1,10 +1,6 @@
 -- | gpgの鍵の一覧の出力から、証明書を組み立てる。
 --
 -- 読むのは`--with-colons --fixed-list-mode --with-keygrip --with-key-data --check-sigs`の出力である。
--- 欄の意味はGnuPGの`doc/DETAILS`に書かれている。
---
--- 一覧に出ないユーザIDの優先順位とSSHの公開鍵は、別のgpgの呼び出しで引く。
--- 引き方は`Lookup`として受け取るので、テストではgpgを呼ばずに済ませられる。
 module GpgEarendel.Listing
   ( Lookup (..)
   , UserIdDetails (..)
@@ -28,7 +24,10 @@ import Text.Megaparsec hiding (many, some, try)
 import Text.Megaparsec.Char
 import Text.Megaparsec.Char.Lexer qualified as L
 
--- | 一覧に出ない情報の引き方。
+-- | 一覧に出ないユーザIDの優先順位とSSHの公開鍵の引き方。
+--
+-- どちらも別のgpgの呼び出しで引く。
+-- 引き方を受け取る形にして、テストではgpgを呼ばずに済ませる。
 data Lookup m = Lookup
   { userIdDetails :: Text -> m [UserIdDetails]
   -- ^ 主鍵のフィンガープリントから、ユーザIDごとの情報を一覧と同じ順に引く。
@@ -45,14 +44,10 @@ data UserIdDetails = UserIdDetails
   deriving stock (Eq, Show)
 
 data ListingError
-  = -- | その位置に来るはずの無い行。
-    UnexpectedRecord Record
-  | -- | 鍵の行の後ろに続くはずの`fpr`や`grp`の行が無い。
-    MissingRecord Text Record
-  | -- | 失効の署名ではないのに、失効の理由の説明文がある。
-    UnexpectedComment Record
-  | -- | 一覧と`--edit-key`でユーザIDが食い違う。
-    UserIdMismatch Text [Text] [Text]
+  = UnexpectedRecord Record
+  | MissingRecord Text Record
+  | UnexpectedComment Record
+  | UserIdMismatch Text [Text] [Text]
   deriving stock (Eq, Show)
 
 instance Exception ListingError where
@@ -67,7 +62,6 @@ instance Exception ListingError where
         <> " "
         <> show edited
 
--- | 一覧の出力の行から証明書を組み立てる。
 parseCertificates :: (MonadThrow m) => Lookup m -> [Record] -> m [Certificate]
 parseCertificates lookup' = \case
   [] -> pure []
@@ -115,13 +109,10 @@ splitSections = \case
 isSectionStart :: Record -> Bool
 isSectionStart record = record.kind `elem` ["uid", "sub", "uat"]
 
--- | 鍵の行と、それに続く`fpr`、`grp`、`pkd`、署名の行を読む。
+-- | 鍵の行と、それに続く`fpr`、`grp`、`pkd`、署名の行を読んで、残りの行を返す。
 --
--- 2番目の引数は、副鍵を読む時の主鍵の有効期限。
--- 主鍵が期限切れになると副鍵も使えなくなるので、`authorizedKey`の期限に合わせる。
+-- 2番目の引数は、副鍵を読む時の主鍵の有効期限で、`authorizedKey`の期限に使う。
 -- 主鍵を読む時は`Nothing`を渡す。
---
--- 残りの行を返す。
 key
   :: (MonadThrow m) => Lookup m -> Maybe Time -> Record -> [Record] -> m (PublicKey, [Record])
 key lookup' primaryExpires header = \case
@@ -182,9 +173,6 @@ key lookup' primaryExpires header = \case
   afterGrp r = r.kind == "pkd" || isSignature r || isSectionStart r
   afterFpr r = r.kind == "grp" || afterGrp r
 
--- | SSHの公開鍵を、有効期限のうち最も早いものを`expiry-time`に付けた`authorized_keys`の1行にする。
---
--- 期限が1つも無ければ、オプションを付けずにそのまま返す。
 authorizedKeyLine :: [Time] -> Text -> Text
 authorizedKeyLine expiries ssh = case sortOn (.unix) expiries of
   earliest : _ -> "expiry-time=\"" <> expiryTimeSpec earliest <> "\" " <> ssh

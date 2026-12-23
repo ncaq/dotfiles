@@ -1,7 +1,4 @@
 -- | ゴミ箱の探索のテスト。
---
--- 別のデバイスをマウントする場面は、rootとして走らせた時だけ確かめる。
--- 保留になる条件は`Privilege`に書いてある。
 module Spec.SearchSpec (tests) where
 
 import Data.List (sort)
@@ -50,7 +47,6 @@ tests = describe "findTrashDirs" do
       liftIO (createSymbolicLink (root </> "outside") (root </> "inside/link"))
       liftIO (createSymbolicLink (root </> "outside/.Trash-1000") (root </> "inside/.Trash-1000"))
       findIn [root </> "inside"] >>= (`shouldBe` [])
-  -- ネットワークマウントやスナップショットのサブボリュームを辿らないための境界である。
   it "起点と違うデバイスの中へは降りない" do
     withPrivilegedRoot \root -> do
       let other = root </> "other"

@@ -1,7 +1,6 @@
 # Comfy-Orgの公式CLI。
 #
-# nixpkgsにはまだ無いので自前でパッケージ化している。
-# 現状使う見込みのある機能は`comfy run`と`comfy workflow`と`comfy jobs`ぐらい。
+# `comfy-workflow`が使うのは`comfy run`と`comfy workflow`と`comfy jobs`である。
 {
   lib,
   python3Packages,
@@ -12,7 +11,7 @@ python3Packages.buildPythonApplication rec {
   pname = "comfy-cli";
   # 版を上げた時は、上げる前と後で全ての`comfy-<名前>`のコマンドを`--seed 1 --dry-run`で実行し、
   # 投げるプロンプトが変わらないことを確かめる。
-  # LoRA Managerのノードの変換は版ごとに違う壊れ方をしてきていて、
+  # LoRA Managerのノードの変換は版によって壊れ方が変わり、
   # `comfy-workflow`の`ComfyWorkflow.Prompt`の手直しが合わなくなることがあるためである。
   # この壊れ方は上流には報告していない。
   version = "1.29.0";

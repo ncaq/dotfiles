@@ -39,14 +39,13 @@ let
   ollamaHostName = "bullet";
   ollamaAccelerator = "cuda";
 
-  # OllamaのTailscale Service経由のURL。
   baseUrl = localLib.ollamaTailscaleUrl {
     hostName = ollamaHostName;
     inherit (localLib) tailnet;
   };
 in
 {
-  # bulletのOllamaをOpenAI互換APIの素のproviderとして登録します。
+  # OpenAI互換APIの素のproviderとして登録し、
   # `ollama launch opencode`のハーネス経由ではなく通常のAPI呼び出しで利用します。
   # Tailscale ServiceのURLを使うことでbullet以外のクライアントからも同じ設定で使えます。
   programs.opencode.settings.provider.ollama = {

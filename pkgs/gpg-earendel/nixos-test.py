@@ -55,7 +55,6 @@ class Scratch:
         )
 
     def offline_gpg(self, arguments: str) -> str:
-        # 主鍵の鍵束で、パスフレーズを標準入力から渡してgpgを呼びます。
         return self.as_user(
             f"printf '%s\\n' {shlex.quote(self.passphrase)}"
             f" | gpg --homedir {self.gnupg_home} --batch"
@@ -74,7 +73,6 @@ class Scratch:
         ).split()
 
     def secret_subkeys(self, path: str) -> list[str]:
-        # 書き出した秘密鍵のファイルにある副鍵のフィンガープリント。
         records = self.machine.succeed(
             self.as_user(
                 f"gpg --homedir {self.gnupg_home} --batch --with-colons --show-keys {path}"
@@ -225,10 +223,7 @@ def issue_with_curses(scratch: Scratch, encryption: str) -> None:
 
 
 def export_without_reachable_display(scratch: Scratch, encryption: str) -> None:
-    """繋がらない`DISPLAY`が残っていても、cursesのpinentryへ切り替えて書き出します。
-
-    moshやtmuxの中では、画面へ繋がらないのに`DISPLAY`だけが残っていることがあります。
-    """
+    """繋がらない`DISPLAY`が残っていても、cursesのpinentryへ切り替えて書き出します。"""
     secret = f"{scratch.home}/fallback.asc"
     terminal = Terminal(scratch, "fallback")
     terminal.start(

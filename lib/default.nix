@@ -3,18 +3,13 @@
 
   型: { lib, inputs } -> AttrSet
 
-  `flake.nix`が1回だけ組み立てて、`localLib`という名前で配る。
-  使う側は相対パスで`import`せずに、引数で受け取って使う。
+  `flake.nix`が1回だけ組み立てて、`localLib`という名前で`lib/`の外へ配る。
+  `lib/`の中のファイル同士は相対パスで`import`する。
 
   NixOS Testの中のマシンは別のモジュール評価なので、`localLib`は届かない。
   `nixos/core/caddy.test.nix`のように、
   テストが受け取った`localLib`から、
   マシンのモジュールが必要とする引数(`hardening`など)を`node.specialArgs`へ自分で渡す。
-
-  ファイルごとに引数の形が違うので、ディレクトリを走査せずに明示的に並べる。
-  ファイルを足したらここにも1行足す。
-  `lib/`の中のファイル同士は相対パスで`import`する。
-  `localLib`は`lib/`の外へ配るためのもの。
 
   # `lib/`に置くもの
 
@@ -39,11 +34,12 @@
 
   # 引数
 
-  - `lib`: nixpkgsの`lib`
   - `inputs`: flakeの`inputs`。`localPackagesOverlay`がnixpkgsに無いパッケージを取るのに使う
 */
 { lib, inputs }:
 let
+  # ファイルごとに引数の形が違うので、ディレクトリを走査せずに明示的に並べる。
+  # ファイルを足したらここにも1行足す。
   localLib = {
     cpuOptimizedOverlay = import ./cpu-optimized-overlay.nix;
     cpuTargets = import ./cpu-targets.nix { inherit lib; };

@@ -1,34 +1,6 @@
 /**
   GPG秘密鍵を通常ユーザから隔離するための専用ユーザとgpg-agentサービスのNixOSモジュール。
-
-  コーディングエージェントなどが通常ユーザ権限でディレクトリを一括アップロードしても、
-  秘密鍵ファイル自体は流出しないようにする「うっかり防止」の仕組みです。
-
-  GnuPGは設計上、
-  gpgクライアントは秘密鍵ファイルを直接読まず、
-  秘密鍵操作は全てgpg-agentにソケット経由で委譲します。
-  この性質を利用して、
-  秘密鍵の実体はgpg-vaultユーザのGNUPGHOME(mode 700)に置き、
-  gpg-agentをgpg-vaultユーザで動かし、
-  ソケットだけをgpg-vaultグループ経由で通常ユーザに公開します。
-
-  公開するのは、agentが操作を制限するソケットと、SSH認証用のソケットです。
-  全てのコマンドを受け付けるソケットは、gpg-vaultユーザとrootだけが繋げます。
-  どの操作がどちらでできるかと使い方は`README.md`に書いています。
-
-  GNUPGHOMEに置く静的な設定のうち鍵に依らないものはパッケージ(`package.nix`)が持っています。
-  `users`に入れた通常ユーザのgpgとsshをvaultへ向ける設定もこのモジュールが置くので、
-  ユーザのhome-managerの側はvaultのことを知らなくて済みます。
-  使う側(`nixos/core/gpg-vault.nix`)は、どの鍵を誰に使わせるかと、
-  agentへ接続するユニット(`clientUnits`)を決めます。
-  sops-install-secretsのようにブートの途中で復号するものは、
-  `clientUnits`に入れないとagentより先に動くことがあります。
-  テスト(`nixos-test.nix`)もこのモジュールだけを読むので、ホストの構成に依存しません。
-
-  厳密なアクセス制御ではありません:
-  通常ユーザはソケット経由で署名・復号・SSH認証を引き続き利用できます。
-  防げるのは、秘密鍵のファイルをうっかりアップロードさせるミスと、うっかりエクスポートするミスだけです。
-  悪意は防げません。
+  仕組みと使い方は`README.md`に書いています。
 */
 {
   lib,
@@ -44,7 +16,6 @@ let
   gnupg = config.programs.gnupg.package;
 
   vaultUser = "gpg-vault";
-  # `StateDirectory`に渡す名前。
   stateDirectory = "gpg-vault";
   vaultHome = "/var/lib/${stateDirectory}";
   agentService = "gpg-vault-agent";
@@ -63,7 +34,6 @@ let
   # gpg-agentがSSHのソケットを置く標準の場所でもあるので、`users`以外のユーザに向けても害はありません。
   clientSshSocket = "$XDG_RUNTIME_DIR/gnupg/${sshSocketName}";
 
-  # `users`のユーザのgpgへ効かせる設定。
   clientGpgConf = lib.concatLines [
     # ソケットが見つからない時にgpgが鍵を持たないagentを勝手にspawnすると、
     # 「秘密鍵が見つからない」という紛らわしいエラーになるため、
@@ -202,7 +172,6 @@ in
     systemd = {
       # gpgとsshは標準のソケットの場所(`$XDG_RUNTIME_DIR/gnupg/`)を参照するため、
       # symlinkでvault agentのソケットへ誘導します。
-      # gpgが普通のソケットとして探す名前の先は、vaultの制限付きのソケットです。
       # `%t`はユーザのtmpfilesでは`$XDG_RUNTIME_DIR`に展開されます。
       user.tmpfiles.users = lib.genAttrs cfg.users (_: {
         rules = [
@@ -213,7 +182,6 @@ in
         ) clientSocketLinks;
       });
 
-      # GNUPGHOMEの静的な内容は宣言的に配置します。
       tmpfiles.settings."50-gpg-vault" =
         let
           vaultDir = {
@@ -293,8 +261,8 @@ in
         ];
         # rootで動くsops-install-secretsがこのGNUPGHOMEで復号する際に、
         # 鍵IDを解決できるよう公開鍵をvault側のpubringにも取り込みます。
-        # importは冪等ですが手続き的な処理なので、
-        # ここだけpreStartに残しています。
+        # GNUPGHOMEの中で宣言的に置けないのはこれだけで、
+        # importは冪等なのでpreStartで毎回行います。
         # ExecStartPreは`User=`で指定したgpg-vaultユーザで実行されます。
         preStart = ''
           umask 077

@@ -3,18 +3,6 @@
 #
 # 実機の構成は全て`holders.json`に載った名前か`null`なので、
 # warningの分岐は評価で通らず、壊れても気付けない。
-# 以下を見る。
-#
-# - 載っている名前では鍵と能力が引けて、warningは出ないこと
-# - 載っていない名前ではwarningが出て、鍵を持たないものとして扱うこと
-# - `null`ではwarningが出ず、鍵を持たないものとして扱うこと
-# - `keysByHolder`で自分以外のholderの鍵も引けること
-# - `signerFor`が自分の名前で引いた署名の鍵を返し、署名の鍵を持たない名前と`null`では`null`を返すこと
-#
-# 実際の鍵の運用でテストが変わらないように、
-# `mk-holders.nix`で作った架空の証明書を`local.keyHolder.holders`に渡す。
-# `holder-module.nix`だけを`lib.evalModules`で読み込み、
-# `warnings`のオプションはここで用意する。
 { lib }:
 let
   mkKey = fingerprint: capabilities: {
@@ -29,6 +17,7 @@ let
     }
     // capabilities;
   };
+  # 実際の鍵の運用でテストが変わらないように、架空の証明書を使う。
   holders = import ./mk-holders.nix {
     certificates = [
       {

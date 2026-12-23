@@ -128,7 +128,6 @@ let
   };
 in
 {
-  # xsecurelock用PAMサービスでU2F有効化。
   # U2Fの鍵の設定は`nixos/hardware/pam-u2f.nix`にあります。
   security.pam.services.xsecurelock.u2fAuth = true;
 
@@ -139,6 +138,7 @@ in
   # - lockerはさらにCYCLE秒が経過してから起動されます。
   # つまりCYCLEが猶予時間になり、
   # その間に復帰すればnotifierが殺されるだけで認証は発生しません。
+  # DPMSでの消灯はTIMEOUTより後にして、ロックの起点が常にnotifierを経由するようにします。
   # タイムアウトと猶予時間の値は環境ごとに設定します。
   # - デスクトップ: `nixos/desktop/dpms.nix`
   # - ラップトップ: `nixos/laptop/screen-lock-time.nix`

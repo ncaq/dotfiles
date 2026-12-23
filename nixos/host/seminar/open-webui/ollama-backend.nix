@@ -47,7 +47,6 @@ let
 in
 {
   # `nixos/core/tailscale-serve.nix`のリダイレクタと同じく、ホスト名なしのアドレスにしてHTTPだけで待ち受ける。
-  # ホスト名を書くとCaddyが自動HTTPSを有効にしてしまう。
   services.caddy.virtualHosts.":${toString port}".extraConfig = ''
     bind [${addr.host6}]
     reverse_proxy ${builtins.concatStringsSep " " upstreams} {
@@ -82,7 +81,6 @@ in
   # Open WebUIコンテナのvethからCaddyへの接続を許可する。
   # ここで開くのはOllama本体ではなくフェイルオーバを行うCaddyだが、
   # その先は認証のないOllamaなので`ve-*`のワイルドカードでは開けない。
-  # ホストはNATモジュールがコンテナのvethからの転送を許可しているので、
-  # 他のコンテナで動く外部由来のコードからも到達できてしまう。
+  # `ve-*`で開くと、他のコンテナで動く外部由来のコードからも到達できてしまう。
   networking.firewall.interfaces."ve-open-webui".allowedTCPPorts = [ port ];
 }

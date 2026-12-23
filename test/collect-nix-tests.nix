@@ -7,24 +7,10 @@
 
   何を集めるか:
     リポジトリの中の、名前が`.test.nix`で終わるファイルを再帰的に集めて、1ファイルを1つのテストにする。
-    テストは実装のファイルの末尾に`assert`として直接書くのが基本で、
-    ここで集めるのは、
-    モジュール自身を`lib.evalModules`で読み込むので自分のファイルの中には書けないテスト。
-    確かめる実装の隣に置き、`<実装の名前>.test.nix`という名前にする。
-    トピックを分ける時は`<実装の名前>.<トピック>.test.nix`にする。
-    テストは`{ lib }`を受け取り、全ての表明を通ると`true`を返す。
-    `lib/`の定義を使うテストは`{ lib, localLib }`のように`localLib`も受け取れる。
-    ファイルを足すだけでテストに加わる。
-
-    同じ名前の付け方で、`{ testers }`か`{ lib, testers }`を受け取って`testers.runNixOSTest`のderivationを返すテストも集める。
-    こちらも`lib/`の定義を使うテストは`{ testers, localLib }`のように`localLib`も受け取れる。
-    コマンドを持たないモジュールの振る舞いを、ホストをブートせずに確かめるためのもの。
-    コマンドを持つものは、パッケージのテスト(`pkgs/<名前>/nixos-test.nix`)に書く。
-    テストスクリプトのPythonは、隣の`<実装の名前>.test.py`に書いて、
-    `localLib.nixosTestScript.fromFile`で読み込む。
-
-    モジュールのディレクトリに置いても、
-    `importDirModules`が`.test.nix`をモジュールとして読まないので混ざらない。
+    評価のテストは`{ lib }`を受け取り、全ての表明を通ると`true`を返す。
+    NixOS Testは`{ testers }`か`{ lib, testers }`を受け取り、`testers.runNixOSTest`のderivationを返す。
+    どちらも`lib/`の定義を使うテストは`localLib`も受け取れる。
+    置き場所と名前の付け方は`test/README.md`に書いている。
 
   属性名:
     `nix-test-`に、リポジトリのルートからの相対パスの`.test.nix`を除いて、

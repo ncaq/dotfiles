@@ -19,11 +19,15 @@ ynspiseは`flake.nix`の`hostInfo`に載った独立したホストで、
 構成はseminarの構成の一部ではありません。
 
 - コンテナの外枠は`nixos/host/seminar/ynspise.nix`にあります。
-  アドレス、出口の制限、リソースの上限、残すディレクトリを持ちます
+  出口の制限、リソースの上限、残すディレクトリを持ちます
 - 中のシステムはこのディレクトリの構成で、
   seminarの`/nix/var/nix/profiles/per-container/ynspise`のプロファイルから起動します
 - プロファイルが無い初回だけ、seminarが自分の構成と一緒にビルドしたものを置きます。
   以後はseminarへ設定を適用しても、中のシステムは変わりません
+- `nixos/container/`が他のコンテナの中へ入れている設定はynspiseには入らないので、
+  このディレクトリの構成が自分で持ちます
+- 中の構成はseminarの構成を読めないので、seminarと揃える値も中の構成に書いています。
+  食い違っていないかは`nixos/host/seminar/ynspise.nix`が確かめます
 
 ## 設定の適用
 
@@ -56,7 +60,7 @@ VMの中で消したファイルは、`/.snapshots/<番号>/snapshot/home/hatch/
 ビルドも取得もseminarのnix-daemonが行います。
 中のユーザはseminarのnix-daemonからは信頼されないクライアントで、
 GitHub Actionsのランナのコンテナ(`nixos/host/seminar/github-runner/github-runner-x64.nix`)と同じ扱いです。
-ビルドはseminarのnix-daemonの側で動くので、コンテナのCPUとメモリの上限には入りません。
+中のユーザが頼んだビルドの出口は`nixos/host/seminar/github-runner/build-egress.nix`が絞ります。
 
 ## 初回の手作業
 

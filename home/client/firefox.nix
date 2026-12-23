@@ -26,29 +26,29 @@ let
     }
   '';
   profileSettings = {
-    "accessibility.typeaheadfind.manual" = false; # 手動の先行入力検索無効
-    "browser.aboutConfig.showWarning" = false; # about:config警告を表示しない
-    "browser.bookmarks.showMobileBookmarks" = false; # モバイルブックマーク非表示
-    "browser.search.separatePrivateDefault.urlbarResult.enabled" = false; # 検索エンジン分離無効
-    "browser.search.suggest.enabled.private" = true; # プライベートブラウジングで検索候補有効
-    "browser.tabs.closeWindowWithLastTab" = false; # 最後のタブを閉じてもウィンドウを閉じない
+    "accessibility.typeaheadfind.manual" = false;
+    "browser.aboutConfig.showWarning" = false;
+    "browser.bookmarks.showMobileBookmarks" = false;
+    "browser.search.separatePrivateDefault.urlbarResult.enabled" = false;
+    "browser.search.suggest.enabled.private" = true;
+    "browser.tabs.closeWindowWithLastTab" = false;
     "browser.uidensity" = 1; # UIをコンパクトモードに設定
-    "browser.urlbar.keepPanelOpenDuringImeComposition" = true; # IME入力中にパネルを開いたまま
-    "browser.urlbar.maxRichResults" = 16; # URLバーの候補表示数
-    "devtools.browsertoolbox.scope" = "everything"; # ブラウザツールボックスのスコープ
-    "devtools.command-button-measure.enabled" = true; # 測定ツールボタン有効
-    "devtools.command-button-rulers.enabled" = true; # ルーラーボタン有効
-    "devtools.command-button-screenshot.enabled" = true; # スクリーンショットボタン有効
-    "devtools.debugger.map-scopes-enabled" = true; # デバッガのスコープマッピング有効
-    "devtools.debugger.pause-on-caught-exceptions" = false; # キャッチされた例外で一時停止しない
-    "devtools.dom.enabled" = true; # DOMインスペクタ有効
-    "devtools.inspector.show_pseudo_elements" = true; # 疑似要素表示
-    "devtools.responsive.touchSimulation.enabled" = true; # タッチシミュレーション有効
-    "devtools.theme" = "dark"; # 開発者ツールのテーマをダークに
-    "extensions.webextensions.restrictedDomains" = ""; # 拡張機能の制限ドメインを空に
+    "browser.urlbar.keepPanelOpenDuringImeComposition" = true;
+    "browser.urlbar.maxRichResults" = 16;
+    "devtools.browsertoolbox.scope" = "everything";
+    "devtools.command-button-measure.enabled" = true;
+    "devtools.command-button-rulers.enabled" = true;
+    "devtools.command-button-screenshot.enabled" = true;
+    "devtools.debugger.map-scopes-enabled" = true;
+    "devtools.debugger.pause-on-caught-exceptions" = false;
+    "devtools.dom.enabled" = true;
+    "devtools.inspector.show_pseudo_elements" = true;
+    "devtools.responsive.touchSimulation.enabled" = true;
+    "devtools.theme" = "dark";
+    "extensions.webextensions.restrictedDomains" = "";
     "permissions.default.desktop-notification" = 2; # デスクトップ通知をデフォルトで拒否
-    "signon.generation.enabled" = false; # パスワード生成機能無効
-    "ui.key.menuAccessKeyFocuses" = false; # メニューアクセスキーでのフォーカス移動無効
+    "signon.generation.enabled" = false;
+    "ui.key.menuAccessKeyFocuses" = false;
   };
 in
 {
@@ -68,7 +68,7 @@ in
         Enabled = false;
         Locked = false;
       };
-      RequestedLocales = [ "ja" ]; # 言語設定を日本語に
+      RequestedLocales = [ "ja" ];
       ExtensionSettings =
         let
           normalInstall =
@@ -108,13 +108,13 @@ in
             # https://github.com/keepassxreboot/keepassxc-browser/blob/develop/keepassxc-browser/managed_storage.json
             settings = {
               autoFillAndSend = true; # HTTP Basic Authを自動入力して送信
-              autoFillRelevantCredential = true; # 関連する資格情報を自動入力
-              autoFillSingleTotp = false; # TOTP自動入力無効
-              autoSubmit = true; # 資格情報を自動送信
+              autoFillRelevantCredential = true;
+              autoFillSingleTotp = false;
+              autoSubmit = true;
               defaultGroup = "Always"; # 保存時のデフォルトグループ名
-              defaultGroupAlwaysAsk = true; # 保存時に常にグループを確認
-              downloadFaviconAfterSave = true; # 保存後にfaviconをダウンロード
-              showOTPIcon = false; # TOTPアイコン非表示
+              defaultGroupAlwaysAsk = true;
+              downloadFaviconAfterSave = true;
+              showOTPIcon = false;
             };
           };
           "uBlock0@raymondhill.net" = {
@@ -448,11 +448,9 @@ in
     (lib.filter (lib.hasPrefix "${builtins.storeDir}/"))
     lib.unique
   ];
-  # 各種プロファイルの`user.js`はNix管理の読み取り専用ファイルになりますが、
-  # アドオン開発のためと考えるとweb-extがエラーを出すので読み取り専用は望ましくありません。
-  # 開発のためのほぼ使い捨てのプロファイルであることを考えると、
-  # `user.js`はそんなに真面目に管理する必要がないので、
-  # 雑に読み取り専用になっているのを解除します。
+  # `google-search-title-qualified`のプロファイルはアドオンの開発に使うもので、
+  # `user.js`がNixの管理する読み取り専用のファイルだとweb-extがエラーを出します。
+  # 使い捨てに近いプロファイルなので、home-managerが置いたリンクを外して書き込めるようにします。
   home.activation.firefoxUserJsWritable = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     $DRY_RUN_CMD unlink \
       ${config.programs.firefox.configPath}/google-search-title-qualified/user.js

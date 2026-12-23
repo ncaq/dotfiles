@@ -25,47 +25,40 @@ data Invocation = Invocation
   deriving stock (Eq, Show)
 
 -- | `nix-fast-build`の引数。flakeは作業ディレクトリのものを指す。
---
--- 評価するのは今のマシンのシステムの分だけにする。
--- `nix-fast-build`は既定では出力の全システムを評価するが、
--- flakeのinputの`dot-xmonad`が使う`callCabal2nix`のようなIFDは、
--- 評価するだけで対象のシステムのderivationをビルドするので、
--- そのシステムを実行できないマシンでは評価が失敗する。
--- ビルドされるのは元から今のシステムの分だけなので、評価も同じ範囲に揃える。
---
--- `--eval-workers`は評価のワーカ数で、
--- `--eval-max-memory-size`はワーカ1つあたりの取り分である。
--- `nix-eval-jobs`は2.35.3から、ワーカ数とこの値の積を全ワーカの合計の予算として扱う。
--- 予算に空きがある間だけ次の属性を割り振り、
--- 属性を1つ評価し終えたワーカが取り分を超えていたら、ワーカを作り直す。
--- それでも合計が予算を超えたら、一番大きいワーカを止めて、その属性を単独で評価し直す。
--- 単独でも予算に収まらない属性は評価エラーになるので、
--- 予算には一番重いホストの構成を単独で評価できる大きさが要る。
--- 実測では、予算が約4GiBだと`boot-test-seminar`などが評価エラーになり、
--- 約8GiBだと通るが、評価し直しが起きて時間が倍になった。
---
--- `--skip-cached`は、
--- ローカルのストアかバイナリキャッシュに出力が既にあるものを、
--- ビルドもダウンロードもせずに飛ばす。
---
--- `--niks3-server`は属性の出力を、
--- `--push-build-closure`は途中でビルドしたderivationの出力も、ビルドが終わるたびに登録する。
--- `post-build-hook`が登録するのと同じ範囲である。
--- `post-build-hook`と違って、登録に失敗すると`nix-fast-build`も失敗する。
--- `--skip-cached`で飛ばした属性は登録されないので、
--- `--result-file`に書き出させた結果から`DotfilesCheck.CachedOutput`が後で登録する。
---
--- その後ろに、出力ごとに必ず要る引数と、利用者が渡した追加の引数を続ける。
 fastBuildArguments :: Invocation -> [Text]
 fastBuildArguments invocation =
   [ "--flake"
-  , ".#" <> outputName invocation.output <> "." <> invocation.system
-  , "--eval-workers"
+  , -- 評価するのは今のマシンのシステムの分だけにする。
+    -- `nix-fast-build`は既定では出力の全システムを評価するが、
+    -- flakeのinputの`dot-xmonad`が使う`callCabal2nix`のようなIFDは、
+    -- 評価するだけで対象のシステムのderivationをビルドするので、
+    -- そのシステムを実行できないマシンでは評価が失敗する。
+    -- ビルドされるのは元から今のシステムの分だけなので、評価も同じ範囲に揃える。
+    ".#" <> outputName invocation.output <> "." <> invocation.system
+  , -- `--eval-workers`は評価のワーカ数で、
+    -- `--eval-max-memory-size`はワーカ1つあたりの取り分である。
+    -- `nix-eval-jobs`は2.35.3から、ワーカ数とこの値の積を全ワーカの合計の予算として扱う。
+    -- 予算に空きがある間だけ次の属性を割り振り、
+    -- 属性を1つ評価し終えたワーカが取り分を超えていたら、ワーカを作り直す。
+    -- それでも合計が予算を超えたら、一番大きいワーカを止めて、その属性を単独で評価し直す。
+    -- 単独でも予算に収まらない属性は評価エラーになるので、
+    -- 予算には一番重いホストの構成を単独で評価できる大きさが要る。
+    -- 実測では、予算が約4GiBだと`boot-test-seminar`などが評価エラーになり、
+    -- 約8GiBだと通るが、評価し直しが起きて時間が倍になった。
+    "--eval-workers"
   , convert (show invocation.plan.workers)
   , "--eval-max-memory-size"
   , convert (show invocation.plan.maxMemoryMib)
-  , "--skip-cached"
+  , -- ローカルのストアかバイナリキャッシュに出力が既にあるものを、
+    -- ビルドもダウンロードもせずに飛ばす。
+    "--skip-cached"
   ]
+    -- `--niks3-server`は属性の出力を、
+    -- `--push-build-closure`は途中でビルドしたderivationの出力も、ビルドが終わるたびに登録する。
+    -- `post-build-hook`が登録するのと同じ範囲である。
+    -- `post-build-hook`と違って、登録に失敗すると`nix-fast-build`も失敗する。
+    -- `--skip-cached`で飛ばした属性は登録されないので、
+    -- `--result-file`に書き出させた結果から`DotfilesCheck.CachedOutput`が後で登録する。
     <> foldMap (\server -> ["--niks3-server", server, "--push-build-closure"]) invocation.niks3
     <> foldMap (\file -> ["--result-file", convert file]) invocation.resultFile
     <> outputArguments invocation.output

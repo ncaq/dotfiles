@@ -1,19 +1,4 @@
 -- | 主鍵の鍵束を使い始めて、使い終える。
---
--- # agentを自分で起動する
---
--- gpg-vaultは`/etc/gnupg/gpg.conf`に`no-autostart`を書いていて、
--- これは`--homedir`を変えたgpgにも効く。
--- そのままではgpgがagentを起動せずに「agentが動いていない」と言って止まるので、
--- `gpgconf --launch`で先に起動しておく。
--- 終わる時には止める。
--- パスフレーズはこちらが持っていてagentのキャッシュに頼らないので、残しておく利点が無い。
---
--- # パスフレーズ
---
--- `GpgEarendel.Pinentry`で1回だけ受け取る。
--- 受け取った直後に主鍵の秘密鍵の書き出しを試して、誤っていれば聞き直す。
--- 鍵束を書き換える前に誤りに気付くためである。
 module GpgEarendel.Offline.Session
   ( Offline (..)
   , withOffline
@@ -69,6 +54,9 @@ withOffline directory pinentry fingerprint action = do
               environment
               (proc "gpgconf" ["--homedir", directory, verb, "gpg-agent"])
           )
+  -- gpg-vaultが`/etc/gnupg/gpg.conf`に書いている`no-autostart`は`--homedir`を変えたgpgにも効き、
+  -- そのままではgpgがagentを起動せずに「agentが動いていない」と言って止まるので、先に起動しておく。
+  -- パスフレーズはこちらが持っていてagentのキャッシュに頼らないので、終わる時には止める。
   bracket_ (gpgconf "--launch") (gpgconf "--kill") do
     secrets <-
       try (runGpg home "" ["--with-colons", "--list-secret-keys", convert fingerprint])
@@ -91,6 +79,7 @@ withOffline directory pinentry fingerprint action = do
 
 -- | パスフレーズを受け取り、主鍵の秘密鍵の書き出しを試して確かめる。
 --
+-- 鍵束を書き換える前に誤りに気付くためである。
 -- 書き出したものは捨てる。
 -- 誤っていれば、そのことを添えて聞き直す。
 verifiedPassphrase

@@ -8,7 +8,7 @@
 let
   cfg = config.programs.git-repo-subscribe;
   inherit (pkgs) git-repo-subscribe;
-  # 購読するリポジトリ。外したものは設定ファイルにも検査にも含めません。
+  # 外したリポジトリは設定ファイルにも検査にも含めません。
   repositories = lib.filterAttrs (_: repository: repository.enable) cfg.repositories;
 
   # ここでは評価時の基本的な誤りだけを検出し、完全な入力検証は実行時のHaskell側で行います。
@@ -61,15 +61,12 @@ let
     };
   };
 
-  # 購読する全てのリポジトリを並べた設定ファイル。
-  # 形はHaskell側の`GitRepoSubscribe.Config`に書いています。
+  # 設定ファイルの形はHaskell側の`GitRepoSubscribe.Config`に書いています。
   configFile = pkgs.writers.writeJSON "git-repo-subscribe.json" {
     repositories = lib.mapAttrs (_: repository: {
       inherit (repository) url path partialCloneFilter;
     }) repositories;
   };
-  # 全てのリポジトリを並列に購読するコマンド。
-  # 失敗したリポジトリがあっても他の購読は続けて、全てを終えてから失敗で終わります。
   subscribeCommand =
     options: lib.escapeShellArgs ([ (lib.getExe git-repo-subscribe) ] ++ options ++ [ configFile ]);
 
@@ -123,30 +120,26 @@ in
         # NixOSではboot時のactivationが`systemd-user-sessions.service`より前に走るので、
         # ネットワークが繋がらない場所ではGitのタイムアウトまでディスプレイマネージャの起動が遅れます。
         # ユーザサービスに分離してactivationやGUIの起動と並行に動かします。
-        # 切り替え時はsd-switchが`default.target`から引かれる停止中のユニットとして起動します。
-        #
-        # sd-switchは起動したユニットの起動ジョブが終わるまで待つので、
-        # oneshotにすると名前解決を待つ間は切り替えが終わりません。
-        # `exec`にしてプロセスを起動した時点で起動ジョブを終わらせ、
-        # 切り替えも`default.target`も購読を待たないようにします。
-        #
-        # ユーザのsystemdからはシステムの`network-online.target`を待てず、
-        # 待てたとしてもNetworkManagerは実際に繋がる前にこのtargetへ届かせます。
-        # 起動直後に購読すると名前解決に失敗して全て更新を諦めてしまうため、
-        # それぞれのリポジトリはリモートのホストの名前が解決できるようになるまで待ってから購読します。
-        # 120秒以内に解決できなければ警告を出して、購読はそのまま試みます。
         #
         # 失敗したリポジトリがあればユニットは失敗で終わり、
         # `systemctl --user --failed`で気づけます。
         systemd.user.services.git-repo-subscribe = {
           Unit.Description = "Clone and update subscribed Git repositories";
           Service = {
+            # sd-switchは起動したユニットの起動ジョブが終わるまで待つので、
+            # oneshotにすると名前解決を待つ間は切り替えが終わりません。
+            # `exec`にしてプロセスを起動した時点で起動ジョブを終わらせ、
+            # 切り替えも`default.target`も購読を待たないようにします。
             Type = "exec";
+            # ユーザのsystemdからはシステムの`network-online.target`を待てず、
+            # 待てたとしてもNetworkManagerは実際に繋がる前にこのtargetへ届かせます。
+            # 代わりにリポジトリごとに、リモートのホストの名前が解決できるようになるまで待たせます。
             ExecStart = subscribeCommand [
               "--resolve-timeout"
               "120"
             ];
           };
+          # 切り替え時はsd-switchが`default.target`から引かれる停止中のユニットとして起動します。
           Install.WantedBy = [ "default.target" ];
         };
       })

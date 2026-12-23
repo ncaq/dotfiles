@@ -1,20 +1,16 @@
 # IMAGEの並びを、SVT-AV1の10-bitロスレスのWebMとして保存するノード。
 #
 # AUDIOが繋がっていれば、Opusにして一緒に入れる。
-# 音声は他のノードから何の形で来るか分からないので、
-# 音声の準備とストリームの追加と書き込みに失敗しても、音声だけを諦めて映像は保存する。
+# 音声の準備とストリームの追加と書き込みのどこで失敗しても、音声だけを諦めて映像は保存する。
 # 諦めたことはログに残し、ComfyUIの画面にもトーストで知らせる。
 #
 # Opusのエンコーダを開けない失敗だけは、この対象にできない。
 # PyAVは最初のパケットを書く時に全てのストリームのエンコーダをまとめて開くので、
 # 映像を書き始める所で保存の全体が失敗する。
-# エンコーダの設定は固定で、入力で変わるのはチャンネルの配置だけである。
-# `CHANNEL_LAYOUTS`にある配置は、どれも開けることを確かめてある。
 #
 # PyAVの`add_stream`のスタブと、
 # ComfyUI本体の`server.PromptServer`の`send_sync`に型が付いておらず、
 # 呼ぶだけでstrictのUnknown系が出る。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownArgumentType=none
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
@@ -48,10 +44,12 @@ from .video_output import VideoResult, reserve_video_output, video_result, writi
 
 logger = logging.getLogger(__name__)
 
-# Opusのサンプリング周波数。
 OPUS_SAMPLE_RATE: Final = 48000
 
 # チャンネル数から、FFmpegのチャンネル配置の名前を引く表。
+# Opusのエンコーダの設定は固定で、入力で変わるのはこの配置だけである。
+# 開けない配置で保存の全体を失敗させないよう、
+# ここにはどれも開けることを確かめた配置だけを置く。
 CHANNEL_LAYOUTS: Final[Mapping[int, str]] = MappingProxyType(
     {
         1: "mono",
@@ -256,8 +254,7 @@ class SaveSvtAv1(ComfyNodeABC):
                 "images": (IO.IMAGE, {}),
                 "filename_prefix": (IO.STRING, {"default": "ComfyUI"}),
                 "fps": (IO.FLOAT, {"default": 24.0, "min": 0.01, "max": 1000.0}),
-                # SVT-AV1 4.1.0はプリセット11以上のロスレスで、
-                # デコードできないストリームを出力する。
+                # 上限は`core/lossless_av1.py`の`add_video_stream`に書いた制約に合わせる。
                 "preset": (IO.INT, {"default": 4, "min": 0, "max": 10}),
             },
             "optional": {"audio": (IO.AUDIO, {})},

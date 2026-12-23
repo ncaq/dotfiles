@@ -17,7 +17,7 @@
     }
     # niks3-privateは書き込みにも読み取りにもAPIトークンが要るので、
     # トークンを復号できるホストでだけ使う。
-    # 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するため(`nixos/core/sops.nix`)。
+    # 読み取りにも要るのは、privateリポジトリのCIへreadを許すため(`nixos/host/seminar/niks3.nix`)。
     # キャッシュサーバとしても足さないのは、
     # netrcが無いと問い合わせが認証で失敗するだけになるため。
     (lib.mkIf config.local.keyHolder.capabilities.encrypt {
@@ -32,23 +32,14 @@
       };
 
       nix.settings = {
-        # URLと鍵は`lib/nix-caches.nix`に書いている。
         # tailnet経由のniks3-privateの方が高速なため、
         # `services.niks3.priority`でniks3-publicより高優先にしている。
         substituters = map (cache: cache.url) localLib.nixCaches.private;
         trusted-public-keys = map (cache: cache.key) localLib.nixCaches.private;
-        # niks3-privateはprivateリポジトリのCIへreadを許すために、
-        # readにも認証を要求している(`nixos/host/seminar/niks3.nix`)。
         # substituterとして読むのはnix-daemonなので、
         # Nixのnetrcで書き込みと同じAPIトークンをBasic認証のパスワードとして送る。
-        # niks3はユーザ名を無視する。
         # NixはHTTPの転送のたびにnetrcを読み直すので、
         # トークンを変えてもnix-daemonの再起動は要らない。
-        # `netrc-file`はホストに1つだけなので、
-        # 他のサイトの認証情報が要る時はこのテンプレートに行を足す。
-        # 上の`substituters`は`localLib.nixCaches.private`の全てを足すが、
-        # 認証情報はキャッシュごとに違うので、netrcの行はここに個別に書く。
-        # `private`にキャッシュを足した時は、ここにも行を足す。
         netrc-file = config.sops.templates."nix-netrc".path;
       };
 
@@ -57,6 +48,9 @@
           sopsFile = ../../secrets/niks3-private.yaml;
           key = "api_token";
         };
+        # `netrc-file`はホストに1つだけなので、
+        # 他のサイトの認証情報が要る時もこのテンプレートに行を足す。
+        # `login`のユーザ名はniks3が無視する。
         templates."nix-netrc" = {
           content = ''
             machine ${

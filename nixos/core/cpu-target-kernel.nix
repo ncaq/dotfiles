@@ -13,22 +13,6 @@
   Kconfigによる選択は`-march=znver*`の付与に加えて、
   `X86_L1_CACHE_SHIFT`等のキャッシュライン定数や、
   Cソース内の`#ifdef CONFIG_*`分岐にも整合性を持って反映される。
-
-  実装方針として、
-  `linux_xanmod.override { structuredExtraConfig = ...; }`は使えない。
-  `xanmod-kernels.nix`内部で`structuredExtraConfig`が固定的に組み立てられた後、
-  `args.argsOverride`で`//`マージされる構造のため、
-  そこに上書きを差し込むとXanModが設定した数十項目の既定値を破壊してしまう。
-
-  そのため`kernelPatches`の各要素に含まれる`structuredExtraConfig`が、
-  `generic.nix`の`structuredConfigFromPatches`を経由して、
-  module評価でマージされるという仕組みを使う。
-  これにより既存設定を破壊せずに追加の設定だけを足せる。
-
-  カーネルの最適化設定は取り込んでいるパッチごとに異なるので、
-  使う可能性があり設定が容易な一部のカーネルだけ設定しています。
-  対象は`linux_xanmod`とそのサーバ向け派生`linux_xanmod_server`の両方で、
-  パッチ系統が同じなので同一のKconfigシンボル(`MZEN*`等)が効く。
 */
 {
   lib,
@@ -44,6 +28,14 @@ let
   overlay =
     _final: prev:
     let
+      # `linux_xanmod.override { structuredExtraConfig = ...; }`は使えない。
+      # `xanmod-kernels.nix`内部で`structuredExtraConfig`が固定的に組み立てられた後、
+      # `args.argsOverride`で`//`マージされる構造のため、
+      # そこに上書きを差し込むとXanModが設定した数十項目の既定値を破壊してしまう。
+      #
+      # `kernelPatches`の各要素に含まれる`structuredExtraConfig`は、
+      # `generic.nix`の`structuredConfigFromPatches`を経由してmodule評価でマージされるので、
+      # 既存設定を破壊せずに追加の設定だけを足せる。
       optimize =
         kernel:
         kernel.override (oldArgs: {
@@ -64,7 +56,9 @@ let
           ];
         });
 
-      # XanModパッチ系統を共有するカーネルは全て同じ方法で最適化できる。
+      # CPUを選ぶKconfigのシンボルは取り込んでいるパッチごとに異なるので、
+      # 使う可能性があり設定が容易な、XanModのパッチ系統のカーネルだけを対象にする。
+      # パッチ系統を共有するカーネルは全て同じ方法で最適化できるので、
       # 新たな派生カーネルが増えたらここに追加する。
       targetKernels = [
         "linux_xanmod"

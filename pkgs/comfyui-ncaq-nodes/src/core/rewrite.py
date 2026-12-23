@@ -9,9 +9,7 @@ PE-I2IはQwen3.5 9Bを公式のシステムプロンプトと回答形式で学�
 
     {"rewritten_prompt": "...", "wh_ratio": "", "ratio_follow": "<image1>"}
 
-公式のシステムプロンプトとコードはQwen Research Licenseなので、
-このリポジトリには取り込まず、
-`package.nix`がビルド時に公式リポジトリから配置する。
+公式のコードはQwen Research Licenseなので、このリポジトリには取り込まない。
 ここにある組み立てと解析は、公式リポジトリの`prompt_rewrite/`の説明に合わせて書き起こしたものである。
 https://github.com/QwenLM/Qwen-Image-2.1/tree/fb7ae1d1f9611cd91524d03c53c5246b36ac8577
 """
@@ -82,6 +80,7 @@ def json_objects(text: str) -> Iterator[dict[str, JsonValue]]:
     読めなくなった位置より後ろまで続くオブジェクトは返す。
     文章中の波括弧の後ろにある回答と、
     読めなかったオブジェクトの読めなくなった位置より後ろにある入れ子は、見分けられない。
+    文章中の波括弧の後ろの回答を読めることを優先して、後者も返す。
 
     貪欲な正規表現で最初の`{`から最後の`}`までを取ると、
     JSONの後ろに波括弧を含む文章が続いた時に範囲が伸びて読めなくなる。
@@ -97,6 +96,7 @@ def json_objects(text: str) -> Iterator[dict[str, JsonValue]]:
             value, position = decoder.raw_decode(text, start)
         except json.JSONDecodeError as error:
             consumed = max(consumed, error.pos)
+            # 読めなくなった位置まで飛ばすと、その間に始まる回答を見失う。
             position = start + 1
         else:
             parsed: JsonValue = value

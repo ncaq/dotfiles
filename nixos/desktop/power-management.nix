@@ -1,8 +1,6 @@
 # デスクトップの性能をあまり犠牲にしないでアイドル時の消費電力と発熱を抑えます。
 {
   powerManagement = {
-    # デフォルトで`enable`ですが、
-    # わかりやすさのために明示的に有効にします。
     enable = true;
     # amd-pstate-eppドライバではgovernorは`performance`と`powersave`の2択で、
     # カーネルデフォルトは`performance`です。

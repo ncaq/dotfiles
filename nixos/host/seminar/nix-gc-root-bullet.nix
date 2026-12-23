@@ -2,9 +2,9 @@
 #
 # bulletのクロージャはモデルのファイルを含んで300GiB近くあり、
 # そのうち約190GiBはseminarの構成に含まれません。
-# GCは毎朝それを消すので、
+# rootにしないとGCが毎朝それを消すので、
 # その日の最初のCIはbulletのクロージャをniks3から取得し直して10分から20分ほど余計にかかり、
-# 削除と取得と書き込みを毎日繰り返していました。
+# 削除と取得と書き込みを毎日繰り返すことになります。
 # https://github.com/ncaq/dotfiles/issues/1952
 #
 # rootにするのはデプロイ済みの構成ではなく、CIが見るmasterの構成です。
@@ -12,58 +12,10 @@
 # 変わった日も取得するのは既にストアにあるものを除いた差分だけです。
 # flakeのinputはCIがniks3へ登録しているので、GitHubから取得するのはこのflake自身の先頭だけです。
 #
-# GCの前に動かしますが、GCのタイマーとは繋げません。
-# 更新が見送られたり失敗したりしても古いrootは残るので、GCはそのまま動いてよく、
-# 繋げるとその日のGCまで止まるためです。
-# 更新の途中でGCと重なっても、
-# 取得中のパスはNixの一時的なrootで守られるので消されません。
-#
-# # 権限
-#
 # 評価するのは自分のmasterなので信頼していて、
 # masterに入った時点でどのみちホストへデプロイされます。
 # それでも権限を絞るのは、多層防護と、
 # 評価やスクリプトが誤動作した時にホストやネットワークを巻き込まないためです。
-#
-# rootではなく`DynamicUser`で動かします。
-# `trusted-users`に入らないので、
-# nix-daemonからはCIのランナと同じ信頼されないクライアントとして扱われ、
-# ストアやnix-daemonの設定を変える権限を持ちません。
-# GCのrootを`--out-link`で登録することは、信頼されなくてもできます。
-#
-# ファイルシステムは空の読み取り専用のtmpfsを`/`に被せて、
-# 下の`serviceConfig`で挙げるものだけを見せます。
-# ホストの`/etc`や`/var`は見えません。
-# nixpkgsの`confinement`のchrootと同じ程度に絞りますが、
-# 同じ定型のハードニングと並べて書けるように`TemporaryFileSystem`で隠します。
-#
-# 出口はインターネットだけに絞ります。
-# 要るのはGitHubからの取得と名前解決だけで、
-# キャッシュからの取得はnix-daemonが自分で行うので絞られません。
-# 絞り方はNixのビルドと同じ`local.internetOnlyOutputRules`で、
-# 本体の動的なユーザが出すパケットだけをoutputのフックでそこへ回します。
-# 動的なユーザのUIDは起動のたびに変わるので、
-# systemdの`NFTSet`で起動した時に集合へ入れさせて、止まった時に外させます。
-# systemdは集合の操作の失敗を無視するので、
-# 万一入らなかった時は絞られないまま動きます。
-#
-# 本体の実行中に`./install.sh`などでnftablesのルールが読み直された時も、
-# 集合は作り直されて空になり、その回の残りは絞られないまま動きます。
-# これは穴として受け入れています。
-# 本体が動くのは朝の数分で、デプロイと重なることは稀で、
-# 次の起動ではまた集合へ入るためです。
-# 集合を使わずにユニットのcgroupのパスで一致させれば作り直しても残りますが、
-# nftablesはルールを読み込む時点でそのcgroupが無いと読み込みごと失敗します。
-# 本体は普段は止まっていてcgroupが無いので、起動の時にファイアウォール全体が読み込めなくなります。
-#
-# 抽象名前空間のUNIXドメインソケットへの接続は、nftablesでは止められません。
-# 本体はホストのネットワーク名前空間で動き、nix-daemonへ繋ぐために`AF_UNIX`を使うので、
-# `TemporaryFileSystem`や`PrivateIPC`でも隠せません。
-# 今のseminarには、抽象名前空間で接続を待ち受けるサービスが無いことを前提にしています。
-# そのようなサービスを足す時は、`ss -xl`の`@`で始まる行で確かめて、このサービスも見直します。
-#
-# 負荷の検査と再試行は、本体を起動する別のユニットに分けます。
-# 理由はそのユニットの定義の前に書いています。
 {
   config,
   lib,
@@ -80,7 +32,6 @@ let
   # ユニットを読む時に警告を出すだけで無視するので、アンダースコアで区切ります。
   egressTable = "nix_gc_root_bullet_egress";
   egressUsers = "users";
-  # 稼働中のsystemdと同じパッケージの`systemctl`。
   systemctl = lib.getExe' config.systemd.package "systemctl";
   # `github:`の型で取るとGitHubのアーカイブが元になり、
   # Git LFSのファイルが実体ではなくポインタのまま入るので、
@@ -147,9 +98,18 @@ in
     serviceConfig = hardening.network // {
       Type = "oneshot";
       ExecStart = lib.getExe update;
+      # rootではなく動的なユーザで動かします。
+      # `trusted-users`に入らないので、
+      # nix-daemonからはCIのランナと同じ信頼されないクライアントとして扱われ、
+      # ストアやnix-daemonの設定を変える権限を持ちません。
+      # GCのrootを`--out-link`で登録することは、信頼されなくてもできます。
       DynamicUser = true;
       StateDirectory = serviceName;
       CacheDirectory = serviceName;
+      # 空の読み取り専用のtmpfsを`/`に被せて、このユニットで挙げるものだけを見せます。
+      # ホストの`/etc`や`/var`は見えません。
+      # nixpkgsの`confinement`のchrootと同じ程度に絞りますが、
+      # 同じ定型のハードニングと並べて書けるように`TemporaryFileSystem`で隠します。
       TemporaryFileSystem = [ "/:ro" ];
       # `/`に被せたtmpfsが隠す`/proc`、`/sys`、`/dev`を名前空間の中に作り直します。
       MountAPIVFS = true;
@@ -229,6 +189,11 @@ in
       };
   };
 
+  # GCの前に動かしますが、GCのタイマーとは繋げません。
+  # 更新が見送られたり失敗したりしても古いrootは残るので、GCはそのまま動いてよく、
+  # 繋げるとその日のGCまで止まるためです。
+  # 更新の途中でGCと重なっても、
+  # 取得中のパスはNixの一時的なrootで守られるので消されません。
   systemd.timers.${startServiceName} = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
@@ -241,6 +206,28 @@ in
   };
 
   # 本体の動的なユーザが出すパケットだけを、インターネットへの出口に絞ります。
+  # 要るのはGitHubからの取得と名前解決だけで、
+  # キャッシュからの取得はnix-daemonが自分で行うので絞られません。
+  # 絞り方はNixのビルドと同じ`local.internetOnlyOutputRules`です。
+  # 動的なユーザのUIDは起動のたびに変わるので、
+  # systemdの`NFTSet`で起動した時に集合へ入れさせて、止まった時に外させます。
+  # systemdは集合の操作の失敗を無視するので、
+  # 万一入らなかった時は絞られないまま動きます。
+  #
+  # 本体の実行中に`./install.sh`などでnftablesのルールが読み直された時も、
+  # 集合は作り直されて空になり、その回の残りは絞られないまま動きます。
+  # これは穴として受け入れています。
+  # 本体が動くのは朝の数分で、デプロイと重なることは稀で、
+  # 次の起動ではまた集合へ入るためです。
+  # 集合を使わずにユニットのcgroupのパスで一致させれば作り直しても残りますが、
+  # nftablesはルールを読み込む時点でそのcgroupが無いと読み込みごと失敗します。
+  # 本体は普段は止まっていてcgroupが無いので、起動の時にファイアウォール全体が読み込めなくなります。
+  #
+  # 抽象名前空間のUNIXドメインソケットへの接続は、nftablesでは止められません。
+  # 本体はホストのネットワーク名前空間で動き、nix-daemonへ繋ぐために`AF_UNIX`を使うので、
+  # `TemporaryFileSystem`や`PrivateIPC`でも隠せません。
+  # 今のseminarには、抽象名前空間で接続を待ち受けるサービスが無いことを前提にしています。
+  # そのようなサービスを足す時は、`ss -xl`の`@`で始まる行で確かめて、このサービスも見直します。
   networking.nftables.tables.${egressTable} = {
     family = "inet";
     content = ''

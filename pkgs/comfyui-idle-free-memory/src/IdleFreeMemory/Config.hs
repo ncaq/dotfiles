@@ -50,6 +50,7 @@ parseSeconds raw = do
 -- | ComfyUIへの要求を組み立てる。
 --
 -- 環境変数から受け取るのはホストとポートだけで、スキームはここで固定する。
+-- comfy-workflowの`COMFYUI_AUTHORITY`と同じ形に揃えている。
 -- 実際の要求も起動時の検査もここを通すので、
 -- 組み立て方を変えても検査と要求がずれない。
 requestFor :: (MonadThrow m) => Text -> Text -> m Request

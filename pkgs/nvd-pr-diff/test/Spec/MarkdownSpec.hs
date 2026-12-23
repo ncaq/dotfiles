@@ -50,7 +50,7 @@ tests = describe "render" do
       "master"
       ( report
           [ Section{kind = VersionChanges, packages = [upgraded]}
-          , -- Bash版が拾えていなかった区分。見出しも同じ形で出ることを固定する。
+          , -- 選択状態の変化の区分も、見出しが同じ形で出ることを固定する。
             Section
               { kind = SelectionStateChanges
               , packages =

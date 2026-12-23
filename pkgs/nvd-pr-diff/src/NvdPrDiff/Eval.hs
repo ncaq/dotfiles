@@ -2,16 +2,6 @@
 --
 -- 求めるのはstoreパスだけで、ビルドも取得もしない。
 -- クロージャの情報は`NvdPrDiff.Cache`がキャッシュから集める。
---
--- 評価は作業ツリーではなく、コミットを指定したflakeの参照で行う。
--- 求めたstoreパスが、セルフホステッドランナのCIがキャッシュへ登録したものと一致しなければならないため。
--- 作業ツリーを評価すると未コミットの変更も読まれるので、コミットの中身とは限らない。
--- Git LFSのファイルは、flakeの`self.lfs`により作業ツリーとコミットのどちらから読んでも実体になる。
---
--- 2つの評価は並べずに順に走らせる。
--- seminarの評価は1つで6GiBから7GiBほど使うので、
--- 並べるとメモリが16GBのGitHubホステッドのランナでは足りなくなり得る。
--- 進捗は標準エラー出力をそのまま継いでCIのログへ流す。
 module NvdPrDiff.Eval
   ( repositoryRoot
   , fetchBase
@@ -25,12 +15,10 @@ import NvdPrDiff.Failure (EvalFailure (..))
 import NvdPrDiff.Side (Side, describe)
 import NvdPrDiff.StorePath (StorePath, parseStorePath)
 
--- | gitを呼んで、終了コードと、前後の空白を除いた標準出力を返す。
 git :: (MonadIO m) => [Text] -> m (ExitCode, Text)
 git arguments =
   over _2 (strip . convert) <$> readProcessStdout (proc "git" (fmap convert arguments))
 
--- | 今いるリポジトリのルート。
 repositoryRoot :: (MonadIO m, MonadThrow m) => m Text
 repositoryRoot = do
   (code, root) <- git ["rev-parse", "--show-toplevel"]
@@ -62,7 +50,6 @@ fetchBase baseRef = do
  where
   remoteRef = "refs/remotes/origin/" <> baseRef
 
--- | 参照をコミットのハッシュに解決する。
 resolveRevision :: (MonadIO m, MonadThrow m) => Text -> m Text
 resolveRevision ref = do
   (code, revision) <- git ["rev-parse", "--verify", "--quiet", ref <> "^{commit}"]
@@ -70,6 +57,13 @@ resolveRevision ref = do
   pure revision
 
 -- | 指定のコミットでホストのトップレベルを評価して、そのstoreパスを返す。
+--
+-- 評価は作業ツリーではなく、コミットを指定したflakeの参照で行う。
+-- 求めたstoreパスが、セルフホステッドランナのCIがキャッシュへ登録したものと一致しなければならないため。
+-- 作業ツリーを評価すると未コミットの変更も読まれるので、コミットの中身とは限らない。
+-- Git LFSのファイルは、flakeの`self.lfs`により作業ツリーとコミットのどちらから読んでも実体になる。
+--
+-- 進捗は標準エラー出力をそのまま継いでCIのログへ流す。
 --
 -- `shallow=1`は浅いリポジトリを読むのに要る。
 -- 浅くないリポジトリに付けても、flakeの`revCount`が無くなるだけで結果は変わらない。

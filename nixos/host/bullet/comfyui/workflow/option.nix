@@ -1,11 +1,5 @@
 # ComfyUIのワークフローを宣言するオプションと、
 # ComfyUIのuserディレクトリへの配置。
-# 各ワークフローは同ディレクトリのモジュールが`local.comfyui.workflows.<名前>`で宣言する。
-#
-# 配置は`workflows/nix`をstoreのディレクトリへ丸ごとリンクする形にする。
-# 中身が常にstoreの内容と完全一致するので、
-# ワークフローの追加・リネーム・削除が自動で反映され、
-# tmpfilesの個別リンクと違って古いファイルの手動削除が不要になる。
 {
   config,
   lib,
@@ -31,8 +25,12 @@ in
       値はUI形式のJSONへ変換できるNixの値。
     '';
   };
-  # `nix`ディレクトリはread-onlyのstoreへのリンクなので、
-  # UIから上書き保存はできない。
+  # `workflows/nix`はstoreのディレクトリへ丸ごとリンクする。
+  # 中身が常にstoreの内容と完全一致するので、
+  # ワークフローの追加・リネーム・削除が自動で反映され、
+  # tmpfilesの個別リンクと違って古いファイルの手動削除が不要になる。
+  #
+  # read-onlyのstoreへのリンクなので、UIから上書き保存はできない。
   # 編集したものを残したい場合は`workflows/`直下などへ別名で保存する。
   config.systemd.tmpfiles.rules = [
     "d ${dataDir}/user 0755 comfyui comfyui - -"

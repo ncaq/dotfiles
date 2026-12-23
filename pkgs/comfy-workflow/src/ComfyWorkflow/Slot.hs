@@ -3,11 +3,6 @@
 -- 公式CLIはウィジェットを`<ノードID>.<入力名>`のアドレスで指す。
 -- 型と選択肢と現在の値も一緒に返すので、
 -- `--help`に出す情報と値の解釈の規則はここから取れる。
--- `/object_info`を自分で読んで`widgets_values`の位置合わせをする必要は無い。
---
--- 公式CLIの出力は`envelope/1`という封筒に包まれていて、
--- 成功でも失敗でも同じ形で返る。
--- 失敗の時は`error`に理由が入る。
 module ComfyWorkflow.Slot
   ( Slot (..)
   , WidgetType (..)
@@ -78,7 +73,9 @@ instance FromJSON ComfyError where
     hint <- o .:? "hint"
     pure ComfyError{..}
 
--- | 公式CLIの`--json`が返す封筒。
+-- | 公式CLIの`--json`が返す`envelope/1`という封筒。
+--
+-- 成功でも失敗でも同じ形で返り、失敗の時は`error`に理由が入る。
 data Envelope a = Envelope
   { ok :: Bool
   , payload :: Maybe a

@@ -14,9 +14,7 @@ data DeviceState
     OtherState Text
   deriving stock (Eq, Show)
 
--- | 状態を読む。
---
--- 完全に一致するものだけを読む。
+-- | 完全に一致するものだけを読む。
 -- NetworkManagerは`connected (externally)`や`connecting (configuring)`のように、
 -- 括弧で詳細を付けた状態も報告するが、それらは`OtherState`になる。
 -- 外部が管理している接続や途中の段階にあるデバイスには手を出さない。

@@ -25,7 +25,6 @@ isTrashDirName name = case PS.stripPrefix [pstr|.Trash-|] name of
 -- | ホームのゴミ箱(`.local/share/Trash`)かどうか。
 --
 -- この中には捨てたディレクトリがそのまま入っていて、その中に`.Trash-<uid>`があることもある。
--- それを掃除すると捨てたものの中身を書き換えてしまうので、探索はこの中へ降りない。
 -- 中身の期限は`trash-empty --all-users`が外側のエントリの単位で見ている。
 isHomeTrashDir :: AbsDir -> Bool
 isHomeTrashDir path =

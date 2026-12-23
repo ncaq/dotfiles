@@ -8,27 +8,16 @@ import GpgEarendel.Status (Novelty, noveltyName)
 import Himari
 
 data PublishError
-  = -- | 外のコマンドが失敗した。
-    ToolFailed FilePath [String] ExitCode Text
-  | -- | 外のコマンドの出力を読めない。
-    InvalidToolOutput FilePath [String] String
-  | -- | GitHubへの登録に失敗したので、消した古い公開鍵を登録し直した。値は登録の失敗。
-    GitHubRestored String
-  | -- | GitHubへの登録にも、消した古い公開鍵の登録し直しにも失敗した。
-    -- GitHubにはこの証明書の公開鍵が無い状態になっている。値は登録の失敗と、登録し直しの失敗。
-    GitHubLost String String
-  | -- | サーバが要求を断った。値はURLとHTTPの状態コードと本文。
-    ServerRefused String Int Text
-  | -- | サーバの応答を読めない。
-    InvalidServerResponse String String
-  | -- | サーバが受け取ったと答えた主鍵が、送ったものと違う。値は送ったものと、答えたもの。
-    FingerprintMismatch Text Text
-  | -- | Keybaseにこの証明書が載っていない。
-    NotOnKeybase
-  | -- | Keybaseが読む鍵束に、公開鍵のファイルにあるものが無い。値は無いものの種類。
-    KeyringBehind [Novelty]
-  | -- | 配れなかった組がある。
-    PublishFailed [(Text, Destination)]
+  = ToolFailed FilePath [String] ExitCode Text
+  | InvalidToolOutput FilePath [String] String
+  | GitHubRestored String
+  | GitHubLost String String
+  | ServerRefused String Int Text
+  | InvalidServerResponse String String
+  | FingerprintMismatch Text Text
+  | NotOnKeybase
+  | KeyringBehind [Novelty]
+  | PublishFailed [(Text, Destination)]
   deriving stock (Eq, Show)
 
 instance Exception PublishError where

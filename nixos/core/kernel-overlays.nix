@@ -1,11 +1,14 @@
 /**
   全ホスト共通で適用するカーネル関連overlayの登録モジュール。
 
-  カーネルのCPU最適化overlayは、
+  CPUモデル固有の最適化overlayは、
   `local.cpuTarget`が設定されているホストでだけ有効化したいため、
   `cpu-target-kernel.nix`が`mkIf`内で別途登録している。
   こちらは適用条件を持たない、
-  全ホストで常時必要なoverlayをまとめる。
+  全ホストで常時必要なoverlayをまとめて、CPU最適化のKconfigには触らない。
+
+  実際に`boot.kernelPackages`で参照されない限りビルドコストは発生しない。
+  そのためclient向けホストにoverlayを登録しても無害。
 
   # `linux_xanmod_server`
 
@@ -21,33 +24,12 @@
   サーバ用途に向かない少数の設定を無効化すれば、
   ハックしやすくメンテナンスされている便利なカーネルが手に入る。
 
-  XanModの設定のサーバにも有益なものは当然そのまま残します。
+  XanModの設定のサーバにも有益なものは当然そのまま残す。
 
   XanModのデスクトップ向け設定のうち、
   サーバでは意味がないようなものも、
   ビルドするだけで起動しないとか、
-  バイナリサイズを多少増やす程度の無害なものはそのまま残します。
-
-  CPUモデル固有の最適化は別の`cpu-target-kernel.nix`で適用するため、
-  ここではCPU最適化のKconfigには触らない。
-
-  実際に`boot.kernelPackages`で参照されない限りビルドコストは発生しない。
-  そのためclient向けホストにoverlayを登録しても無害。
-
-  カーネルの定義は`callPackage`で包まない。
-  `linuxKernel.kernels.linux_xanmod.override`の結果は、
-  `xanmod-kernels.nix`の引数を再上書きできる`.override`関数を露出している。
-  `callPackage`は結果を`makeOverridable`で再ラップするため、
-  `.override`が外側の引数だけを対象にしてしまい、
-  内部の`linux_xanmod.override`チェーンに届かなくなる。
-  `cpu-target-kernel.nix`が`linux_xanmod_server`に対しても、
-  `kernelPatches`を追加する形で`.override`を呼ぶ必要があるため、
-  内部の`override`をそのまま露出させる。
-
-  同じ理由で`pkgs/`にも置かない。
-  `local-packages-overlay.nix`が`callPackage`で拾ってしまい、
-  `.override`で`kernelPatches`を足せない`pkgs.linux-xanmod-server`が生え、
-  flakeの`checks`でCPU最適化のパッチを当てていない誰も使わない版をビルドすることになる。
+  バイナリサイズを多少増やす程度の無害なものはそのまま残す。
 */
 {
   nixpkgs.overlays = [
@@ -55,6 +37,20 @@
       _final: prev:
       let
         inherit (prev) lib;
+        # `callPackage`で包まない。
+        # `linuxKernel.kernels.linux_xanmod.override`の結果は、
+        # `xanmod-kernels.nix`の引数を再上書きできる`.override`関数を露出している。
+        # `callPackage`は結果を`makeOverridable`で再ラップするため、
+        # `.override`が外側の引数だけを対象にしてしまい、
+        # 内部の`linux_xanmod.override`チェーンに届かなくなる。
+        # `cpu-target-kernel.nix`が`linux_xanmod_server`に対しても、
+        # `kernelPatches`を追加する形で`.override`を呼ぶ必要があるため、
+        # 内部の`override`をそのまま露出させる。
+        #
+        # 同じ理由で`pkgs/`にも置かない。
+        # `local-packages-overlay.nix`が`callPackage`で拾ってしまい、
+        # `.override`で`kernelPatches`を足せない`pkgs.linux-xanmod-server`が生え、
+        # flakeの`checks`でCPU最適化のパッチを当てていない誰も使わない版をビルドすることになる。
         serverKernel = prev.linuxKernel.kernels.linux_xanmod.override (oldArgs: {
           kernelPatches = (oldArgs.kernelPatches or [ ]) ++ [
             {

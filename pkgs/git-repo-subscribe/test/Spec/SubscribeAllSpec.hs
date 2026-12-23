@@ -58,7 +58,6 @@ tests = describe "subscribeAll" do
     withFixture \fixture -> do
       target <- repository fixture
       subscribe target >>= (`shouldBe` Cloned)
-      -- `.invalid`は名前解決できないことが決まっているドメイン。
       unresolvableUrl <-
         either throwM pure (parseRemoteUrl "https://unresolvable.invalid/repo.git")
       unresolvable <- repository fixture{remoteUrl = unresolvableUrl}

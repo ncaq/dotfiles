@@ -1,15 +1,9 @@
 # コンテナとmicroVMの中のログを、マシンの名前だけで読むコマンド。
 #
 # `nixos/isolate/machine-log.nix`が、そのホストのマシンの一覧を`override`で渡して入れる。
-# なぜコマンドにしているかと、ログがどこへ入るかは、そちらの冒頭に書いてある。
+# なぜコマンドにしているかは、そちらに書いてある。
 #
-# ```console
-# machine-log                    # マシンの一覧
-# machine-log forgejo            # forgejoのコンテナのログ
-# machine-log mcp-nixos -f       # 引数はjournalctlへそのまま渡る
-# ```
-#
-# 名前を引いて`journalctl`へ渡すだけなので、シェルスクリプトにしています。
+# 名前を引いて`journalctl`へ渡すだけなので、シェルスクリプトにする。
 {
   lib,
   runCommand,

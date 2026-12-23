@@ -20,15 +20,8 @@ fingerprint=$(jq -r '.certificates[0].primaryKey.fingerprint' ~/dotfiles/key/nca
 
 ## 秘密鍵の隔離(gpg-vault)
 
-NixOSホストでは秘密鍵ファイルの実体を通常ユーザから隔離しています。
-コーディングエージェントなどが通常ユーザ権限でディレクトリを一括アップロードしても、
-秘密鍵ファイル自体は流出しないようにするための「うっかり防止」です。
-
-通常ユーザのgpgとsshはソケット経由でvaultのagentを使うため、
-署名と復号とSSH認証の使い勝手は通常とほぼ同じです。
-秘密鍵のエクスポートやインポートのような管理の操作は通常ユーザからはできず、
-gpg-vaultユーザとして行います。
-
+NixOSホストでは、
+秘密鍵をgpg-vaultで通常ユーザから隔離しています。
 仕組みと使い方は[pkgs/gpg-vault/README.md](../pkgs/gpg-vault/README.md)に書いています。
 以下の手順のうちNixOSホストで秘密鍵を管理する操作は、
 そこに書いている通りgpg-vaultユーザとして実行します。
@@ -50,11 +43,8 @@ holderごとに別のものがあります。
 
 どの環境がどの鍵の秘密鍵を持っているかは`holders.json`に書いています。
 モジュールからは`holder-module.nix`の`local.keyHolder`オプションで読みます。
-`holders.nix`はそのオプションの中身を組み立てるもので、モジュールから直接は読みません。
-副鍵を配ったり失効させたりした時は`holders.json`も更新してください。
 sshを受け入れるholderは`nixos/core/ssh.nix`の`local.ssh.acceptedHolders`で名前を並べているので、
 新しいholderからsshを受け入れる時はそちらにも足してください。
-特定のホストだけで受け入れるholderは、そのホストの設定で同じオプションに足します。
 
 ### 暗号副鍵を共通にしている理由
 
@@ -74,10 +64,9 @@ holderごとに分けておけば、
 署名と認証を別の副鍵にしておけば、
 片方だけを配ることもできます。
 
-以前は管理が煩雑になるので共通にしていました。
-今は`gpg-earendel`が発行と記録を肩代わりし、
+`gpg-earendel`が発行と記録を肩代わりし、
 どのholderがどの鍵を持っているかも`holders.json`から機械的に引けるので、
-分けても手間が増えません。
+分けても管理の手間は増えません。
 
 ### 副鍵のアルゴリズムと有効期限
 
@@ -113,8 +102,6 @@ holderごとに分けておけば、
 新しい端末には、
 [副鍵の更新手順](#副鍵の更新手順)の通りに、
 その端末のholderの副鍵を主鍵の鍵束で発行して配ります。
-`--create-holder`でholderを足し、
-暗号副鍵も配るなら`--with-encrypt`を付けます。
 主鍵をインポートする必要はありません。
 
 書き出した秘密鍵は、
@@ -145,12 +132,8 @@ nix run ~/dotfiles#gpg-earendel -- issue \
   ~/dotfiles/key/ncaq-public-key.asc
 ```
 
-署名副鍵と認証副鍵を1つずつ発行し、
-以下をまとめて行います。
-
-- [ncaq-public-key.asc](./ncaq-public-key.asc)とそのJSONを、発行した後の状態に書き換える
-- [holders.json](./holders.json)のholderの鍵へ、発行した副鍵を足す
-- holderが持っている副鍵の秘密鍵を`--output`のファイルへ書き出す
+署名副鍵と認証副鍵を1つずつ発行して、
+holderが持っている副鍵の秘密鍵を`--output`のファイルへ書き出します。
 
 新しいholderには`--create-holder`を、
 暗号副鍵も配るholderには`--with-encrypt`を付けます。
@@ -159,8 +142,6 @@ nix run ~/dotfiles#gpg-earendel -- issue \
 
 主鍵のパスフレーズはpinentryで聞かれます。
 `GNUPGHOME`を書き換える必要はありません。
-普段の鍵束とそのagentには触らず、
-USBメモリの鍵束のagentは終わる時に止まります。
 
 書き出しだけをやり直す時は`export`を使います。
 
@@ -215,15 +196,9 @@ gpgconf --homedir "$usb/.gnupg" --kill gpg-agent
 ### 端末にimport
 
 副鍵を配る端末にUSBメモリを繋いで、
-副鍵生成で書き出したファイルをimportします。
+副鍵生成で書き出したファイルをgpg-vaultユーザとしてimportします。
 発行したのとは別の端末で実行することが多いので、
 ファイルの場所は変数に頼らずに書きます。
-
-通常ユーザのgpgからの秘密鍵のimportはvaultのagentが拒否するので、
-gpg-vaultユーザとして実行します。
-秘密鍵は`/var/lib/gpg-vault/.gnupg/private-keys-v1.d/`に保存されます。
-gpg-vaultユーザからファイルが読めなくても良いように、
-標準入力で渡します。
 
 ```zsh
 sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
@@ -235,9 +210,6 @@ importした後は、
 USBメモリから書き出したファイルを消します。
 
 パスフレーズを削除します。
-vaultのagentはgpg-vaultユーザで動いており、
-pinentryがユーザ境界を跨いで端末を開けないため、
-loopbackモードでgpg自身にパスフレーズを入力します。
 
 ```zsh
 sudo -u gpg-vault env GNUPGHOME=/var/lib/gpg-vault/.gnupg \
@@ -334,8 +306,7 @@ gpg --show-keys --with-fingerprint ~/dotfiles/key/$name-public-key.asc
 自分の主鍵が保存されているUSBメモリをマウントし、
 `GNUPGHOME`を設定して、
 その鍵束のagentを起動します。
-gpg-vaultが`/etc/gnupg/gpg.conf`に書いている`no-autostart`は、
-`GNUPGHOME`を変えたgpgにも効くので、
+gpg-vaultの`no-autostart`は`GNUPGHOME`を変えたgpgにも効くので、
 自分で起動しないとgpgが「agentが動いていない」と言って止まります。
 
 ```zsh
@@ -455,16 +426,10 @@ dotfilesをマージして`./install.sh`を実行した後に、
 nix run ~/dotfiles#gpg-earendel -- publish ~/dotfiles/key/certificates.json
 ```
 
-既に同じものが載っている送り先には何もしないので、
-何度実行しても構いません。
-`--dry-run`を付けると、
-更新が要る送り先を調べるだけで何も送りません。
-
 `./install.sh`を先に実行するのは、
 Keybaseが公開鍵をファイルからではなく普段の鍵束から読むためです。
-鍵束が古ければ、
-Keybaseへは送らずに止まります。
 
+何度実行しても構わないことや、
 送り先ごとの詳しい動きは[gpg-earendelのREADME](../pkgs/gpg-earendel/README.md)に書いています。
 
 ### [GitHub](https://github.com/settings/keys)

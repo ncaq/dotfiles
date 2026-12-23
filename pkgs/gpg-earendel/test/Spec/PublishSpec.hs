@@ -65,7 +65,6 @@ writeMixed publishing = do
   writeBinaryFile mixed (public <> secret)
   pure mixed
 
--- | 偽のGitHubに登録されている鍵の、名前と公開鍵。
 registered :: (MonadIO m) => Publishing -> m [(Maybe Text, Maybe Text)]
 registered publishing =
   fmap (\(r :: Registered) -> (r.name, r.rawKey)) <$> readIORef publishing.gitHub.keys
@@ -75,17 +74,14 @@ forgetRawKey :: (MonadIO m) => Publishing -> m ()
 forgetRawKey publishing =
   modifyIORef' publishing.gitHub.keys (fmap (\(r :: Registered) -> r{rawKey = Nothing}))
 
--- | 公開鍵のファイルを、偽のKeybaseに載せておく。
 putOnKeybase :: (MonadIO m) => Publishing -> FilePath -> m ()
 putOnKeybase publishing file =
   liftIO (B.readFile file) >>= writeIORef publishing.keybase.published . Just
 
--- | 公開鍵のファイルを、偽のKeybaseが読む鍵束へ入れておく。
 putInKeyring :: (MonadIO m) => Publishing -> FilePath -> m ()
 putInKeyring publishing file =
   liftIO (B.readFile file) >>= writeIORef publishing.keybase.keyring . Just
 
--- | 偽のKeybaseに載っている公開鍵。
 onKeybase :: (MonadIO m) => Publishing -> m (Maybe Text)
 onKeybase publishing = fmap TE.decodeUtf8Lenient <$> readIORef publishing.keybase.published
 
@@ -274,7 +270,6 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         -- `revoked`が、keys.openpgp.orgが証明を除いて返すものに当たる。
         served <- readText publishing.files.revoked
         writeIORef keyserver.stored (Just served)
-        -- 送らないことを、送れば失敗する状態にして確かめる。
         writeIORef keyserver.refusing True
         fileToKeyserver publishing keyserver False publishing.files.certified
           `shouldReturn` AlreadyCurrent
@@ -293,7 +288,6 @@ tests = introduceWith "配る公開鍵を作る" material (\action -> withMateri
         readText publishing.files.revoked >>= writeIORef keyserver.stored . Just
         fileToKeyserver publishing keyserver True publishing.files.revoked
           `shouldReturn` AlreadyCurrent
-    -- 確認の済んだメールアドレスが1つも無いと、keys.openpgp.orgはユーザIDの無い公開鍵を返す。
     it "サーバがユーザIDの無い公開鍵を返したら、載っていないものとして送る" do
       withPublishing \publishing -> withKeyserver publishing.target.fingerprint \keyserver -> do
         newer <- readText publishing.newer

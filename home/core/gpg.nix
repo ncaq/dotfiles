@@ -19,7 +19,6 @@ in
 {
   config = lib.mkMerge [
     {
-      # 共通部分の設定です。
       # NixOSではそちら側で設定の大半を行うので、
       # home-manager側では多くの設定は行いません。
       programs.gpg = {
@@ -54,11 +53,9 @@ in
     }
     (lib.mkIf (!usesGpgVault) {
       # gpg-vaultを使わないユーザ向けの設定です。
-      # NixOSでは、秘密鍵を持つホストはgpg-vaultを使います。
-      # 秘密鍵を1つも持たないホストはgpg-vaultを動かさないので(`nixos/core/gpg-vault.nix`)、
-      # NixOSでもこの設定を使います。
+      # NixOSでも、秘密鍵を1つも持たずgpg-vaultを動かさないホストはこの設定を使います。
       # NixOS以外の一般のLinuxと、
-      # Museの環境のUbuntuやNix-on-DroidなどTermux系統はこの設定を使います。
+      # Museの環境のUbuntuやNix-on-DroidなどTermux系統もこの設定を使います。
       # systemdのuser unitが動かない環境では、
       # シェルの初期化でagentが起動します。
       #
@@ -78,7 +75,6 @@ in
       # home-managerの`sshAuthSock`モジュールが入れる`set-SSH_AUTH_SOCK.service`は、
       # 同じく`default.target`で起動する`emacs.service`などより前に並ばないので、
       # ユーザマネージャの起動時に読まれる`environment.d`でも伝えます。
-      # systemdのuser unitが動かない環境では使われないだけです。
       systemd.user.sessionVariables.SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/gnupg/S.gpg-agent.ssh";
       # 非gracefulなシャットダウンで、
       # gpgがagentを自動起動する時に作るsentinel lockが残り、

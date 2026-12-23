@@ -45,11 +45,7 @@ data CreateKeyRequest = CreateKeyRequest
   deriving stock (Generic)
   deriving (ToJSON) via CustomJSON '[] CreateKeyRequest
 
--- | 期限付きのキーを作る。
---
--- キーは使い捨てで、起動のたびに新しく作る。
--- 古いキーを消すのは`GarageSetup.Retention`が決める。
--- 期限は消し損ねたキーと、使われなくなったサービスのキーを片付ける最後の安全網である。
+-- | 期限付きのキーを作る。期限の意味は`GarageSetup.Setup.keyLifetime`に書いてある。
 createKey :: KeyName -> UTCTime -> Call
 createKey name expiresAt =
   Call

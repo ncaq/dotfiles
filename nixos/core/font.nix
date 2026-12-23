@@ -1,12 +1,9 @@
 { pkgs, lib, ... }:
 let
-  # フォントエイリアスをマッピングで管理。
   fontAliases = {
     # webサイトが指定しがちな典型的なGNU/Linux環境を想定したフォントを総称フォントに戻して自分の好きなフォントで読みます。
-    # sans-serif系。
     "DejaVu Sans" = "sans-serif";
     "Liberation Sans" = "sans-serif";
-    # monospace系。
     "DejaVu Sans Mono" = "monospace";
     "Liberation Mono" = "monospace";
     # MS系レガシーフォントを総称フォントにマッピングします。
@@ -32,7 +29,6 @@ let
       <edit name="family" binding="strong" mode="assign"><string>${targetFamily}</string></edit>
     </match>
   '';
-  # フォントエイリアスからfontconfigの実際の設定ファイルを生成する関数。
   generateOverrideConf =
     aliases:
     let
@@ -49,7 +45,7 @@ in
 {
   fonts = {
     fontconfig = {
-      allowBitmaps = false; # ビットマップフォントを無効化します。
+      allowBitmaps = false;
       defaultFonts = {
         sansSerif = [
           "Fira Sans" # Mozillaが開発したサンセリフ書体。

@@ -13,7 +13,6 @@ module NvdPrDiff.ByteSize
 import Data.Text qualified as T
 import Himari
 
--- | 符号付きのバイト数を表示にする。
 renderSigned :: Integer -> Text
 renderSigned bytes = sign <> body
  where

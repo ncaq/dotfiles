@@ -35,7 +35,6 @@ in
       };
     };
 
-    # マウントポイントのディレクトリを事前に作成
     tmpfiles.rules = [
       "d /mnt/s 0755 root root -"
     ];

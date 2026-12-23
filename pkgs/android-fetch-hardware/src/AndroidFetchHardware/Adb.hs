@@ -21,7 +21,6 @@ import Himari
 -- | `adb devices`が返す、端末を指し示す識別子。
 newtype Serial = Serial Text
 
--- | adbを実行して標準出力を返す。失敗した時は理由を書いて`Nothing`を返す。
 adb :: (MonadIO m, MonadLogger m) => [Text] -> m (Maybe Text)
 adb args = do
   (code, out, err) <- readProcess (proc "adb" (T.unpack <$> args))

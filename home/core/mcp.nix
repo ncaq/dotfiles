@@ -47,11 +47,9 @@ let
     mkBearerAuthHeader "cloudflare-mcp-auth-header"
       config.sops.secrets."cloudflare/mcp-api-token".path;
   # 渡すのは`huggingface.nix`と同じ書き込み可能なトークンです。
-  # 以前はエージェントの誤操作を防ぐためにread-onlyのトークンを分けていましたが、
-  # `HF_TOKEN_PATH`が`home.sessionVariables`にある以上、
-  # ログインセッション配下で動くエージェントは`hf`コマンド経由で書き込み可能なトークンに到達できます。
-  # MCPサーバだけをread-onlyにしても実効的な分離にならないため、
-  # 見かけ上の安全を作るのをやめて実態に揃えます。
+  # エージェントは`huggingface.nix`の`HF_TOKEN_PATH`を通して、
+  # `hf`コマンドから書き込み可能なトークンに既に到達できるので、
+  # MCPサーバだけをread-onlyにしても実効的な分離にならないためです。
   hf-mcp-server-auth-header =
     mkBearerAuthHeader "hf-mcp-server-auth-header"
       config.sops.secrets."huggingface/dotfiles".path;
@@ -79,8 +77,7 @@ lib.mkMerge [
       };
     };
   }
-  # トークンの要るサーバは、sops-nixで復号できる環境でだけ有効にします。
-  # 暗号鍵が無い環境でシークレットを宣言するとactivationが失敗し、
+  # トークンの要るサーバは、トークンのシークレットと同じく暗号鍵を持つ環境でだけ有効にします。
   # サーバだけ残してもトークンが無く起動に失敗するためです。
   # `hf-mcp-server`のトークンは`huggingface.nix`のシークレットを使うので、
   # 宣言している側と同じ条件にしています。
@@ -96,8 +93,8 @@ lib.mkMerge [
       cloudflare = {
         # 公式ドキュメント検索だけの`docs.mcp.cloudflare.com`ではなく、
         # 自分のアカウントのリソースも扱える統合サーバを使います。
-        # 統合サーバにも`docs`ツールがあるのでドキュメント検索は引き続き可能です。
-        # 個別の旧サーバ群(observabilityやbindingsなど)は非推奨になっています。
+        # 統合サーバにも`docs`ツールがあるのでドキュメントも検索できます。
+        # 個別のサーバ(observabilityやbindingsなど)は非推奨です。
         url = "https://mcp.cloudflare.com/mcp";
         headersHelper = lib.getExe cloudflare-mcp-auth-header;
       };
@@ -127,10 +124,6 @@ lib.mkMerge [
     };
 
     sops.secrets = {
-      # Backlog MCP Server用の認証情報をsops-nixで管理します。
-      # シークレットファイルは
-      # `sops secrets/backlog-mcp-server.yaml`
-      # で編集してください。
       # 形式:
       # api-key: your-api-key
       # domain: your-space.backlog.com
@@ -144,11 +137,7 @@ lib.mkMerge [
         key = "domain";
         mode = "0400";
       };
-      # Cloudflare MCP Server用のAPIトークンをsops-nixで管理します。
       # 他のCloudflareのトークンと同じファイルにまとめています。
-      # シークレットファイルは
-      # `sops secrets/cloudflare.yaml`
-      # で編集してください。
       # 形式:
       # mcp_api_token: your-api-token
       # トークンはCloudflareダッシュボードのAPIトークン作成画面で作ります。
@@ -160,10 +149,6 @@ lib.mkMerge [
         key = "mcp_api_token";
         mode = "0400";
       };
-      # GitHub MCP Server用のPersonal Access Tokenをsops-nixで管理します。
-      # シークレットファイルは
-      # `sops secrets/github-mcp-server.yaml`
-      # で編集してください。
       # 形式:
       # pat: ghp_xxxxxxxxxxxxxxxxxxxxx
       "github-mcp-server/pat" = {
@@ -171,10 +156,6 @@ lib.mkMerge [
         key = "pat";
         mode = "0400";
       };
-      # Mackerel MCP Server用のAPIキーをsops-nixで管理します。
-      # シークレットファイルは
-      # `sops secrets/mackerel-mcp-server.yaml`
-      # で編集してください。
       # 形式:
       # api-key: your-api-key
       "mackerel-mcp-server/api-key" = {

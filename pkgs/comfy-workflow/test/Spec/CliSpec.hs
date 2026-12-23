@@ -1,7 +1,8 @@
 -- | コマンドラインの組み立てのテスト。
 --
--- 全体のオプションと`reservedFlags`は手で揃える約束なので、
--- 片方だけを追加や改名した時にここで落ちるようにする。
+-- 全体のオプションと`reservedFlags`は手で揃える約束である。
+-- `reservedFlags`にあって全体のオプションに無い名前があれば、ここで落ちる。
+-- 全体のオプションを足して`reservedFlags`へ足し忘れた時は落ちない。
 module Spec.CliSpec (tests) where
 
 import ComfyWorkflow.Cli

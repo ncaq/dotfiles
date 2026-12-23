@@ -18,16 +18,25 @@ nixpkgsにあってもinputと版を揃えたいものも同じように足し�
 Haskellのパッケージは、
 overlayが渡す`localHaskellPackages`の`callPackage`で、
 cabalファイルの隣の`cabal2nix.nix`を読んで組みます。
-`localHaskellPackages`はnixpkgsの`haskellPackages`のhimariを組めるように直したパッケージセットで、
-全ての自作パッケージが同じものを共有します。
-パッケージごとに`haskellPackages.extend`すると、
-himariとその依存をパッケージの数だけ評価し直すことになります。
+パッケージごとに`haskellPackages.extend`せずに、
+全ての自作パッケージでこのパッケージセットを共有します。
 
 `cabal2nix.nix`は`nix fmt`がcabalファイルから生成するので、手で書き換えません。
 `callCabal2nix`を使わないのは、
 評価の時にIFDでcabal2nixを走らせることになり、
 キャッシュに無い環境では評価のためだけにGHCを取得してしまうからです。
 生成の仕組みは`flake.nix`のtreefmtの設定に書いています。
+
+ソースをディレクトリに持つパッケージの`package.nix`は、
+`lib.fileset.toSource`でビルドに使うものだけをstoreへ入れます。
+ディレクトリをそのまま渡すと、
+`dist-newstyle`や`node_modules`のような作業中のファイルまで付いてきて、
+関係の無いファイルを変えただけでもビルドし直すことになるからです。
+
+コマンドの入口の`app/Main.hs`は、
+環境を用意して`Cli`モジュールを呼ぶだけにします。
+引数の解釈から終了コードへの変換までを`Cli`に置いて、
+コマンドとしての振る舞いをテストから確かめられるようにします。
 
 プログラムをderivationの中から呼んで別のderivationを作る関数は、
 `<名前>/builder.nix`として隣に置いて、
@@ -105,15 +114,8 @@ home-managerのモジュールに分けると、
 トピックを分ける時は`<名前>/module.<トピック>.test.nix`にします。
 `package.nix`のあるディレクトリでもパッケージとしては拾われず、
 `test/README.md`に書いている仕組みが`checks`へ集めます。
-評価のテストとNixOS Testのどちらに書くかの分け方は、
-`test/README.md`の「マシンを動かさずに確かめるもの」に書いています。
-
-テストのマシンは、`nodes`ではなく`containers`に書いて、
-QEMUのVMではなくsystemd-nspawnのコンテナで動かします。
-ホストをブートしないので数秒で終わります。
-カーネルや起動の過程に関わるものを確かめる時だけ`nodes`にします。
-コンテナのテストを実行するnix-daemonに要る設定は、
-`nixos/core/nix-daemon.nix`に書いています。
+評価のテストとNixOS Testのどちらに書くかの分け方と、
+テストのマシンの動かし方は`test/README.md`に書いています。
 
 ## 制約
 
@@ -125,11 +127,7 @@ QEMUのVMではなくsystemd-nspawnのコンテナで動かします。
 - `package.nix`を持たないサブディレクトリは入れ子の属性集合になり、flakeの`packages`と`checks`では扱えない
 - `callPackage`で包むと`.override`が変わって困るもの(`nixos/core/kernel-overlays.nix`のカーネル)は、使う側のoverlayに直接書く
 
-overlayは`prev`を見ずに上書きするので、
-nixpkgsと同じ名前のパッケージを置くとnixpkgsの中の依存まで差し替わります。
-`checks`の`local-packages-name-collision`が衝突を検出するので、
+nixpkgsと同じ名前のパッケージを置くと、
+`checks`の`local-packages-name-collision`が落ちます。
+重なると困る理由は`lib/local-packages-overlay.nix`に書いています。
 落ちたらnixpkgsの方へ移行するか名前を変えるかを決めます。
-
-`flake.nix`の`localPackages`には、
-CIで確かめる時だけの例外があります。
-`plamo-translate-cli`はラッパの検査の分岐を通すためにモデルの名前を渡します。

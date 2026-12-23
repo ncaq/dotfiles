@@ -9,7 +9,7 @@
 # systemdにもNixOSにも、マウントに連動してtmpfilesを適用する仕組みは無い。
 # そこで全体のtmpfilesからは`/mnt/noa`を外して、
 # マウントに連動する専用のユニットで`/mnt/noa`の配下だけを適用する。
-# ルールは今まで通り`systemd.tmpfiles.rules`などに書けばよい。
+# ルールは他と同じく`systemd.tmpfiles.rules`などに書けばよい。
 {
   config,
   hardening,

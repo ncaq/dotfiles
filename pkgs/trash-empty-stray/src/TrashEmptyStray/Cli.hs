@@ -1,7 +1,5 @@
 -- | コマンドライン引数の解釈と、結果の終了コードへの変換。
 --
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
---
 -- `trash-empty --all-users`が見つけられないゴミ箱を探して掃除する。
 --
 -- `trash-put`は`os.path.ismount`で親を辿ってボリュームを決めるが、
@@ -10,15 +8,6 @@
 -- クライアントからはCIFSが対象外で、
 -- サーバからは共有のルートがマウントの直下ではないので、
 -- どのホストからも掃除されずに残る。
---
--- 2つのサブコマンドを持つ。
---
--- - `sweep`: 引数の起点の下からゴミ箱を全て探して、1つずつ掃除する。サービスが呼ぶのはこちら
--- - `clean-here`: 今いるディレクトリをゴミ箱として掃除する。`sweep`が自分自身を呼ぶためのもの
---
--- 分けているのは、見つけたゴミ箱を所有者の権限で掃除するためである。
--- `sweep`はゴミ箱ごとに、権限を落とした`clean-here`を起動する。
--- 探し方は`TrashEmptyStray.Search`に、権限の落とし方は`TrashEmptyStray.Owner`に書いてある。
 module TrashEmptyStray.Cli
   ( run
   , runWith
@@ -34,6 +23,13 @@ import TrashEmptyStray.RetentionDays (RetentionDays (..))
 import TrashEmptyStray.Search (findTrashDirs)
 import TrashEmptyStray.TrashDir (TrashDir (..))
 
+-- | サブコマンド。
+--
+-- - `sweep`: 引数の起点の下からゴミ箱を全て探して、1つずつ掃除する。サービスが呼ぶのはこちら
+-- - `clean-here`: 今いるディレクトリをゴミ箱として掃除する。`sweep`が自分自身を呼ぶためのもの
+--
+-- 分けているのは、見つけたゴミ箱を所有者の権限で掃除するためである。
+-- `sweep`はゴミ箱ごとに、権限を落とした`clean-here`を起動する。
 data Operation
   = Sweep RetentionDays [FilePath]
   | -- | 日数と、空になったゴミ箱自体を消す時のパス。
@@ -51,7 +47,6 @@ run argv = do
 -- `sweep`は、掃除できないゴミ箱があっても残りを全て回り、最後に`ExitFailure 1`にする。
 -- 1つの壊れたゴミ箱のために、他のゴミ箱が掃除されないままになるのを避ける。
 -- 理由はその場でログに出ている。
--- 引数が誤っている時は、使い方を標準エラー出力へ出して`ExitFailure 1`にする。
 runWith :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => FilePath -> [String] -> m ()
 runWith self argv =
   liftIO (handleParseResult (execParserPure defaultPrefs parserInfo argv)) >>= \case
@@ -65,8 +60,8 @@ runWith self argv =
       results <- for trashDirs \found -> do
         path <- absDirFilePath found.path
         logInfoN (convert path <> "を掃除します")
-        -- `clean-here`が空になったゴミ箱自体を消す時は、見つけた時のパスを使う。
-        -- そこだけは途中のディレクトリを差し替えられると別の場所を指すが、
+        -- `clean-here`が空になったゴミ箱自体を消す時に使う見つけた時のパスは、
+        -- 途中のディレクトリを差し替えられると別の場所を指すが、
         -- 消せるのは空のディレクトリだけなので受け入れている。
         result <-
           tryAny (runAsOwnerInside found.identity path self (cleanHereArguments days path))
@@ -83,7 +78,6 @@ runWith self argv =
   report path (SomeException exception) =
     logErrorN (convert path <> "を掃除できませんでした: " <> convert (displayException exception))
 
--- | `clean-here`として解釈される引数を組み立てる。
 cleanHereArguments :: RetentionDays -> FilePath -> [String]
 cleanHereArguments (RetentionDays days) path = ["clean-here", "--days", show days, "--self", path]
 

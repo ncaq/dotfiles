@@ -6,7 +6,6 @@
 
 # PyAVの`encode`や`mux`のスタブに型が付いておらず、
 # 呼ぶだけでstrictのUnknown系が出る。
-# 上流に型が付くまではこのファイルでだけ落とす。
 # pyright: reportUnknownArgumentType=none
 # pyright: reportUnknownMemberType=none
 # pyright: reportUnknownVariableType=none
@@ -43,8 +42,6 @@ def test_accepts_even_dimensions() -> None:
 
 @pytest.mark.skipif(not has_libsvtav1(), reason="FFmpeg is built without libsvtav1")
 def test_writes_hd_video_as_tagged_bt709(tmp_path: Path) -> None:
-    # 変換をエンコーダへ任せるとBT.601の係数でタグ無しに書かれ、
-    # タグの無いHDの動画をBT.709とみなす再生ソフトで彩度の高い色がずれる。
     path = tmp_path / f"output{lossless_av1.VIDEO_SUFFIX}"
     # SVT-AV1は幅が64未満の映像を受け付けない。
     width, height = 64, 720

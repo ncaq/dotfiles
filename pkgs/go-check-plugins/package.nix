@@ -1,12 +1,7 @@
-# go-check-plugins - Mackerel公式のチェックプラグイン集
-# https://github.com/mackerelio/go-check-plugins
+# Mackerel公式のチェックプラグイン集。
 #
 # `nixos/host/seminar/mackerel.nix`がチェックのコマンドとして使う。
 # nixpkgsには`mackerel-agent`しか無く、プラグイン集は入っていない。
-#
-# 上流は30個ほどのチェックを1つのモジュールに持っている。
-# 使うものだけを`subPackages`に並べてビルドする。
-# 別のチェックを使いたくなったらここに足す。
 {
   lib,
   buildGoModule,
@@ -25,6 +20,9 @@ buildGoModule (finalAttrs: {
 
   vendorHash = "sha256-cucV7Nu+hJgogVGx9xcfCr9o/J9HhE1U07o1Q7monds=";
 
+  # 上流は30個ほどのチェックを1つのモジュールに持っている。
+  # 使うものだけを並べてビルドする。
+  # 別のチェックを使いたくなったらここに足す。
   subPackages = [
     "check-http"
     "check-postgresql"

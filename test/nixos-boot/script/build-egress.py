@@ -14,11 +14,8 @@ def test(
     dropped: list[str],
     accepted: list[str],
 ) -> None:
-    """ビルドのUIDの出口を絞るルールが、読み込まれていて効いていることを見ます。
-
-    `udp_probe`は、UDPを1つ送って結果を出すコマンドです。
+    """`udp_probe`は、`build-egress.udp-probe.py`のコマンドです。
     `first_uid`と`last_uid`は、絞っているUIDの範囲の両端です。
-    `routes`は、テストVMの中で`lo`へ足す経路です。
     `dropped`はビルドのUIDから送れないはずの宛先で、`accepted`は送れるはずの宛先です。
     """
     machine.wait_for_unit("nftables.service")
@@ -27,6 +24,8 @@ def test(
         # 名前を指定すると、値だけの1行を出します。
         return int(machine.succeed(f"nix config show {name}").strip())
 
+    # 絞っているUIDの範囲はNixの既定値を写しているので、
+    # Nixが既定値を変えると何にも一致しなくなります。
     start_id = nix_setting("start-id")
     id_count = nix_setting("id-count")
     assert start_id == first_uid, start_id
@@ -34,6 +33,10 @@ def test(
     build_output = machine.succeed(f"{nft} list chain inet {build_table} output")
     assert f"skuid {first_uid}-{last_uid} jump build" in build_output, build_output
 
+    # 経路が無い宛先は、ルールに届く前に`ENETUNREACH`で失敗します。
+    # テストVMはネットワークに繋がっていないので、確かめる宛先への経路を`lo`へ足します。
+    # 同じリンクにあるグローバルなIPv6アドレスは、nexthopがその宛先自身になるので、
+    # `lo`への経路でも、自宅LANの機器を落とすルールに当たります。
     for route in routes:
         machine.succeed(f"{ip} route add {route} dev lo")
 
@@ -51,6 +54,8 @@ def test(
 
     as_build_user = f"{setpriv} --reuid={first_uid} --regid={first_uid} --clear-groups"
 
+    # outputのフックで落ちたUDPは送信が`EPERM`で失敗するので、
+    # 届く相手が居なくても見分けられます。
     def probe(prefix: str, address: str, port: int) -> str:
         return machine.succeed(f"{prefix} {udp_probe} {address} {port}").strip()
 
@@ -67,10 +72,12 @@ def test(
 
     for address in dropped:
         expect(as_build_user, address, "EPERM")
+        # rootからは送れることで、UIDで絞っていることを確かめます。
         expect("", address, "sent")
 
     for address in accepted:
         expect(as_build_user, address, "sent")
 
+    # スタブが塞がると、fixed-output derivationが名前を引けなくなります。
     machine.wait_for_unit("systemd-resolved.service")
     expect(as_build_user, "127.0.0.53", "sent", port=53)

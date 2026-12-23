@@ -1,6 +1,4 @@
 -- | 環境変数からの設定の読み取りと、結果の終了コードへの変換。
---
--- `app/Main.hs`は環境を用意してここを呼ぶだけにする。
 module GithubRunnerRegistrationToken.Cli
   ( run
   , runWith

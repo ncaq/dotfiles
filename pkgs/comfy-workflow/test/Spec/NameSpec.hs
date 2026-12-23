@@ -19,8 +19,6 @@ tests = describe "Name" do
     it "日本語のタイトルからは名前を作れない" do
       slug "生成寸法" `shouldBe` ""
     it "英字で始まらないものは作れなかったものとして扱う" do
-      -- `参考画像2`のようなタイトルからは数字しか残らない。
-      -- `--2`は負の数と区別が付かない。
       slug "参考画像2" `shouldBe` ""
   describe "candidates" do
     it "ウィジェット名、タイトル、その組み合わせ、ノードIDの順に並べる" do

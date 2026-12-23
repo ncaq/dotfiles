@@ -1,22 +1,5 @@
 /**
   CPUモデルごとの最適化コンパイルフラグレジストリ。
-
-  各CPUは基本的に発売日の新しい順に登録する。
-  日付コメントは発売日(`YYYY-MM-DD`)を表す。
-
-  キーは`/proc/cpuinfo`の`model name`文字列そのままを採用する。
-  ベンダ独自の表記揺れを自分で正規化するよりも、
-  カーネルが返す文字列をそのまま流用するほうが事故が少ない。
-
-  各エントリの`arch`は、
-  `lib.systems.architectures.features`に登録済みの`gcc.arch`名でなければならず、
-  `mkTarget`の`assert`で評価時に検証される。
-  これによりnixpkgs側でarch名が変更/削除された際に静かに壊れることを防ぐ。
-
-  `cacheParams`は`gcc -march=native -E -v - </dev/null 2>&1 | grep cc1`の出力から、
-  該当CPU上で取得した値を写経する。
-  `-march=<arch>`だけではキャッシュ階層ヒントが付与されないため、
-  この情報がモデル固有最適化の主要な価値になる。
 */
 { lib }:
 let
@@ -24,6 +7,8 @@ let
 
   mkTarget =
     {
+      # `lib.systems.architectures.features`に登録済みの`gcc.arch`名でなければならない。
+      # nixpkgs側でarch名が変更や削除された時に静かに壊れないように、下の`assert`で評価時に確かめる。
       arch,
       # 物理コア数。
       # モデル名の`6-Core`等はこちらの値に当たる。
@@ -34,6 +19,10 @@ let
       # 評価時に固定値を要する箇所の単一の出典として使う。
       threads,
       tune ? arch,
+      # `gcc -march=native -E -v - </dev/null 2>&1 | grep cc1`の出力から、
+      # 該当CPU上で取得した値を写す。
+      # `-march=<arch>`だけではキャッシュ階層ヒントが付与されないため、
+      # この情報がモデル固有最適化の主要な価値になる。
       cacheParams ? [ ],
       extraFlags ? [ ],
     }:
@@ -52,6 +41,11 @@ let
     };
 in
 rec {
+  # キーは`/proc/cpuinfo`の`model name`の文字列そのまま。
+  # ベンダ独自の表記揺れを自分で正規化するよりも、
+  # カーネルが返す文字列をそのまま流用するほうが事故が少ない。
+  #
+  # 基本的に発売日の新しい順に並べて、それぞれの前に発売日を`YYYY-MM-DD`で書く。
   targets = {
     # 2025-03-12
     "AMD Ryzen 9 9950X3D 16-Core Processor" = mkTarget {

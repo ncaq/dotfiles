@@ -2,13 +2,7 @@
   ホストのCPUモデルを宣言し、登録済みなら最適化overlayを適用するモジュール。
   カーネル向けの最適化overlayは`cpu-target-kernel.nix`が適用する。
 
-  `local.cpuTarget`に`/proc/cpuinfo`の`model name`文字列をそのまま設定する。
-  `lib/cpu-targets.nix`の`targets`に登録されているCPUのみを`enum`で受け付け、
-  未登録のCPU名をうっかり書いた際にはモジュール評価時にエラーで弾く。
-
-  defaultの`null`では何も適用されないため、
-  未対応CPUのホストは何も書かなくてよい。
-  ただし`cpuCores`や`cpuThreads`や`cpuBudgetThreads`を前提にするモジュール(beesなど)を使うホストでは、
+  `cpuCores`や`cpuThreads`や`cpuBudgetThreads`を前提にするモジュール(beesなど)を使うホストでは、
   CPUを登録した上で`cpuTarget`を設定する必要がある。
 */
 {

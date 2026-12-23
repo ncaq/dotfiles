@@ -28,7 +28,7 @@ https://nix-on-droid.unboiled.info/bootstrap
 ```
 
 既定のブートストラップが同梱するprootは古く、
-nixpkgs 26.05のglibcで作られたプログラムが端末を扱えないので、
+nixpkgs 26.05以降のglibcで作られたプログラムが端末を扱えないので、
 このdotfilesの適用が`getting pseudoterminal attributes: Permission denied`で失敗します。
 
 [Activation failed with nixos-unstable and 26.05 · Issue #495 · nix-community/nix-on-droid](https://github.com/nix-community/nix-on-droid/issues/495)

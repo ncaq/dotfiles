@@ -8,11 +8,6 @@
 # 拒否はCaddyの`respond`で`reverse_proxy`より前に行うので、
 # テストVMでniks3のコンテナが起動しなくても確かめられます。
 # 通すべき要求は、Caddyを通ってniks3へ繋ぎに行き、403以外になります。
-#
-# テストVMではランナのコンテナも起動しないので、
-# Caddyが待ち受けるvethのホスト側アドレスはインタフェースごと存在しません。
-# テストの中でそのアドレスをloopbackに付けて、ホスト自身から繋ぎます。
-# 発火条件は守りたいもの(Caddyがniks3の名前を受けているホスト)基準にします。
 {
   lib,
   pkgs,
@@ -20,7 +15,6 @@
   ...
 }:
 let
-  # niks3の名前から、Caddyがその名前を受けているアドレスの1つへの対応。
   # 名前を向けたマシンが無いとCaddyはその名前を受けないので、対象から外す。
   endpoints = lib.filterAttrs (_: address: address != null) (
     lib.mapAttrs' (

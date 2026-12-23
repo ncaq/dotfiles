@@ -16,7 +16,6 @@ let
   # コンテナのモジュールでは`config`がコンテナ自身のものになるため、
   # ホスト側のオプションはここで束縛しておく。
   ollamaPort = config.local.openWebui.ollamaPort;
-  # `environment.nix`が集めた設定。これもホスト側の`config`から取る。
   extraEnvironment = config.local.openWebui.environment;
   # 上流はPostgreSQL接続の同期エンジンにpsycopg2を使うが、
   # nixpkgsはpsycopg2-binaryとpgvectorを`optional-dependencies.postgres`へ
@@ -46,9 +45,8 @@ in
   containers.open-webui = {
     local = {
       postgres = true;
-      # DBとベクトルはPostgreSQLへ移したため、
-      # ここに残るのはアップロードされたファイルや書き起こしのモデルのキャッシュなどで、
-      # それらをコンテナの再作成後も保持する。
+      # DBとベクトルはPostgreSQLに置くので、
+      # ここに残るのはアップロードされたファイルや書き起こしのモデルのキャッシュなど。
       persist = [ stateDir ];
     };
     config =
@@ -93,8 +91,7 @@ in
                 # pgvector拡張はtrustedではなくアプリのユーザでは作成できないため、
                 # `postgresql.nix`のsetupサービスがsuperuserで作成する。
                 PGVECTOR_CREATE_EXTENSION = "False";
-                # 既定のivfflatは空のテーブルへ索引を作るとリストの割り当てが偏り、
-                # 後から方式を変えるには手動での索引の削除も要求される。
+                # 既定のivfflatから後で方式を変えるには、手動での索引の削除を要求される。
                 # 逐次の追記に強くパラメータ調整も不要なHNSWを最初から選ぶ。
                 PGVECTOR_INDEX_METHOD = "hnsw";
                 # DB接続のプール設定。
@@ -137,23 +134,19 @@ in
         # Tailscale Serveの転送先として中継する、ホスト側のCaddyからの接続だけを許可する。
         # 他のコンテナからの転送はホストの`local.machineEgress`が落とすが、
         # 認証を無効化したUIなので送信元の制限をこちらでも持って多層にする。
-        #
-        # `extraInputRules`はnftables backendでしか適用されず、
-        # iptables backendでは何の警告もなく無視される。
-        # 全てのコンテナのbackendは`nixos/container/template.nix`がnftablesにしている。
         networking.firewall.extraInputRules = ''
           ip6 saddr ${addr.host6} tcp dport ${toString port} accept
         '';
-        # bind mountしたStateDirectoryを固定ユーザで扱う。
         systemd.services.open-webui = {
-          # 音声ファイルの変換などに使うffmpegを実行パスへ追加する。
+          # 音声ファイルの変換などに使う。
           path = [ pkgs.ffmpeg-headless ];
           serviceConfig = {
+            # nixpkgsのモジュールはDynamicUserで動かすので、
+            # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。
             DynamicUser = lib.mkForce false;
             User = "open-webui";
             Group = "open-webui";
-            # StateDirectoryのモードは起動ごとにsystemdが強制するため、
-            # tmpfilesで宣言するだけでは既定の0755へ戻されてしまう。
+            # `local.persist`がホスト側に用意する`0750`と揃える(`nixos/container/template.nix`)。
             StateDirectoryMode = "0750";
           };
         };
@@ -165,10 +158,9 @@ in
       serviceConfig = {
         # 音声の書き起こしではfaster-whisperがプロセス内でCPU推論する。
         # 常時起動のホストで他のワークロードを巻き添えにしないよう上限を設ける。
-        # OSや他の処理のための分を残したCPU予算を使う。
         CPUQuota = "${toString (config.local.cpuBudgetThreads * 100)}%";
-        MemoryHigh = "8G"; # ソフトリミット。これを超えるとメモリを積極的に解放する。
-        MemoryMax = "16G"; # ハードリミット。大きな文書の取り込みでも足りるだろうという推定値。
+        MemoryHigh = "8G";
+        MemoryMax = "16G"; # 大きな文書の取り込みでも足りるだろうという推定値。
       };
     };
   };

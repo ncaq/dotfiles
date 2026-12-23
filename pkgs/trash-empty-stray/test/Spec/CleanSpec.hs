@@ -1,7 +1,5 @@
 -- | ゴミ箱1つの掃除のテスト。
 --
--- 期限の判定は`trash-empty`の実物に任せている。
---
 -- 親に書き込めない時の振る舞いは、`Spec.CliSpec`が`clean-here`を起動して確かめる。
 -- rootとして走っている時に権限で拒まれるには、プロセスを分けて権限を落とす必要があるからである。
 module Spec.CleanSpec (tests) where

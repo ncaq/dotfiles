@@ -2,18 +2,13 @@
 # MiniMax H3やQwen-Imageの指示文は英語と中国語で書く前提で、
 # Animaのテキストエンコーダは日本語を読めないので、
 # 日本語で書いた指示をワークフロー内で英語へ変換してから渡す用途。
-# 言語は自動判定なので日本語でも英語原文の直接入力でも良い。
-# ASCIIだけで書いた英文やタグの並びは、翻訳せずにそのまま通過する。
-#
-# 翻訳に失敗した場合は原文で続けずに、ノードのエラーにする。
-# 原文で続けると、翻訳が効いていないことに生成結果を見るまで気付けない。
 from typing import Final
 
 from comfy.comfy_types import IO, ComfyNodeABC, InputTypeDict
 
 from .core.translate import Context, translate_instruction
 
-# `context`を繋がなかった時の用途。
+# `context`が無い時の用途。
 # 用途を決め打ちできないノードなので、生成モデル向けの指示文だということだけを伝える。
 DEFAULT_CONTEXT: Final = Context.GENERIC
 
@@ -25,10 +20,9 @@ class TranslateTextToEnglish(ComfyNodeABC):
             "required": {
                 "text": (IO.STRING, {"multiline": True, "default": ""}),
             },
-            # 既存のワークフローは`text`しか持たないので、省略できるようにする。
+            # `context`を持たないワークフローも動くように、省略できるようにする。
             "optional": {
                 # 何のための文なのかを選ぶ。
-                # 翻訳モデルが訳語を選ぶ時の参照文脈になり、訳文には含まれない。
                 # 自由な文を書かせない理由は`core/translate.py`の`Context`に書いてある。
                 "context": (
                     IO.COMBO,

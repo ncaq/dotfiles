@@ -8,7 +8,6 @@ let
   pskEnvName = id: "WIFI_${lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] id)}_PSK";
 
   # 各WiFiプロファイル共通の構造を生成するヘルパ。
-  # 各種引数から`ensureProfiles`に渡せるattrsetを返す。
   # interface-nameは敢えて指定せず、
   # どのWiFiインタフェースでも使えるようにする。
   mkWifi =
@@ -29,7 +28,6 @@ let
       };
       wifi-security = {
         key-mgmt = keyMgmt;
-        # psk値は`environmentFiles`経由でenvsubstがkeyfileに展開する。
         # `psk-flags`は指定せず(=`0`, system-owned)、
         # NetworkManager本体がkeyfileのpskを直接管理する。
         # secret agentを介さないため手動接続でもパスワード入力を求められない。
@@ -73,8 +71,7 @@ let
     }
   ];
 in
-# PSKを復号できるホストでだけプロファイルを置く。
-# 暗号鍵が無いホストでシークレットを宣言すると、復号に失敗するため(`nixos/core/sops.nix`)。
+# PSKを復号できないホストでは、
 # PSKの無いプロファイルは接続に使えないので、プロファイルごと置かない。
 # その時もNetworkManagerから手動で接続することはできる。
 lib.mkIf config.local.keyHolder.capabilities.encrypt {
@@ -85,8 +82,7 @@ lib.mkIf config.local.keyHolder.capabilities.encrypt {
         value = mkWifi w;
       }) wifiNetworks
     );
-    # 各WiFiのpsk値を環境変数として渡すenvファイル。
-    # `sops.templates`がplaceholderを実値に展開した上でroot専用ファイルとして配置する。
+    # psk値を渡すenvファイルは、`sops.templates`がplaceholderを実値に展開したroot専用のファイル。
     # NetworkManagerの通常の手動セットアップの場合、
     # `/etc/NetworkManager/system-connections/`に、
     # パスワードを含めた平文ファイルが生成されるので、
@@ -96,7 +92,6 @@ lib.mkIf config.local.keyHolder.capabilities.encrypt {
   };
 
   sops = {
-    # `KEY=value`形式のenvファイルを生成し`ensureProfiles.environmentFiles`に渡す。
     templates."wifi-env".content = lib.concatMapStringsSep "\n" (
       w: "${pskEnvName w.id}=${config.sops.placeholder."wifi/${w.id}"}"
     ) wifiNetworks;

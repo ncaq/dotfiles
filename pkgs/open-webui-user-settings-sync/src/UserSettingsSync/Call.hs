@@ -46,8 +46,6 @@ signIn =
     }
 
 -- | 利用者の設定を取る。一度も書かれていなければ応答は`null`になる。
---
--- Modelの登録と違い、この経路はトークンを要求する。
 getSettings :: Token -> Call
 getSettings token =
   Call
@@ -63,7 +61,10 @@ newtype SettingsUpdate = SettingsUpdate
   deriving stock (Generic)
   deriving (ToJSON) via CustomJSON '[] SettingsUpdate
 
--- | 利用者の設定の`ui`を置き換える。
+-- | 利用者の設定の`ui`へ書き込む。
+--
+-- 0.13.4の上流は鍵ごとの部分更新として扱い、
+-- 送らなかった鍵は今の値を残し、`null`を送った鍵は消す。
 updateSettings :: Token -> Map Text Value -> Call
 updateSettings token ui =
   Call

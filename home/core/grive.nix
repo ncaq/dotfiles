@@ -5,7 +5,6 @@
   ...
 }:
 let
-  # grive2を動かすのに必要なパッケージ。
   runtimeDeps = with pkgs; [
     coreutils
     gnugrep

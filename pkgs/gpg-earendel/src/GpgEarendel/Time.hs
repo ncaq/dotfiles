@@ -7,9 +7,8 @@ module GpgEarendel.Time
 
 import Himari
 
--- | `--fixed-list-mode`を付けると、gpgは日時をUNIX時間の秒で出す。
---
--- Nixから比べやすいように数のまま持ち、検索して読めるようにISO 8601の文字列も添える。
+-- | Nixから比べやすいようにUNIX時間の秒のまま持ち、
+-- 検索して読めるようにISO 8601の文字列も添える。
 data Time = Time
   { unix :: Integer
   , iso :: Text

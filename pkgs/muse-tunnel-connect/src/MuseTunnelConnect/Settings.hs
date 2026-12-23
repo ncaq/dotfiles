@@ -23,7 +23,6 @@ data Settings = Settings
 -- | 実際に動かす時の設定。
 --
 -- ポートは、ランタイムのtailnet用のプロキシが待ち受けているものである。
--- `HTTPS_PROXY`が指す普通のプロキシと同じホストの、別のポートにある。
 defaultSettings :: Settings
 defaultSettings =
   Settings

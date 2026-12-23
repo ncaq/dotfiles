@@ -3,15 +3,6 @@
 #
 # 実機の宣言は正しいので、
 # 検査が働かなくなっても評価は通ったまま気付けない。
-# 以下を見る。
-#
-# - 書き方だけが違う同じアドレスを、重複として扱うこと
-# - IPv4を導けない形のアドレスを止めること
-# - IPv6として読めないアドレスでも、形の検査だけが落ちて評価全体は止まらないこと
-# - インターネットへ出ないマシンにIPv4を持たせたら止めること
-#
-# `machine-mapping.nix`だけを`lib.evalModules`で読み込み、
-# 参照している他のオプションは最小の形で用意する。
 { lib, localLib }:
 let
   stub = {
@@ -31,12 +22,10 @@ let
       };
     };
   };
-  # 落ちた検査のメッセージの一覧。
   failures =
     { machineAddresses, machineEgress }:
     let
       evaluated = lib.evalModules {
-        # ホストでは`specialArgs`から届く`localLib`を、モジュールだけを読むここでも渡す。
         specialArgs = { inherit localLib; };
         modules = [
           ./machine-mapping.nix
@@ -51,7 +40,6 @@ let
       };
     in
     map (a: a.message) (lib.filter (a: !a.assertion) evaluated.config.assertions);
-  # 落ちた検査がちょうど1つで、そのメッセージに`fragment`を含むか。
   failsOnlyWith = fragment: result: lib.length result == 1 && lib.hasInfix fragment (lib.head result);
 
   valid = {

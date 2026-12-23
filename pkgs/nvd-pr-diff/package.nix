@@ -3,16 +3,8 @@
 # `.github/workflows/check.yml`が`nix run .#nvd-pr-diff`で呼ぶ。
 # 入力は全て環境変数で、何が要るかは`src/NvdPrDiff/Target.hs`に書いてある。
 #
-# 名前の通り元はnvdを呼んでいたが、今は呼ばない。
-# nvdは手元のストアにある実体しか比べられず、
-# GitHubホステッドのランナへクロージャを取得するとディスクが足りなくなる。
-# キャッシュのnarinfoだけで比べるために、nvdと同じ判定を自前で持っている。
+# 名前に反してnvdは呼ばずに、nvdと同じ判定を`src/NvdPrDiff/Diff.hs`に持っている。
 # 表示はnvdに揃えているので、手元で`nvd diff`した時と同じように読める。
-#
-# 比べるものをどう決めるかは`src/NvdPrDiff/Eval.hs`に、
-# クロージャの情報の集め方は`src/NvdPrDiff/Cache.hs`に、
-# 差分の求め方は`src/NvdPrDiff/Diff.hs`に、
-# コメントの形は`src/NvdPrDiff/Markdown.hs`にある。
 {
   lib,
   haskell,
@@ -22,8 +14,6 @@
   nix,
 }:
 let
-  # 動かすものだけをstoreへ入れる。
-  # ディレクトリをそのまま渡すと`dist-newstyle`のような作業中のファイルまで付いてくる。
   source = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [

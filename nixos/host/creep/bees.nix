@@ -6,11 +6,9 @@ in
 {
   # 重複排除はそこまで急ぎの処理ではないので、
   # バッテリ駆動中は停止します。
-  # AC電源の時はデスクトップと同じく、
-  # 他に何も動いていない時はCPUを使い切ってさっさと終わらせます。
+  # AC電源の時の負荷の調整は、他のホストと同じく`nixos/kernel/bees.nix`の共通の設定に任せます。
   systemd.services."beesd@root".unitConfig.ConditionACPower = true;
   services = {
-    # 負荷の調整は`nixos/kernel/bees.nix`の共通の設定に任せる。
     beesd.filesystems.root = {
       spec = "/";
       # 検出粒度よりメモリ消費を優先して抑える。

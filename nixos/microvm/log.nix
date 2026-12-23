@@ -1,24 +1,5 @@
 # 全てのmicroVMの中のjournalを、vsockでホストへ送らせます。
-# 送り方と理由は`nixos/isolate/journal-forward.nix`に、
-# ホストでの受け方と読み方は`nixos/isolate/machine-log.nix`に書いています。
-#
-# ホストの受け手は、cloud-hypervisorがvsockのポートへの接続を繋ぐ先の、
-# VMの作業ディレクトリの`<vsockのソケット>_<ポート>`で待ちます。
-#
-# # コンソール
-#
-# ゲストのjournaldはもうコンソールへ書きませんが、
-# コンソールにはカーネルの出力とブートの表示が流れます。
-# これらはマシンと同じ名前のjournalのnamespaceに入り、
-# `journalctl --namespace`で読みます。
-# `machine-log`では読めません。
-#
-# microVMのコンソールもゲストが好きに書ける経路なので、
-# 受け手をマシンごとに分けているのと同じ理由で、
-# VMごとのnamespaceへ分けて既定のjournalを押し出せないようにしています。
-#
-# コンテナの分と別の層にしているのは、
-# `microvm.vms`のオプションがmicroVMのホストモジュールを取り込んだホストにしか無いためです。
+# 送り方と理由は`nixos/isolate/journal-forward.nix`に書いています。
 {
   lib,
   config,
@@ -126,6 +107,13 @@ in
       lib.nameValuePair "microvm@${name}" {
         # `microvm@`はテンプレートなので、このVMの分だけを追加の設定として重ねます。
         overrideStrategy = "asDropin";
+        # コンソールにはカーネルの出力とブートの表示が流れます。
+        # これらはマシンと同じ名前のjournalのnamespaceに入れて、
+        # `journalctl --namespace`で読みます。
+        # `machine-log`では読めません。
+        # microVMのコンソールもゲストが好きに書ける経路なので、
+        # 受け手をマシンごとに分けているのと同じ理由で、
+        # VMごとのnamespaceへ分けて既定のjournalを押し出せないようにしています。
         serviceConfig.LogNamespace = name;
         # 最初のエントリから受けられるように、VMより先にソケットを用意します。
         wants = [ "machine-log-receiver@${name}.socket" ];

@@ -6,22 +6,15 @@ module GpgEarendel.Offline.Error
 import Himari
 
 data OfflineError
-  = -- | 鍵束のディレクトリが無い。
-    HomeNotFound FilePath
-  | -- | 鍵束に主鍵の秘密鍵が無い。
-    PrimarySecretNotFound FilePath Text
+  = HomeNotFound FilePath
+  | PrimarySecretNotFound FilePath Text
   | -- | パスフレーズを続けて誤った。
     BadPassphrase
-  | -- | gpgが失敗した。
-    OfflineGpgFailed [String] ExitCode Text
-  | -- | 副鍵を足したのに、gpgが足した鍵のフィンガープリントを知らせなかった。
-    CreatedKeyNotReported Text
-  | -- | 書き出す先が既にある。
-    OutputExists FilePath
-  | -- | 書き出す先のディレクトリが無いか、書き込めない。
-    OutputDirectoryNotWritable FilePath
-  | -- | 書き出したファイルにある副鍵が、頼んだものと違う。
-    UnexpectedExport FilePath [Text] [Text]
+  | OfflineGpgFailed [String] ExitCode Text
+  | CreatedKeyNotReported Text
+  | OutputExists FilePath
+  | OutputDirectoryNotWritable FilePath
+  | UnexpectedExport FilePath [Text] [Text]
   deriving stock (Eq, Show)
 
 instance Exception OfflineError where

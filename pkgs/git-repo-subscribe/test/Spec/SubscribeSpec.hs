@@ -165,7 +165,6 @@ tests = describe "subscribe" do
       master <- either throwM pure (parseBranchName "master")
       subscribe target >>= (`shouldBe` Skipped (NoTrackingRemote master))
       gitTextIn fixture.subscription ["rev-parse", "HEAD"] >>= (`shouldBe` initialHead)
-  -- 追跡先には名前の代わりにURLも書けるが、追跡refの置き場所が決まらないので扱わない。
   it "追跡先が設定と同じURLでも、名前の付いたリモートでなければ飛ばす" do
     withSubscription \fixture target -> do
       gitIn

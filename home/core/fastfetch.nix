@@ -1,4 +1,3 @@
-# fastfetchの設定です。
 # konokaのshow-fastfetchプラグインがClaude Codeのセッションの開始時に見せる項目も、
 # この設定に従います。
 {

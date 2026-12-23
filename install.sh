@@ -4,7 +4,6 @@ set -euo pipefail
 # 必要なツールチェーンがない場合はこの外側のシェルスクリプトで入れてから、
 # `pkgs/dotfiles-install`を起動します。
 
-# どこから呼ばれてもこのリポジトリのflakeを見ます。
 cd "$(dirname "$0")"
 
 # NixOS公式のRust製インストーラで最新のNixを入れます。
@@ -15,8 +14,7 @@ cd "$(dirname "$0")"
 # 取得が途中で切れても途中までが実行されることはありません。
 install_nix() {
   local planner_args=()
-  # systemdで起動している環境か。
-  # `sd_booted(3)`と同じく`/run/systemd/system`があるかで判断します。
+  # systemdで起動している環境かを、`sd_booted(3)`と同じく`/run/systemd/system`があるかで判断します。
   if [[ ! -d /run/systemd/system ]]; then
     # systemdが無いとインストーラは既定の計画を立てられずに止まるので、
     # デーモンを使わない構成にします。
@@ -24,7 +22,7 @@ install_nix() {
     # sudoできる一般ユーザで実行しても、Nixを入れた後の適用で失敗します。
     planner_args=(linux --init none)
   fi
-  # READMEの推奨の形に加えて、リダイレクト先も含めてHTTPS以外の通信を禁止します。
+  # インストーラのREADMEの推奨の形に加えて、リダイレクト先も含めてHTTPS以外の通信を禁止します。
   curl --fail --silent --show-error --location --proto '=https' \
     https://channels.nixos.org/nix-latest/nix-installer |
     # このスクリプトもdotfiles-installもflakeを使うので、flakesを有効にして入れます。
@@ -35,7 +33,7 @@ install_nix() {
     # 受け入れる設定をしないと無視されて、
     # 受け入れてもデーモンはroot以外のユーザが指定したキャッシュを使わないので、
     # インストーラに`/etc/nix/nix.custom.conf`へ書いてもらいます。
-    # 鍵などの値と`fallback`の理由は`flake.nix`の`nixConfig`と同じです。
+    # `fallback`の理由は`nixos/core/nix-daemon.nix`に書いています。
     sh -s -- install "${planner_args[@]}" --no-confirm --enable-flakes \
       --extra-conf 'extra-substituters = https://niks3-public.ncaq.net/' \
       --extra-conf 'fallback = true' \
@@ -43,15 +41,13 @@ install_nix() {
 }
 
 # MuseのVMでは公式のインストーラを使わずにNixを用意するので、
-# Nixの用意から先をMuseに必ず入っているNode.jsで書いた`pkgs/dotfiles-install-muse`に任せます。
-# 理由と手順はそちらに書いています。
+# Nixの用意から先を`pkgs/dotfiles-install-muse`に任せます。
 # 判定の材料は`pkgs/dotfiles-install`の`Probe`の`isMuse`と同じで、
 # 材料を選んだ理由はそちらに書いています。
 if [[ -d /opt/muse && -d /opt/hatch ]]; then
   exec node pkgs/dotfiles-install-muse/src/muse.ts "$@"
 fi
 
-# Nixが使えるか。
 if ! command -v nix >/dev/null 2>&1; then
   # Nixのインストーラが各シェルの設定から読み込ませるスクリプトです。
   # インストールした直後のこのシェルや、
@@ -72,7 +68,6 @@ if ! command -v nix >/dev/null 2>&1; then
     fi
   done
   if [[ -z $nix_profile_script ]]; then
-    # どれも無いならNixが入っていないのでインストールします。
     install_nix
     nix_profile_script=${nix_profile_scripts[0]}
   fi
@@ -81,15 +76,10 @@ if ! command -v nix >/dev/null 2>&1; then
 fi
 
 # このリポジトリのflakeの`nixConfig`を確認せずに受け入れます。
-# 書いてあるキャッシュは信用してよいものだけなので、確認は要りません。
-# 受け入れないと、端末がある時は受け入れるかを尋ねて、
-# devcontainerの`postCreateCommand`のように答える人のいない端末では止まったままになります。
-# 適用のコマンドにも`pkgs/dotfiles-install`が同じ設定を渡します。
+# 理由は、適用のコマンドにも同じ設定を渡す`pkgs/dotfiles-install`の`SwitchCommand`に書いています。
 nix_run=(nix run --accept-flake-config '.#dotfiles-install' --)
 
-# gitが入っているか。
 if command -v git >/dev/null 2>&1; then
-  # gitが入っている場合はそのまま実行します。
   exec "${nix_run[@]}" "$@"
 else
   # Nixを入れたばかりの環境やNix-on-Droidの初期環境にはgitがありません。

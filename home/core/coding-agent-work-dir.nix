@@ -7,11 +7,8 @@
   ...
 }:
 let
-  # 作業ディレクトリの名前。
-  # 渡すパスと作るディレクトリが食い違わないように、ここだけで決めます。
   dirName = "coding-agent-work";
   # konokaプラグインは`${XDG_RUNTIME_DIR:-/tmp}/coding-agent-work/`を使用します。
-  # NixOS環境では`osConfig`からUIDを取得し、非NixOS環境では`/tmp`へフォールバックします。
   # この仕様は調査した上で変更する予定です。
   # どう変更するかの詳細はまだ決まっていません。
   codingAgentWorkDirFullPath =
@@ -23,16 +20,12 @@ let
 in
 {
   _module.args = { inherit codingAgentWorkDirFullPath; };
-  # コーディングエージェントが使うスキル用の一時作業ディレクトリを作成します。
-  # 各スキルなどは明示的にディレクトリを最初に作成するようにしていますが、
-  # 念の為に事前にディレクトリを作成しておきます。
-  # `%t`はユーザtmpfilesでは`$XDG_RUNTIME_DIR`に展開されます。
-  # `$XDG_RUNTIME_DIR`はログアウト時に消滅するため、
-  # クリーンアップ期間はデフォルトに任せます。
-  # `/tmp`の方にフォールバックされたとしても、
-  # デフォルトではOSが10日でクリーンアップするので、
-  # 大きな問題にはなりません。
-  # tmpをクリーンアップしないOSはサポート外です。
+  # 各スキルなどは最初にディレクトリを作りますが、念の為に事前に作っておきます。
+  # `%t`はユーザのtmpfilesでは`$XDG_RUNTIME_DIR`に展開されます。
+  # `$XDG_RUNTIME_DIR`はログアウトで消えるので、掃除の期間はデフォルトに任せます。
+  # `/tmp`の方にフォールバックしても、
+  # デフォルトではOSが10日で掃除するので大きな問題にはなりません。
+  # `/tmp`を掃除しないOSはサポート外です。
   systemd.user.tmpfiles.rules = [
     "d %t/${dirName} 0700 - -"
   ];

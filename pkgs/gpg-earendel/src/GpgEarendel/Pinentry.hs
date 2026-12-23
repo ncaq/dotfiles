@@ -5,10 +5,6 @@
 -- キャッシュを無視してagentへ問い合わせる。
 -- agentのpinentryに任せると、副鍵を1つ足すたびと、秘密鍵を書き出すたびに入力することになる。
 -- 受け取ったパスフレーズは`GpgEarendel.Offline`がgpgへloopbackで渡す。
---
--- - `GpgEarendel.Pinentry.Passphrase`: 受け取ったパスフレーズ
--- - `GpgEarendel.Pinentry.Assuan`: pinentryとのやり取りの読み書き
--- - `GpgEarendel.Pinentry.Terminal`: pinentryへ知らせる端末の情報
 module GpgEarendel.Pinentry
   ( Prompt (..)
   , PinentryError (..)
@@ -40,18 +36,13 @@ data Prompt = Prompt
   deriving stock (Eq, Show)
 
 data PinentryError
-  = -- | 入力が取り消された。
-    InputCancelled
-  | -- | pinentryが失敗を返した。
-    PinentryFailed Text
+  = InputCancelled
+  | PinentryFailed Text
   | -- | pinentryを起動できないか、起動してすぐに終わった。
     PinentryUnavailable FilePath
-  | -- | pinentryが応答の途中で終わった。
-    PinentryClosed
-  | -- | パスフレーズに改行がある。gpgへは1行で渡すので扱えない。
-    MultilinePassphrase
-  | -- | パスフレーズがUTF-8として読めない。
-    InvalidPassphraseEncoding
+  | PinentryClosed
+  | MultilinePassphrase
+  | InvalidPassphraseEncoding
   deriving stock (Eq, Show)
 
 instance Exception PinentryError where
@@ -65,9 +56,8 @@ instance Exception PinentryError where
 
 -- | 既定で試すpinentryを、試す順に並べる。
 --
--- 画面があればQtのものを先に試し、起動できなければcursesのものを使う。
+-- 画面があっても、Qtのものを起動できなければcursesのものを使う。
 -- moshやtmuxの中のように、`DISPLAY`が残っていても画面へ繋がらない環境があるためである。
--- 画面が無ければcursesのものだけを使う。
 --
 -- GNOMEのpinentryは画面全体を掴んで他の操作を止めるので使わない。
 -- どちらも`package.nix`が`PATH`へ足している。

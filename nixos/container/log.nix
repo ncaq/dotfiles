@@ -1,17 +1,11 @@
 /**
   全てのコンテナの中のjournalを、ホストの受け手のソケットへ送らせる。
-  送り方と理由は`nixos/isolate/journal-forward.nix`に、
-  ホストでの受け方と読み方は`nixos/isolate/machine-log.nix`に書いている。
-
-  ホストの`/run/machine-log/<名前>/socket`を、
-  コンテナの`/run/machine-log/socket`として見せる。
-  ソケットだけでなくディレクトリごと見せるのは、
-  受け手のソケットが作り直されてもコンテナから同じパスで届くようにするため。
+  送り方と理由は`nixos/isolate/journal-forward.nix`に書いている。
 
   # コンソール
 
   コンテナのコンソールに流れるブートの表示は、
-  これまで通り既定のjournalの`container@<名前>.service`に入る。
+  既定のjournalの`container@<名前>.service`に入る。
   `journalctl --unit`で読む。
 
   microVMと違って、コンソールに`LogNamespace`を付けて分けてはいない。
@@ -31,7 +25,6 @@
 let
   # コンテナへ見せるソケットを置く、ホストのディレクトリ。
   socketDirOf = name: "/run/machine-log/${name}";
-  # コンテナの中から見たソケットと、そのディレクトリ。
   inherit (journalForward) containerSocket;
   guestSocketDir = dirOf containerSocket;
 in
@@ -42,6 +35,8 @@ in
         { name, config, ... }:
         {
           config = {
+            # ソケットだけでなくディレクトリごと見せるのは、
+            # 受け手のソケットが作り直されてもコンテナから同じパスで届くようにするため。
             # 読み取り専用で渡しても、UNIXソケットへの接続には書き込みのマウントは要らない。
             # `privateUsers = "pick"`のコンテナからはホストのrootの所有に見えないが、
             # ディレクトリは`0755`でソケットは誰でも繋げる`0666`なので届く。

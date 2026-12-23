@@ -1,10 +1,6 @@
-# ruffのlintルール設定。
-#
 # treefmtの`ruff-check`とエディタと手元の`ruff check`が同じルールを見るように、
 # リポジトリのルートへ置く。
 
-# 対象とするPythonのバージョン。
-#
 # このリポジトリには`requires-python`を宣言する`pyproject.toml`が無いので、
 # 書かなければruffの既定のバージョンで判定される。
 # 新しい構文への置き換えを勧める`UP`が本来の指摘を出さなくなるため明示する。
@@ -38,6 +34,8 @@ extend-select = [
   "SLOT",  # __slots__の付け忘れ
   "TID",   # importの書き方
   "UP",    # 新しい構文への更新
+  # RUF001-003は採らない。
+  # 日本語のコメントと中国語のnegative promptを、紛らわしいUnicode文字として大量に報告する。
 ]
 
 ignore = [
@@ -76,8 +74,3 @@ ignore = [
 # formatterが折り返せないコメントや文字列だけをこの上限で見る。
 # ruffは表示幅で数えるので、日本語は1文字を2として数える。
 max-line-length = 100
-
-# 以下は検討した上で採らなかったもの。
-#
-# RUF001-003: 日本語のコメントと中国語のnegative promptを、
-#             紛らわしいUnicode文字として大量に報告する。

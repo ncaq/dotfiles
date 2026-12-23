@@ -102,13 +102,12 @@ let
   ]
   ++ lib.concatLists (lib.intersperse [ "" ] (map disallowLines disallowBlocks));
   # Metaの`meta-externalagent`と`meta-webindexer`は、
-  # 既定のrobots.txtが断っている履歴のビューを大量に読みに来ていました。
-  # 同じ規則をこの2つを名指ししたグループで書くと止まり、
-  # 名指しを外して`User-agent: *`だけに戻すと再開しました。
-  # `User-agent: *`のグループから空行を除いても除かなくても、Metaには効きませんでした。
+  # `User-agent: *`のグループだけでは、既定のrobots.txtが断っている履歴のビューを大量に読みに来ます。
+  # 同じ規則をこの2つを名指ししたグループに書くと止まります。
+  # `User-agent: *`のグループの空行の有無は関係しません。
   # 今は、既定のものには一切手を入れず、名指しのグループを後ろへ足すだけで止まるのかを確かめています。
   # 止まれば、Forgejoの既定のrobots.txtへ足す最小の変更が分かります。
-  # 名指しのグループの中には空行を入れていません。
+  # 名指しのグループの中には空行を入れません。
   # 止まることを確かめた時の書き方のままにして、変える条件を既定の部分だけにするためです。
   # ref https://codeberg.org/forgejo/forgejo/issues/15333
   metaLines = [

@@ -8,11 +8,8 @@ module GpgEarendel.Pinentry.Passphrase
 import Data.Text qualified as T
 import Himari
 
--- | パスフレーズ。
---
--- ログや例外の文に出ないように、`Show`は中身を出さない。
+-- | ログや例外の文に出ないように、`Show`は中身を出さない。
 -- pinentryはUTF-8で返すので、バイト列ではなく文字列として持つ。
--- 構築子は公開せず、`fromText`で作る。
 newtype Passphrase = Passphrase Text
   deriving stock (Eq)
 

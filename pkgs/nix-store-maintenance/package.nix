@@ -1,10 +1,5 @@
 # ストアの手入れ(GCと最適化)を始めてよいかを確かめるコマンド。
-#
 # 同じディレクトリの`module.nix`が定義するユニットから呼ばれる。
-# いつ何のために呼ぶかは`module.nix`の冒頭に書いてある。
-#
-# - `nix-store-maintenance-retry-limit`: 再試行を打ち切るかを確かめる
-# - `nix-store-maintenance-condition`: 負荷が低いかを確かめる
 {
   lib,
   localLib,
@@ -18,7 +13,7 @@
 let
   # 負荷を検査する回数の上限。最初の1回を含みます。
   # 検査する時点は、この値と`module.nix`の`retryServiceConfig`の待ち時間の指定で決まります。
-  # 変える時は、`module.nix`の冒頭の「負荷と再試行」に書いた時点の説明も合わせます。
+  # 変える時は、`module.nix`の`RestartSec`の前に書いた時点の説明も合わせます。
   maxAttempts = 5;
   # 再試行を打ち切るかを確かめます。引数はユニットの名前です。
   # `ExecCondition`として動かすので、1で終わるとサービスは失敗ではなく見送りになります。
@@ -118,7 +113,7 @@ symlinkJoin {
   passthru = {
     # テストが打ち切りの回数を確かめるのに使います。
     inherit maxAttempts;
-    # 再試行と打ち切りはsystemdの振る舞いとの組み合わせなので、コンテナの中で実際のユニットを動かす。
+    # 再試行と打ち切りはsystemdの振る舞いとの組み合わせなので、実際のユニットを動かして確かめる。
     tests.nixos = import ./nixos-test.nix {
       inherit
         lib

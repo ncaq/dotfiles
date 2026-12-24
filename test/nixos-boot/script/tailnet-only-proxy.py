@@ -1,24 +1,81 @@
-import re
+import ipaddress
+from typing import TypedDict
 
 from test_driver.machine import BaseMachine
+
+# 届かない時に待つ秒数です。
+# 落とされた接続は応答が無いので、この秒数で諦めた時に繋がらなかったと判定します。
+TIMEOUT_SECONDS = 3
+
+
+class Target(TypedDict):
+    socket: str
+    port: str
 
 
 def test(
     machine: BaseMachine,
-    nft: str,
+    ip: str,
+    nc: str,
+    lan_interface: str,
+    lan_ipv4_subnet: str,
     tailscale_interface: str,
-    ports: list[str],
+    tailscale_ipv4_range: str,
+    tailscale_ipv6_range: str,
+    lan_allowed_port: str,
+    targets: list[Target],
 ) -> None:
-    """`ports`は、全てのアドレスで待ち受けてコンテナへ中継するTCPのポートです。"""
+    """`targets`は、全てのアドレスで待ち受けてコンテナへ中継するsocketとTCPのポートです。"""
+    # LANのグローバルIPv6の代わりに、ドキュメント用のアドレスを使います。
+    lan_ipv6_subnet = "2001:db8:10::/64"
     machine.wait_for_unit("nftables.service")
-    input_allow = machine.succeed(f"{nft} list chain inet nixos-fw input-allow")
-    for port in ports:
-        # `tcp dport 445`と、`tcp dport { 22, 445 }`のような集合の両方に一致させます。
-        dport = re.compile(rf"dport (\{{[^}}]*\b{port}\b[^}}]*\}}|{port}\b)")
-        rules = [
-            line.strip() for line in input_allow.splitlines() if dport.search(line)
-        ]
-        # 許可が1つも無いと、下の検査は何も見ずに通ってしまいます。
-        assert rules, (port, input_allow)
-        outside = [r for r in rules if f'iifname "{tailscale_interface}"' not in r]
-        assert not outside, (port, outside)
+
+    # テストVMにはLANのインタフェースも`tailscale0`も無いので、
+    # VM本体の側の端に同じ名前を付けたvethで、それぞれの送信元をnetnsに作ります。
+    # VM本体には各ネットワークの1番目のアドレスを、netnsには2番目のアドレスを付けます。
+    # 送信元のアドレスはnetnsの側にだけあるので、VM本体の中で短絡しません。
+    links = [
+        ("lan", lan_interface, [lan_ipv4_subnet, lan_ipv6_subnet]),
+        ("tailnet", tailscale_interface, [tailscale_ipv4_range, tailscale_ipv6_range]),
+    ]
+    for netns, interface, networks in links:
+        machine.succeed(
+            f"{ip} netns add {netns}",
+            f"{ip} link add {interface} type veth peer name peer netns {netns}",
+            f"{ip} link set {interface} up",
+            f"{ip} -n {netns} link set peer up",
+        )
+        for network in map(ipaddress.ip_network, networks):
+            # IPv6はDADを待たずに使えるようにします。
+            nodad = "nodad" if network.version == 6 else ""
+            machine.succeed(
+                f"{ip} addr add {network[1]}/{network.prefixlen} dev {interface} {nodad}",
+                f"{ip} -n {netns} addr add {network[2]}/{network.prefixlen} dev peer {nodad}",
+            )
+
+    def connect(netns: str, network: str, port: str) -> str:
+        destination = ipaddress.ip_network(network)[1]
+        return (
+            f"{ip} netns exec {netns} {nc} -z -w {TIMEOUT_SECONDS} {destination} {port}"
+        )
+
+    # LANからの経路自体が通じていることを、LANから許可しているsshで確かめます。
+    # これが繋がらないと、下の繋がらないことの確認は何も見ていないことになります。
+    machine.succeed(connect("lan", lan_ipv4_subnet, lan_allowed_port))
+
+    # テストVMではコンテナを起動できないので、
+    # 繋がると中継のserviceの起動が失敗して、socketも待ち受けをやめます。
+    # 確かめる前ごとにsocketを起動し直して、待ち受けている状態で繋ぎます。
+    def listen(socket: str) -> None:
+        machine.succeed(
+            f"systemctl reset-failed {socket}", f"systemctl restart {socket}"
+        )
+
+    for target in targets:
+        socket, port = target["socket"], target["port"]
+        listen(socket)
+        machine.fail(connect("lan", lan_ipv4_subnet, port))
+        machine.fail(connect("lan", lan_ipv6_subnet, port))
+        for network in [tailscale_ipv4_range, tailscale_ipv6_range]:
+            listen(socket)
+            machine.succeed(connect("tailnet", network, port))

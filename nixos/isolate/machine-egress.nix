@@ -341,7 +341,7 @@ in
         }
 
         chain egress {
-          # 許した接続の続きと、LANからDNATされてコンテナへ届いた接続の戻りを通す。
+          # 許した接続の続きと、外からコンテナへ届いた接続の戻りを通す。
           ct state { established, related } accept
 
           ${lib.concatStringsSep "\n  " egressRules}

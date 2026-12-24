@@ -3,9 +3,18 @@
   `socketProxyd`として他のモジュールへ渡す。
 
   `socket-activation.nix`のオンデマンド起動の中継と、
-  `nixos/host/seminar/samba.nix`の常に起動するコンテナへの中継で共用して、
+  `nixos/host/seminar/samba.nix`や`nixos/host/seminar/forgejo.nix`の常に起動するコンテナへの中継で共用して、
   片方だけ直した写しが残らないようにする。
   使う側は、起動の待ち方や再起動の方針だけを`//`で重ねる。
+
+  ホストの外から繋がせるポートをコンテナへ届ける時も、
+  `containers.<name>.forwardPorts`のDNATではなくこの中継を使う。
+  DNATされた接続はinputではなくforwardを通り、
+  nixos-fwのforwardチェインでは`ct status dnat accept`が先に評価されるので、
+  インタフェースや送信元で絞るinputのfirewallの規則が掛からない。
+  ホストのsocketで受けてから中継すれば、
+  繋いでよい相手をホストのinputのfirewallで絞れる。
+  代わりにコンテナの側からは全ての接続がvethのホスト側のアドレスから来たように見える。
 
   ```nix
   systemd.services.foo-proxy.serviceConfig = socketProxyd {

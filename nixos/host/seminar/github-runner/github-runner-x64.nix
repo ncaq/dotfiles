@@ -224,7 +224,7 @@ in
     # Caddyがそのアドレスで受けるのはインターネットにも公開している名前だけなので、
     # ジョブから届くサービスは増えない。
     #
-    # 自宅LAN、tailnet、他のコンテナ(forgejoの2222のようにホストでDNATされる経路も含む)に、
+    # 自宅LAN、tailnet、他のコンテナに、
     # CIジョブを触らせる理由は無い。
     machineEgress = lib.mapAttrs (_: _: { internet = true; }) runnerContainerDefs;
   };

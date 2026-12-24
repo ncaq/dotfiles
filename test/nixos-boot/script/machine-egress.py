@@ -44,7 +44,7 @@ def test(
     egress_forward = machine.succeed(f"{nft} list chain inet {egress_table} forward")
     assert "jump egress" in egress_forward, egress_forward
 
-    # 自宅LANとDNAT後のコンテナは`192.168.0.0/16`に含まれます。
+    # 自宅LANは`192.168.0.0/16`に含まれます。
     private_networks = machine.succeed(
         f"{nft} list set inet {egress_table} private-networks"
     )

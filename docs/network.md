@@ -229,7 +229,7 @@ flowchart TB
   %% bulletをseminarの下の段へ置くための見えない線。
   %% 無いとbulletが入口とseminarの間に挟まり、seminarへの線と交差する。
   SEM ~~~ BUL
-  lan --> SEMPORT
+  lan --> semssh
 
   %% 番号の数え方は最初の図に書いている。見えない線の10番も数える。
   linkStyle 0,1 stroke:#e5484d,stroke-width:2px
@@ -256,12 +256,11 @@ flowchart TB
   そのアドレスをexit nodeの経路と一緒に広告しているためです(`nixos/host/seminar/tailscale-exit-node.nix`)
 - sshとmoshは全てのホストがtailnetから受け付けます(`nixos/core/ssh.nix`)。
   サーバは自宅LANからも受け付けます(`nixos/server/ssh.nix`)
-- sambaはLANとtailnetから受け付けます(`nixos/host/seminar/samba.nix`)
+- sambaはtailnetからだけ受け付けます(`nixos/host/seminar/samba.nix`)
 - Cloudflare Tunnelはhttpsの1回の転送量の制限が厳しいので、
   forgejoはsshでもcloneやpushができるようにしています。
-  `ssh.forgejo.ncaq.net`はseminarのtailnetのアドレスを指しますが、
-  コンテナへのポートの転送はホストの全てのアドレスで受けるので、
-  自宅LANからもseminarのアドレスで繋がります(`nixos/host/seminar/forgejo.nix`)
+  sshはtailnetからだけ受け付けて、
+  `ssh.forgejo.ncaq.net`はseminarのtailnetのアドレスを指します(`nixos/host/seminar/forgejo.nix`)
 
 ## seminarの中身
 

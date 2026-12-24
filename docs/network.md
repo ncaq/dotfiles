@@ -177,7 +177,6 @@ flowchart TB
     subgraph PUB["Tunnelだけ"]
       direction LR
       forgejo@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejo<br/>web、git、LFS", pos: "b", h: 32, constraint: "on" }
-      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/garage.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
       mcp@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/mcp.svg", label: "mcp-nixos<br/>microVM", pos: "b", h: 32, constraint: "on" }
     end
     subgraph BOTH["Tunnelとtailnetの両方"]
@@ -185,6 +184,7 @@ flowchart TB
       n3pub@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-public", pos: "b", h: 32, constraint: "on" }
       n3priv@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-private", pos: "b", h: 32, constraint: "on" }
       stal@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/stalwart.svg", label: "stalwart-mcp", pos: "b", h: 32, constraint: "on" }
+      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/garage.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
     end
     subgraph TSO["tailnetだけ"]
       direction LR
@@ -210,8 +210,10 @@ flowchart TB
 
   cf -- "seminarのcloudflaredが<br/>外向きに張ったトンネル" --> PUB
   cf --> BOTH
-  tss --> BOTH & TSO
+  %% garageはTailscale Serviceではないので、BOTHへまとめずに1つずつ引く。
+  tss --> n3pub & n3priv & stal & TSO
   tsdirect --> SEMPORT
+  tsdirect -- "exit node経由で<br/>Caddyへ" --> garage
   tss --> BULTSO
   tsdirect --> bulssh
   %% bulletをseminarの下の段へ置くための見えない線。
@@ -219,10 +221,10 @@ flowchart TB
   SEM ~~~ BUL
   lan --> SEMPORT
 
-  %% 番号の数え方は最初の図に書いている。見えない線の7番も数える。
+  %% 番号の数え方は最初の図に書いている。見えない線の10番も数える。
   linkStyle 0,1 stroke:#e5484d,stroke-width:2px
-  linkStyle 2,3,4,5,6 stroke:#0090ff,stroke-width:2px
-  linkStyle 8 stroke:#f76b15,stroke-width:2px
+  linkStyle 2,3,4,5,6,7,8,9 stroke:#0090ff,stroke-width:2px
+  linkStyle 11 stroke:#f76b15,stroke-width:2px
 ```
 
 - Cloudflare Tunnelの名前と転送先は`nixos/host/seminar/cloudflare-tunnel.nix`に、
@@ -234,6 +236,10 @@ flowchart TB
   tailnetからは全権限を持つ静的なAPIトークンで使い、
   インターネットからはOIDCで認証したGitHub Actionsのワークフローだけが書き込めます。
   静的なAPIトークンはTunnelの入口で拒否しています(`nixos/host/seminar/niks3.nix`)
+- garageはTailscale Serviceではありませんが、
+  seminarをexit nodeにしている端末からはCaddyの内部の経路で届きます。
+  seminarが`garage.ncaq.net`をCaddyのアドレスへ向けていて(`nixos/host/seminar/caddy.nix`)、
+  そのアドレスをexit nodeの経路と一緒に広告しているためです(`nixos/host/seminar/tailscale-exit-node.nix`)
 - sshとmoshは全てのホストがtailnetから受け付けます(`nixos/core/ssh.nix`)。
   サーバは自宅LANからも受け付けます(`nixos/server/ssh.nix`)
 - sambaはLANとtailnetから受け付けます(`nixos/host/seminar/samba.nix`)
@@ -308,6 +314,8 @@ flowchart LR
 - ホストのCaddyは、
   コンテナとmicroVMとホスト自身がgarageとniks3へ繋ぐ時に、
   Cloudflare Tunnelを経由しないための中継です(`nixos/host/seminar/caddy.nix`)。
+  seminarをexit nodeにしているtailnetの端末も、
+  このCaddyを通してgarageへ繋ぎます。
   forgejoはgarageへ直接繋ぎます
 - open-webuiは、
   前段のCaddyでbulletのollamaを優先して、

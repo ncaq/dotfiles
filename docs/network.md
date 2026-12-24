@@ -4,6 +4,14 @@
 設定の詳しい理由は図に書かずに、
 図から辿れるように実装のファイルを示します。
 
+線の色は、
+その繋がりがどこを通るかを表します。
+
+- 赤: パブリックなインターネット
+- 青: tailnet
+- 橙: 自宅LAN
+- 黒: マシンの中
+
 ## 全体図
 
 ### 物理的な繋がり
@@ -59,6 +67,11 @@ flowchart TB
   router -- "有線" --- SEM & DESK
   NET -- "携帯回線<br/>外出先のWi-Fi" --- MOBILE
   MOBILE -. "在宅時はWi-Fi" .- router
+
+  %% linkStyleの番号は線を宣言した順で、サブグラフの中の線も`&`で分けた線も1本ずつ数える。
+  %% 線を足したり並べ替えたりしたら番号も直す。
+  linkStyle 1,4 stroke:#e5484d,stroke-width:2px
+  linkStyle 2,3,5 stroke:#f76b15,stroke-width:2px
 ```
 
 デスクトップPCのOSは同じPCの別のSSDから起動するので、
@@ -117,6 +130,11 @@ flowchart TB
   ts -. "鍵と経路の配布<br/>直接届かない時の中継" .- TN
   MOBILE -. "外出時のexit node" .-> seminar
   seminar -- "自宅LANでWake-on-LAN" --> DESK
+
+  %% 番号の数え方は前の図に書いている。
+  linkStyle 1,2,3,5 stroke:#e5484d,stroke-width:2px
+  linkStyle 4,6 stroke:#0090ff,stroke-width:2px
+  linkStyle 7 stroke:#f76b15,stroke-width:2px
 ```
 
 - Cloudflare Tunnelはseminarのcloudflaredが外向きに繋ぐので、
@@ -200,6 +218,11 @@ flowchart TB
   %% 無いとbulletが入口とseminarの間に挟まり、seminarへの線と交差する。
   SEM ~~~ BUL
   lan --> SEMPORT
+
+  %% 番号の数え方は最初の図に書いている。見えない線の7番も数える。
+  linkStyle 0,1 stroke:#e5484d,stroke-width:2px
+  linkStyle 2,3,4,5,6 stroke:#0090ff,stroke-width:2px
+  linkStyle 8 stroke:#f76b15,stroke-width:2px
 ```
 
 - Cloudflare Tunnelの名前と転送先は`nixos/host/seminar/cloudflare-tunnel.nix`に、
@@ -271,6 +294,11 @@ flowchart LR
   owui -- "bulletを優先" --> ollamaB
   owui -. "フォールバック" .-> ollamaS
   stal -- "JMAP" --> thundermail
+
+  %% 番号の数え方は最初の図に書いている。
+  %% open-webuiはseminar自身のollamaへもTailscale Service経由で繋ぐので、フォールバックも青にする。
+  linkStyle 11 stroke:#e5484d,stroke-width:2px
+  linkStyle 9,10 stroke:#0090ff,stroke-width:2px
 ```
 
 - PostgreSQLはコンテナで動かしていて、

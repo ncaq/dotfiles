@@ -66,5 +66,5 @@ in
           };
     };
   };
-  home.packages = with pkgs; [ mosh ];
+  home.packages = with pkgs; [ mosh-prefer-ipv6 ];
 }

@@ -1,4 +1,5 @@
 {
+  pkgs,
   lib,
   config,
   username,
@@ -118,6 +119,8 @@
     };
     programs.mosh = {
       enable = true;
+      # システムにもクライアントが入るので、home-managerと同じくIPv6を先に試すものにする。
+      package = pkgs.mosh-prefer-ipv6;
       # sshdと同じくtailnetにだけ開ける。
       openFirewall = false;
     };

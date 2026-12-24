@@ -23,6 +23,15 @@ in
     tunnels.seminar = {
       default = "http_status:404";
       credentialsFile = config.sops.secrets."cloudflare-tunnel-credentials".path;
+      # nixpkgsの既定の`"4"`ではエッジとIPv4でしか繋がらないので、
+      # IPv6を先にしてIPv4を予備にするために`"auto"`にします。
+      # `"auto"`はエッジの名前解決で先頭に来たアドレスファミリを主に使います。
+      # OSのアドレス選択はIPv6の経路があればIPv6を先頭にするので、
+      # 普段はIPv6で繋がり、
+      # IPv6で繋がらない時はしばらくIPv4へ切り替わります。
+      # `"6"`にしないのは、
+      # IPv6の経路が切れた時にトンネルごと止まらないようにするためです。
+      edgeIPVersion = "auto";
       ingress = {
         "forgejo.ncaq.net" = "http://[${forgejoAddr}]:8080";
         "mcp-nixos.ncaq.net" = "http://[${mcpNixosAddr}]:8080";

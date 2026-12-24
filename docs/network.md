@@ -140,3 +140,82 @@ flowchart TB
   seminarからWake-on-LANのmagic packetを送って電源を入れます
   (`nixos/host/seminar/wake-on-lan.nix`)。
   起動するOSはデスクトップPCのブートの選択で決まります
+
+## 入口と公開範囲
+
+サービスがどの入口から使えるかの図です。
+
+```mermaid
+flowchart TB
+  subgraph IN["入口"]
+    direction LR
+    cf@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/cloudflare.svg", label: "Cloudflare Tunnel<br/>*.ncaq.net<br/>インターネットから", pos: "b", h: 32, constraint: "on" }
+    tss@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "Tailscale Services<br/>svc:*、80と443だけ<br/>tailnetから", pos: "b", h: 32, constraint: "on" }
+    tsdirect@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "ホストのアドレス<br/>tailnetから", pos: "b", h: 32, constraint: "on" }
+    lan@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/router.svg", label: "ホストのアドレス<br/>自宅LANから", pos: "b", h: 32, constraint: "on" }
+  end
+
+  subgraph SEM["seminar"]
+    subgraph PUB["Tunnelだけ"]
+      direction LR
+      forgejo@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejo<br/>web、git、LFS", pos: "b", h: 32, constraint: "on" }
+      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/bucket.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
+      mcp@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/mcp.svg", label: "mcp-nixos<br/>microVM", pos: "b", h: 32, constraint: "on" }
+    end
+    subgraph BOTH["Tunnelとtailnetの両方"]
+      direction LR
+      n3pub@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-public", pos: "b", h: 32, constraint: "on" }
+      n3priv@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-private", pos: "b", h: 32, constraint: "on" }
+      stal@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/stalwart.svg", label: "stalwart-mcp", pos: "b", h: 32, constraint: "on" }
+    end
+    subgraph TSO["tailnetだけ"]
+      direction LR
+      owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
+      ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-seminar", pos: "b", h: 32, constraint: "on" }
+    end
+    subgraph SEMPORT["ホストのポート"]
+      direction LR
+      semssh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/console.svg", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
+      samba@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/samba.svg", label: "samba<br/>:445", pos: "b", h: 32, constraint: "on" }
+      forgejossh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejoのssh<br/>:2222", pos: "b", h: 32, constraint: "on" }
+    end
+  end
+
+  subgraph BUL["bullet"]
+    subgraph BULTSO["tailnetだけ"]
+      direction LR
+      ollamaB@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-bullet", pos: "b", h: 32, constraint: "on" }
+      comfy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/comfyui.svg", label: "comfyui", pos: "b", h: 32, constraint: "on" }
+    end
+    bulssh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/console.svg", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
+  end
+
+  cf -- "seminarのcloudflaredが<br/>外向きに張ったトンネル" --> PUB
+  cf --> BOTH
+  tss --> BOTH & TSO
+  tsdirect --> SEMPORT
+  tss --> BULTSO
+  tsdirect --> bulssh
+  %% bulletをseminarの下の段へ置くための見えない線。
+  %% 無いとbulletが入口とseminarの間に挟まり、seminarへの線と交差する。
+  SEM ~~~ BUL
+  lan --> SEMPORT
+```
+
+- Cloudflare Tunnelの名前と転送先は`nixos/host/seminar/cloudflare-tunnel.nix`に、
+  WAFなどの名前ごとの設定はinfra.ncaq.netの`cloudflare/seminar_*.tf`にあります
+- Tailscale Servicesは各ホストの`local.tailscaleServe`が広告して(`nixos/core/tailscale-serve.nix`)、
+  infra.ncaq.netの`tailscale/service.tf`が定義と承認をします。
+  Serviceの裏で待ち受けるポートは公開せず、80と443だけを受けます
+- niks3は、
+  tailnetからは全権限を持つ静的なAPIトークンで使い、
+  インターネットからはOIDCで認証したGitHub Actionsのワークフローだけが書き込めます。
+  静的なAPIトークンはTunnelの入口で拒否しています(`nixos/host/seminar/niks3.nix`)
+- sshとmoshは全てのホストがtailnetから受け付けます(`nixos/core/ssh.nix`)。
+  サーバは自宅LANからも受け付けます(`nixos/server/ssh.nix`)
+- sambaはLANとtailnetから受け付けます(`nixos/host/seminar/samba.nix`)
+- Cloudflare Tunnelはhttpsの1回の転送量の制限が厳しいので、
+  forgejoはsshでもcloneやpushができるようにしています。
+  `ssh.forgejo.ncaq.net`はseminarのtailnetのアドレスを指しますが、
+  コンテナへのポートの転送はホストの全てのアドレスで受けるので、
+  自宅LANからもseminarのアドレスで繋がります(`nixos/host/seminar/forgejo.nix`)

@@ -10,14 +10,26 @@ GitHubはMermaidの図を別のオリジンで描画するので、
 - `nixos.svg`: nixpkgsの`nixos-icons`の`nix-snowflake.svg`です。
   [NixOS/nixos-artwork](https://github.com/NixOS/nixos-artwork)のもので、
   ライセンスはCC-BY-4.0です
-- `android.svg`、`cloudflare.svg`、`tailscale.svg`、`windows.svg`:
-  [gilbarbara/logos](https://github.com/gilbarbara/logos)のものを、
-  [Iconify](https://icon-sets.iconify.design/logos/)から取得しました。
+
+以下は[Iconify](https://icon-sets.iconify.design/)から取得しました。
+ライセンスは元のアイコンのセットのものです。
+
+- `android.svg`、`cloudflare.svg`、`ollama.svg`、`tailscale.svg`、`windows.svg`:
+  [gilbarbara/logos](https://github.com/gilbarbara/logos)のものです。
   ライセンスはCC0-1.0です
-- `router.svg`、`server.svg`: 固有のロゴが無いルータとMuseのVMに使っている汎用のアイコンです。
-  [Material Design Icons](https://pictogrammers.com/library/mdi/)の`router-wireless`と`server`を、
-  色を付けてIconifyから取得しました。
+- `forgejo.svg`: [Devicon](https://devicon.dev/)のものです。
+  ライセンスはMITです
+- `mcp.svg`: [Simple Icons](https://simpleicons.org/)の`modelcontextprotocol`です。
+  ライセンスはCC0-1.0です
+- `samba.svg`: [Custom Brand Icons](https://github.com/elax46/custom-brand-icons)のものです。
+  ライセンスはMITです
+- `comfyui.svg`、`open-webui.svg`、`stalwart.svg`: [selfh.st/icons](https://selfh.st/icons/)のものです。
+  ライセンスはCC-BY-4.0です
+- `bucket.svg`、`console.svg`、`router.svg`、`server.svg`:
+  固有のロゴが無いものや、ロゴが見つからなかったものに使っている汎用のアイコンです。
+  [Material Design Icons](https://pictogrammers.com/library/mdi/)の`bucket`と`console`と`router-wireless`と`server`に、
+  色を付けて取得しました。
   ライセンスはApache-2.0です
 
-どれも各社の商標なので、
+汎用のアイコン以外は各社やそれぞれのプロジェクトの商標なので、
 それぞれのものを指し示すためだけに使います。

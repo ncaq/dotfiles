@@ -74,43 +74,69 @@ pristineはこのリポジトリでは管理していません。
 ```mermaid
 flowchart TB
   user["インターネットの利用者"]
-  cf["Cloudflareのエッジ<br/>*.ncaq.net"]
-  user --> cf
 
-  subgraph MUSE["Museのランタイム"]
-    muse["MuseのVM"]
-    museproxy["tailnet用プロキシ"]
+  subgraph NET["インターネット"]
+    direction LR
+    musevm@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/server.svg", label: "MuseのVM", pos: "b", h: 32, constraint: "on" }
+    ts@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "Tailscaleの<br/>調整サーバとDERP", pos: "b", h: 32, constraint: "on" }
+    cf@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/cloudflare.svg", label: "Cloudflareのエッジ<br/>*.ncaq.net", pos: "b", h: 32, constraint: "on" }
   end
-  muse -- "HTTP CONNECT" --> museproxy
 
-  subgraph TN["tailnet border-saurolophus.ts.net"]
-    subgraph SEM["seminar"]
-      cfd["cloudflared"]
-      ynspise["ynspise"]
+  subgraph TN["tailnet border-saurolophus.ts.net<br/>IPv4は100.64.0.0/10、IPv6はfd7a:115c:a1e0::/48"]
+    subgraph MOBILE["持ち歩く端末"]
+      direction LR
+      %% 宣言の順で並びを決めている理由は前の図のMOBILEに書いている。
+      %% 描かれる順はcreep、paint、lacquer。
+      paint@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/android.svg", label: "paint", pos: "b", h: 32, constraint: "on" }
+      lacquer@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/android.svg", label: "lacquer", pos: "b", h: 32, constraint: "on" }
+      creep@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "creep", pos: "b", h: 40, constraint: "on" }
     end
-    bullet["bullet"]
-    ssd["SSD0086"]
-    creep["creep"]
-    android["paint、lacquer"]
+    museproxy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/server.svg", label: "muse<br/>Museのtailnet用プロキシ", pos: "b", h: 32, constraint: "on" }
+    subgraph SEM["seminar"]
+      seminar@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "seminar<br/>NixOS", pos: "b", h: 40, constraint: "on" }
+      cfd@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/cloudflare.svg", label: "cloudflared", pos: "b", h: 24, constraint: "on" }
+      subgraph SEMCT["NixOS Container"]
+        ynspise@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "ynspise<br/>NixOS", pos: "b", h: 40, constraint: "on" }
+      end
+      seminar -- "コンテナとして動かす" --> SEMCT
+    end
+    subgraph DESK["デスクトップPC"]
+      direction LR
+      %% 宣言の順で並びを決めている理由は前の図のMOBILEに書いている。
+      %% 描かれる順はbullet、ssd0086、ssd0086-wsl。
+      ssd@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/windows.svg", label: "ssd0086<br/>Windows Work", pos: "b", h: 40, constraint: "on" }
+      ssdwsl@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "ssd0086-wsl<br/>WSL2のNixOS", pos: "b", h: 40, constraint: "on" }
+      bullet@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "bullet<br/>NixOS", pos: "b", h: 40, constraint: "on" }
+    end
   end
 
+  user --> cf
   cf -- "seminarから外向きに張ったトンネル" --> cfd
+  musevm -- "HTTP CONNECT" --> museproxy
   museproxy -- "ssh" --> ynspise
-  creep -. "外出時のexit node" .-> SEM
-  SEM -- "自宅LANでWake-on-LAN" --> bullet
+  ts -. "鍵と経路の配布<br/>直接届かない時の中継" .- TN
+  MOBILE -. "外出時のexit node" .-> seminar
+  seminar -- "自宅LANでWake-on-LAN" --> DESK
 ```
 
 - Cloudflare Tunnelはseminarのcloudflaredが外向きに繋ぐので、
   自宅のルータで待ち受けを開けずにインターネットへ公開できます。
   公開している名前は`nixos/host/seminar/cloudflare-tunnel.nix`にあります
-- 全てのNixOSのホストはtailnetに参加しています(`nixos/core/tailscale.nix`)。
-  WSL2のSSD0086とコンテナのynspiseも参加しています
-- MuseのVMはtailnetに参加しておらず、
-  ランタイムのtailnet用プロキシを経由してynspiseへsshで入ります。
+- tailnetの端末は、
+  infra.ncaq.netの`tailscale/device.tf`で承認したものだけです。
+  NixOSのホストは全て参加していて(`nixos/core/tailscale.nix`)、
+  SSD0086はWindowsとWSL2のNixOSが別の端末として参加しています。
+  pristineは参加していません
+- MuseのVM自体はtailnetに参加しておらず、
+  ランタイムのtailnet用プロキシ(tailnetの端末の`muse`)へHTTP CONNECTで繋いで、
+  ynspiseへsshで入ります。
   経路は`home/muse/ynspise.nix`と`pkgs/muse-tunnel-connect`にあります
-- creepは外出先でseminarをexit nodeにします。
-  切り替えは`nixos/laptop/tailscale-exit-node.nix`、
+- 持ち歩く端末は外出先でseminarをexit nodeにします。
+  creepは`nixos/laptop/tailscale-exit-node.nix`が自動で切り替え、
+  Androidは必要な時に手で切り替えます。
   広告は`nixos/host/seminar/tailscale-exit-node.nix`にあります
 - seminarは常時稼働していてtailnetからいつでも入れるので、
-  外出先からbulletを使う時はseminarからWake-on-LANで起動します
-  (`nixos/host/seminar/wake-on-lan.nix`)
+  外出先からデスクトップPCを使う時は、
+  seminarからWake-on-LANのmagic packetを送って電源を入れます
+  (`nixos/host/seminar/wake-on-lan.nix`)。
+  起動するOSはデスクトップPCのブートの選択で決まります

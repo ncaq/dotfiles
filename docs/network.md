@@ -72,6 +72,12 @@ flowchart TB
   %% 線を足したり並べ替えたりしたら番号も直す。
   linkStyle 1,4 stroke:#e5484d,stroke-width:2px
   linkStyle 2,3,5 stroke:#f76b15,stroke-width:2px
+
+  %% ロゴの画像に白い背景を敷く。
+  %% GitHubのダークモードでは図の背景が暗くなり、黒っぽいロゴが見えなくなるため。
+  %% 画像のノードを足したらここにも足す。
+  classDef logo fill:#ffffff,stroke:#cccccc
+  class ts,muse,cf,paint,lacquer,creep,router,seminar,ynspise,pristine,ssd,bullet logo
 ```
 
 デスクトップPCのOSは同じPCの別のSSDから起動するので、
@@ -135,6 +141,10 @@ flowchart TB
   linkStyle 1,2,3,5 stroke:#e5484d,stroke-width:2px
   linkStyle 4,6 stroke:#0090ff,stroke-width:2px
   linkStyle 7 stroke:#f76b15,stroke-width:2px
+
+  %% ロゴに白い背景を敷く理由は最初の図に書いている。
+  classDef logo fill:#ffffff,stroke:#cccccc
+  class musevm,ts,cf,paint,lacquer,creep,museproxy,seminar,cfd,ynspise,ssd,ssdwsl,bullet logo
 ```
 
 - Cloudflare Tunnelはseminarのcloudflaredが外向きに繋ぐので、
@@ -225,6 +235,10 @@ flowchart TB
   linkStyle 0,1 stroke:#e5484d,stroke-width:2px
   linkStyle 2,3,4,5,6,7,8,9 stroke:#0090ff,stroke-width:2px
   linkStyle 11 stroke:#f76b15,stroke-width:2px
+
+  %% ロゴに白い背景を敷く理由は最初の図に書いている。
+  classDef logo fill:#ffffff,stroke:#cccccc
+  class cf,tss,tsdirect,lan,forgejo,mcp,n3pub,n3priv,stal,garage,owui,ollamaS,semssh,samba,forgejossh,ollamaB,comfy,bulssh logo
 ```
 
 - Cloudflare Tunnelの名前と転送先は`nixos/host/seminar/cloudflare-tunnel.nix`に、
@@ -305,6 +319,10 @@ flowchart LR
   %% open-webuiはseminar自身のollamaへもTailscale Service経由で繋ぐので、フォールバックも青にする。
   linkStyle 11 stroke:#e5484d,stroke-width:2px
   linkStyle 9,10 stroke:#0090ff,stroke-width:2px
+
+  %% ロゴに白い背景を敷く理由は最初の図に書いている。
+  classDef logo fill:#ffffff,stroke:#cccccc
+  class forgejo,n3pub,n3priv,owui,stal,runner,ynspise,caddy,ollamaS,pg,garage,thundermail,ollamaB logo
 ```
 
 - PostgreSQLはコンテナで動かしていて、

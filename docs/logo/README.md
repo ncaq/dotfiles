@@ -35,7 +35,9 @@ rawのURLからは中身ではなくLFSのポインタが返るので、
   ライセンスはCC0-1.0です
 - `forgejo.svg`: [Devicon](https://devicon.dev/)のものです。
   ライセンスはMITです
-- `mcp.svg`: [Simple Icons](https://simpleicons.org/)の`modelcontextprotocol`です。
+- `mcp.svg`: [Simple Icons](https://simpleicons.org/)の`modelcontextprotocol`に、
+  Simple Iconsが定める公式の色の黒を付けて取得しました。
+  色が付いていないと`currentColor`で塗られ、どの色になるかが表示する環境に依るためです。
   ライセンスはCC0-1.0です
 - `samba.svg`: [Custom Brand Icons](https://github.com/elax46/custom-brand-icons)のものです。
   ライセンスはMITです

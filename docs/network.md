@@ -18,7 +18,7 @@ flowchart TB
     %% 宣言の順で並びを決めている理由はMOBILEに書いている。
     %% 描かれる順はCloudflare、Tailscale、MuseのVM。
     ts@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "Tailscaleの<br/>調整サーバとDERP", pos: "b", h: 32, constraint: "on" }
-    muse@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/server.svg", label: "MuseのVM", pos: "b", h: 32, constraint: "on" }
+    muse@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/muse.svg", label: "MuseのVM", pos: "b", h: 32, constraint: "on" }
     cf@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/cloudflare.svg", label: "Cloudflare", pos: "b", h: 32, constraint: "on" }
   end
 
@@ -77,7 +77,7 @@ flowchart TB
 
   subgraph NET["インターネット"]
     direction LR
-    musevm@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/server.svg", label: "MuseのVM", pos: "b", h: 32, constraint: "on" }
+    musevm@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/muse.svg", label: "MuseのVM", pos: "b", h: 32, constraint: "on" }
     ts@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "Tailscaleの<br/>調整サーバとDERP", pos: "b", h: 32, constraint: "on" }
     cf@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/cloudflare.svg", label: "Cloudflareのエッジ<br/>*.ncaq.net", pos: "b", h: 32, constraint: "on" }
   end
@@ -91,7 +91,7 @@ flowchart TB
       lacquer@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/android.svg", label: "lacquer", pos: "b", h: 32, constraint: "on" }
       creep@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "creep", pos: "b", h: 40, constraint: "on" }
     end
-    museproxy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/server.svg", label: "muse<br/>Museのtailnet用プロキシ", pos: "b", h: 32, constraint: "on" }
+    museproxy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/muse.svg", label: "muse<br/>Museのtailnet用プロキシ", pos: "b", h: 32, constraint: "on" }
     subgraph SEM["seminar"]
       seminar@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "seminar<br/>NixOS", pos: "b", h: 40, constraint: "on" }
       cfd@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/cloudflare.svg", label: "cloudflared", pos: "b", h: 24, constraint: "on" }
@@ -159,7 +159,7 @@ flowchart TB
     subgraph PUB["Tunnelだけ"]
       direction LR
       forgejo@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejo<br/>web、git、LFS", pos: "b", h: 32, constraint: "on" }
-      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/bucket.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
+      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/garage.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
       mcp@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/mcp.svg", label: "mcp-nixos<br/>microVM", pos: "b", h: 32, constraint: "on" }
     end
     subgraph BOTH["Tunnelとtailnetの両方"]
@@ -175,7 +175,7 @@ flowchart TB
     end
     subgraph SEMPORT["ホストのポート"]
       direction LR
-      semssh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/console.svg", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
+      semssh@{ img: "https://media.githubusercontent.com/media/ncaq/dotfiles/master/docs/logo/openssh.png", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
       samba@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/samba.svg", label: "samba<br/>:445", pos: "b", h: 32, constraint: "on" }
       forgejossh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejoのssh<br/>:2222", pos: "b", h: 32, constraint: "on" }
     end
@@ -187,7 +187,7 @@ flowchart TB
       ollamaB@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-bullet", pos: "b", h: 32, constraint: "on" }
       comfy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/comfyui.svg", label: "comfyui", pos: "b", h: 32, constraint: "on" }
     end
-    bulssh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/console.svg", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
+    bulssh@{ img: "https://media.githubusercontent.com/media/ncaq/dotfiles/master/docs/logo/openssh.png", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
   end
 
   cf -- "seminarのcloudflaredが<br/>外向きに張ったトンネル" --> PUB
@@ -250,7 +250,7 @@ flowchart LR
     subgraph DATA["データ"]
       direction LR
       pg@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/postgresql.svg", label: "postgresql<br/>Unixソケットだけ", pos: "b", h: 32, constraint: "on" }
-      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/bucket.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
+      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/garage.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
     end
   end
 

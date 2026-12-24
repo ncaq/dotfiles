@@ -63,7 +63,7 @@ def test(
     # これが繋がらないと、下の繋がらないことの確認は何も見ていないことになります。
     machine.succeed(connect("lan", lan_ipv4_subnet, lan_allowed_port))
 
-    # テストVMではコンテナを起動できないので、
+    # 転送先のコンテナは秘密情報を要してテストVMでは起動しないので、
     # 繋がると中継のserviceの起動が失敗して、socketも待ち受けをやめます。
     # 確かめる前ごとにsocketを起動し直して、待ち受けている状態で繋ぎます。
     def listen(socket: str) -> None:

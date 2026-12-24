@@ -6,7 +6,8 @@
 # 評価とブートは通ったまま退行します。
 #
 # 対象のポートは書き並べずに、
-# `systemd-socket-proxyd`で中継するsocketのうち、ポートだけで待ち受けるものから集めます。
+# `systemd-socket-proxyd`で中継するsocketのうち、loopbackとUnixソケット以外で待ち受けるものから集めます。
+# ポートだけの書き方も、`[::]:2222`のようにワイルドカードのアドレスを明示した書き方も対象に入ります。
 # `nixos/container/socket-activation.nix`の中継はloopbackで待ち受けるので対象になりません。
 {
   lib,
@@ -20,10 +21,19 @@ let
     lib.hasInfix "systemd-socket-proxyd" (
       config.systemd.services.${name}.serviceConfig.ExecStart or ""
     );
+  isLocal =
+    listen:
+    lib.any (prefix: lib.hasPrefix prefix listen) [
+      "[::1]:"
+      "127."
+      "/"
+    ];
+  # `.py`へはポート番号だけを渡すので、最後の`:`より後ろを取ります。
+  portOf = listen: lib.last (lib.splitString ":" listen);
   ports = lib.concatLists (
-    lib.mapAttrsToList (
-      _: socket: lib.filter (s: builtins.match "[0-9]+" s != null) socket.listenStreams
-    ) (lib.filterAttrs isProxy config.systemd.sockets)
+    lib.mapAttrsToList (_: socket: map portOf (lib.filter (s: !isLocal s) socket.listenStreams)) (
+      lib.filterAttrs isProxy config.systemd.sockets
+    )
   );
 in
 if ports == [ ] then

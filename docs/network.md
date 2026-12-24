@@ -219,3 +219,73 @@ flowchart TB
   `ssh.forgejo.ncaq.net`はseminarのtailnetのアドレスを指しますが、
   コンテナへのポートの転送はホストの全てのアドレスで受けるので、
   自宅LANからもseminarのアドレスで繋がります(`nixos/host/seminar/forgejo.nix`)
+
+## seminarの中身
+
+seminarの中のサービスが、
+互いにどう繋がっているかの図です。
+入口からの経路は前の図に描いています。
+
+```mermaid
+flowchart LR
+  subgraph SEM["seminar"]
+    subgraph APP["サービス"]
+      direction LR
+      forgejo@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejo", pos: "b", h: 32, constraint: "on" }
+      subgraph NIKS3["niks3"]
+        direction LR
+        n3pub@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-public", pos: "b", h: 32, constraint: "on" }
+        n3priv@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-private", pos: "b", h: 32, constraint: "on" }
+      end
+      owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
+      stal@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/stalwart.svg", label: "stalwart-mcp", pos: "b", h: 32, constraint: "on" }
+    end
+    subgraph BUILD["キャッシュへ登録する側"]
+      direction LR
+      runner@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/github-actions.svg", label: "github-runner", pos: "b", h: 32, constraint: "on" }
+      ynspise@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "ynspise", pos: "b", h: 32, constraint: "on" }
+    end
+    caddy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/caddy.svg", label: "Caddy :443<br/>vethのホスト側アドレスだけ", pos: "b", h: 32, constraint: "on" }
+    ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama", pos: "b", h: 32, constraint: "on" }
+    subgraph DATA["データ"]
+      direction LR
+      pg@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/postgresql.svg", label: "postgresql<br/>Unixソケットだけ", pos: "b", h: 32, constraint: "on" }
+      garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/bucket.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
+    end
+  end
+
+  subgraph NET["インターネット"]
+    thundermail@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/thundermail.svg", label: "Thundermail", pos: "b", h: 32, constraint: "on" }
+  end
+
+  subgraph BUL["bullet"]
+    ollamaB@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama", pos: "b", h: 32, constraint: "on" }
+  end
+
+  forgejo & NIKS3 & owui -- "peer認証" --> pg
+  forgejo -- "S3" --> garage
+  NIKS3 -- "S3<br/>garage.ncaq.net" --> caddy
+  runner -- "キャッシュの登録" --> caddy
+  ynspise --> caddy
+  caddy --> garage & NIKS3
+  owui -- "bulletを優先" --> ollamaB
+  owui -. "フォールバック" .-> ollamaS
+  stal -- "JMAP" --> thundermail
+```
+
+- PostgreSQLはコンテナで動かしていて、
+  クライアントごとの中継のUnixソケットへpeer認証で繋ぎます(`nixos/host/seminar/postgresql.nix`)
+- garageのバケットとS3のキーは、
+  使うコンテナごとに`garage-setup`が用意します(`nixos/host/seminar/garage-bucket.nix`)
+- ホストのCaddyは、
+  コンテナとmicroVMとホスト自身がgarageとniks3へ繋ぐ時に、
+  Cloudflare Tunnelを経由しないための中継です(`nixos/host/seminar/caddy.nix`)。
+  forgejoはgarageへ直接繋ぎます
+- open-webuiは、
+  前段のCaddyでbulletのollamaを優先して、
+  繋がらなければseminarのollamaへ回します(`nixos/host/seminar/open-webui/ollama-backend.nix`)。
+  どちらもTailscale Service経由で繋ぎます
+- 他のサービスと繋がらないmcp-nixosとsambaは描いていません
+- 監視は描いていません。
+  監視のデーモンが各サービスへ繋ぐのは当然のことで、
+  描いても線が増えるだけだからです

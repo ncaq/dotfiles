@@ -15,16 +15,14 @@
 
   # ホストに残すもの
 
-  - 445番の待ち受けと、繋いでよい相手を絞るfirewall
-  - Windowsのネットワーク探索に応答するWS-Discovery(wsdd)
-  - mDNSでの広告(avahi)
+  - 445番の待ち受けと、繋いでよい相手をtailnetに絞るfirewall
   - Sambaのゴミ箱の掃除
 
-  探索と広告はLANのマルチキャストを受け取って応答するので、
-  ネットワークを分けたコンテナの中では動かせない。
-  どちらもホストの名前と445番を知らせるだけで、共有の中身には触れない。
-  ゴミ箱の掃除も共有の中のファイルを日数で消すだけなので、
+  ゴミ箱の掃除は共有の中のファイルを日数で消すだけなので、
   ホストのsystemd-tmpfilesに任せる。
+
+  繋いでくるのはtailnetの端末だけで、MagicDNSの名前で直接繋ぐので、
+  WS-DiscoveryやmDNSでLANへ広告はしない。
 */
 {
   lib,
@@ -36,8 +34,6 @@
   ...
 }:
 let
-  lanInterface = config.local.lan.interface;
-  lanIpv4Subnet = config.local.lan.ipv4Subnet;
   tailscaleInterface = config.services.tailscale.interfaceName;
   tailscaleIpv4Range = config.local.tailscale.ipv4Range;
   tailscaleIpv6Range = config.local.tailscale.ipv6Range;
@@ -122,8 +118,7 @@ in
               # NetBIOSは使わない。
               # SMB2以降は445番へ直接繋ぐので、NetBIOSのセッション(139番)が要るのはSMB1の時代のクライアントだけで、
               # Sambaは既定でSMB1を受け付けないのでそういうクライアントはどのみち繋がらない。
-              # 名前の解決はtailnetのMagicDNSかmDNS(ホストのavahi)で、
-              # Windowsのエクスプローラへの表示はWS-Discovery(ホストのsamba-wsdd)で足りる。
+              # 名前の解決はtailnetのMagicDNSで足りる。
               # NetBIOSはIPv4だけのプロトコルで、
               # 有効にするとnmbdはコンテナのvethも含む全てのインタフェースへ、届かないブロードキャストを投げ続ける。
               "disable netbios" = "yes";
@@ -302,44 +297,10 @@ in
   # smbdは繋いできたクライアントへ応答するだけで、自分から外へ出る理由が無い。
   local.machineEgress.samba = { };
 
-  services = {
-    # Windows 10/11のネットワーク探索で表示されるように
-    samba-wsdd = {
-      enable = true;
-      # 探索はLANの中でしか意味が無いので、LANのインタフェースに限定する。
-      interface = lanInterface;
-      openFirewall = false;
-    };
-    avahi.extraServiceFiles = {
-      smb = ''
-        <?xml version="1.0" standalone='no'?><!--*-nxml-*-->
-        <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
-        <service-group>
-          <name replace-wildcards="yes">%h</name>
-          <service>
-            <type>_smb._tcp</type>
-            <port>${toString smbPort}</port>
-          </service>
-        </service-group>
-      '';
-    };
-  };
-
-  # SMB本体はLANとtailnetの両方から、
-  # WS-Discoveryの探索はLANからだけ受け付ける。
-  # tailnetの端末はMagicDNS名で直接繋ぐので探索は要らない。
-  #
-  # SMBの445番はホストの全てのアドレスで待ち受けて(下の`samba-proxy`のソケット)、
+  # SMBはtailnetからだけ受け付ける。
+  # 445番はホストの全てのアドレスで待ち受けて(下の`samba-proxy`のソケット)、
   # 繋いでよい相手はここで絞る。
-  #
-  # wsddはIPv6のマルチキャストでも探索に応答し、
-  # LAN内のWindowsが探索で見つけた相手へIPv6で繋ぎに来ることがあるが、
-  # LANのIPv6はリンクローカルだけ許せば足りる。
   networking.firewall.extraInputRules = ''
-    iifname "${lanInterface}" ip saddr ${lanIpv4Subnet} tcp dport { ${toString smbPort}, 5357 } accept comment "SMB and wsdd from LAN"
-    iifname "${lanInterface}" ip saddr ${lanIpv4Subnet} udp dport 3702 accept comment "wsdd from LAN"
-    iifname "${lanInterface}" ip6 saddr fe80::/10 tcp dport { ${toString smbPort}, 5357 } accept comment "SMB and wsdd from LAN link-local IPv6"
-    iifname "${lanInterface}" ip6 saddr fe80::/10 udp dport 3702 accept comment "wsdd from LAN link-local IPv6"
     iifname "${tailscaleInterface}" ip saddr ${tailscaleIpv4Range} tcp dport ${toString smbPort} accept comment "SMB from tailnet"
     iifname "${tailscaleInterface}" ip6 saddr ${tailscaleIpv6Range} tcp dport ${toString smbPort} accept comment "SMB from tailnet"
   '';
@@ -365,17 +326,9 @@ in
 
     # ホストの445番はsystemdのソケットが待ち受けて、
     # `systemd-socket-proxyd`がコンテナの445番へTCPを中継する。
+    # DNATで転送しない理由は`nixos/container/socket-proxyd.nix`に書いている。
     #
-    # DNATでコンテナへ転送しないのは、
-    # LANのクライアントがリンクローカルIPv6で繋いでくることがあるため。
-    # wsddで見つけた相手へ、WindowsはリンクローカルIPv6で繋ぎに来ることがある。
-    # Linuxは送信元がリンクローカルのパケットを他のインタフェースへ転送しないので、
-    # DNATではコンテナへ届かない。
-    # ホストで受けてから中継すれば送信元のアドレスによらず届き、
-    # 繋いでよい相手はホストのinputのfirewallで絞れる。
-    #
-    # 中継するので、smbdからは全ての接続がホストのvethのアドレスから来たように見える。
-    # `smbstatus`やログにはクライアントのアドレスが出ない。
+    # 中継するので、`smbstatus`やログにはクライアントのアドレスが出ない。
     # 認証はユーザとパスワードで行っていて、
     # smbdの側ではアドレスで絞っていないので、それで困ることは無い。
     services.samba-proxy = {

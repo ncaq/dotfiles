@@ -319,7 +319,7 @@ in
     # NixOSのfirewallの`extraForwardRules`ではなく専用のテーブルにしているのは、
     # nixos-fwのforward-allowチェインの中での並び順に依存しないため。
     # あちらでは`ct status dnat accept`がどのルールよりも先に評価されるので、
-    # DNATされたポート(forgejoの2222など)への転送はdropを素通りするし、
+    # DNATされたポートへの転送はdropを素通りするし、
     # NATモジュールの`internalInterfaces`のacceptより前に並ぶことも`mkBefore`の順序に頼ることになる。
     # nftablesでは同じフックの全てのベースチェインを通る必要があり、
     # どこか1つのチェインでdropされたパケットは他のチェインがacceptしていても落ちる。

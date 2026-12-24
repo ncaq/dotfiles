@@ -2,7 +2,7 @@
 # 全て送信元アドレスでも絞られていることを確認します。
 # LANのインタフェースにはグローバルIPv6アドレスも付いているので、
 # インタフェース単位の許可はインターネットからも届く経路を塞げません。
-# `nixos/server/ssh.nix`と`nixos/host/seminar/samba.nix`は送信元で絞っていますが、
+# `nixos/server/ssh.nix`は送信元で絞っていますが、
 # `networking.firewall.interfaces.<lan>`への代入に書き換えられても、
 # `ip6 saddr fe80::/10`が外れても、評価とブートは通ったまま退行します。
 #

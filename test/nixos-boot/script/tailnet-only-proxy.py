@@ -28,6 +28,9 @@ def test(
     """`targets`は、全てのアドレスで待ち受けてコンテナへ中継するsocketとTCPのポートです。"""
     # LANのグローバルIPv6の代わりに、ドキュメント用のアドレスを使います。
     lan_ipv6_subnet = "2001:db8:10::/64"
+    # LANのリンクローカルIPv6です。
+    # 自動で付くアドレスは決まった値にならず、DADも待つので、決まったアドレスを足します。
+    lan_link_local = "fe80::/64"
     machine.wait_for_unit("nftables.service")
 
     # テストVMにはLANのインタフェースも`tailscale0`も無いので、
@@ -35,7 +38,7 @@ def test(
     # VM本体には各ネットワークの1番目のアドレスを、netnsには2番目のアドレスを付けます。
     # 送信元のアドレスはnetnsの側にだけあるので、VM本体の中で短絡しません。
     links = [
-        ("lan", lan_interface, [lan_ipv4_subnet, lan_ipv6_subnet]),
+        ("lan", lan_interface, [lan_ipv4_subnet, lan_ipv6_subnet, lan_link_local]),
         ("tailnet", tailscale_interface, [tailscale_ipv4_range, tailscale_ipv6_range]),
     ]
     for netns, interface, networks in links:
@@ -53,15 +56,21 @@ def test(
                 f"{ip} -n {netns} addr add {network[2]}/{network.prefixlen} dev peer {nodad}",
             )
 
+    def destination(network: str) -> str:
+        """`network`のVM本体の側のアドレスです。"""
+        address = ipaddress.ip_network(network)[1]
+        # リンクローカルのアドレスには、どのインタフェースから出すかを付けます。
+        return f"{address}%peer" if address.is_link_local else str(address)
+
     def connect(netns: str, network: str, port: str) -> str:
-        destination = ipaddress.ip_network(network)[1]
-        return (
-            f"{ip} netns exec {netns} {nc} -z -w {TIMEOUT_SECONDS} {destination} {port}"
-        )
+        return f"{ip} netns exec {netns} {nc} -z -w {TIMEOUT_SECONDS} {destination(network)} {port}"
 
     # LANからの経路自体が通じていることを、LANから許可しているsshで確かめます。
     # これが繋がらないと、下の繋がらないことの確認は何も見ていないことになります。
-    machine.succeed(connect("lan", lan_ipv4_subnet, lan_allowed_port))
+    # sshはLANのIPv6をリンクローカルからだけ許可しているので、IPv6の対照はリンクローカルで取ります。
+    # グローバルIPv6は同じvethの同じ経路を通るので、リンクローカルで通じていれば通じています。
+    for network in [lan_ipv4_subnet, lan_link_local]:
+        machine.succeed(connect("lan", network, lan_allowed_port))
 
     # 転送先のコンテナは秘密情報を要してテストVMでは起動しないので、
     # 繋がると中継のserviceの起動が失敗して、socketも待ち受けをやめます。
@@ -74,8 +83,8 @@ def test(
     for target in targets:
         socket, port = target["socket"], target["port"]
         listen(socket)
-        machine.fail(connect("lan", lan_ipv4_subnet, port))
-        machine.fail(connect("lan", lan_ipv6_subnet, port))
+        for network in [lan_ipv4_subnet, lan_ipv6_subnet, lan_link_local]:
+            machine.fail(connect("lan", network, port))
         for network in [tailscale_ipv4_range, tailscale_ipv6_range]:
             listen(socket)
             machine.succeed(connect("tailnet", network, port))

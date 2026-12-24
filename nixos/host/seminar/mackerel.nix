@@ -94,6 +94,25 @@ let
     );
 in
 {
+  # ホスト情報のファイルシステムの欄はデバイス名がキーなので、
+  # 1つのデバイス名に見せられるマウント先は1つだけです。
+  # btrfsのサブボリュームやtmpfsは`df`に同じデバイス名で何行も出て、
+  # 上流は最後に出た行を残すので、
+  # ルートのマウント先が`/`ではなく`/var/tmp`などになります。
+  # 最も短いマウント先を残すパッチを当てます。
+  # メトリクスの名前と値は変わりません。
+  #
+  # 上流のmasterに当たるように書いたパッチで、
+  # 上流に取り込まれた版にnixpkgsが上がるとパッチが当たらずビルドが失敗するので、
+  # その時に消します。
+  # 上流モジュールはパッケージを差し替えるオプションを持たないので、overlayで差し替えます。
+  nixpkgs.overlays = [
+    (_final: prev: {
+      mackerel-agent = prev.mackerel-agent.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./mackerel-agent-shortest-mount.patch ];
+      });
+    })
+  ];
   services.mackerel-agent = {
     enable = true;
     apiKeyFile = config.sops.templates."mackerel-api-key.conf".path;

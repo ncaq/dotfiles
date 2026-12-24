@@ -251,6 +251,10 @@ in
         message = "containers.${name}.local.serviceUser: 構成をホストの外に持つコンテナの中にはユーザを作れません";
       }) withServiceUser
       ++ lib.mapAttrsToList (name: c: {
+        assertion = c.forwardPorts == [ ];
+        message = "containers.${name}.forwardPorts: DNATで転送するとinputのfirewallで相手を絞れないので、ホストのsocketから`socketProxyd`で中継してください(`nixos/container/socket-proxyd.nix`)";
+      }) config.containers
+      ++ lib.mapAttrsToList (name: c: {
         assertion = c.flake == null || c.local.guestConfig != null;
         message = "containers.${name}.local.guestConfig: 構成をホストの外に持つコンテナは、中の構成を渡してください";
       }) config.containers;

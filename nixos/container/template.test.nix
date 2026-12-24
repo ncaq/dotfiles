@@ -99,6 +99,10 @@ let
                 type = lib.types.attrsOf lib.types.anything;
                 default = { };
               };
+              forwardPorts = lib.mkOption {
+                type = lib.types.listOf lib.types.anything;
+                default = [ ];
+              };
               extraFlags = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
@@ -206,6 +210,16 @@ let
       localAddress = "192.168.100.31";
       extraVeths.side = { };
     };
+  };
+  # コンテナがDNATでポートを転送する。
+  withForwardPorts = evaluate {
+    containers.forwarded.forwardPorts = [
+      {
+        containerPort = 22;
+        hostPort = 2222;
+        protocol = "tcp";
+      }
+    ];
   };
   failedAssertions = config: lib.filter (a: !a.assertion) config.assertions;
   inherit (evaluated) containers;
@@ -358,6 +372,9 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   lib.length (failedAssertions withExtraVeths) == 1
 ) "ホスト側のvethを設定するコンテナが`extraVeths`を持っても表明が落ちません";
+assert lib.assertMsg (
+  lib.length (failedAssertions withForwardPorts) == 1
+) "コンテナが`forwardPorts`を持っても表明が落ちません";
 assert lib.assertMsg (
   !((evaluate { containers.plain = { }; }).systemd ? network)
 ) "ホスト側のvethを設定するコンテナが無いのにsystemd-networkdを有効にしています";

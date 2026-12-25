@@ -135,7 +135,6 @@ in
   config = {
     services.caddy = {
       enable = true;
-      email = "ncaq@ncaq.net";
       # コンテナとmicroVMとホスト自身から、Garageとniks3へのTLS termination proxy。
       # 同じサーバ上の通信なのにいちいちCloudflare Tunnelを経由すると無駄なので、
       # ローカルのCaddyで通信を橋渡しします。

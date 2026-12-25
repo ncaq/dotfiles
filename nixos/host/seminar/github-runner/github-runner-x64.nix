@@ -57,7 +57,6 @@
   ジョブの途中で成果物が消えることは稀で、そのための仕組みは持たずに割り切ります。
 */
 {
-  pkgs,
   lib,
   config,
   hardening,
@@ -70,7 +69,6 @@ let
     selfHostRunnerPackages
     jobStartedHook
     registrationTokenBroker
-    users
     ciNixSettings
     ;
   # リポジトリごとのランナのコンテナの定義。
@@ -152,7 +150,15 @@ let
         local.rerunWithBackoff = map (runnerName: "github-runner-${runnerName}") (runnerNamesOf {
           inherit basename runnerNum;
         });
-        inherit users;
+        # 上流のモジュールは`user`を指定するとユーザを作らないので、自分で作ります。
+        # コンテナはephemeralで、ランナのユーザが所有するホストのディレクトリも渡さないので、IDは固定しません。
+        users = {
+          users.github-runner = {
+            isSystemUser = true;
+            group = "github-runner";
+          };
+          groups.github-runner = { };
+        };
         nix.settings = ciNixSettings;
         networking = {
           # niks3とGarageへは、公開DNSで引いてCloudflare Tunnelを往復するのではなく、
@@ -167,8 +173,6 @@ let
         };
         services.github-runners =
           let
-            args = { inherit pkgs; };
-            extraPkgs = (githubActionsRunnerPackages args).all ++ selfHostRunnerPackages args;
             mkRunner = runnerName: {
               name = runnerName;
               value = {
@@ -178,7 +182,7 @@ let
                 user = "github-runner";
                 group = "github-runner";
                 extraLabels = [ "NixOS" ];
-                extraPackages = extraPkgs;
+                extraPackages = githubActionsRunnerPackages ++ selfHostRunnerPackages;
                 tokenFile = "${tokenMount}/token";
                 # 登録トークンには`gh`で始まる接頭辞が無いので`auto`でも判定できますが、
                 # PATを渡していないことを明示します。

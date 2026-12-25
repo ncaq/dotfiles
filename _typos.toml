@@ -10,8 +10,6 @@ MDAyMDk1OTgzMzg4OTIxODM2Njc6MDow = "MDAyMDk1OTgzMzg4OTIxODM2Njc6MDow"
 Ba = "Ba"
 # Mozilla由来のCA証明書束を配るPythonパッケージ`certifi`
 certifi = "certifi"
-# llama.cppのgguf-pyの引数と属性の綴り(`GGUFWriter`の`endianess`など)
-endianess = "endianess"
 # gpgの`--with-colons`の出力のフィンガープリントの行の種類
 fpr = "fpr"
 # HSA is something AMD uses for their GPUs

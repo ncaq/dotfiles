@@ -128,9 +128,6 @@ let
   };
 in
 {
-  # U2Fの鍵の設定は`nixos/hardware/pam-u2f.nix`にあります。
-  security.pam.services.xsecurelock.u2fAuth = true;
-
   # xss-lock: systemdのlock-session/suspend等のイベントでロッカーを自動起動。
   # notifierとlockerの2段階の仕組みで画面ロックに猶予時間を設けています。
   # - 無操作で`xset s TIMEOUT CYCLE`のTIMEOUTに達するとnotifierが起動され、
@@ -146,6 +143,8 @@ in
     enable = true;
     extraOptions = [ "--notifier=${lib.getExe screenBlankNotifier}" ];
     # i3lockなどに比べてクラッシュ耐性などが多少堅牢らしいのでxsecurelockを指定。
+    # xsecurelockはPAMのサービス`login`で認証するので、
+    # `nixos/hardware/pam-u2f.nix`が全てのサービスに付けるU2Fでロックを解除できます。
     lockerCommand = lib.getExe xsecurelockGrobiPause;
   };
 }

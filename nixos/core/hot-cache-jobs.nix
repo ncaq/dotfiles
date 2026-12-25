@@ -20,17 +20,11 @@
     '';
   };
 
-  config.local.hotCacheJobs = lib.mkMerge (
-    [
-      # CPUに最適化したカーネルは公式のキャッシュに無い。
-      # カーネルはCPUだけでなく`boot.kernelPatches`などのホストの構成でも変わるので、
-      # ホストが実際に起動するものを取る。
-      # WSL2の上で動くホストのようにカーネルを持たないものは登録しない。
-      (lib.mkIf config.boot.kernel.enable { kernel = config.system.build.kernel; })
-    ]
-    # home-managerのモジュールはNixOSのオプションを設定できないので、
-    # `home/core/hot-cache-jobs.nix`に同じ名前のオプションを置いて、
-    # 各ユーザが登録したものもここへ集める。
-    ++ lib.mapAttrsToList (_: user: user.local.hotCacheJobs) config.home-manager.users
-  );
+  # CPUに最適化したカーネルは公式のキャッシュに無い。
+  # カーネルはCPUだけでなく`boot.kernelPatches`などのホストの構成でも変わるので、
+  # ホストが実際に起動するものを取る。
+  # WSL2の上で動くホストのようにカーネルを持たないものは登録しない。
+  config.local.hotCacheJobs = lib.mkIf config.boot.kernel.enable {
+    kernel = config.system.build.kernel;
+  };
 }

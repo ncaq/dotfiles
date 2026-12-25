@@ -10,7 +10,8 @@ Nixのモジュールも以下の手順も、
 
 自分の主鍵の証明書は[ncaq-public-key.asc](./ncaq-public-key.asc)です。
 それ以外の証明書は、
-後で書く独立した主鍵を持つ環境のものです。
+後で書く独立した主鍵を持つ環境のものと、
+[他者の公開鍵](#他者の公開鍵)です。
 
 以下の手順では自分の主鍵のフィンガープリントを`fingerprint`という変数に入れておきます。
 
@@ -410,6 +411,85 @@ keys.openpgp.orgのようなサーバはメールアドレスひとつに鍵ひ�
 [certificates.json](./certificates.json)の送り先に書いたところにしか配られないので、
 メールアドレスから鍵を引くサーバを送り先に書かなければ、
 そこへ送られることはありません。
+
+## 他者の公開鍵
+
+署名をよく検証する相手の公開鍵は、
+このディレクトリに同梱して`home/core/gpg.nix`の`publicKeys`で全ての端末の鍵束へ取り込みます。
+
+適用の時に取ってくるのではなく同梱するのは、
+鍵の入れ替えや失効を差分としてレビューできて、
+ネットワークに出られない環境でも適用できるためです。
+
+`trust`は付けません。
+理由は`home/core/gpg.nix`に書いています。
+そのため署名は検証できますが、
+鍵の有効性は不明のままで、
+gitの`%G?`は`G`ではなく`U`になります。
+有効と見なしたい鍵は、
+[迎え入れる手順](#迎え入れる手順)と同じく自分の主鍵でユーザIDを証明してから同梱します。
+
+同梱しない鍵は、
+必要になった時に鍵サーバやWKDから取り込みます。
+取り込んだ鍵に信用は付きません。
+
+```zsh
+gpg --locate-keys <メールアドレス>
+gpg --recv-keys <フィンガープリント>
+```
+
+### 同梱している鍵
+
+- [github-web-flow-public-key.asc](./github-web-flow-public-key.asc):
+  GitHubがWeb上のマージや編集で作るコミットに署名する鍵。
+  配布元は<https://github.com/web-flow.gpg>。
+  今の鍵と、期限の切れた前の鍵の2つの証明書が入っている。
+  前の鍵は、それで署名された古いコミットを検証するために残している
+
+### 足す時と更新する時
+
+配布元から取り直した鍵を`key/<名前>-public-key.asc`に書き出して、
+JSONを生成します。
+配布元のファイルをそのまま置かずに一時的な鍵束を通して書き出すのは、
+末尾の改行やヘッダのような形を、
+このディレクトリの他の公開鍵と揃えるためです。
+
+```zsh
+name=<名前>
+(
+  export GNUPGHOME=$(mktemp -d)
+  curl --fail --location <配布元のURL> | gpg --import
+  gpg --export --armor > ~/dotfiles/key/$name-public-key.asc
+)
+nix run ~/dotfiles#gpg-earendel -- json ~/dotfiles/key/$name-public-key.asc
+```
+
+JSONに出た主鍵のフィンガープリントを、
+配布元が別の経路で公開しているものがあればそれと照合します。
+
+```zsh
+jq -r '.certificates[].primaryKey.fingerprint' ~/dotfiles/key/$name-public-key.json
+```
+
+GitHubはフィンガープリントを別の経路では公開していないので、
+GitHubの上でマージして作られたコミットの署名を、
+取り直したファイルだけを入れた鍵束で検証できることを確かめます。
+
+```zsh
+(
+  export GNUPGHOME=$(mktemp -d)
+  gpg --import ~/dotfiles/key/$name-public-key.asc
+  git -C ~/dotfiles verify-commit <GitHubの上でマージして作られたコミット>
+)
+```
+
+更新の時は、
+JSONの差分が鍵の入れ替えや期限の変更として説明の付くものであることも確かめます。
+
+新しく足す時は、
+`home/core/gpg.nix`の`publicKeys`にも足します。
+[certificates.json](./certificates.json)には足しません。
+他者の鍵を配るのは持ち主の仕事です。
 
 ## 公開鍵の配布
 

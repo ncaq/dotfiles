@@ -340,7 +340,7 @@ comment = [
   "CVE-2026-135706はlibmodplug、CVE-2026-135733とCVE-2026-135742はlibzmqが無効なのでビルドされない",
 ]
 
-["glibc-2.44-57"]
+["glibc-2.44-79"]
 cve = [
   "CVE-2026-5435", # [7.3] ns_printrrなどがTSIGの出力で境界外書き込み
   "CVE-2026-6238", # [6.5] ns_printrrなどがRDATA長を検証せず未初期化メモリを読む

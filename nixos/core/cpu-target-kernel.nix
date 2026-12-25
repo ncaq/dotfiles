@@ -46,11 +46,8 @@ let
               structuredExtraConfig = with prev.lib.kernel; {
                 # XanModのデフォルトである`GENERIC_CPU`(x86-64-v1)を外し、
                 # CPUモデル固有の最適化オプションを有効化する。
-                # `mkForce`を使うのは、
-                # XanModの`xanmod-kernels.nix`が`mkOverride 60`で多数の値を設定しており、
-                # デフォルト優先度(100)では負けるため。
-                GENERIC_CPU = prev.lib.mkForce no;
-                ${kernelOption} = prev.lib.mkForce yes;
+                GENERIC_CPU = no;
+                ${kernelOption} = yes;
               };
             }
           ];

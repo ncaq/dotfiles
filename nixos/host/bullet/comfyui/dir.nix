@@ -56,7 +56,12 @@ in
         systemd.services.comfyui.serviceConfig.ReadWritePaths = [ outputDir ];
       };
       # 誰でも書けるモードのマウントなのでidmapは不要。
-      extraFlags = [ "--bind=${hostMountPoint}:${outputDir}" ];
+      # `bindMounts`で渡すとコンテナの起動がこのマウントを`RequiresMountsFor`で引き込み、
+      # マウントに失敗した時はコンテナも起動しない。
+      bindMounts.${outputDir} = {
+        hostPath = hostMountPoint;
+        isReadOnly = false;
+      };
     };
     systemd = {
       mounts = [
@@ -108,19 +113,13 @@ in
           };
         }
       ];
-      services = {
-        # extraFlagsのbind mountはbindMountsと違いRequiresMountsForが自動付与されないため、
-        # 明示的に指定してコンテナ起動時にCIFSマウントを引き込む。
-        # マウント失敗時はコンテナも起動しない。
-        "container@comfyui".unitConfig.RequiresMountsFor = [ hostMountPoint ];
-        # 再マウント直後に誰も必要としていなければStopWhenUnneededですぐ外れるが、
-        # 到達性の回復を待つ経路を作ることで、
-        # seminarの一時的なダウン後に自動復旧できるようにする。
-        comfyui-cifs-retry = mkRetryService {
-          name = "comfyui-cifs";
-          description = "Retry mounting ComfyUI CIFS output after failure";
-          inherit mountUnit;
-        };
+      # 再マウント直後に誰も必要としていなければStopWhenUnneededですぐ外れるが、
+      # 到達性の回復を待つ経路を作ることで、
+      # seminarの一時的なダウン後に自動復旧できるようにする。
+      services.comfyui-cifs-retry = mkRetryService {
+        name = "comfyui-cifs";
+        description = "Retry mounting ComfyUI CIFS output after failure";
+        inherit mountUnit;
       };
       tmpfiles.rules = [
         "d ${hostMountParent} 0700 root root - -"

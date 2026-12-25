@@ -1,49 +1,32 @@
 {
   pkgs,
-  lib,
   config,
   hardening,
   ...
 }:
 let
-  # コンテナへbind mountする環境ファイルの置き場所。
-  # sopsのテンプレートを下の`container@garage`が複製して置く。
-  envDir = "/run/garage";
-  envFile = "${envDir}/garage.env";
-  garageWithEnv = pkgs.writeShellApplication {
-    name = "garage-with-env";
-    runtimeInputs = [ ];
-    text = ''
-      set -a
-      # shellcheck source=/dev/null
-      source ${envFile}
-      set +a
-      exec garage "$@"
-    '';
-  };
   # コンテナ内のgarage CLIをホストから実行するためのラッパ。
-  # GARAGE_RPC_SECRETなどを渡すために環境ファイルをexportする。
+  # コンテナの中の`garage`は上流のモジュールが入れるラッパで、
+  # GARAGE_RPC_SECRETなどを渡すために`environmentFile`を読んでから本体を実行する。
   garageWrapper = pkgs.writeShellApplication {
     name = "garage";
     runtimeInputs = with pkgs; [
       nixos-container
     ];
     text = ''
-      exec nixos-container run garage -- ${lib.getExe garageWithEnv} "$@"
+      exec nixos-container run garage -- garage "$@"
     '';
   };
 in
 {
   containers.garage = {
-    local = {
-      # どちらもbtrfsの上にあり、idmapped mountに対応している。
-      persist = [
-        "/var/lib/garage/meta"
-        "/mnt/noa/garage/data"
-      ];
-      # 環境ファイルはtmpfsの上にあり、idmapped mountに対応している。
-      idmapBindMounts.${envDir}.hostPath = envDir;
-    };
+    # どちらもbtrfsの上にあり、idmapped mountに対応している。
+    local.persist = [
+      "/var/lib/garage/meta"
+      "/mnt/noa/garage/data"
+    ];
+    # 渡し方は`nixos/README.md`の「コンテナとmicroVM」に書いている。
+    extraFlags = [ "--load-credential=garage-env:${config.sops.templates."garage-env".path}" ];
     config = {
       networking.firewall.allowedTCPPorts = [
         3900 # S3 API
@@ -52,7 +35,7 @@ in
       services.garage = {
         enable = true;
         package = pkgs.garage_2;
-        environmentFile = envFile;
+        environmentFile = "/run/credentials/@system/garage-env";
         settings = {
           metadata_dir = "/var/lib/garage/meta";
           data_dir = "/mnt/noa/garage/data";
@@ -88,13 +71,12 @@ in
       # bind mountされたmetadata_dirとdata_dirへのファイルアクセスだけ。
       # これらは上流モジュールのStateDirectory/ReadWritePathsで書き込み可能になっている。
       systemd.services.garage.serviceConfig = hardening.network // {
-        DynamicUser = lib.mkForce false;
+        DynamicUser = false;
         User = "garage";
         Group = "garage";
         # DynamicUser=trueなら暗黙に有効になるIPC隔離を有効にし直す。
         RemoveIPC = true;
       };
-      environment.systemPackages = [ pkgs.garage_2 ];
     };
   };
 
@@ -108,31 +90,6 @@ in
     services."container@garage" = {
       requires = [ "sops-install-secrets.service" ];
       after = [ "sops-install-secrets.service" ];
-      # sopsテンプレートの環境ファイルをtmpfsへ複製する。
-      # 展開先の/run/secrets.dはramfsでidmapped mountできないため、
-      # idmap対応のtmpfs(/run)に置き直してからコンテナへbind mountする。
-      # コンテナ内ではPID 1(コンテナroot)がEnvironmentFileとして読むので、
-      # idmapで同一視されるroot:rootの0400で置く。
-      # 複製を独立したユニットで行うと以下の問題があるため、
-      # コンテナ自身の起動処理に含めて寿命を一致させる。
-      # - 独立ユニットの再起動でRuntimeDirectoryの/run/garageが作り直されると、
-      #   bind mount済みのコンテナは削除済みの古いinodeを掴んだままになり、
-      #   以後コンテナ内で環境ファイルが読めなくなる
-      # - requires/afterだけでは独立ユニットのrestartがコンテナへ伝播しない
-      serviceConfig = {
-        # /run/garageはRuntimeDirectoryで管理して、
-        # コンテナ停止時に平文シークレットごと自動削除させる。
-        # systemdはRuntimeDirectoryをExecStartPreより前に作成するので複製に間に合う。
-        # 上流モジュールがephemeral時に設定するnixos-containers/%iとはリストマージで共存する。
-        # RuntimeDirectoryModeは指定しない。
-        # ユニット内の全RuntimeDirectoryへ適用されるため、
-        # 0700にするとコンテナルートFSのnixos-containers/%i(0755)のモードまで変わってしまう。
-        # ディレクトリが0755でも環境ファイル自体が0400なので内容は漏れない。
-        RuntimeDirectory = "garage";
-        ExecStartPre = "${pkgs.coreutils}/bin/install -m 0400 ${
-          config.sops.templates."garage-env".path
-        } ${envFile}";
-      };
     };
     # `local.persist`のディレクトリの親。
     tmpfiles.rules = [
@@ -150,11 +107,7 @@ in
         GARAGE_ADMIN_TOKEN="${config.sops.placeholder."garage-admin-token"}"
         GARAGE_METRICS_TOKEN="${config.sops.placeholder."garage-metrics-token"}"
       '';
-      owner = "garage";
-      group = "garage";
-      mode = "0400";
-      # シークレットのローテート時に/run/garageへの複製とコンテナ内のgarageを
-      # 新しい内容で確実にやり直すため、コンテナごと再起動する。
+      # コンテナへ渡し直すには、コンテナごと再起動する。
       restartUnits = [ "container@garage.service" ];
     };
     # sops-nixで管理している。
@@ -174,23 +127,14 @@ in
       "garage-rpc-secret" = {
         sopsFile = ../../../secrets/seminar/garage.yaml;
         key = "rpc_secret";
-        owner = "garage";
-        group = "garage";
-        mode = "0400";
       };
       "garage-admin-token" = {
         sopsFile = ../../../secrets/seminar/garage.yaml;
         key = "admin_token";
-        owner = "garage";
-        group = "garage";
-        mode = "0400";
       };
       "garage-metrics-token" = {
         sopsFile = ../../../secrets/seminar/garage.yaml;
         key = "metrics_token";
-        owner = "garage";
-        group = "garage";
-        mode = "0400";
       };
     };
   };

@@ -352,7 +352,6 @@ in
   sops.secrets.${passwordCredential} = {
     sopsFile = ../../../secrets/samba.yaml;
     key = "password";
-    mode = "0400";
     # パスワードを変えた時にコンテナのcredentialとpassdbを新しい値でやり直す。
     restartUnits = [ "container@samba.service" ];
   };

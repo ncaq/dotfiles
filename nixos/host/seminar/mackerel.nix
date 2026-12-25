@@ -274,9 +274,6 @@ in
     secrets."mackerel-api-key" = {
       sopsFile = ../../../secrets/seminar/mackerel.yaml;
       key = "api_key";
-      owner = "root";
-      group = "root";
-      mode = "0400";
     };
     # GitHub Actionsのランナの登録を確かめるためのPAT。
     # ランナを置いているリポジトリの`Administration: Read-only`だけを持つfine-grained PATです。

@@ -1,19 +1,16 @@
 # コーディングエージェント用の一時作業ディレクトリを用意するモジュール。
 # ディレクトリを作成して、
 # そのパスを`codingAgentWorkDirFullPath`として他のモジュールへ渡します。
-{
-  config,
-  osConfig ? null,
-  ...
-}:
+{ config, ... }:
 let
   dirName = "coding-agent-work";
   # konokaプラグインは`${XDG_RUNTIME_DIR:-/tmp}/coding-agent-work/`を使用します。
   # この仕様は調査した上で変更する予定です。
   # どう変更するかの詳細はまだ決まっていません。
+  # `home.uid`はNixOSのモジュールとして使う時だけ、NixOSのユーザのuidになります。
   codingAgentWorkDirFullPath =
     let
-      uid = if osConfig != null then osConfig.users.users.${config.home.username}.uid else null;
+      inherit (config.home) uid;
       base = if uid != null then "/run/user/${toString uid}" else "/tmp";
     in
     "${base}/${dirName}/";

@@ -23,7 +23,6 @@ in
       };
     };
     displayManager = {
-      enable = true;
       defaultSession = home-manager-session-name;
       autoLogin = {
         enable = true;

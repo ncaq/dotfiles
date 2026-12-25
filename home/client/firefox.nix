@@ -7,12 +7,7 @@
 let
   userChrome = ''
     /* ツリー型タブで十分なため標準の横タブを消去。 */
-    #main-window[tabsintitlebar="true"]:not([extradragspace="true"])
-      #TabsToolbar > .toolbar-items {
-      opacity: 0;
-      pointer-events: none;
-    }
-    #main-window:not([tabsintitlebar="true"]) #TabsToolbar {
+    #TabsToolbar {
       visibility: collapse !important;
     }
     /* サイドバーのボーダーは領域を無駄に食うので消去。どのコンテンツでも幅を弄ったりはしない。 */
@@ -29,6 +24,9 @@ let
     "accessibility.typeaheadfind.manual" = false;
     "browser.aboutConfig.showWarning" = false;
     "browser.bookmarks.showMobileBookmarks" = false;
+    # 新しいタブを空白にする。
+    # ポリシーの`NewTabPage`は固定してしまうので、利用者が変えられる設定にする。
+    "browser.newtabpage.enabled" = false;
     "browser.search.separatePrivateDefault.urlbarResult.enabled" = false;
     "browser.search.suggest.enabled.private" = true;
     "browser.tabs.closeWindowWithLastTab" = false;
@@ -63,10 +61,6 @@ in
       DisplayBookmarksToolbar = "never";
       Homepage = {
         StartPage = "previous-session";
-      };
-      NewTabPage = {
-        Enabled = false;
-        Locked = false;
       };
       RequestedLocales = [ "ja" ];
       ExtensionSettings =

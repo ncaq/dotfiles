@@ -7,7 +7,6 @@
 }:
 {
   powerManagement = {
-    enable = true;
     # `powersave`にする理由は`nixos/desktop/power-management.nix`と同じです。
     cpuFreqGovernor = "powersave";
     # `powertop.enable`の`powertop --auto-tune`は使いません。

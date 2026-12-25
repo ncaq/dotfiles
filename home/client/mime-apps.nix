@@ -159,9 +159,8 @@
       "application/vnd.visio" = [ "draw.desktop" ];
 
       # アプリケーションのカスタムURLスキーム
-      "x-scheme-handler/claude" = [ "claude.desktop" ];
+      "x-scheme-handler/claude" = [ "com.anthropic.Claude.desktop" ];
       "x-scheme-handler/discord" = [ "discord.desktop" ];
-      "x-scheme-handler/keybase" = [ "keybase.desktop" ];
       "x-scheme-handler/slack" = [ "slack.desktop" ];
       "x-scheme-handler/zoommtg" = [ "Zoom.desktop" ];
       "x-scheme-handler/zoomus" = [ "Zoom.desktop" ];

@@ -1,10 +1,10 @@
-{ pkgs, hardening, ... }:
+{ hardening, ... }:
 {
   services.printing = {
     enable = true;
     # プリンタはIPP Everywhereのドライバレス接続で使っているので、
-    # hplipのようなメーカ固有のドライバは入れない。
-    drivers = with pkgs; [ cups-filters ];
+    # hplipのようなメーカ固有のドライバを`drivers`へ入れない。
+    # ドライバレス接続に要るcups-filtersは、nixpkgsのモジュールが`drivers`に依らず入れる。
     # ネットワーク上のプリンタの発見はcupsd自身のDNS-SD対応で足りる。
     # cups-browsedは過去にリモートコード実行の入口になった経緯があるので動かさない。
     browsed.enable = false;

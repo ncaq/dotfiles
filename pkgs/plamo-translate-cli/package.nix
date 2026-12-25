@@ -23,41 +23,8 @@
 }:
 let
   # 上流は`mcp<2`を要求し、2系で無くなった`streamablehttp_client`を使っている。
-  # nixpkgsのmcpは2系なので、
-  # 上流が2系に対応するまで、1系の最後の版をこのパッケージの中でだけ使う。
-  mcp = python3Packages.mcp.overridePythonAttrs (old: rec {
-    version = "1.30.0";
-    src = fetchFromGitHub {
-      owner = "modelcontextprotocol";
-      repo = "python-sdk";
-      tag = "v${version}";
-      hash = "sha256-EkmTqsK+vBJcURuwFkhtNJMFgtzgw/7Cd+Fpav4P/ko=";
-    };
-    # 1系の`pyproject.toml`に合わせる。
-    dependencies =
-      with python3Packages;
-      [
-        anyio
-        httpx
-        httpx-sse
-        jsonschema
-        pydantic
-        pydantic-settings
-        pyjwt
-        python-multipart
-        sse-starlette
-        starlette
-        typing-extensions
-        typing-inspection
-        uvicorn
-      ]
-      ++ pyjwt.optional-dependencies.crypto;
-    # テストの設定はnixpkgsの2系の定義のままなので走らせない。
-    doCheck = false;
-    meta = old.meta // {
-      changelog = "https://github.com/modelcontextprotocol/python-sdk/releases/tag/v${version}";
-    };
-  });
+  # nixpkgsの`mcp`は2系なので、1系の`mcp_1`を使う。
+  mcp = python3Packages.mcp_1;
 in
 python3Packages.buildPythonApplication rec {
   pname = "plamo-translate-cli";

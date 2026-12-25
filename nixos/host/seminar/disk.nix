@@ -274,10 +274,7 @@ in
   # 設定が黙って飛ばされることがある。
   # `writeback_percent`はスーパーブロックに残らないので、
   # 飛ばされると既定の10のままになる。
-  boot = {
-    kernelModules = [ "bcache" ];
-    initrd.availableKernelModules = [ "bcache" ];
-  };
+  boot.initrd.availableKernelModules = [ "bcache" ];
   # bcache-toolsのudevのルールが書き込む先を、
   # `/sys/fs/bcache/register`から`/sys/fs/bcache/register_quiet`に変える。
   #

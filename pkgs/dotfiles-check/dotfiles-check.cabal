@@ -66,6 +66,7 @@ library
     DotfilesCheck.FlakeInput
     DotfilesCheck.Memory
     DotfilesCheck.Niks3
+    DotfilesCheck.NixConfig
     DotfilesCheck.Output
     DotfilesCheck.Plan
     DotfilesCheck.System
@@ -113,6 +114,7 @@ test-suite dotfiles-check-test
     Spec.FlakeInputSpec
     Spec.MemorySpec
     Spec.Niks3Spec
+    Spec.NixConfigSpec
     Spec.PlanSpec
 
   build-tool-depends:

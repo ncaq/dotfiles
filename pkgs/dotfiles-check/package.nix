@@ -52,6 +52,7 @@ lib.pipe package [
     # `nix-cache-push-ncaq`は、`--push-public`が呼ぶ`niks3-run-ncaq-public`を提供する。
     # `niks3`は、キャッシュ済みとして飛ばした属性の出力と、flakeのinputのソースを登録するのに使う。
     # `NIX_CONFIG`は前へ足すので、利用者が設定した値があれば後ろに残ってそちらが優先される。
+    # 公開鍵の行は、nix-daemonに信頼されていないクライアントでは`DotfilesCheck.NixConfig`が取り除く。
     postInstall = (old.postInstall or "") + ''
       wrapProgram "$out/bin/dotfiles-check" \
         --prefix NIX_CONFIG $'\n' ${lib.escapeShellArg nixConfig} \

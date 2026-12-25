@@ -9,9 +9,10 @@ module DotfilesCheck.Cli
 import Data.Text qualified as T
 import DotfilesCheck.Arguments (Invocation (..), evaluatesOnly, fastBuildArguments, niks3Server)
 import DotfilesCheck.CachedOutput (pushCachedOutputs)
-import DotfilesCheck.Failure (CachedOutputFailure, MemoryFailure, Niks3Failure)
+import DotfilesCheck.Failure (CachedOutputFailure, MemoryFailure, Niks3Failure, NixConfigFailure)
 import DotfilesCheck.FlakeInput (pushFlakeInputs)
 import DotfilesCheck.Memory (readMemoryLimit)
+import DotfilesCheck.NixConfig (restrictNixConfig)
 import DotfilesCheck.Output (Output (..), outputFlag, outputName, selectOutputs)
 import DotfilesCheck.Plan (planEvaluation)
 import DotfilesCheck.System (currentSystem)
@@ -34,6 +35,8 @@ data Options = Options
 run :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => [String] -> m ()
 run args = do
   options <- liftIO . handleParseResult $ execParserPure defaultPrefs parserInfo args
+  -- どの子のプロセスよりも前に、渡す設定を決める。
+  handle (report @NixConfigFailure) restrictNixConfig
   if options.pushPublic then checkWithPublicToken options else check options
 
 -- | 公開のniks3サーバの認証トークンを用意して、同じチェックを登録付きで実行し直す。
@@ -111,11 +114,12 @@ check options = do
   unless inputsPushed do
     logErrorN "チェックは終わりましたが、flakeのinputの登録に失敗していたので失敗にします"
     throwM (ExitFailure 1)
- where
-  report :: (Exception e, MonadLogger m, MonadThrow m) => e -> m a
-  report failure = do
-    logErrorN (convert (displayException failure))
-    throwM (ExitFailure 1)
+
+-- | 想定している失敗を説明して、失敗の終了コードにする。
+report :: (Exception e, MonadLogger m, MonadThrow m) => e -> m a
+report failure = do
+  logErrorN (convert (displayException failure))
+  throwM (ExitFailure 1)
 
 -- | 解釈すると同じ`Options`になるコマンドライン引数。
 --

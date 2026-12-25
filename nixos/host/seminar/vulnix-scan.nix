@@ -9,6 +9,7 @@
 # https://github.com/ncaq/dotfiles/issues/1623
 {
   config,
+  lib,
   pkgs,
   hardening,
   ...
@@ -25,6 +26,35 @@ let
   vulnix = pkgs.vulnix.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [ ./vulnix-structuredattrs-patches.patch ];
   });
+  scan = pkgs.writeShellApplication {
+    name = serviceName;
+    runtimeInputs = [ vulnix ];
+    text = ''
+      status=0
+      # `-C`で実行時クロージャだけを見ます。
+      # 既定の`--requisites`はビルド時依存まで含むので、ブートストラップ用のコンパイラなどまで報告されます。
+      # NVDのデータは取得に時間がかかるので、CacheDirectoryに残して差分だけを取らせます。
+      report=$(
+        vulnix \
+          -C /run/current-system \
+          -w ${../../../vulnix-whitelist.toml} \
+          --cache-dir "$CACHE_DIRECTORY/nvd"
+      ) || status=$?
+      if [[ -n "$report" ]]; then
+        printf '%s\n' "$report"
+      fi
+      # vulnixは報告する脆弱性がある時だけでなく、
+      # ホワイトリストを読めない時やderivationを引けない時のような実行時のエラーでも2で終わります。
+      # 2は成功として扱うので、区別しないとスキャンが動いていないことに気付けません。
+      # 結果は標準出力に、エラーは標準エラー出力に書かれるので、
+      # 2で終わったのに結果が何も無ければエラーとして失敗させます。
+      if [[ "$status" -eq 2 && -z "$report" ]]; then
+        echo "vulnixが結果を出さずに2で終わったので、実行時のエラーとして扱います" >&2
+        exit 1
+      fi
+      exit "$status"
+    '';
+  };
 in
 {
   systemd.services.${serviceName} = {
@@ -43,21 +73,11 @@ in
     };
     serviceConfig = hardening.network // {
       Type = "oneshot";
-      # `-C`で実行時クロージャだけを見ます。
-      # 既定の`--requisites`はビルド時依存まで含むので、ブートストラップ用のコンパイラなどまで報告されます。
-      # NVDのデータは取得に時間がかかるので、CacheDirectoryに残して差分だけを取らせます。
-      ExecStart = toString [
-        "${vulnix}/bin/vulnix"
-        "-C"
-        "/run/current-system"
-        "-w"
-        "${../../../vulnix-whitelist.toml}"
-        "--cache-dir"
-        "%C/${serviceName}/nvd"
-      ];
+      ExecStart = lib.getExe scan;
       # vulnixは報告する脆弱性があると2で終わります。
       # 対処しないと決めた本物の脆弱性は結果に残し続ける方針なので、
       # 失敗として扱うと毎週ユニットが失敗して、取得や実行の本当の失敗と区別できなくなります。
+      # 実行時のエラーの2は、スクリプトの側で失敗に変えています。
       SuccessExitStatus = [ 2 ];
       # ストアとNVDのキャッシュを読むだけなので、rootでは動かしません。
       DynamicUser = true;

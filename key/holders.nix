@@ -42,6 +42,9 @@ let
 
   readJson = path: builtins.fromJSON (builtins.readFile path);
 
+  # 他者の公開鍵(`key/README.md`)のJSONも拾う。
+  # その鍵は`holders.json`のどのholderも持たないので、holderの鍵や能力には現れない。
+  # 自分の証明書だけに絞る名前の決まりを別に持つより、置くだけで読まれる方を選んでいる。
   publicKeyFiles = builtins.filter (name: hasSuffix "-public-key.json" name) (
     builtins.attrNames (builtins.readDir ./.)
   );

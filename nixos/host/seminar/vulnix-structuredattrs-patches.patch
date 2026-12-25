@@ -1,0 +1,99 @@
+From 3596c6974446200e7f30af0c0f60b021044d0192 Mon Sep 17 00:00:00 2001
+From: cinereal <cinereal@riseup.net>
+Date: Sat, 17 Oct 2026 19:03:20 +0200
+Subject: [PATCH] Read `patches` from `__json` with `__structuredAttrs`
+
+With `__structuredAttrs`, `patches` is a list in `__json` and not in the
+plain environment. Thus the CVE patch auto-detection did not find the
+patches, and `vulnix` showed each CVE that a patch fixes.
+
+Assisted-by: Claude:claude-opus-5-5
+---
+ src/vulnix/derivation.py            | 17 +++++++++++++++
+ src/vulnix/tests/test_derivation.py | 34 +++++++++++++++++++++++++++++
+ 2 files changed, 51 insertions(+)
+
+diff --git a/src/vulnix/derivation.py b/src/vulnix/derivation.py
+index 29b4091..b224862 100644
+--- a/src/vulnix/derivation.py
++++ b/src/vulnix/derivation.py
+@@ -51,6 +51,19 @@ def destructure(env):
+     return json.loads(env["__json"])
+ 
+ 
++def flatten_strings(value):
++    """Yields the strings in a value that can be a nested list.
++
++    Without __structuredAttrs, Nix flattens nested lists into the
++    environment variable and makes `null` an empty string.
++    """
++    if isinstance(value, str):
++        yield value
++    elif isinstance(value, list):
++        for v in value:
++            yield from flatten_strings(v)
++
++
+ IGNORE_EXT = {
+     ".tar.gz",
+     ".tar.bz2",
+@@ -107,6 +120,10 @@ def __init__(
+         if not self.version:
+             raise SkipDrv()
+         self.patches = patches or envVars.get("patches", "")
++        if not self.patches and "__json" in envVars:
++            # With __structuredAttrs, `patches` is a list in __json.
++            p = destructure(envVars).get("patches")
++            self.patches = " ".join(flatten_strings(p))
+ 
+     def __repr__(self):
+         return f"<Derive({repr(self.name)})>"
+diff --git a/src/vulnix/tests/test_derivation.py b/src/vulnix/tests/test_derivation.py
+index 620ed2d..b84b4be 100644
+--- a/src/vulnix/tests/test_derivation.py
++++ b/src/vulnix/tests/test_derivation.py
+@@ -1,3 +1,4 @@
++import json
+ import os
+ import tempfile
+ from pathlib import Path
+@@ -135,6 +136,39 @@ def test_structured_attrs():
+     assert d.name == "structured-attrs-1"
+ 
+ 
++def test_structured_attrs_patches():
++    d = Derive(
++        envVars={
++            "__json": json.dumps(
++                {
++                    "name": "gzip-1.14",
++                    "patches": [
++                        "/nix/store/xvb1kzbc6wmjqkhb19ab4fpf9ypfz2v2-CVE-2026-41991.patch",
++                        "/nix/store/m6xdsc3l2fzl9y8ijhf4hq2x2yv3fh9a-fix-build.patch",
++                    ],
++                }
++            )
++        }
++    )
++    assert {"CVE-2026-41991"} == d.applied_patches()
++
++
++@pytest.mark.parametrize(
++    "patches, expected",
++    [
++        (None, set()),
++        ([None], set()),
++        ([1, True, {}], set()),
++        ([["/nix/store/abc-CVE-2026-41991.patch"], None], {"CVE-2026-41991"}),
++    ],
++)
++def test_structured_attrs_patches_not_strings(patches, expected):
++    d = Derive(
++        envVars={"__json": json.dumps({"name": "gzip-1.14", "patches": patches})}
++    )
++    assert expected == d.applied_patches()
++
++
+ def test_product_candidates():
+     assert ["linux-kernel", "linux_kernel"] == list(
+         Derive(name="linux-kernel-4.0").product_candidates()

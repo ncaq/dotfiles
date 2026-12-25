@@ -13,9 +13,11 @@
 #
 #   vulnix -C /run/current-system -w vulnix-whitelist.toml -s
 #
-# vulnixはnix-community/vulnixのmasterを使う。
+# vulnixはnix-community/vulnixのmasterか、その修正を当てたものを使う。
 # 1.12.5以前は __structuredAttrs を使うderivationの patches を読めず、
 # パッチ済みのCVEをそのまま報告してしまう。
+#
+# seminarでは nixos/host/seminar/vulnix-scan.nix が同じ形のスキャンを週に一度実行する。
 #
 # 書式は https://github.com/nix-community/vulnix#whitelist を参照。
 # セクション名が `["pname"]` なら全バージョン、`["pname-version"]` ならそのバージョンだけに適用される。

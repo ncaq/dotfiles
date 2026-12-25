@@ -1,0 +1,11 @@
+--- a/drivers/usb/core/port.c
++++ b/drivers/usb/core/port.c
+@@ -561,7 +561,7 @@ static void link_peers_report(struct usb
+ 	} else {
+ 		dev_dbg(&left->dev, "failed to peer to %s (%d)\n",
+ 				dev_name(&right->dev), rc);
+-		pr_warn_once("usb: port power management may be unreliable\n");
++		pr_debug("usb: port power management may be unreliable\n");
+ 		usb_port_block_power_off = 1;
+ 	}
+ }

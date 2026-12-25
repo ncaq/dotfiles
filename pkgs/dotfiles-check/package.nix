@@ -31,6 +31,19 @@ let
     "extra-substituters"
     "extra-trusted-public-keys"
   ];
+  # 登録する出力を確かめる`nix path-info --json`に、出力の形式を明示させる。
+  # 明示しないと、Nix 2.33以降は登録のたびに非推奨の警告を出して、いずれエラーにする。
+  # 形式1は明示しない時と同じ出力なので、読む側は変えなくて良い。
+  # 上流の修正の https://github.com/Mic92/nix-fast-build/pull/429 は、
+  # `--json-format`を知らない古いNixで動かなくなるので保留されている。
+  # このリポジトリが使うNixはどこも新しいので、先に当てる。
+  # 上流の呼び出しが変わると`--replace-fail`でビルドが失敗するので、その時に見直せば良い。
+  nix-fast-build-json-format = nix-fast-build.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace nix_fast_build/upload.py \
+        --replace-fail '"false", "--json", *opts.store_args' '"false", "--json", "--json-format", "1", *opts.store_args'
+    '';
+  });
 in
 lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {
@@ -46,7 +59,7 @@ lib.pipe package [
           lib.makeBinPath [
             niks3
             nix-cache-push-ncaq
-            nix-fast-build
+            nix-fast-build-json-format
           ]
         }
     '';

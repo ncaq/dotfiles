@@ -28,13 +28,11 @@ lib.mkMerge [
           requires = [ "network-online.target" ];
           wants = [
             "seminar-online.service"
-            "sops-install-secrets.service"
             "tailscale-online.service"
           ];
           after = [
             "network-online.target"
             "seminar-online.service"
-            "sops-install-secrets.service"
             "tailscale-online.service"
           ];
           # 失敗した時の扱いは`seminar-cifs.nix`の`mkRetryService`に書いている。

@@ -39,9 +39,4 @@ lib.mkIf config.local.keyHolder.capabilities.encrypt {
     key = "private_key";
     restartUnits = [ "container@ollama.service" ];
   };
-
-  systemd.services."container@ollama" = {
-    requires = [ "sops-install-secrets.service" ];
-    after = [ "sops-install-secrets.service" ];
-  };
 }

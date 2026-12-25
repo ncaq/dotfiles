@@ -253,11 +253,7 @@ in
         name: def:
         lib.nameValuePair (tokenServiceOf name) {
           description = "Issue GitHub Actions runner registration token for ${name}";
-          requires = [ "sops-install-secrets.service" ];
-          after = [
-            "sops-install-secrets.service"
-            "network-online.target"
-          ];
+          after = [ "network-online.target" ];
           wants = [ "network-online.target" ];
           # トークンをrootの所有で置くためにrootで動かします。
           # コンテナの中でこれを読むのはgithub-runnersモジュールのrootの処理だけです。

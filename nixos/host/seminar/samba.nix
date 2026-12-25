@@ -319,11 +319,6 @@ in
       "d ${logDir} 0755 root root -"
     ];
 
-    services."container@samba" = {
-      requires = [ "sops-install-secrets.service" ];
-      after = [ "sops-install-secrets.service" ];
-    };
-
     # ホストの445番はsystemdのソケットが待ち受けて、
     # `systemd-socket-proxyd`がコンテナの445番へTCPを中継する。
     # DNATで転送しない理由は`nixos/container/socket-proxyd.nix`に書いている。

@@ -66,17 +66,11 @@ in
     systemd = {
       mounts = [
         {
-          # seminarへ届いて資格情報が展開されてからマウントする。
+          # seminarへ届いてからマウントする。
           # コンテナはソケットアクティベーションでブート後に起動するため、
-          # 通常はどちらも満たされている。
-          wants = [
-            "seminar-online.service"
-            "sops-install-secrets.service"
-          ];
-          after = [
-            "seminar-online.service"
-            "sops-install-secrets.service"
-          ];
+          # 通常は満たされている。
+          wants = [ "seminar-online.service" ];
+          after = [ "seminar-online.service" ];
           # 失敗した時の扱いは`nixos/client/seminar-cifs.nix`の`mkRetryService`に書いている。
           unitConfig = {
             # wantedByは設定しない。

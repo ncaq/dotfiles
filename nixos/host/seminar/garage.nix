@@ -86,17 +86,11 @@ in
   # 転送を1つも許さない。
   local.machineEgress.garage = { };
 
-  systemd = {
-    services."container@garage" = {
-      requires = [ "sops-install-secrets.service" ];
-      after = [ "sops-install-secrets.service" ];
-    };
-    # `local.persist`のディレクトリの親。
-    tmpfiles.rules = [
-      "d /var/lib/garage 0750 garage garage -"
-      "d /mnt/noa/garage 0750 garage garage -"
-    ];
-  };
+  # `local.persist`のディレクトリの親。
+  systemd.tmpfiles.rules = [
+    "d /var/lib/garage 0750 garage garage -"
+    "d /mnt/noa/garage 0750 garage garage -"
+  ];
 
   environment.systemPackages = [ garageWrapper ];
 

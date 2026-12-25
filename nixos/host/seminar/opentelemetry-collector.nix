@@ -95,8 +95,6 @@ in
       # `DynamicUser`で動くcollectorでも`0400 root`のままアクセスできます。
       EnvironmentFile = [ config.sops.templates."otelcol-env".path ];
     };
-    after = [ "sops-install-secrets.service" ];
-    requires = [ "sops-install-secrets.service" ];
     # 設定の適用の間ずっと止めておくとその分のメトリクスが欠けるので、
     # 適用の後に再起動させます。
     stopIfChanged = false;
@@ -106,10 +104,13 @@ in
   # `MACKEREL_APIKEY`: MackerelのAPIキー(mackerel.nixで定義)。
   # どちらも既存のsopsシークレットのプレースホルダを参照するだけで、
   # 新規シークレットの作成は不要です。
-  sops.templates."otelcol-env".content = ''
-    GARAGE_METRICS_TOKEN=${config.sops.placeholder."garage-metrics-token"}
-    MACKEREL_APIKEY=${config.sops.placeholder."mackerel-api-key"}
-  '';
+  sops.templates."otelcol-env" = {
+    content = ''
+      GARAGE_METRICS_TOKEN=${config.sops.placeholder."garage-metrics-token"}
+      MACKEREL_APIKEY=${config.sops.placeholder."mackerel-api-key"}
+    '';
+    restartUnits = [ "opentelemetry-collector.service" ];
+  };
 
   # `otelcol validate`など
   environment.systemPackages = [ config.services.opentelemetry-collector.package ];

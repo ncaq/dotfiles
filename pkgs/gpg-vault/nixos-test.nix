@@ -136,6 +136,11 @@ testers.runNixOSTest {
         # NixOSはユーザごとのtmpfilesの規則を、ユーザごとのプロファイルの下に置きます。
         member_xdg_config_dir = "/etc/profiles/per-user/${member}/etc/xdg";
         client_unit = "${clientService}.service";
+        # ユーザのユニットの`%t`は、そのユーザの`XDG_RUNTIME_DIR`に展開されます。
+        dirmngr_socket =
+          lib.replaceStrings [ "%t" ] [ "/run/user/${toString memberUid}" ]
+            machine.systemd.user.sockets.dirmngr.socketConfig.ListenStream;
+        dirmngr_command = machine.systemd.user.services.dirmngr.serviceConfig.ExecStart;
       };
     };
 }

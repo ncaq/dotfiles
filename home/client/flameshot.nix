@@ -6,7 +6,7 @@
   services.flameshot = {
     enable = true;
     settings.General = {
-      savePath = "${config.home.homeDirectory}/Pictures";
+      savePath = "${config.home.homeDirectory}/Pictures/screenshot";
       # 保存のたびに保存先を尋ねるダイアログを出しません。
       savePathFixed = true;
       # Flameshotが品質を指定できるのはJPEGだけで、

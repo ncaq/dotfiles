@@ -7,33 +7,16 @@
 }:
 let
   # セルフホステッドランナに固有で入っていて欲しいパッケージリスト。
-  selfHostRunnerPackages =
-    { pkgs, ... }:
-    with pkgs;
-    [
-      cachix
-      inputs.niks3.packages.${pkgs.stdenv.hostPlatform.system}.niks3
-    ];
+  selfHostRunnerPackages = [
+    pkgs.cachix
+    inputs.niks3.packages.${pkgs.stdenv.hostPlatform.system}.niks3
+  ];
   # ジョブ開始前に信頼できないPRを拒否するフック。
   # `.sh`のラッパにしている理由は`pkgs/github-runner-job-started-hook/package.nix`に書いています。
   jobStartedHook = lib.getExe pkgs.github-runner-job-started-hook;
   # リポジトリの管理権限を持つPATで、
   # ランナの登録トークンを発行してファイルに置く仲介です。
   registrationTokenBroker = lib.getExe pkgs.github-runner-registration-token;
-  # ランナのコンテナとホストで統一されたユーザ値を使います。
-  user = config.serviceUser.github-runner;
-  # ユーザとグループ定義。
-  # ランナのコンテナは渡されたホストのディレクトリへ書き込むことがあります。
-  # idmapで渡すディレクトリはUIDとGIDがホストとコンテナで同じ数値に見えるので、
-  # ホストの側の所有者と合うように明示的に定義します。
-  users = {
-    users.github-runner = {
-      isSystemUser = true;
-      group = "github-runner";
-      inherit (user) uid;
-    };
-    groups.github-runner.gid = user.gid;
-  };
   # ランナのコンテナの中のNixに渡す設定。
   #
   # ビルドや取得のやり方を決めるのはホストのnix-daemonの設定で、
@@ -74,15 +57,9 @@ in
       selfHostRunnerPackages
       jobStartedHook
       registrationTokenBroker
-      users
       ciNixSettings
       ;
   };
-
-  # ホストにも同じユーザを置きます。
-  # ランナのコンテナへ渡すディレクトリの所有者として使います。
-  # ホストのnix-daemonの`trusted-users`には入れません。
-  inherit users;
 
   sops = {
     secrets = {
@@ -92,9 +69,6 @@ in
         sopsFile = ../../../../secrets/seminar/github-runner.yaml;
         # 暗号化したファイルのキーは、PATをランナへ直接渡していた時の名前のままです。
         key = "runner-registration-token";
-        owner = "root";
-        group = "root";
-        mode = "0400";
       };
     };
   };

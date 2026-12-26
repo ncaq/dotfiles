@@ -50,19 +50,7 @@ let
 in
 {
   config = lib.mkIf (machineNames != [ ]) {
-    environment = {
-      systemPackages = [ machineLog ];
-
-      # nixpkgsの`services.journald.remote`は、
-      # TCPのポートでHTTPを受けるインスタンスを1つ作ることしかできないので使わない。
-      # あちらも同じファイルを作るので、有効にすると定義が衝突して評価が止まる。
-      #
-      # `MaxUse=`を受け手ごとに設定する方法がsystemd 260には無いので、上限は全ての受け手で共通になる。
-      etc."systemd/journal-remote.conf".text = ''
-        [Remote]
-        MaxUse=${journalForward.maxUse}
-      '';
-    };
+    environment.systemPackages = [ machineLog ];
 
     # ファイルの所有者にする専用ユーザ。
     # `DynamicUser`ではtmpfilesで作るディレクトリの所有者にできない。
@@ -109,6 +97,8 @@ in
         }
       ) machines;
 
+      # nixpkgsの`services.journald.remote`は、
+      # TCPのポートでHTTPを受けるインスタンスを1つ作ることしかできないので使わない。
       services."machine-log-receiver@" = {
         description = "Receive the journal of machine %i";
         serviceConfig = hardening.unixSocket // {
@@ -119,6 +109,7 @@ in
             "${config.systemd.package}/lib/systemd/systemd-journal-remote"
             "--split-mode=none"
             "--output=${logDirectoryOf "%i"}/remote.journal"
+            "--max-use=${journalForward.maxUse}"
           ];
           User = "systemd-journal-remote";
           Group = "systemd-journal-remote";

@@ -1,11 +1,9 @@
 { inputs, ... }:
 {
   imports = with inputs; [
-    nixos-hardware.nixosModules.common-cpu-amd
+    # `common-cpu-amd`はこれが読み込む。
     nixos-hardware.nixosModules.common-cpu-amd-pstate
     nixos-hardware.nixosModules.common-gpu-nvidia-nonprime
-    nixos-hardware.nixosModules.common-hidpi
-    nixos-hardware.nixosModules.common-pc
     nixos-hardware.nixosModules.common-pc-ssd
 
     ../desktop

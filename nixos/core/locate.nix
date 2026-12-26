@@ -1,13 +1,11 @@
 {
   lib,
-  pkgs,
   username,
   ...
 }:
 {
   services.locate = {
     enable = true;
-    package = pkgs.plocate;
     interval = "hourly";
     prunePaths = lib.mkOptionDefault [
       "/home/${username}/.claude/plugins"

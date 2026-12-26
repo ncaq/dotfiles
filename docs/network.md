@@ -172,6 +172,8 @@ flowchart TB
 ## 入口と公開範囲
 
 サービスがどの入口から使えるかの図です。
+マシンの中の枠は、
+サービスをどこから使えるかで分けています。
 
 ```mermaid
 flowchart TB
@@ -190,51 +192,58 @@ flowchart TB
       mcp@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/mcp.svg", label: "mcp-nixos<br/>microVM", pos: "b", h: 32, constraint: "on" }
     end
     subgraph BOTH["Tunnelとtailnetの両方"]
-      direction LR
-      n3pub@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-public", pos: "b", h: 32, constraint: "on" }
-      n3priv@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-private", pos: "b", h: 32, constraint: "on" }
-      stal@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/stalwart.svg", label: "stalwart-mcp", pos: "b", h: 32, constraint: "on" }
+      subgraph BOTHSVC["Tailscale Services"]
+        direction LR
+        n3pub@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-public", pos: "b", h: 32, constraint: "on" }
+        n3priv@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-private", pos: "b", h: 32, constraint: "on" }
+        stal@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/stalwart.svg", label: "stalwart-mcp", pos: "b", h: 32, constraint: "on" }
+      end
       garage@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/garage.svg", label: "garage<br/>S3", pos: "b", h: 32, constraint: "on" }
     end
     subgraph TSO["tailnetだけ"]
-      direction LR
-      owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
-      ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-seminar", pos: "b", h: 32, constraint: "on" }
+      subgraph TSOSVC["Tailscale Services"]
+        direction LR
+        owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
+        ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-seminar", pos: "b", h: 32, constraint: "on" }
+      end
+      subgraph TSOPORT["ホストのポート"]
+        direction LR
+        samba@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/samba.svg", label: "samba<br/>:445", pos: "b", h: 32, constraint: "on" }
+        forgejossh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejoのssh<br/>:2222", pos: "b", h: 32, constraint: "on" }
+      end
     end
-    subgraph SEMPORT["ホストのポート"]
-      direction LR
+    subgraph TSLAN["tailnetと自宅LANの両方"]
       semssh@{ img: "https://media.githubusercontent.com/media/ncaq/dotfiles/master/docs/logo/openssh.png", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
-      samba@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/samba.svg", label: "samba<br/>:445", pos: "b", h: 32, constraint: "on" }
-      forgejossh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejoのssh<br/>:2222", pos: "b", h: 32, constraint: "on" }
     end
   end
 
   subgraph BUL["bullet"]
     subgraph BULTSO["tailnetだけ"]
-      direction LR
-      ollamaB@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-bullet", pos: "b", h: 32, constraint: "on" }
-      comfy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/comfyui.svg", label: "comfyui", pos: "b", h: 32, constraint: "on" }
+      subgraph BULSVC["Tailscale Services"]
+        direction LR
+        ollamaB@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-bullet", pos: "b", h: 32, constraint: "on" }
+        comfy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/comfyui.svg", label: "comfyui", pos: "b", h: 32, constraint: "on" }
+      end
+      bulssh@{ img: "https://media.githubusercontent.com/media/ncaq/dotfiles/master/docs/logo/openssh.png", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
     end
-    bulssh@{ img: "https://media.githubusercontent.com/media/ncaq/dotfiles/master/docs/logo/openssh.png", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
   end
 
   cf -- "seminarのcloudflaredが<br/>外向きに張ったトンネル" --> PUB
   cf --> BOTH
-  %% garageはTailscale Serviceではないので、BOTHへまとめずに1つずつ引く。
-  tss --> n3pub & n3priv & stal & TSO
-  tsdirect --> SEMPORT
+  %% tailnetからの線の中でgarageへの線を最初に宣言する。
+  %% 最後に宣言すると、入口が右に寄って線の交差が増える。
   tsdirect -- "exit node経由で<br/>Caddyへ" --> garage
-  tss --> BULTSO
-  tsdirect --> bulssh
+  tss --> BOTHSVC & TSOSVC & BULSVC
+  tsdirect --> TSOPORT & semssh & bulssh
   %% bulletをseminarの下の段へ置くための見えない線。
   %% 無いとbulletが入口とseminarの間に挟まり、seminarへの線と交差する。
   SEM ~~~ BUL
   lan --> semssh
 
-  %% 番号の数え方は最初の図に書いている。見えない線の10番も数える。
+  %% 番号の数え方は最初の図に書いている。見えない線の9番も数える。
   linkStyle 0,1 stroke:#e5484d,stroke-width:2px
-  linkStyle 2,3,4,5,6,7,8,9 stroke:#0090ff,stroke-width:2px
-  linkStyle 11 stroke:#f76b15,stroke-width:2px
+  linkStyle 2,3,4,5,6,7,8 stroke:#0090ff,stroke-width:2px
+  linkStyle 10 stroke:#f76b15,stroke-width:2px
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc

@@ -459,7 +459,6 @@
               prettier.enable = true;
               ruff-check.enable = true;
               ruff-format.enable = true;
-              rustfmt.enable = true;
               shellcheck.enable = true;
               shfmt.enable = true;
               statix.enable = true;
@@ -611,8 +610,6 @@
             # flake.lockの管理バージョンをre-exportすることで安定した利用を促進。
             inherit (pkgs)
               disko
-              git
-              home-manager
               nix-fast-build
               ;
             # `.envrc`が`.typecheck`という名前のout-linkを張ります。

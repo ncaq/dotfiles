@@ -63,15 +63,18 @@ flowchart TB
     end
   end
 
-  NET -- "自宅の回線事業者" ---- router
-  router -- "有線" --- SEM & DESK
-  NET -- "携帯回線<br/>外出先のWi-Fi" --- MOBILE
-  MOBILE -. "在宅時はWi-Fi" .- router
+  %% 色を付ける線には`@`の前にIDを書いて、下のclassで色を割り当てる。
+  %% `&`でまとめるとIDが最初の1本にしか付かないので、色を付ける線は1本ずつ書く。
+  NET net_router@-- "自宅の回線事業者" ---- router
+  router router_sem@-- "有線" --- SEM
+  router router_desk@-- "有線" --- DESK
+  NET net_mobile@-- "携帯回線<br/>外出先のWi-Fi" --- MOBILE
+  MOBILE mobile_router@-. "在宅時はWi-Fi" .- router
 
-  %% linkStyleの番号は線を宣言した順で、サブグラフの中の線も`&`で分けた線も1本ずつ数える。
-  %% 線を足したり並べ替えたりしたら番号も直す。
-  linkStyle 1,4 stroke:#e5484d,stroke-width:2px
-  linkStyle 2,3,5 stroke:#f76b15,stroke-width:2px
+  classDef internet stroke:#e5484d,stroke-width:2px
+  classDef lan stroke:#f76b15,stroke-width:2px
+  class net_router,net_mobile internet
+  class router_sem,router_desk,mobile_router lan
 
   %% ロゴの画像に白い背景を敷く。
   %% GitHubのダークモードでは図の背景が暗くなり、黒っぽいロゴが見えなくなるため。
@@ -129,18 +132,21 @@ flowchart TB
     end
   end
 
-  user --> cf
-  cf -- "seminarから外向きに張ったトンネル" --> cfd
-  musevm -- "HTTP CONNECT" --> museproxy
-  museproxy -- "ssh" --> ynspise
-  ts -. "鍵と経路の配布<br/>直接届かない時の中継" .- TN
-  MOBILE -. "外出時のexit node" .-> seminar
-  seminar -- "自宅LANでWake-on-LAN" --> DESK
+  %% 線のIDの書き方は前の図に書いている。
+  user user_cf@--> cf
+  cf cf_cfd@-- "seminarから外向きに張ったトンネル" --> cfd
+  musevm musevm_museproxy@-- "HTTP CONNECT" --> museproxy
+  museproxy museproxy_ynspise@-- "ssh" --> ynspise
+  ts ts_tn@-. "鍵と経路の配布<br/>直接届かない時の中継" .- TN
+  MOBILE mobile_seminar@-. "外出時のexit node" .-> seminar
+  seminar seminar_desk@-- "自宅LANでWake-on-LAN" --> DESK
 
-  %% 番号の数え方は前の図に書いている。
-  linkStyle 1,2,3,5 stroke:#e5484d,stroke-width:2px
-  linkStyle 4,6 stroke:#0090ff,stroke-width:2px
-  linkStyle 7 stroke:#f76b15,stroke-width:2px
+  classDef internet stroke:#e5484d,stroke-width:2px
+  classDef tailnet stroke:#0090ff,stroke-width:2px
+  classDef lan stroke:#f76b15,stroke-width:2px
+  class user_cf,cf_cfd,musevm_museproxy,ts_tn internet
+  class museproxy_ynspise,mobile_seminar tailnet
+  class seminar_desk lan
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc
@@ -228,22 +234,29 @@ flowchart TB
     end
   end
 
-  cf -- "seminarのcloudflaredが<br/>外向きに張ったトンネル" --> PUB
-  cf --> BOTH
+  %% 線のIDの書き方は最初の図に書いている。
+  cf cf_pub@-- "seminarのcloudflaredが<br/>外向きに張ったトンネル" --> PUB
+  cf cf_both@--> BOTH
   %% tailnetからの線の中でgarageへの線を最初に宣言する。
   %% 最後に宣言すると、入口が右に寄って線の交差が増える。
-  tsdirect -- "exit node経由で<br/>Caddyへ" --> garage
-  tss --> BOTHSVC & TSOSVC & BULSVC
-  tsdirect --> TSOPORT & semssh & bulssh
+  tsdirect tsdirect_garage@-- "exit node経由で<br/>Caddyへ" --> garage
+  tss tss_bothsvc@--> BOTHSVC
+  tss tss_tsosvc@--> TSOSVC
+  tss tss_bulsvc@--> BULSVC
+  tsdirect tsdirect_tsoport@--> TSOPORT
+  tsdirect tsdirect_semssh@--> semssh
+  tsdirect tsdirect_bulssh@--> bulssh
   %% bulletをseminarの下の段へ置くための見えない線。
   %% 無いとbulletが入口とseminarの間に挟まり、seminarへの線と交差する。
   SEM ~~~ BUL
-  lan --> semssh
+  lan lan_semssh@--> semssh
 
-  %% 番号の数え方は最初の図に書いている。見えない線の9番も数える。
-  linkStyle 0,1 stroke:#e5484d,stroke-width:2px
-  linkStyle 2,3,4,5,6,7,8 stroke:#0090ff,stroke-width:2px
-  linkStyle 10 stroke:#f76b15,stroke-width:2px
+  classDef internet stroke:#e5484d,stroke-width:2px
+  classDef tailnet stroke:#0090ff,stroke-width:2px
+  classDef lan stroke:#f76b15,stroke-width:2px
+  class cf_pub,cf_both internet
+  class tsdirect_garage,tss_bothsvc,tss_tsosvc,tss_bulsvc,tsdirect_tsoport,tsdirect_semssh,tsdirect_bulssh tailnet
+  class lan_semssh lan
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc
@@ -319,14 +332,16 @@ flowchart LR
   runner -- "キャッシュの登録" --> caddy
   ynspise --> caddy
   caddy --> garage & NIKS3
-  owui -- "bulletを優先" --> ollamaB
-  owui -. "フォールバック" .-> ollamaS
-  stal -- "JMAP" --> thundermail
+  %% 線のIDの書き方は最初の図に書いている。
+  owui owui_ollamaB@-- "bulletを優先" --> ollamaB
+  owui owui_ollamaS@-. "フォールバック" .-> ollamaS
+  stal stal_thundermail@-- "JMAP" --> thundermail
 
-  %% 番号の数え方は最初の図に書いている。
+  classDef internet stroke:#e5484d,stroke-width:2px
+  classDef tailnet stroke:#0090ff,stroke-width:2px
+  class stal_thundermail internet
   %% open-webuiはseminar自身のollamaへもTailscale Service経由で繋ぐので、フォールバックも青にする。
-  linkStyle 11 stroke:#e5484d,stroke-width:2px
-  linkStyle 9,10 stroke:#0090ff,stroke-width:2px
+  class owui_ollamaB,owui_ollamaS tailnet
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc

@@ -64,7 +64,7 @@ flowchart TB
   end
 
   %% 色を付ける線には`@`の前にIDを書いて、下のclassで色を割り当てる。
-  %% `&`でまとめるとIDが最初の1本にしか付かないので、色を付ける線は1本ずつ書く。
+  %% `&`でまとめるとIDが1本にしか付かないので、色を付ける線は1本ずつ書く。
   NET net_router@-- "自宅の回線事業者" ---- router
   router router_sem@-- "有線" --- SEM
   router router_desk@-- "有線" --- DESK

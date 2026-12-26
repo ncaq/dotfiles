@@ -1,0 +1,242 @@
+{
+  "certificates": [
+    {
+      "primaryKey": {
+        "fingerprint": "5DE3E0509C47EA3CF04A42D34AEE18F83AFDEB23",
+        "keyId": "4AEE18F83AFDEB23",
+        "keygrip": "CFAABDC393478393416FD3353697E6530304407E",
+        "revoked": false,
+        "algorithm": {
+          "id": 1,
+          "name": "RSA"
+        },
+        "curve": null,
+        "length": 2048,
+        "created": {
+          "unix": 1502898241,
+          "iso": "2017-08-16T15:44:01Z"
+        },
+        "expires": {
+          "unix": 1705435200,
+          "iso": "2024-01-16T20:00:00Z"
+        },
+        "capabilities": {
+          "certify": true,
+          "sign": true,
+          "encrypt": false,
+          "authenticate": false
+        },
+        "ssh": null,
+        "authorizedKey": null,
+        "keyData": [
+          {
+            "index": 0,
+            "bits": 2048,
+            "value": "B35D30EDE999F2695B6E7990120738270262B5DEAF54AE0721FAC29878885DCA68EE310B5AC75E4E92572D9AB66DAAB7B99303D4A2C1B7FC1DBF8A4B8F60495C1E018F2F8B8BE449BA4B90BFA28CDF918CE1C11AD3490CEF623B04E08DF84E8E14744F4A03DEF0AD08C6A33D81C7BD960CBC96C1CB43DC3290B587875ECC175ED5F029F8D0EC5CB8F817F920F87BE9D03C349E94B638CB20394AA9DC4B5B86AD1DEEB1585689F9774B52DB00AE865C5C17960C23DA6EE5C20EC70970B25129955CEB680E6575ED3DFA07AAF50FA779EE2C0E188C7F5BA616EB31631FF35D16C73F494DDDEFC96806A8D634CDB06A799A06BFE4EE1319511D3F00486152F52543"
+          },
+          {
+            "index": 1,
+            "bits": 17,
+            "value": "010001"
+          }
+        ],
+        "signatures": []
+      },
+      "userIds": [
+        {
+          "userId": "GitHub (web-flow commit signing) <noreply@github.com>",
+          "hash": "6686346E4E61A5075892EA649068FCD4A1F3A825",
+          "primary": true,
+          "revoked": false,
+          "created": {
+            "unix": 1502898241,
+            "iso": "2017-08-16T15:44:01Z"
+          },
+          "expires": null,
+          "preferences": {
+            "symmetric": [],
+            "hash": [],
+            "compression": [],
+            "aead": [],
+            "features": {
+              "aead": false,
+              "modificationDetection": false
+            },
+            "keyserverNoModify": false
+          },
+          "signatures": [
+            {
+              "class": {
+                "id": 19,
+                "name": "positiveCertification"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 1,
+                "name": "RSA"
+              },
+              "hashAlgorithm": {
+                "id": 8,
+                "name": "SHA256"
+              },
+              "issuerKeyId": "4AEE18F83AFDEB23",
+              "issuerFingerprint": null,
+              "issuerUserId": "GitHub (web-flow commit signing) <noreply@github.com>",
+              "created": {
+                "unix": 1502898241,
+                "iso": "2017-08-16T15:44:01Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        }
+      ],
+      "subkeys": []
+    },
+    {
+      "primaryKey": {
+        "fingerprint": "968479A1AFF927E37D1A566BB5690EEEBB952194",
+        "keyId": "B5690EEEBB952194",
+        "keygrip": "F3BE056399089DF0A3F8BC418A1095419F6ECCDD",
+        "revoked": false,
+        "algorithm": {
+          "id": 1,
+          "name": "RSA"
+        },
+        "curve": null,
+        "length": 4096,
+        "created": {
+          "unix": 1705428342,
+          "iso": "2024-01-16T18:05:42Z"
+        },
+        "expires": null,
+        "capabilities": {
+          "certify": true,
+          "sign": true,
+          "encrypt": false,
+          "authenticate": false
+        },
+        "ssh": null,
+        "authorizedKey": null,
+        "keyData": [
+          {
+            "index": 0,
+            "bits": 4096,
+            "value": "B237EE2F88540CE904282ABD00D96D2B19D3286D3270399B28D903E97B06F206CB8BDEB356E4E987AD6C170213CA36A508C8ECDDABC3284B1A134EEA8B92CA1A862C442FF5F69F284E07147D1A4633FE823D4779D870B45A150A1226855F3ADEB5A2990B5336D601E8696E04FC10A967F09B0436AD3ED270E55908B487643DA069AA960573B24C26559F0B7B2BF8320EE137AB30C99EE6A197E49290F9F94ED9D9756EAC2CE44927E0E336F694C44B268B3678201CEF8F440AC5F4B7B3817ED17E62A8232178B15EC9B646B52ABD4E3B3A43AD65E021BC061E9DB0B7A6BF4585AE4DC6805411AFB5D4C2BD5BA39C461C2FC55094ACC511E854D26720BFFD5A574D3B6B4653AAA54E7018C6CFDF3A67F607AA3970A5F2B17BFB58003C6FE8F901504C1B1512BBB08B8256A20890B90C8EC0022515EFFB76F6B15991A9BFFC96DBE2F782E2FBC5A1CA1551AC6B28658AD410E576BE3F589280A4970F245E09B5A8B5FA807A6A4FC92236E4B1E1DD271723A3607474AB481685A23C007E0C5B3D3110E9A748B0A1C24287EB9CBACD6B750E7860C688E38AD1A615DE38840C6028B9AB6435FDAAF39128B23D5FF65682A801F760B243EDD7129DED620A12B9A914C1C8CBC8C9E483D0D6CD9D5305386A57C92C96B4A6F695DA6EF00581409B09B3D166601716006040DA9A7E2316829FAAC120722C51515137C39564AB04B01916CB"
+          },
+          {
+            "index": 1,
+            "bits": 17,
+            "value": "010001"
+          }
+        ],
+        "signatures": []
+      },
+      "userIds": [
+        {
+          "userId": "GitHub <noreply@github.com>",
+          "hash": "808C3A1F53E3D885F40E0B5AB639C5EE2BBA0D40",
+          "primary": true,
+          "revoked": false,
+          "created": {
+            "unix": 1705428342,
+            "iso": "2024-01-16T18:05:42Z"
+          },
+          "expires": null,
+          "preferences": {
+            "symmetric": [
+              {
+                "id": 9,
+                "name": "AES256"
+              },
+              {
+                "id": 8,
+                "name": "AES192"
+              },
+              {
+                "id": 7,
+                "name": "AES128"
+              },
+              {
+                "id": 2,
+                "name": "3DES"
+              }
+            ],
+            "hash": [
+              {
+                "id": 10,
+                "name": "SHA512"
+              },
+              {
+                "id": 9,
+                "name": "SHA384"
+              },
+              {
+                "id": 8,
+                "name": "SHA256"
+              },
+              {
+                "id": 11,
+                "name": "SHA224"
+              },
+              {
+                "id": 2,
+                "name": "SHA1"
+              }
+            ],
+            "compression": [
+              {
+                "id": 2,
+                "name": "ZLIB"
+              },
+              {
+                "id": 3,
+                "name": "BZip2"
+              },
+              {
+                "id": 1,
+                "name": "ZIP"
+              }
+            ],
+            "aead": [],
+            "features": {
+              "aead": false,
+              "modificationDetection": true
+            },
+            "keyserverNoModify": true
+          },
+          "signatures": [
+            {
+              "class": {
+                "id": 19,
+                "name": "positiveCertification"
+              },
+              "exportable": true,
+              "check": "good",
+              "algorithm": {
+                "id": 1,
+                "name": "RSA"
+              },
+              "hashAlgorithm": {
+                "id": 10,
+                "name": "SHA512"
+              },
+              "issuerKeyId": "B5690EEEBB952194",
+              "issuerFingerprint": "968479A1AFF927E37D1A566BB5690EEEBB952194",
+              "issuerUserId": "GitHub <noreply@github.com>",
+              "created": {
+                "unix": 1705428342,
+                "iso": "2024-01-16T18:05:42Z"
+              },
+              "expires": null,
+              "revocationReason": null
+            }
+          ]
+        }
+      ],
+      "subkeys": []
+    }
+  ]
+}

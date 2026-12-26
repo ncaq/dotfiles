@@ -17,7 +17,6 @@
       # テキストの容量は現代では大したことがないと考えているため、
       # 履歴は大きめに取る設定にしています。
       historyLimit = 100000;
-      keyMode = "emacs";
       mouse = true;
       prefix = "C-M-z";
       terminal = "tmux-256color";

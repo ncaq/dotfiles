@@ -35,11 +35,37 @@ in
             trust = "full";
             source = ../../key/muse-public-key.asc;
           }
+          # GitHubがWeb上のマージや編集で作るコミットに署名する鍵です。
+          # 取り込んでおくと、そのコミットの署名を検証できます。
+          # `trust`は付けません。
+          # `trust`は「その鍵が証明した他の鍵」を有効と見なすかの設定で、鍵自体が有効な時にだけ効きます。
+          # 自分の主鍵で証明していないこの鍵は有効ではないので、`full`以下を付けても何も変わりません。
+          # `ultimate`は鍵自体を有効にしますが、GitHubが証明した他の鍵まで有効になります。
+          # 鍵を取り違えていないことは、リポジトリに同梱したファイルのフィンガープリントで担保します(`key/README.md`)。
+          { source = ../../key/github-web-flow-public-key.asc; }
         ];
         # 適用のたびに`trustdb.gpg`を宣言から作り直し、宣言していない信用を残しません。
         # 既定の`true`では信用を足すだけで消さないので、
         # 宣言から外したり下げたりした信用が端末に残り続けるためです。
         mutableTrust = false;
+        # 宣言していない鍵は、必要になった時に`gpg --locate-keys <メールアドレス>`や
+        # `gpg --recv-keys <フィンガープリント>`で取り込みます。
+        # 取り込んだ鍵に信用は付かず、鍵束に残るだけです。
+        #
+        # `auto-key-retrieve`は有効にしません。
+        # 署名を検証するたびに署名者のフィンガープリントを外部のサーバへ送り、
+        # 宣言していない鍵が鍵束に溜まり続けるためです。
+        #
+        # メールアドレスから鍵を探す時に、既定の手元の鍵束とWKDに加えて鍵サーバも引きます。
+        settings.auto-key-locate = "local,wkd,keyserver";
+        # keys.openpgp.orgは、持ち主がメールアドレスを確認した鍵しかアドレスで引けないので、
+        # 他人が勝手に登録した鍵を掴まされにくい鍵サーバです。
+        #
+        # ポートを明示して、dirmngrにSRVレコード(`_pgpkey-https._tcp`)を引かせません。
+        # keys.openpgp.orgはSRVレコードを持たず、引く必要がありません。
+        # 一方でsystemd-resolvedがこの問い合わせに失敗を返すことがあり、
+        # dirmngrはそれを「レコードが無い」とは扱わずに鍵の取得ごと失敗させます。
+        dirmngrSettings.keyserver = "hkps://keys.openpgp.org:443";
       };
       home = {
         # 空の`common.conf`を置いて`use-keyboxd`を有効にさせません。
@@ -47,6 +73,12 @@ in
         # 非gracefulな終了で`pubring.db`のロックが残りうるので、
         # `keyboxd`は使わない。
         file."${homedir}/common.conf".text = "";
+        # 起動済みのdirmngrは`dirmngr.conf`が変わっても読み直しません。
+        # lingerのユーザではログアウトしても終了しないので、変わった時に読み直させます。
+        # systemdのユニットの再起動にしないのは、gpgが自分でdirmngrを起動する環境でも効かせるためです。
+        file."${homedir}/dirmngr.conf".onChange = ''
+          ${lib.getExe' config.programs.gpg.package "gpgconf"} --reload dirmngr
+        '';
         # 最終復旧手段として秘密鍵を印刷するためのパッケージ。
         packages = [ pkgs.paperkey ];
       };

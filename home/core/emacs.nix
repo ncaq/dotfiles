@@ -1,18 +1,11 @@
 {
-  lib,
   pkgs,
   config,
   isWSL,
-  osConfig ? null,
   inputs,
-  localLib,
   ...
 }:
 let
-  # NixOSの外と、CPUモデルが登録されていないホストでは`null`になり、
-  # CPUモデル向けの最適化のoverlayを使いません。
-  cpuTarget = osConfig.local.cpuTarget or null;
-  extraOverlays = lib.optional (cpuTarget != null) (localLib.cpuOptimizedOverlay cpuTarget);
   # `programs.emacs.enable`を使うとhome-managerが`emacsWithPackages`で二重ラップし、
   # `.emacs.d/flake.nix`の`extraEmacsPackages`でリンクしたバイナリが消えるため、
   # `.emacs.d`由来の定義を`services.emacs`や`home.packages`で参照するようにします。
@@ -22,10 +15,6 @@ let
     # XWaylandを経由する既定のEmacsでも動きますが、Waylandで動かす方が少し動作が良いです。
     # ネイティブのLinuxではXMonadでX11を使っているので既定のEmacsにします。
     basePackage = if isWSL then pkgs.emacs-pgtk else pkgs.emacs;
-    # `cpu-optimized-overlay`を`mkEmacs`に渡してEmacs本体まで最適化を反映します。
-    # `nixpkgs.overlays`の設定はdot-emacs flake内部のpkgsには伝播しないため、
-    # ここで明示的にoverlayを連結する必要があります。
-    inherit extraOverlays;
   };
 in
 {

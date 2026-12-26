@@ -39,9 +39,7 @@ in
     };
 
     # 暗号化や検証の方針は`nixos/core/resolved.nix`にある。
-    services.resolved = {
-      enable = true;
-      settings.Resolve.FallbackDNS = encryptedDns;
-    };
+    # 問い合わせ先は上の`networking.nameservers`がresolvedの`DNS=`になる。
+    services.resolved.enable = true;
   };
 }

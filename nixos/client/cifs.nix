@@ -20,24 +20,19 @@ lib.mkMerge [
     local.chihiro.mountPoint = "/mnt/chihiro";
 
     systemd = {
-      # `fileSystems`ではなく`systemd.mounts`を使用する理由:
-      # NixOSの`fileSystems`はfstabエントリのみ生成し、
-      # systemd mountユニットはsystemd-fstab-generatorが実行時に動的生成する。
-      # しかし`switch-to-configuration`は静的ユニットファイルを直接開こうとするため、
-      # ライブスイッチ時に"Failed to open unit file"エラーが発生する(nixpkgs#398523)。
-      # `systemd.mounts`を使えば静的ユニットファイルが生成され、この問題を回避できる。
+      # `fileSystems`はfstabの行になり、
+      # fstabのオプションではマウントユニットの`OnFailure`や`StartLimit*`を書けないので、
+      # `systemd.mounts`でユニットを直接定義する。
       mounts = [
         {
           requires = [ "network-online.target" ];
           wants = [
             "seminar-online.service"
-            "sops-install-secrets.service"
             "tailscale-online.service"
           ];
           after = [
             "network-online.target"
             "seminar-online.service"
-            "sops-install-secrets.service"
             "tailscale-online.service"
           ];
           # 失敗した時の扱いは`seminar-cifs.nix`の`mkRetryService`に書いている。

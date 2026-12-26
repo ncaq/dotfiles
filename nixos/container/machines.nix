@@ -11,9 +11,7 @@
     interface = c.local.hostInterface;
   }) config.containers;
 
-  networking = lib.mkIf (config.containers != { }) {
-    nat.internalInterfaces = [ "ve-*" ]; # container veth interfaces
-    # NetworkManagerがコンテナのvethを管理しようとして競合するのを防ぐ。
-    networkmanager.unmanaged = [ "interface-name:ve-*" ];
-  };
+  networking.nat.internalInterfaces = lib.mkIf (config.containers != { }) [
+    "ve-*" # container veth interfaces
+  ];
 }

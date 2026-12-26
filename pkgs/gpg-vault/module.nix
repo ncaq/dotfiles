@@ -34,6 +34,10 @@ let
   # gpg-agentがSSHのソケットを置く標準の場所でもあるので、`users`以外のユーザに向けても害はありません。
   clientSshSocket = "$XDG_RUNTIME_DIR/gnupg/${sshSocketName}";
 
+  # gpgが標準で探す、dirmngrのソケットの場所。
+  # `%t`はユーザのユニットでは`$XDG_RUNTIME_DIR`に展開されます。
+  dirmngrSocket = "%t/gnupg/S.dirmngr";
+
   clientGpgConf = lib.concatLines [
     # ソケットが見つからない時にgpgが鍵を持たないagentを勝手にspawnすると、
     # 「秘密鍵が見つからない」という紛らわしいエラーになるため、
@@ -181,6 +185,33 @@ in
           name: target: "L+ %t/gnupg/${name} - - - - ${socketDir}/${target}"
         ) clientSocketLinks;
       });
+
+      # 鍵サーバやWKDから公開鍵を取ってくるdirmngrを、ユーザのsystemdがソケットへの接続で起動します。
+      # gpgは普段dirmngrを自分で起動しますが、
+      # 上の`no-autostart`はagentとdirmngrを区別せずに止めるので、
+      # 何もしないと`gpg --locate-keys`などが「dirmngrがありません」で失敗します。
+      # dirmngrは秘密鍵を扱わないので、vaultの側ではなく通常ユーザ自身の権限と`~/.gnupg`で動かします。
+      #
+      # NixOSの`programs.gnupg.dirmngr.enable`も同じユニットを作りますが、
+      # ユーザごとのgpg-agentを起動する`programs.gnupg.agent.enable`が前提なので使えません。
+      #
+      # ユーザのユニットは全てのユーザに入ります。
+      # `users`以外のユーザのgpgは自分でdirmngrを起動できますが、
+      # 同じ場所のソケットから起動されるだけなので害はありません。
+      user.sockets.dirmngr = {
+        description = "GnuPG network certificate management daemon";
+        wantedBy = [ "sockets.target" ];
+        socketConfig = {
+          ListenStream = dirmngrSocket;
+          SocketMode = "0600";
+          DirectoryMode = "0700";
+        };
+      };
+      user.services.dirmngr = {
+        description = "GnuPG network certificate management daemon";
+        requires = [ "dirmngr.socket" ];
+        serviceConfig.ExecStart = "${lib.getExe' gnupg "dirmngr"} --supervised";
+      };
 
       tmpfiles.settings."50-gpg-vault" =
         let

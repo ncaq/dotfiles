@@ -36,6 +36,11 @@ vaultのソケットへのシンボリックリンクにしています。
 通常ユーザのhome-manager(`home/core/gpg.nix`)は、
 vaultを使う時に自分のgpg-agentを起動しないだけです。
 
+鍵サーバやWKDから公開鍵を取ってくるdirmngrは秘密鍵を扱わないので、
+vaultへは移さずに通常ユーザのものを使います。
+gpgに自分では起動させない設定にしているので、
+ユーザのsystemdが`dirmngr.socket`への接続で起動します。
+
 ## ソケット
 
 agentは3つのソケットを`/run/gpg-vault/`に作ります。

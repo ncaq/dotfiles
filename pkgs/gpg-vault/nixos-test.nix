@@ -117,6 +117,10 @@ testers.runNixOSTest {
     assert lib.assertMsg (
       clientSocketLinks.${sshSocketName} or null == sshSocketName
     ) "`${sshSocketName}`のリンクがSSHのソケットへ向いていません";
+    # テストはユニットのソケットとコマンドだけを取り出して動かすので、
+    # ユーザマネージャがソケットを起動の時に待ち受けることは、ここで確かめます。
+    assert lib.assertMsg (lib.elem "sockets.target" machine.systemd.user.sockets.dirmngr.wantedBy)
+      "ユーザの`dirmngr.socket`が`sockets.target`から起動されません";
     localLib.nixosTestScript.fromFile ./nixos-test.py {
       symbols = [
         "machine"
@@ -136,6 +140,11 @@ testers.runNixOSTest {
         # NixOSはユーザごとのtmpfilesの規則を、ユーザごとのプロファイルの下に置きます。
         member_xdg_config_dir = "/etc/profiles/per-user/${member}/etc/xdg";
         client_unit = "${clientService}.service";
+        # ユーザのユニットの`%t`は、そのユーザの`XDG_RUNTIME_DIR`に展開されます。
+        dirmngr_socket =
+          lib.replaceStrings [ "%t" ] [ "/run/user/${toString memberUid}" ]
+            machine.systemd.user.sockets.dirmngr.socketConfig.ListenStream;
+        dirmngr_command = machine.systemd.user.services.dirmngr.serviceConfig.ExecStart;
       };
     };
 }

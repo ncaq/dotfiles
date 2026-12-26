@@ -116,7 +116,6 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "gtk2hs": "gtk2hs",
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -125,11 +124,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798267541,
-        "narHash": "sha256-trSioEsA13hGcP5E0Q63/jTH4XkzBsXcVf8UowM8sXs=",
+        "lastModified": 1798276613,
+        "narHash": "sha256-t+tFoau8+/219Cn0w7Po5P0UttEnquuoH7E6HnxYsbY=",
         "owner": "ncaq",
         "repo": ".xmonad",
-        "rev": "48c09d9c3dcb68f45b34af8ebafb06202cffd5f8",
+        "rev": "61670a0d588af99acdf61c83d6128f66fd8f79bd",
         "type": "github"
       },
       "original": {
@@ -226,23 +225,6 @@
       "original": {
         "owner": "ncaq",
         "repo": "git-hooks",
-        "type": "github"
-      }
-    },
-    "gtk2hs": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1747484193,
-        "narHash": "sha256-1rionULNPK/tE3LjDo9xHuhkFCeZ7xmYrvd1Mwd8FbQ=",
-        "owner": "ncaq",
-        "repo": "gtk2hs",
-        "rev": "260805611e54e60383c1d98c5c0a29ad9c2efe7f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ncaq",
-        "repo": "gtk2hs",
-        "rev": "260805611e54e60383c1d98c5c0a29ad9c2efe7f",
         "type": "github"
       }
     },

@@ -485,15 +485,28 @@ jq -r '.certificates[].primaryKey.fingerprint' ~/dotfiles/key/$name-public-key.j
 
 GitHubはフィンガープリントを別の経路では公開していないので、
 GitHubの上でマージして作られたコミットの署名を、
-取り直したファイルだけを入れた鍵束で検証できることを確かめます。
+取り直したファイルだけを入れた鍵束で検証します。
+`git verify-commit`は鍵束のどれか1つの鍵で検証できれば成功するので、
+成功しただけでは余分な証明書が混ざっていないとは言えません。
+証明書ごとにその鍵で署名されたコミットを並べて、
+署名した主鍵の一覧がJSONの主鍵の一覧と一致することを確かめます。
 
 ```zsh
 (
   export GNUPGHOME=$(mktemp -d)
   gpg --import ~/dotfiles/key/$name-public-key.asc
-  git -C ~/dotfiles verify-commit <GitHubの上でマージして作られたコミット>
+  diff \
+    <(jq -r '.certificates[].primaryKey.fingerprint' ~/dotfiles/key/$name-public-key.json | sort) \
+    <(for commit in <証明書ごとのコミット>; do
+      git -C ~/dotfiles verify-commit --raw "$commit" 2>&1
+    done | grep ' VALIDSIG ' | grep -o '[^ ]*$' | sort -u)
 )
 ```
+
+`diff`が何も出さなければ一致しています。
+`VALIDSIG`の行の最後が、署名した主鍵のフィンガープリントです。
+署名したコミットの見付からない証明書は、
+GitHubのものだと確かめられないので同梱しません。
 
 更新の時は、
 JSONの差分が鍵の入れ替えや期限の変更として説明の付くものであることも確かめます。

@@ -6,11 +6,6 @@
   services.flameshot = {
     enable = true;
     settings.General = {
-      # FlameshotはX11でもXDG Desktop Portalで撮影しようとしますが、
-      # `xdg-desktop-portal-gtk`はScreenshotを実装していないので、
-      # X11から直接撮影する経路に固定します。
-      # Waylandのセッションでは無視されます。
-      useX11LegacyScreenshot = true;
       savePath = "${config.home.homeDirectory}/Pictures";
       # 保存のたびに保存先を尋ねるダイアログを出しません。
       savePathFixed = true;

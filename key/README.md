@@ -454,12 +454,24 @@ JSONを生成します。
 末尾の改行やヘッダのような形を、
 このディレクトリの他の公開鍵と揃えるためです。
 
+更新の時は、
+既に同梱しているファイルも同じ鍵束へ先に取り込みます。
+配布元が期限の切れた鍵を外していても、
+古いコミットを検証するための鍵を残すためです。
+
+取得と取り込みに失敗したら書き出しへ進みません。
+`gpg --export`は鍵束が空でも成功するので、
+そのまま進むと同梱しているファイルが空になるためです。
+
 ```zsh
 name=<名前>
 (
+  set -o pipefail
   export GNUPGHOME=$(mktemp -d)
-  curl --fail --location <配布元のURL> | gpg --import
-  gpg --export --armor > ~/dotfiles/key/$name-public-key.asc
+  asc=~/dotfiles/key/$name-public-key.asc
+  if [ -e "$asc" ]; then gpg --import "$asc"; fi &&
+    curl --fail --location <配布元のURL> | gpg --import &&
+    gpg --export --armor > "$asc"
 )
 nix run ~/dotfiles#gpg-earendel -- json ~/dotfiles/key/$name-public-key.asc
 ```

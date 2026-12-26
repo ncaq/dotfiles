@@ -1,7 +1,6 @@
 { pkgs, ... }:
 {
   services = {
-    pulseaudio.enable = false;
     pipewire = {
       enable = true;
       alsa = {
@@ -10,7 +9,6 @@
       };
       pulse.enable = true;
       wireplumber = {
-        enable = true;
         configPackages = [
           (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/51-razer-seiren-mini.conf" ''
             monitor.alsa.rules = [

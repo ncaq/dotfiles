@@ -6,12 +6,7 @@
     # わざわざ無効化するほどではないと判断して既定のままにしている。
     xserver = {
       enable = true;
-      xkb = {
-        layout = "us";
-        model = "pc104";
-        variant = "dvorak";
-      };
+      xkb.variant = "dvorak";
     };
-    libinput.enable = true;
   };
 }

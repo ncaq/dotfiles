@@ -247,7 +247,6 @@ in
     # ユニットの文面には秘密情報のパスが現れません。
     # 秘密情報が要ることを依存として宣言します。
     requires = [ "sops-install-secrets.service" ];
-    after = [ "sops-install-secrets.service" ];
     # チェックコマンドのストアパスが設定に入るので、
     # nixpkgsを更新するとほぼ毎回このユニットは変更扱いになります。
     # 既定では設定の適用の最初に止めて最後に起動するので、
@@ -274,9 +273,6 @@ in
     secrets."mackerel-api-key" = {
       sopsFile = ../../../secrets/seminar/mackerel.yaml;
       key = "api_key";
-      owner = "root";
-      group = "root";
-      mode = "0400";
     };
     # GitHub Actionsのランナの登録を確かめるためのPAT。
     # ランナを置いているリポジトリの`Administration: Read-only`だけを持つfine-grained PATです。

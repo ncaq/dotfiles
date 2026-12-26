@@ -21,22 +21,13 @@ in
       # 署名しないと明示もしないのは、
       # GitHub Codespacesのように環境が自前の署名の仕組みをシステムの設定で用意している時に、
       # ユーザの設定で打ち消さないため。
-      # home-managerは`null`の項目に対応する設定を書かない。
-      # `format`も`gpg.openpgp.program`を書いてシステムの`gpg.program`より優先させるので`null`にする。
-      signing =
-        if signer == null then
-          {
-            format = null;
-            key = null;
-            signByDefault = null;
-          }
-        else
-          {
-            format = "openpgp";
-            # 末尾の`!`でgpgに他の副鍵を選ばせず、この鍵で署名させる。
-            key = "${signer.key.fingerprint}!";
-            signByDefault = true;
-          };
+      # home-managerは`signing`の項目の既定値の`null`では対応する設定を書かない。
+      signing = lib.mkIf (signer != null) {
+        format = "openpgp";
+        # 末尾の`!`でgpgに他の副鍵を選ばせず、この鍵で署名させる。
+        key = "${signer.key.fingerprint}!";
+        signByDefault = true;
+      };
       settings = {
         user = {
           name = "ncaq";

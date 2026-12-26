@@ -1,6 +1,6 @@
 /**
-  全てのランナのPATHへ足すパッケージリストを、
-  `githubActionsRunnerPackages`として他のランナモジュールへ渡す。
+  ランナのPATHへ足すパッケージリストを、
+  `githubActionsRunnerPackages`として`github-runner-x64.nix`へ渡す。
 
   GitHubホステッドランナに入っているものに合わせて揃えることはしません。
   大量の依存が発生して本当にリポジトリが利用しているものが不透明になるからです。
@@ -35,58 +35,41 @@
   バージョンを気にするような用途の場合はワークフローの方で、
   NixなりActionsなりを使って用意することを想定しています。
 */
+{ pkgs, ... }:
 {
-  _module.args.githubActionsRunnerPackages =
-    { pkgs, ... }:
-    with pkgs;
-    let
-      # 暗黙のうちに要求されることが多いランタイム。
-      basicRuntime = [
-        go
-        nodejs
-        perl
-        python3
-        sqlite
-      ];
+  _module.args.githubActionsRunnerPackages = with pkgs; [
+    # 暗黙のうちに要求されることが多いランタイム。
+    go
+    nodejs
+    perl
+    python3
+    sqlite
 
-      cliTools = [
-        # Version Control
-        git-lfs
+    # Version Control
+    git-lfs
 
-        # GitHub CLI
-        gh
+    # GitHub CLI
+    gh
 
-        # Data Processing
-        jq
-        yq-go
+    # Data Processing
+    jq
+    yq-go
 
-        # Compression
-        _7zz # 7zip
-        bzip2
-        unzip
-        xz
-        zstd
+    # Compression
+    _7zz # 7zip
+    bzip2
+    unzip
+    xz
+    zstd
 
-        # Network
-        curl
-        iproute2
-        iputils # ping
-        rsync
-        wget
+    # Network
+    curl
+    iproute2
+    iputils # ping
+    rsync
+    wget
 
-        # Security
-        gnupg
-      ];
-    in
-    {
-      all = builtins.concatLists [
-        basicRuntime
-        cliTools
-      ];
-
-      inherit
-        basicRuntime
-        cliTools
-        ;
-    };
+    # Security
+    gnupg
+  ];
 }

@@ -14,8 +14,7 @@ in
 
       # 対話的なシェルではtmuxを起動して、Nixの自動生成するものではないユーザのzshrcを読み込む。
       initContent = ''
-        if [[ -x "$(command -v ${lib.getExe config.programs.tmux.package})" ]] \
-          && [[ -z "$TMUX" ]] && [[ $- == *i* ]]; then
+        if [[ -z "$TMUX" ]] && [[ $- == *i* ]]; then
           if ${lib.getExe config.programs.tmux.package} new -A -s master; then
             exit
           else
@@ -36,6 +35,4 @@ in
       path = zshUserDotDir;
     };
   };
-
-  home.shell.enableZshIntegration = true;
 }

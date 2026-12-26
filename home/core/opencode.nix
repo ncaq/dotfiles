@@ -17,8 +17,6 @@
     enableMcpIntegration = true;
     # `~/.config/opencode/opencode.json`に配置されます。
     settings = {
-      # パッケージはNixで管理しているため自己アップデートは無効にします。
-      autoupdate = false;
       model = "github-copilot/gpt-6.1-sol";
       small_model = "github-copilot/gpt-6-luna";
       lsp = true;

@@ -70,7 +70,6 @@ inputs.nix-on-droid.lib.nixOnDroidConfiguration {
       };
       home-manager = {
         useGlobalPkgs = true;
-        useUserPackages = true;
         extraSpecialArgs = {
           inherit importDirModules localLib inputs;
           pkgs-unstable = import nixpkgs-unstable {

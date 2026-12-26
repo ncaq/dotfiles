@@ -126,4 +126,4 @@ test-suite open-webui-user-settings-sync-test
     open-webui-user-settings-sync,
     sandwich >=0.3.0.5,
     wai >=3.2 && <3.3,
-    warp >=3.4 && <3.5,
+    warp >=3.4 && <3.6,

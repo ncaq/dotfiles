@@ -169,4 +169,4 @@ test-suite gpg-earendel-test
     text,
     typed-process,
     wai >=3.2 && <3.3,
-    warp >=3.4 && <3.5,
+    warp >=3.4 && <3.6,

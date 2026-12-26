@@ -76,8 +76,9 @@ pushCachedOutputs server resultFile = do
             <> T.show (length missing)
             <> "個を取得して登録します"
         )
-      -- 取得したパスは、登録が終わるまでにGCで消えないように、GCのルートにしておく。
-      -- ルートを指定しないと、`nix-store`もその旨の警告を出す。
+      -- ルートを指定しないと`nix-store`が警告を出すので、GCのルートを指定する。
+      -- 登録が終わるまでGCから守る効果もあるが、ホストで直接動かした時だけである。
+      -- コンテナの中のセルフホステッドランナでは、ホストのGCがこのルートを辿れない。
       -- ルートは登録が終われば要らないので、一時ディレクトリに作って一緒に片付ける。
       -- 複数のパスを渡すと、`root`と`root-2`のように連番のルートが作られる。
       withSystemTempDirectory "dotfiles-check-gc-root" \directory -> do

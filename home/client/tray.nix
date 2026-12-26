@@ -20,7 +20,7 @@ lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
         grow_gravity = "NE";
         icon_gravity = "NE";
         # xmobarの高さに揃えます。
-        # xmobarの高さは`.xmonad`の`ByDpi`がホスト名から決めています。
+        # xmobarの高さは`.xmonad`の`ByDpi`が`Xft.dpi`から決めています。
         icon_size = lib.mkDefault 26;
         kludges = "force_icons_size";
         # 自動判定で右端が予約されないように上端を明示します。

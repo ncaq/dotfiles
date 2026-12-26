@@ -29,7 +29,6 @@ in
       enable = true;
 
       defaultUser = username;
-      wslConf.user.default = username;
 
       docker-desktop.enable = true;
 

@@ -158,11 +158,6 @@ in
     inherit port;
   };
 
-  systemd.services."container@stalwart-mcp" = {
-    requires = [ "sops-install-secrets.service" ];
-    after = [ "sops-install-secrets.service" ];
-  };
-
   sops = {
     templates.${credentialName} = {
       content = ''

@@ -83,28 +83,18 @@ in
     };
   };
   systemd.services.opentelemetry-collector = {
-    # 上流モジュールがDynamicUser/ProtectSystem/DevicePolicy/NoNewPrivilegesを設定済みなので、
-    # 上流と重複・衝突する属性は外してその上に締めます。
-    serviceConfig =
-      removeAttrs hardening.network [
-        "NoNewPrivileges"
-        "PrivateDevices"
-        "PrivateTmp"
-        "ProtectSystem"
-      ]
-      // {
-        # collector内部のmemory_limiterに加えて、
-        # cgroupレベルでもメモリ上限を設けて二重に保護します。
-        # memory_limiterのlimit_mib(256MiB)より上に設定して、
-        # 通常はcollector側で先に制御が効くようにします。
-        MemoryHigh = "384M";
-        MemoryMax = "512M";
-        # `EnvironmentFile`はsystemdがroot権限で読み込んでからプロセスに渡すため、
-        # `DynamicUser`で動くcollectorでも`0400 root`のままアクセスできます。
-        EnvironmentFile = [ config.sops.templates."otelcol-env".path ];
-      };
-    after = [ "sops-install-secrets.service" ];
-    requires = [ "sops-install-secrets.service" ];
+    # 上流モジュールが`ProtectSystem = "full"`を設定していて、共通の値と衝突するので外します。
+    serviceConfig = removeAttrs hardening.network [ "ProtectSystem" ] // {
+      # collector内部のmemory_limiterに加えて、
+      # cgroupレベルでもメモリ上限を設けて二重に保護します。
+      # memory_limiterのlimit_mib(256MiB)より上に設定して、
+      # 通常はcollector側で先に制御が効くようにします。
+      MemoryHigh = "384M";
+      MemoryMax = "512M";
+      # `EnvironmentFile`はsystemdがroot権限で読み込んでからプロセスに渡すため、
+      # `DynamicUser`で動くcollectorでも`0400 root`のままアクセスできます。
+      EnvironmentFile = [ config.sops.templates."otelcol-env".path ];
+    };
     # 設定の適用の間ずっと止めておくとその分のメトリクスが欠けるので、
     # 適用の後に再起動させます。
     stopIfChanged = false;
@@ -114,10 +104,13 @@ in
   # `MACKEREL_APIKEY`: MackerelのAPIキー(mackerel.nixで定義)。
   # どちらも既存のsopsシークレットのプレースホルダを参照するだけで、
   # 新規シークレットの作成は不要です。
-  sops.templates."otelcol-env".content = ''
-    GARAGE_METRICS_TOKEN=${config.sops.placeholder."garage-metrics-token"}
-    MACKEREL_APIKEY=${config.sops.placeholder."mackerel-api-key"}
-  '';
+  sops.templates."otelcol-env" = {
+    content = ''
+      GARAGE_METRICS_TOKEN=${config.sops.placeholder."garage-metrics-token"}
+      MACKEREL_APIKEY=${config.sops.placeholder."mackerel-api-key"}
+    '';
+    restartUnits = [ "opentelemetry-collector.service" ];
+  };
 
   # `otelcol validate`など
   environment.systemPackages = [ config.services.opentelemetry-collector.package ];

@@ -7,6 +7,17 @@
 {
   sops = {
     # `sops-install-secrets.service`を生成して、他のサービスから明示的に依存できるようにします。
+    #
+    # このユニットは`sysinit.target`より前に並び、
+    # 構成の切り替えでも`sysinit-reactivation.target`によって通常のユニットより先に起動し直されます。
+    # 既定の依存関係で`sysinit.target`の後に並ぶ通常のユニットは、
+    # 秘密情報を読むために`after`を書く必要がありません。
+    #
+    # `requires`は、ユニットの文面に秘密情報のパスが現れないものにだけ書きます。
+    # 理由は`test/nixos-boot/secret-dependents.nix`に書いています。
+    # このユニットは秘密情報やその定義が変わるたびに切り替えで再起動され、
+    # `requires`を書いたユニットも一緒に再起動されるので、それ以外には書きません。
+    # 秘密情報が変わった時に起動し直すユニットは、秘密情報の`restartUnits`で指定します。
     useSystemdActivation = true;
     # 秘密鍵はgpg-vaultユーザに隔離されているので、そちらのGNUPGHOMEを参照します。
     # 復号はvaultのagentに委譲されるので、

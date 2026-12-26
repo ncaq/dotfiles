@@ -20,6 +20,14 @@ DECRYPT = (
     " | gpg --batch --decrypt | grep --line-regexp test"
 )
 EXPORT_PRIVATE_KEY = "gpg --batch --export-secret-keys --armor test@example.com"
+# dirmngrへ鍵の取得を頼みます。
+# 誰も待ち受けていないポートを鍵サーバにするので、dirmngrに繋がった時もすぐに失敗します。
+# ポートを書いているので、dirmngrは名前解決もしません。
+# 英語のメッセージで見分けるので、ロケールを固定します。
+RECEIVE_KEY = (
+    "LC_ALL=C gpg --batch --keyserver hkp://[::1]:9"
+    " --recv-keys 0000000000000000000000000000000000000000"
+)
 # loopbackへの切り替えだけをagentへ頼みます。
 SET_LOOPBACK = 'gpg-connect-agent --no-autostart "OPTION pinentry-mode=loopback" /bye'
 
@@ -56,6 +64,8 @@ class Env:
     outsider: str
     member_xdg_config_dir: str
     client_unit: str
+    dirmngr_socket: str
+    dirmngr_command: str
 
     @property
     def full_socket(self) -> str:
@@ -201,6 +211,36 @@ def check_member_signs_and_decrypts(env: Env) -> None:
     env.machine.succeed(env.as_member(DECRYPT))
 
 
+def receive_key_output(env: Env) -> str:
+    status, output = env.machine.execute(env.as_member(f"( {RECEIVE_KEY} ) 2>&1"))
+    assert status != 0, output
+    return output
+
+
+def check_member_reaches_dirmngr(env: Env) -> None:
+    # 全体の`gpg.conf`の`no-autostart`はdirmngrの起動も止めるので、
+    # ソケットで待ち受けるものが無ければ、gpgはdirmngrに繋げずに失敗します。
+    output = receive_key_output(env)
+    assert "No dirmngr" in output, output
+    # 実機ではユーザマネージャが、ソケットへの接続でユニットのコマンドを起動します。
+    # コンテナの中ではユーザマネージャが起動しないので、
+    # ユニットに書いたソケットの場所とコマンドを、システムのsystemdにこのユーザとして繋がせます。
+    env.machine.succeed(
+        f"systemd-run --unit=member-dirmngr --uid={env.member}"
+        f" --socket-property=ListenStream={env.dirmngr_socket}"
+        f" --socket-property=SocketUser={env.member}"
+        " --socket-property=SocketMode=0600"
+        f" {env.dirmngr_command}"
+    )
+    # 接続があるまでは起動しません。
+    env.machine.fail("systemctl is-active member-dirmngr.service")
+    # dirmngrに繋がって、鍵サーバへの接続で失敗するようになります。
+    output = receive_key_output(env)
+    assert "No dirmngr" not in output, output
+    assert "keyserver receive failed" in output, output
+    env.machine.succeed("systemctl is-active member-dirmngr.service")
+
+
 def check_member_cannot_move_keys(env: Env) -> None:
     output = env.fail_forbidden(EXPORT_PRIVATE_KEY)
     assert "PRIVATE KEY" not in output, output
@@ -312,6 +352,10 @@ TOPICS: list[tuple[str, Callable[[Env], None]]] = [
         check_member_signs_and_decrypts,
     ),
     (
+        "グループのユーザのgpgは、ソケットから起動したdirmngrへ繋がる",
+        check_member_reaches_dirmngr,
+    ),
+    (
         "グループのユーザからの秘密鍵のエクスポートとインポートと鍵の生成は拒否される",
         check_member_cannot_move_keys,
     ),
@@ -350,6 +394,8 @@ def test(
     outsider: str,
     member_xdg_config_dir: str,
     client_unit: str,
+    dirmngr_socket: str,
+    dirmngr_command: str,
 ) -> None:
     """秘密鍵をgpg-vaultユーザへ隔離するagentを、実際のユニットを動かして確かめます。
 
@@ -360,6 +406,8 @@ def test(
     `member`はgpg-vaultグループに入れたユーザで、`outsider`は入れていないユーザです。
     `member_xdg_config_dir`は、`member`のユーザマネージャが設定を探す、ユーザごとのプロファイルの場所です。
     `client_unit`は、`clientUnits`に入れた、agentへ接続するユニットです。
+    `dirmngr_socket`と`dirmngr_command`は、
+    `member`のユーザのユニットがdirmngrを待ち受けるソケットと、接続で起動するコマンドです。
     """
     env = Env(
         machine=machine,
@@ -376,6 +424,8 @@ def test(
         outsider=outsider,
         member_xdg_config_dir=member_xdg_config_dir,
         client_unit=client_unit,
+        dirmngr_socket=dirmngr_socket,
+        dirmngr_command=dirmngr_command,
     )
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("gpg-vault-agent.service")

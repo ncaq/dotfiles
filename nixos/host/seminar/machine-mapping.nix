@@ -98,10 +98,6 @@
         uid = 977;
         gid = 977;
       };
-      github-runner = {
-        uid = 980;
-        gid = 980;
-      };
       forgejo = {
         uid = 991;
         gid = 986;

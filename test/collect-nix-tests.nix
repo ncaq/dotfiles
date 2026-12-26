@@ -82,8 +82,7 @@ let
   # `/`と`.`を`-`へ置き換えるので、`a/b-c.test.nix`と`a-b/c.test.nix`のような別のファイルが同じ名前になり得る。
   # `lib.listToAttrs`は重複した名前の片方を黙って捨てるので、
   # テストが`checks`から消えたことに気付けるように評価を止める。
-  names = map (test: test.name) tests;
-  duplicateNames = lib.unique (lib.filter (name: lib.count (other: other == name) names > 1) names);
+  duplicateNames = localLib.duplicates.findDuplicates (map (test: test.name) tests);
 in
 assert lib.assertMsg (
   duplicateNames == [ ]

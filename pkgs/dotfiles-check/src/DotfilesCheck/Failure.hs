@@ -4,6 +4,7 @@ module DotfilesCheck.Failure
   , FlakeInputFailure (..)
   , MemoryFailure (..)
   , Niks3Failure (..)
+  , NixConfigFailure (..)
   ) where
 
 import Himari
@@ -39,6 +40,17 @@ instance Exception FlakeInputFailure where
   displayException = \case
     ArchiveOutputUnreadable err ->
       "nix flake archive --jsonの出力を読めませんでした: " <> err
+
+-- | 子のnixのプロセスへ渡す設定を決められなかった。
+newtype NixConfigFailure
+  = -- | `nix store info --json`の出力を読めなかった。aesonの説明。
+    StoreInfoUnreadable String
+  deriving stock (Eq, Show)
+
+instance Exception NixConfigFailure where
+  displayException = \case
+    StoreInfoUnreadable err ->
+      "nix store info --jsonの出力を読めませんでした: " <> err
 
 -- | niks3のサーバに登録済みかを確かめられなかった。
 data Niks3Failure

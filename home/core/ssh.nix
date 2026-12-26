@@ -33,8 +33,6 @@ in
       "ssh.forgejo.ncaq.net" = {
         Port = 2222;
         User = "forgejo";
-        # Forgejo's built-in SSH server doesn't support post-quantum key exchange.
-        WarnWeakCrypto = "no-pq-kex";
         # ホスト鍵は宣言的に置いたものだけを信用します。
         # 既定の`~/.ssh/known_hosts`はpasswd上のホームで展開されるので、
         # MuseのVMのようにそこが永続しない環境では記録が消えて、

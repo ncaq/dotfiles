@@ -71,29 +71,17 @@ in
     );
   };
 
-  config = {
-    sops.secrets = lib.mkMerge (
-      map (
-        name:
-        lib.mapAttrs' (
-          secret: key:
-          lib.nameValuePair "${name}-${secret}" {
-            sopsFile = ../../../secrets + "/${name}.yaml";
-            inherit key;
-            restartUnits = [ "container@${name}.service" ];
-          }
-        ) secretKeys
-      ) clients
-    );
-
-    systemd.services = lib.listToAttrs (
-      map (
-        name:
-        lib.nameValuePair "container@${name}" {
-          requires = [ "sops-install-secrets.service" ];
-          after = [ "sops-install-secrets.service" ];
+  config.sops.secrets = lib.mkMerge (
+    map (
+      name:
+      lib.mapAttrs' (
+        secret: key:
+        lib.nameValuePair "${name}-${secret}" {
+          sopsFile = ../../../secrets + "/${name}.yaml";
+          inherit key;
+          restartUnits = [ "container@${name}.service" ];
         }
-      ) clients
-    );
-  };
+      ) secretKeys
+    ) clients
+  );
 }

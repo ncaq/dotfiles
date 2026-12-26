@@ -17,9 +17,6 @@ in
       enable = true;
       createDirectories = true;
 
-      desktop = "${homeDir}/Desktop";
-      download = "${homeDir}/Downloads";
-
       # シンボリックリンクで管理するため、自動作成対象から外します。
       pictures = null;
       videos = null;

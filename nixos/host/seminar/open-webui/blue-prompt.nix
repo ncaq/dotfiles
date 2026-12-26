@@ -75,24 +75,7 @@ in
     # 次のコンテナ起動で確実に引き込み直される。
     wantedBy = [ "container@open-webui.service" ];
     bindsTo = [ "container@open-webui.service" ];
-    # Knowledgeのアップロードでは1ファイルごとに埋め込みが走る。
-    # 断片の数だけ時間が積み上がるため、
-    # oneshotの既定のタイムアウトで中断されて中途半端な状態が残るのを念のため避ける。
-    #
-    # 上限を外さないのは、
-    # このユニットがoneshotでmulti-user.targetに紐付いているためで、
-    # 同期が詰まるとboot時のtarget到達と`./install.sh`のactivationが待ち続けてしまう。
-    # 同期側はリクエストごとに.NETの既定の100秒で打ち切るので、
-    # 断片の数から全体の上限も見積もれる。
-    # 余裕を持った有限値にしておけば、
-    # 想定を超えた時はfailとしてジャーナルに残って気付ける。
-    #
-    # 埋め込みはコンテナの中のCPUで計算するので、
-    # Knowledgeを空から全て登録し直す時は1時間を超えて、この上限で一度中断されることがある。
-    # 同期は登録済みのファイルを`meta.file_hash`で見分けて飛ばすので、
-    # 下の`Restart`で再開すれば続きから進む。
     serviceConfig = {
-      TimeoutStartSec = "1h";
       # コンテナの起動が終わった時点では、
       # nspawnがbootしただけで中のOpen WebUIはまだlistenしていない。
       # 上流のヘルス待ちは5秒の試行と2秒の待機を30回で打ち切るため、

@@ -55,10 +55,8 @@ lib.mkMerge [
         # 緊急用なので許容します。
         min-free = 30 * 1024 * 1024 * 1024;
         accept-flake-config = true;
-        trusted-users = [
-          "root"
-          "@wheel"
-        ];
+        # `root`はnixpkgsのモジュールが足す。
+        trusted-users = [ "@wheel" ];
       };
       # `/nix/var/log/nix/drvs`のビルドログはGCでも消えず、既定では永久に溜まり続けます。
       # 測ってみると1ホストあたり約0.5GiBで容量への効果は小さいため、
@@ -117,9 +115,6 @@ lib.mkMerge [
           content = ''
             HF_TOKEN=${config.sops.placeholder."huggingface/read-only"}
           '';
-          owner = "root";
-          group = "root";
-          mode = "0400";
         };
       };
       secrets = {
@@ -127,9 +122,6 @@ lib.mkMerge [
         "github-nix-avoid-rate-limit-token" = {
           sopsFile = ../../secrets/github-nix-avoid-rate-limit.yaml;
           key = "nix-avoid-rate-limit";
-          owner = "root";
-          group = "root";
-          mode = "0400";
         };
         # `impureEnvVars`で受け取ったトークンは、
         # 同じ変数名を指定した任意のfixed-output derivationから読めます。
@@ -137,9 +129,6 @@ lib.mkMerge [
         "huggingface/read-only" = {
           sopsFile = ../../secrets/huggingface.yaml;
           key = "token/read-only";
-          owner = "root";
-          group = "root";
-          mode = "0400";
         };
       };
     };

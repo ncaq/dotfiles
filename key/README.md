@@ -438,6 +438,16 @@ gpg --locate-keys <メールアドレス>
 gpg --recv-keys <フィンガープリント>
 ```
 
+鍵サーバのkeys.openpgp.orgは、
+持ち主がメールアドレスを確認していない鍵をユーザID抜きで返します。
+gpgはユーザIDの無い鍵を取り込まないので、
+そのような鍵は`--recv-keys`では取り込めません。
+その時は配布元のファイルを直接取り込みます。
+
+```zsh
+curl --fail --location <配布元のURL> | gpg --import
+```
+
 ### 同梱している鍵
 
 - [github-web-flow-public-key.asc](./github-web-flow-public-key.asc):

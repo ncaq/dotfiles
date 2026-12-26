@@ -73,6 +73,12 @@ in
         # 非gracefulな終了で`pubring.db`のロックが残りうるので、
         # `keyboxd`は使わない。
         file."${homedir}/common.conf".text = "";
+        # 起動済みのdirmngrは`dirmngr.conf`が変わっても読み直しません。
+        # lingerのユーザではログアウトしても終了しないので、変わった時に読み直させます。
+        # systemdのユニットの再起動にしないのは、gpgが自分でdirmngrを起動する環境でも効かせるためです。
+        file."${homedir}/dirmngr.conf".onChange = ''
+          ${lib.getExe' config.programs.gpg.package "gpgconf"} --reload dirmngr
+        '';
         # 最終復旧手段として秘密鍵を印刷するためのパッケージ。
         packages = [ pkgs.paperkey ];
       };

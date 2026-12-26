@@ -126,4 +126,4 @@ test-suite github-runner-registration-token-test
     text,
     unix,
     wai >=3.2 && <3.3,
-    warp >=3.4 && <3.5,
+    warp >=3.4 && <3.6,

@@ -129,4 +129,4 @@ test-suite garage-setup-test
     text,
     unix,
     wai >=3.2 && <3.3,
-    warp >=3.4 && <3.5,
+    warp >=3.4 && <3.6,

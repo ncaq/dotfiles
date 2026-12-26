@@ -13,7 +13,7 @@
       # WebPなどは非可逆の既定の品質で保存されるので、
       # 可逆で保存できるPNGにします。
       saveAsFileExtension = ".png";
-      filenamePattern = "screenshot-%F_%H-%M-%S";
+      filenamePattern = "screenshot-%F-%H-%M-%S";
       showStartupLaunchMessage = false;
     };
   };

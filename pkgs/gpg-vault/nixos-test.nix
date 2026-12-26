@@ -117,6 +117,10 @@ testers.runNixOSTest {
     assert lib.assertMsg (
       clientSocketLinks.${sshSocketName} or null == sshSocketName
     ) "`${sshSocketName}`のリンクがSSHのソケットへ向いていません";
+    # テストはユニットのソケットとコマンドだけを取り出して動かすので、
+    # ユーザマネージャがソケットを起動の時に待ち受けることは、ここで確かめます。
+    assert lib.assertMsg (lib.elem "sockets.target" machine.systemd.user.sockets.dirmngr.wantedBy)
+      "ユーザの`dirmngr.socket`が`sockets.target`から起動されません";
     localLib.nixosTestScript.fromFile ./nixos-test.py {
       symbols = [
         "machine"

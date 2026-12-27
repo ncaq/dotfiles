@@ -303,6 +303,7 @@ flowchart LR
         n3priv@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/nixos.svg", label: "niks3-private", pos: "b", h: 32, constraint: "on" }
       end
       owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
+      hass@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/home-assistant.svg", label: "home-assistant", pos: "b", h: 32, constraint: "on" }
       stal@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/stalwart.svg", label: "stalwart-mcp", pos: "b", h: 32, constraint: "on" }
     end
     subgraph BUILD["キャッシュへ登録する側"]
@@ -336,17 +337,19 @@ flowchart LR
   %% 線のIDの書き方は最初の図に書いている。
   owui owui_ollamaB@-- "bulletを優先" --> ollamaB
   owui owui_ollamaS@-. "フォールバック" .-> ollamaS
+  hass hass_ollamaB@-- "bulletを優先" --> ollamaB
+  hass hass_ollamaS@-. "フォールバック" .-> ollamaS
   stal stal_thundermail@-- "JMAP" --> thundermail
 
   classDef internet stroke:#e5484d,stroke-width:2px
   classDef tailnet stroke:#0090ff,stroke-width:2px
   class stal_thundermail internet
-  %% open-webuiはseminar自身のollamaへもTailscale Service経由で繋ぐので、フォールバックも青にする。
-  class owui_ollamaB,owui_ollamaS tailnet
+  %% seminar自身のollamaへもTailscale Service経由で繋ぐので、フォールバックも青にする。
+  class owui_ollamaB,owui_ollamaS,hass_ollamaB,hass_ollamaS tailnet
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc
-  class forgejo,n3pub,n3priv,owui,stal,runner,ynspise,caddy,ollamaS,pg,garage,thundermail,ollamaB logo
+  class forgejo,n3pub,n3priv,owui,hass,stal,runner,ynspise,caddy,ollamaS,pg,garage,thundermail,ollamaB logo
 ```
 
 - PostgreSQLはコンテナで動かしていて、
@@ -359,12 +362,13 @@ flowchart LR
   seminarをexit nodeにしているtailnetの端末も、
   このCaddyを通してgarageへ繋ぎます。
   forgejoはgarageへ直接繋ぎます
-- open-webuiは、
+- open-webuiとhome-assistantは、
   前段のCaddyでbulletのollamaを優先して、
-  繋がらなければseminarのollamaへ回します(`nixos/host/seminar/open-webui/ollama-backend.nix`)。
+  繋がらなければseminarのollamaへ回します(`nixos/host/seminar/ollama-failover.nix`)。
   どちらもTailscale Service経由で繋ぎます
-- 他のサービスと繋がらないmcp-nixosとsambaとhome-assistantは描いていません。
-  home-assistantは、自宅LANの機器へIPv6ではmacvlanで直に繋ぎ(`nixos/host/seminar/home-assistant/matter.nix`)、
+- 他のサービスと繋がらないmcp-nixosとsambaは描いていません
+- home-assistantが繋ぐ家電やクラウドのサービスは描いていません。
+  自宅LANの機器へIPv6ではmacvlanで直に繋ぎ(`nixos/host/seminar/home-assistant/matter.nix`)、
   IPv4ではホストを経由して繋ぎます
 - 監視は描いていません。
   監視のデーモンが各サービスへ繋ぐのは当然のことで、

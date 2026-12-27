@@ -31,23 +31,6 @@ in
       services.home-assistant = {
         enable = true;
         inherit configDir;
-        # 設定に書いた統合の依存は自動で入るので、
-        # 画面から追加する統合のうち、依存の要るものだけを書く。
-        extraComponents = [
-          # 初期設定が自動で追加する天気予報。
-          "met"
-          # 既定の構成が画面に出す、文字の読み上げとラジオ。
-          # 依存が無いと初期設定の時にエラーになる。
-          "google_translate"
-          "radio_browser"
-          # Matterブリッジではオンとオフしかできない家電を、細かく操作する時に使う。
-          "switchbot_cloud"
-          # HPのプリンタのインクの残量や状態。
-          "hp_printer"
-          # ロボット掃除機。
-          # 登録はRoborockのアカウントでするが、操作はLANで直に繋ぐ。
-          "roborock"
-        ];
         config = {
           default_config = { };
           # nixpkgsのモジュールはコンテナのタイムゾーンを既定で書く。

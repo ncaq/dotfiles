@@ -92,6 +92,7 @@ else
     ping = lib.getExe' pkgs.iputils "ping";
     container_address = config.machineAddresses.hass.guest6;
     host_address = hostAddress;
+    ollama_url = config.local.ollamaFailover.url;
     inherit port;
     matter_port = hass.services.matterjs-server.port;
     guest_lan_interface = guestLanInterface;

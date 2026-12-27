@@ -15,6 +15,7 @@ def test(
     ping: str,
     container_address: str,
     host_address: str,
+    ollama_url: str,
     port: int,
     matter_port: int,
     guest_lan_interface: str,
@@ -44,6 +45,18 @@ def test(
         f" http://[{container_address}]:{port}/manifest.json"
     )
     assert status == "400", status
+
+    # コンテナの中から、Ollamaへ振り分けるホストのCaddyに届くことを見ます。
+    # テストVMはtailnetに繋がらず振り分ける先が無いので、届けば502が返ります。
+    # firewallが開いていないと、応答が無いまま時間切れになります。
+    status = machine.succeed(
+        f"{run} -- {curl} --silent --max-time 30 --output /dev/null"
+        f" --write-out '%{{http_code}}' {ollama_url}/api/version"
+    )
+    assert status == "502", status
+
+    # `ping`の統合が使う、権限の要らないICMPのソケットを開けることを見ます。
+    machine.succeed(f"{run} --uid=hass --gid=hass -- {ping} -c 1 -W 2 {host_address}")
 
     # UIDのずれたコンテナの中から、ホストのシステムバスの認証を通れることを見ます。
     # 通れないと、Home Assistantは動いたまま、Bluetoothのアダプタだけが見付かりません。

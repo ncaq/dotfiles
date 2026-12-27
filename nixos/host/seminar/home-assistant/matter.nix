@@ -46,15 +46,12 @@ in
     config =
       { lib, config, ... }:
       {
-        services = {
-          home-assistant.extraComponents = [ "matter" ];
-          matterjs-server = {
-            enable = true;
-            # 認証の無いWebSocketなので、同じコンテナのHome Assistantにだけ見せる。
-            listenAddress = "::1";
-            # ホストとのvethへmDNSを出さない。
-            extraArgs = [ "--primary-interface=${guestLanInterface}" ];
-          };
+        services.matterjs-server = {
+          enable = true;
+          # 認証の無いWebSocketなので、同じコンテナのHome Assistantにだけ見せる。
+          listenAddress = "::1";
+          # ホストとのvethへmDNSを出さない。
+          extraArgs = [ "--primary-interface=${guestLanInterface}" ];
         };
 
         systemd = {

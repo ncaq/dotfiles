@@ -32,12 +32,12 @@ let
         # 導き方は`machine-address4.nix`に書いてある。
         #
         # ULAを送信元に持つ機器はRFC 6724の宛先選択でIPv4を先に並べるので、
-        # IPv4も持つマシンがインターネットへ出る時は、
-        # getaddrinfoの順に繋ぐ実装(Goのnetやurllib3など)ではIPv4が先になり、
-        # グローバルなIPv6を持つ場合のようにIPv6が優先はされない。
-        # curlのようにHappy EyeballsでIPv6から試す実装ではIPv6が先になる。
+        # IPv4も持つマシンがインターネットへ出る時に、
+        # 何もしないとグローバルなIPv6を持つ場合のようにはIPv6が優先されない。
+        # glibcの並び順は`nixos/core/machine-getaddrinfo-label.nix`の表でIPv6を先にしている。
+        # Goのnetのように自分の表で並べる実装には効かず、IPv4が先のままになる。
         # どちらでもIPv6でしか繋がらない宛先に届き、
-        # IPv4側が不調の時はIPv6へ倒れる。
+        # 先に試した側が不調の時はもう片方へ倒れる。
         # ホストやコンテナの間はIPv6のアドレスを直接指定して繋ぐので、
         # この並び順の影響は受けない。
         ipv4 = lib.mkOption {

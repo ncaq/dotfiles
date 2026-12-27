@@ -11,9 +11,12 @@
 
   tailnetの名前は、tailscaledがsystemd-resolvedへ登録するMagicDNSで引ける。
 */
-{ publicDns, ... }:
+{ publicDns, machineGetaddrinfoLabel, ... }:
 {
   networking = {
+    # 他のコンテナへ`nixos/container/template.nix`が入れている設定と揃える。
+    getaddrinfo.label = machineGetaddrinfoLabel;
+
     # アドレスは起動スクリプトが設定済みなので、DHCPで取りに行かせない。
     useDHCP = false;
     useHostResolvConf = false;

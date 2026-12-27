@@ -154,7 +154,7 @@ def translated_text(payload: JsonValue) -> str:
 
 def post_chat_completion(body: RequestBody) -> tuple[int, bytes]:
     """翻訳サーバへ本体をPOSTして、ステータスとレスポンスの本体を返す。"""
-    # `[::1]:8189`のようなホストとポート。
+    # `localhost:8189`のようなホストとポート。
     # スキームはここで固定して、平文のHTTP以外へは繋がない。
     authority = os.environ["PLAMO_TRANSLATE_AUTHORITY"]
     with closing(

@@ -111,7 +111,7 @@ in
         enable = true;
         virtualHosts.":8080".extraConfig = ''
           handle /mcp* {
-            reverse_proxy http://[::1]:8081
+            reverse_proxy http://localhost:8081
           }
           handle {
             root * ${webRoot}

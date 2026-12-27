@@ -89,7 +89,9 @@ def test_rejects_broken_payload(
 class StubServer(http.server.HTTPServer):
     """受け取った本体を覚えて、決めておいたレスポンスを返すサーバ。
 
-    本番と同じ`[::1]:ポート`の形の宛先を通すために、IPv6のループバックで待つ。
+    本番の翻訳サーバと同じく、IPv6のループバックだけで待つ。
+    宛先は本番の`localhost:ポート`ではなく`[::1]:ポート`で渡す。
+    Nixのビルドの中では、`localhost`で繋ぐと`::1`で待つサーバに届かない。
     """
 
     address_family = socket.AF_INET6

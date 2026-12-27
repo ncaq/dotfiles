@@ -39,7 +39,7 @@ in
     macvlans = [ lanInterface ];
     local.persist = [ stateDir ];
     config =
-      { lib, ... }:
+      { lib, config, ... }:
       {
         services = {
           home-assistant.extraComponents = [ "matter" ];
@@ -61,6 +61,11 @@ in
             Group = "hass";
             # `local.persist`がホスト側に用意する`0750`と揃える(`nixos/container/template.nix`)。
             StateDirectoryMode = lib.mkForce "0750";
+            # LANの機器と直に話すので、乗っ取られた時に、
+            # 同じユーザのHome Assistantの認証情報まで読まれないようにする。
+            # `/proc`のHome Assistantのプロセスから辿る道は、
+            # nixpkgsのモジュールの`PrivateUsers`と`ProtectProc`で塞がっている。
+            InaccessiblePaths = [ config.services.home-assistant.configDir ];
             # LANのインタフェースにアドレスがまだ無いと、起動に失敗して終了する。
             # nixpkgsのモジュールは再起動を設定していない。
             Restart = "on-failure";

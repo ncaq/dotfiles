@@ -210,6 +210,7 @@ flowchart TB
       subgraph TSOSVC["Tailscale Services"]
         direction LR
         owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
+        hass@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/home-assistant.svg", label: "home-assistant", pos: "b", h: 32, constraint: "on" }
         ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-seminar", pos: "b", h: 32, constraint: "on" }
       end
       subgraph TSOPORT["ホストのポート"]
@@ -260,7 +261,7 @@ flowchart TB
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc
-  class cf,tss,tsdirect,lan,forgejo,mcp,n3pub,n3priv,stal,garage,owui,ollamaS,semssh,samba,forgejossh,ollamaB,comfy,bulssh logo
+  class cf,tss,tsdirect,lan,forgejo,mcp,n3pub,n3priv,stal,garage,owui,hass,ollamaS,semssh,samba,forgejossh,ollamaB,comfy,bulssh logo
 ```
 
 - Cloudflare Tunnelの名前と転送先は`nixos/host/seminar/cloudflare-tunnel.nix`に、
@@ -362,7 +363,8 @@ flowchart LR
   前段のCaddyでbulletのollamaを優先して、
   繋がらなければseminarのollamaへ回します(`nixos/host/seminar/open-webui/ollama-backend.nix`)。
   どちらもTailscale Service経由で繋ぎます
-- 他のサービスと繋がらないmcp-nixosとsambaは描いていません
+- 他のサービスと繋がらないmcp-nixosとsambaとhome-assistantは描いていません。
+  home-assistantは、自宅LANのMatterの機器へmacvlanで直に繋ぎます(`nixos/host/seminar/home-assistant/matter.nix`)
 - 監視は描いていません。
   監視のデーモンが各サービスへ繋ぐのは当然のことで、
   描いても線が増えるだけだからです

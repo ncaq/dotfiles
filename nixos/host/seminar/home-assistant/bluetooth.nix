@@ -1,0 +1,76 @@
+/**
+  コンテナの中のHome Assistantから、ホストのBluetoothアダプタを使えるようにする。
+
+  カーネルは、ホストのネットワーク名前空間の外でBluetoothのソケットを作らせない。
+  なのでアダプタはホストのBlueZに任せて、
+  Home Assistantはホストのシステムバス越しにBlueZを操作する。
+  Home Assistantの使うhabluetoothは、ソケットが使えなければD-Busだけで動く。
+  使えなくなるのは、固まったアダプタの自動の復旧などに限られる。
+
+  ホストのシステムバスはコンテナの中の誰からでも繋がるが、
+  ホストからは`pick`でずらした無権限のUIDに見えるので、
+  ホストの一般ユーザでもできることしかできない。
+*/
+{ pkgs, ... }:
+let
+  # コンテナ自身のシステムバスの`/run/dbus`とは別の場所で見せる。
+  hostDbusDir = "/run/host-dbus";
+in
+{
+  containers.hass = {
+    # ソケットではなくディレクトリごと渡すので、
+    # ホストのD-Busがソケットを作り直しても同じパスで届く。
+    bindMounts.${hostDbusDir} = {
+      hostPath = "/run/dbus";
+      isReadOnly = true;
+    };
+    config =
+      { lib, ... }:
+      {
+        services.home-assistant = {
+          package =
+            (pkgs.home-assistant.override {
+              packageOverrides = _final: prev: {
+                bluetooth-adapters = prev.bluetooth-adapters.overridePythonAttrs (old: {
+                  # D-Busの認証で自分のUIDを名乗らずに、
+                  # カーネルがソケットの相手として伝えるUIDをサーバに使わせる。
+                  # 名乗るのはコンテナの中のUIDで、ホストから見えるUIDとは違うので拒否される。
+                  patches = (old.patches or [ ]) ++ [ ./bluetooth-adapters-peer-uid.patch ];
+                });
+              };
+            }).overrideAttrs
+              {
+                # nixpkgsのモジュールの既定のパッケージと同じ。
+                # 全ての統合のテストは長くかかる。
+                doInstallCheck = false;
+              };
+          extraComponents = [
+            "bluetooth"
+            "switchbot"
+          ];
+        };
+
+        systemd.services.home-assistant = {
+          environment = {
+            # ホストのバスへ向けるのはHome Assistantだけにして、
+            # コンテナのsystemdなどはコンテナ自身のバスを使い続ける。
+            DBUS_SYSTEM_BUS_ADDRESS = "unix:path=${hostDbusDir}/system_bus_socket";
+            # 上のパッチと同じことをbleakにさせる。
+            # `-1`はdbus-fastの`UID_NOT_SPECIFIED`で、UIDを名乗らない指定になる。
+            BLEAK_DBUS_AUTH_UID = "-1";
+          };
+          # nixpkgsのモジュールはBluetoothのソケットのために`CAP_NET_ADMIN`と`CAP_NET_RAW`を渡す。
+          # ソケットはどのみち使えず、
+          # コンテナの中のfirewallを書き換えられる権限だけが残るので外す。
+          serviceConfig = {
+            AmbientCapabilities = lib.mkForce [ "" ];
+            CapabilityBoundingSet = lib.mkForce [ "" ];
+          };
+        };
+
+        # nixpkgsのモジュールはBluetoothの統合を使うとBlueZも有効にするが、
+        # コンテナの中のBlueZはアダプタに触れられない。
+        hardware.bluetooth.enable = lib.mkForce false;
+      };
+  };
+}

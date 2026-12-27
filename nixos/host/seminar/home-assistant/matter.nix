@@ -1,0 +1,120 @@
+/**
+  Matterのコントローラを、Home Assistantと同じコンテナで動かす。
+
+  Matterは、リンクローカルのIPv6とマルチキャストで同じLANの機器と話す。
+  ホストを経由する転送やmDNSの中継では届かないので、
+  コンテナに自宅LANへ直に繋がるmacvlanのインタフェースを持たせる。
+  ホストのネットワーク名前空間を共有しなくて済み、
+  matterjs-serverの`docs/os_requirements.md`が求める、
+  IPv6の転送を切ることやconntrackの設定も、コンテナの中だけで済む。
+
+  macvlanの通信はホストのfirewallも`local.machineEgress`も通らない。
+  自宅LANから入ってくるものはコンテナの中のfirewallで絞る。
+
+  Home AssistantのMatterの統合を画面から追加する時は、
+  接続先に`ws://[::1]:5580/ws`を入れる。
+  既定の`localhost`は、待ち受けていないIPv4のアドレスにもなる。
+*/
+{
+  config,
+  localLib,
+  utils,
+  ...
+}:
+let
+  inherit (config.local.homeAssistant) lanInterface;
+  # nspawnがコンテナの中のmacvlanに付ける名前。
+  guestLanInterface = localLib.nspawnIfname "mv-${lanInterface}";
+  lanDevice = "sys-subsystem-net-devices-${utils.escapeSystemdPath lanInterface}.device";
+  stateDir = "/var/lib/matterjs-server";
+in
+{
+  # nspawnは、macvlanの元のインタフェースがまだ無いとコンテナを起動できない。
+  # nixpkgsのモジュールは`interfaces`に書いたものしか待たない。
+  systemd.services."container@hass" = {
+    wants = [ lanDevice ];
+    after = [ lanDevice ];
+  };
+
+  containers.hass = {
+    macvlans = [ lanInterface ];
+    local.persist = [ stateDir ];
+    config =
+      { lib, ... }:
+      {
+        services = {
+          home-assistant.extraComponents = [ "matter" ];
+          matterjs-server = {
+            enable = true;
+            # 認証の無いWebSocketなので、同じコンテナのHome Assistantにだけ見せる。
+            listenAddress = "::1";
+            # ホストとのvethへmDNSを出さない。
+            extraArgs = [ "--primary-interface=${guestLanInterface}" ];
+          };
+        };
+
+        systemd = {
+          services.matterjs-server.serviceConfig = {
+            # nixpkgsのモジュールはDynamicUserで動かすので、
+            # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。
+            DynamicUser = lib.mkForce false;
+            User = "hass";
+            Group = "hass";
+            # `local.persist`がホスト側に用意する`0750`と揃える(`nixos/container/template.nix`)。
+            StateDirectoryMode = lib.mkForce "0750";
+            # LANのインタフェースにアドレスがまだ無いと、起動に失敗して終了する。
+            # nixpkgsのモジュールは再起動を設定していない。
+            Restart = "on-failure";
+            RestartSec = "5s";
+          };
+
+          # ホストとのvethはコンテナの起動スクリプトが設定していて、ここでは触らない。
+          network = {
+            enable = true;
+            # LANのインタフェースは、ルータの広告を受け取るまで設定が終わらない。
+            # 待たせると、ルータが落ちている間は、
+            # Home Assistantを含むコンテナの全体が起動の制限時間を超えて失敗し続ける。
+            # インターネットへ出るvethは、systemdが動き出す前に設定が終わっている。
+            wait-online.enable = false;
+            networks."20-lan" = {
+              matchConfig.Name = guestLanInterface;
+              networkConfig = {
+                # MatterはIPv6だけで話すので、IPv4のアドレスは取らない。
+                DHCP = "no";
+                IPv6AcceptRA = true;
+              };
+              ipv6AcceptRAConfig = {
+                # インターネットへは、他のコンテナと同じくホストとのvethから出る。
+                # ルータの広告からは、自分のアドレスと、
+                # Threadのボーダールータが配る経路だけを受け取る。
+                UseGateway = false;
+                UseDNS = false;
+                UseDomains = false;
+                DHCPv6Client = false;
+              };
+            };
+          };
+        };
+
+        # 機器を見付けるmDNSの応答だけを受ける。
+        # 応答は問い合わせへの返事としてconntrackに載らないので、明示して開ける。
+        # LANのインタフェースにはグローバルなアドレスも付くので、
+        # ルータを越えないリンクローカルの送信元とマルチキャストの宛先に絞る。
+        networking.firewall.extraInputRules = ''
+          iifname "${guestLanInterface}" ip6 saddr fe80::/10 udp dport 5353 accept comment "mDNS from LAN"
+          iifname "${guestLanInterface}" ip6 daddr ff02::fb udp dport 5353 accept comment "mDNS multicast from LAN"
+        '';
+
+        # 機器からの状態の通知は、
+        # コントローラが張った購読のやり取りの続きとして、間を空けて届く。
+        # 間隔はハブで60秒ほど、仕様では最大で1時間になる。
+        # 短く終わったUDPのやり取りの追跡は既定では30秒で消えるので、
+        # そのままでは後から届いた通知がコンテナのfirewallに落とされる。
+        # 値はmatterjs-serverの`docs/os_requirements.md`の推奨に合わせる。
+        boot.kernel.sysctl = {
+          "net.netfilter.nf_conntrack_udp_timeout" = 3700;
+          "net.netfilter.nf_conntrack_udp_timeout_stream" = 3700;
+        };
+      };
+  };
+}

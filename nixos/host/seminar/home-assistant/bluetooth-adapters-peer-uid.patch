@@ -1,0 +1,33 @@
+Let the D-Bus server take the UID from the socket peer credentials
+
+In a user namespace, os.getuid() differs from the UID that the server on the host sees,
+so claiming it in AUTH EXTERNAL is rejected.
+---
+diff --git a/src/bluetooth_adapters/dbus.py b/src/bluetooth_adapters/dbus.py
+index 9a196b3..a84d160 100644
+--- a/src/bluetooth_adapters/dbus.py
++++ b/src/bluetooth_adapters/dbus.py
+@@ -10,9 +10,12 @@ import asyncio
+ try:
+     from dbus_fast import AuthError, BusType, Message, MessageType, unpack_variants
+     from dbus_fast.aio import MessageBus
++    from dbus_fast.auth import UID_NOT_SPECIFIED, AuthExternal
+ except (AttributeError, ImportError):
+     # dbus_fast is not available on Windows
++    UID_NOT_SPECIFIED = None  # pragma: no cover
+     AuthError = None  # pragma: no cover
++    AuthExternal = None  # pragma: no cover
+     BusType = None  # pragma: no cover
+     Message = None  # pragma: no cover
+     MessageType = None  # pragma: no cover
+@@ -108,7 +111,9 @@ async def _get_dbus_managed_objects() -> dict[str, Any]:
+     bus: MessageBus | None = None
+     with ExitStack() as stack:
+         try:
+-            bus = MessageBus(bus_type=BusType.SYSTEM)
++            bus = MessageBus(
++                bus_type=BusType.SYSTEM, auth=AuthExternal(uid=UID_NOT_SPECIFIED)
++            )
+             stack.callback(bus.disconnect)
+             await bus.connect()
+         except AuthError as ex:

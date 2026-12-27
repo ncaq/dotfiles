@@ -111,20 +111,23 @@ def test(
 
     # Home Assistantは、起動した時に持っていたアドレスでだけmDNSを待ち受けます。
     # LANのアドレスより先に起動すると、動いたまま、LANの機器だけが見付からなくなります。
+    # 他のトピックがHome Assistantを起動し直していることがあり、
+    # その後の起動は必ずアドレスより後になるので、最初の記録を比べます。
+    # `MESSAGE_ID`は、systemdがユニットを起動し終えた記録のものです。
     # どちらの時刻もマシンが起動してからのマイクロ秒です。
-    address_ready = int(
-        machine.succeed(
-            f"{run} -- /run/current-system/sw/bin/journalctl --unit=systemd-networkd"
-            f" --grep='^{guest_lan_interface}: Gained IPv6LL' --lines=1 --output=json"
-            " --output-fields=MESSAGE | grep --only-matching"
-            """ '"__MONOTONIC_TIMESTAMP":"[0-9]*"' | grep --only-matching '[0-9]*'"""
+    address_ready, hass_started = (
+        int(
+            machine.succeed(
+                f"{run} -- /run/current-system/sw/bin/journalctl --boot {match}"
+                " --lines=+1 --output=json --output-fields=MESSAGE"
+                """ | grep --only-matching '"__MONOTONIC_TIMESTAMP":"[0-9]*"'"""
+                " | grep --only-matching '[0-9]*'"
+            )
         )
-    )
-    hass_started = int(
-        machine.succeed(
-            f"{run} -- {systemctl} show home-assistant.service"
-            " --property=ExecMainStartTimestampMonotonic --value"
-        )
+        for match in [
+            f"--unit=systemd-networkd --grep='^{guest_lan_interface}: Gained IPv6LL'",
+            "--unit=home-assistant MESSAGE_ID=39f53479d3a045ac8e11786248231fbf",
+        ]
     )
     assert address_ready < hass_started, f"{address_ready} >= {hass_started}"
 

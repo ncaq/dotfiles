@@ -2,6 +2,7 @@
   lib,
   pkgs,
   config,
+  localLib,
   ...
 }:
 let
@@ -113,6 +114,16 @@ lib.mkMerge [
         # 認証をヘッダで済ませられる素のエンドポイントを使います。
         url = "https://huggingface.co/mcp";
         headersHelper = lib.getExe hf-mcp-server-auth-header;
+      };
+      home-assistant = {
+        # 自宅の機器の状態を読んで操作します。
+        # トークンは使わずブラウザでのOAuthで認証しますが、
+        # 家電を動かせるので、自分が直接操作する環境でだけ有効にします。
+        #
+        # 認証には、Home Assistantの画面のネットワークの設定で、
+        # 自宅ネットワークのURLを設定しておくことが要ります。
+        # 理由は`nixos/host/seminar/home-assistant/tailscale-serve.nix`に書いています。
+        url = "https://home-assistant.${localLib.tailnet}/api/mcp";
       };
       mackerel = {
         # 自宅インフラの監視に使っているMackerelを常に見られるようにします。

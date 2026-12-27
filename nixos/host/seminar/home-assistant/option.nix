@@ -15,6 +15,20 @@
       '';
     };
 
+    url = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "https://${lib.removePrefix "svc:" config.local.tailscaleServe.services.home-assistant.service}.${config.local.tailscale.tailnet}";
+      defaultText = lib.literalMD ''
+        `tailscaleServe`のService名とtailnetのMagicDNSのsuffixから組み立てたURL。
+      '';
+      description = ''
+        tailnetの端末がHome Assistantを開くURL。
+        画面のネットワークの設定の、自宅ネットワークのURLにも同じものを入力する。
+        YAMLに書けない理由は`container.nix`の`homeassistant.time_zone`と同じ。
+      '';
+    };
+
     lanInterface = lib.mkOption {
       type = lib.types.str;
       default = config.local.lan.interface;

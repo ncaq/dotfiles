@@ -72,6 +72,12 @@
         # 作業で取得するリポジトリのあるgithub.com。
         ipv4 = true;
       };
+      hass = {
+        host6 = "fdf2:a855:5a3f:100::140";
+        guest6 = "fdf2:a855:5a3f:100::141";
+        # 天気予報のapi.met.noと、SwitchBotのクラウドのapi.switch-bot.com。
+        ipv4 = true;
+      };
     };
 
     # ユーザはより汎用的なものを前に配置してソートします。
@@ -105,6 +111,11 @@
       open-webui = {
         uid = 502;
         gid = 502;
+      };
+      hass = {
+        # NixOSのデフォルトUID/GID(nixos/modules/misc/ids.nix)
+        uid = 286;
+        gid = 286;
       };
     };
   };

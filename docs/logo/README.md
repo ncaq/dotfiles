@@ -41,7 +41,7 @@ rawのURLからは中身ではなくLFSのポインタが返るので、
   ライセンスはCC0-1.0です
 - `samba.svg`: [Custom Brand Icons](https://github.com/elax46/custom-brand-icons)のものです。
   ライセンスはMITです
-- `caddy.svg`、`comfyui.svg`、`open-webui.svg`、`stalwart.svg`: [selfh.st/icons](https://selfh.st/icons/)のものです。
+- `caddy.svg`、`comfyui.svg`、`home-assistant.svg`、`open-webui.svg`、`stalwart.svg`: [selfh.st/icons](https://selfh.st/icons/)のものです。
   ライセンスはCC-BY-4.0です
 - `router.svg`:
   オープンソースのロゴが無いルータに使っている汎用のアイコンです。

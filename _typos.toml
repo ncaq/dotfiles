@@ -12,6 +12,8 @@ Ba = "Ba"
 certifi = "certifi"
 # gpgの`--with-colons`の出力のフィンガープリントの行の種類
 fpr = "fpr"
+# Home Assistantのnixpkgsのモジュールが使うユーザ名とコマンド名
+hass = "hass"
 # HSA is something AMD uses for their GPUs
 HSA = "HSA"
 # 社名。分割で認識されなくなります。

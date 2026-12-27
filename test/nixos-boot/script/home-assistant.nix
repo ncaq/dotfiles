@@ -17,6 +17,35 @@ let
     ps.bluetooth-adapters
   ]);
   inherit (hass.systemd.services.home-assistant) environment;
+  inherit (config.local.homeAssistant) port;
+  # 差し替えた名前は`../vm/home-assistant.nix`にあります。
+  guestLanInterface = "mv-testlan";
+  # テストが送るUDPを、コンテナやホストのAvahiが送るmDNSと見分けるための送信元のポートです。
+  probeSourcePort = 40000;
+  # 開けていないポートの代表です。
+  closedUdpPort = 5354;
+  # コンテナの中のfirewallが受け入れた、LANからの通信を数えます。
+  # 同じフックでfirewallより後に動くので、落とされたものはここへ来ません。
+  acceptedTable = "home-assistant-test";
+  acceptedRuleset = pkgs.writeText "home-assistant-accepted.nft" ''
+    table inet ${acceptedTable} {
+      counter mdns-unicast { }
+      counter mdns-multicast { }
+      counter closed-udp { }
+
+      chain input {
+        type filter hook input priority filter + 10; policy accept;
+        iifname != "${guestLanInterface}" return
+        udp sport ${toString probeSourcePort} jump probe
+      }
+
+      chain probe {
+        ip6 daddr fe80::/10 udp dport 5353 counter name mdns-unicast
+        ip6 daddr ff02::fb udp dport 5353 counter name mdns-multicast
+        udp dport ${toString closedUdpPort} counter name closed-udp
+      }
+    }
+  '';
 in
 if !(config.containers ? hass) then
   null
@@ -25,13 +54,17 @@ else
     curl = lib.getExe pkgs.curl;
     ip = lib.getExe' pkgs.iproute2 "ip";
     nc = lib.getExe pkgs.netcat-openbsd;
+    nft = lib.getExe' pkgs.nftables "nft";
     ping = lib.getExe' pkgs.iputils "ping";
     container_address = config.machineAddresses.hass.guest6;
-    inherit (config.local.homeAssistant) port;
+    inherit port;
     matter_port = hass.services.matterjs-server.port;
-    # 差し替えた名前は`../vm/home-assistant.nix`にあります。
-    guest_lan_interface = "mv-testlan";
+    guest_lan_interface = guestLanInterface;
     lan_peer = "testlanpeer";
+    accepted_table = acceptedTable;
+    accepted_ruleset = "${acceptedRuleset}";
+    probe_source_port = probeSourcePort;
+    closed_udp_port = closedUdpPort;
     dbus_probe = "${lib.getExe' python "python3"} ${./home-assistant.dbus-probe.py}";
     # 実際のユニットが使う値で確かめます。
     dbus_environment = {

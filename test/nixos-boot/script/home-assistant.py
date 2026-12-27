@@ -6,12 +6,17 @@ def test(
     curl: str,
     ip: str,
     nc: str,
+    nft: str,
     ping: str,
     container_address: str,
     port: int,
     matter_port: int,
     guest_lan_interface: str,
     lan_peer: str,
+    accepted_table: str,
+    accepted_ruleset: str,
+    probe_source_port: int,
+    closed_udp_port: int,
     dbus_probe: str,
     dbus_environment: dict[str, str],
 ) -> None:
@@ -67,3 +72,26 @@ def test(
     machine.wait_until_succeeds(f"{ping} -c 1 -W 2 {lan_address}")
     for closed_port in [port, matter_port]:
         machine.fail(f"{nc} -z -w 3 {lan_address} {closed_port}")
+
+    # 機器を見付けるmDNSは、逆にfirewallを通らないといけません。
+    # 許可のルールが何にも一致しなくなると、Matterの機器だけが見付からなくなります。
+    machine.succeed(f"{run} -- {nft} --file {accepted_ruleset}")
+    list_counter = f"{run} -- {nft} list counter inet {accepted_table}"
+    send_udp = f"echo probe | {nc} -u -w 1 -p {probe_source_port}"
+    # 開けていないポートへ送ったものは数えられないことの対照です。
+    machine.execute(f"{send_udp} {lan_address} {closed_udp_port}")
+    # リンクローカルから送ると、マルチキャストも送信元で許可するルールの方に一致します。
+    # 宛先で許可するルールを見るために、グローバルなアドレスから送ります。
+    global_source = "2001:db8::1"
+    machine.succeed(f"{ip} -6 address add {global_source}/64 dev {lan_peer} nodad")
+    for counter, destination in {
+        "mdns-unicast": lan_address,
+        "mdns-multicast": f"-s {global_source} ff02::fb%{lan_peer}",
+    }.items():
+        # マルチキャストは、matterjs-serverがグループに参加するまでコンテナへ届きません。
+        # 返事が無いと`nc`が失敗することがあるので、数だけを見ます。
+        machine.wait_until_succeeds(
+            f"{send_udp} {destination} 5353; {list_counter} {counter} | grep 'packets [1-9]'",
+            timeout=60,
+        )
+    machine.succeed(f"{list_counter} closed-udp | grep 'packets 0 '")

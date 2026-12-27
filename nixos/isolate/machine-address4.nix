@@ -148,7 +148,8 @@ assert lib.assertMsg (rejects "fd7a:115c:a1e0:100::11") "別のプレフィッ�
   # `nixos/core/machine-getaddrinfo-label.nix`の表は、同じプレフィックスを自分でも書いている。
   # こちらだけを変えると、評価も起動も通ったまま、
   # マシンのアドレスのラベルがULAのものに戻ってIPv4の宛先が先に並ぶ。
-  # 表を受け取るのは`isolate`を読み込まないホストもあるので、定義は1つにまとめられない。
+  # 定義を1つにまとめてモジュールの引数で受け取ると、
+  # 上の`assert`がモジュールの本体を決める前に引数を読むことになり、無限再帰になる。
   assertions =
     let
       cidr = "${lib.concatStringsSep ":" prefix}::/48";

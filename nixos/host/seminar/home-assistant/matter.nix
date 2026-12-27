@@ -97,7 +97,7 @@ in
             networks."20-lan" = {
               matchConfig.Name = guestLanInterface;
               networkConfig = {
-                # MatterはIPv6だけで話すので、IPv4のアドレスは取らない。
+                # IPv4のアドレスは`lan-ipv4.nix`が固定で割り当てる。
                 DHCP = "no";
                 IPv6AcceptRA = true;
                 # 既定では有効で、`AF_PACKET`のソケットを使う。

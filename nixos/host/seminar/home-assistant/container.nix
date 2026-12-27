@@ -12,16 +12,9 @@ let
   configDir = "/var/lib/hass";
 in
 {
-  local.machineEgress.hass = {
-    # 天気予報やSwitchBotのクラウドのAPIなどに繋ぐ。
-    internet = true;
-    # 自宅LANのIPv4の機器に繋ぐ。
-    # Home Assistantの統合には、IPv6でも届く機器にIPv4で繋ぐものが多い。
-    # IPv6では`matter.nix`のmacvlanから、ここを通らずに直に繋がる。
-    # macvlanにIPv4のアドレスを持たせないのは、
-    # DHCPに要る`AF_PACKET`を`nixos/container/hardening.nix`が禁止しているため。
-    lan = config.local.lan.ipv4Subnet;
-  };
+  # 天気予報やSwitchBotのクラウドのAPIなどに繋ぐ。
+  # 自宅LANの機器へは`matter.nix`のmacvlanから、ここを通らずに直に繋がる。
+  local.machineEgress.hass.internet = true;
 
   # コンテナの名前は、nixpkgsのモジュールが使うユーザ名に合わせる。
   # `local.persist`は残すディレクトリをコンテナと同じ名前のユーザの所有にする。

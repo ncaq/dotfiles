@@ -29,6 +29,17 @@
       '';
     };
 
+    lanAddress4 = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      # ルータのDHCPが配るのは100番までなので、その外から選んでいる。
+      default = "192.168.10.188";
+      description = ''
+        コンテナが自宅LANで使うIPv4アドレス。
+        DHCPに要る`AF_PACKET`を`nixos/container/hardening.nix`が禁止しているので、固定で割り当てる。
+      '';
+    };
+
     lanInterface = lib.mkOption {
       type = lib.types.str;
       default = config.local.lan.interface;

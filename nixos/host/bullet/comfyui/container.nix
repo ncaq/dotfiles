@@ -25,10 +25,6 @@ in
   machineAddresses.comfyui = {
     host6 = "fdf2:a855:5a3f:100::10";
     guest6 = "fdf2:a855:5a3f:100::11";
-    # Hugging Faceのモデルの配信元のcas-bridge.xethub.hf.coのような、
-    # IPv4にしか無い宛先へ出るため。
-    # 導いた先はLANの192.168.10.0/24と重複しない範囲になる。
-    ipv4 = true;
   };
   # nixpkgsが静的IDに予約している400未満と、
   # 動的割り当てが使う999からの降順領域を避けた任意の値。
@@ -84,10 +80,14 @@ in
           # comfy-kitchenもCUDAなしで組まれて、下の`--use-ck-attention`が使えなくなる。
           package = pkgs.pkgsCuda.comfyui;
           inherit port;
-          # ホストからvethを通してIPv6でアクセスするので全インタフェースでlistenする。
+          # ホストからvethを通してアクセスするので全インタフェースでlistenする。
           # privateNetworkなのでLANには露出しない。
           # ComfyUIはaiohttpでlistenするので、`::`はIPv6だけを受ける。
-          listen = [ "::" ];
+          # IPv4でも受けるように`0.0.0.0`も並べる。
+          listen = [
+            "::"
+            "0.0.0.0"
+          ];
           inherit dataDir;
           extraArgs = [
             # モデルの重みをpinned memoryへコピーせず、

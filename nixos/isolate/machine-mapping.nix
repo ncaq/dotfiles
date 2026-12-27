@@ -42,12 +42,10 @@ let
         # この並び順の影響は受けない。
         ipv4 = lib.mkOption {
           type = lib.types.bool;
-          default = false;
+          default = true;
           description = ''
             Whether to give the machine IPv4 addresses as well.
-            Only for machines that must reach IPv4-only destinations on the internet,
-            which also requires `local.machineEgress.<name>.internet`.
-            The host and other machines always talk to it over IPv6.
+            Turn it off only for a machine that IPv4 causes trouble for.
           '';
         };
         host4 = lib.mkOption {
@@ -137,19 +135,11 @@ in
         );
         normalizedAddressEntries = map (e: e // { value = normalizeAddress e.value; }) addressEntries;
         duplicateAddressValues = findDuplicates (map (e: e.value) normalizedAddressEntries);
-        # IPv4を持たないマシンのアドレスも、IPv4を導ける形に揃えておく。
-        # 後から`ipv4`を有効にした時に初めて評価で止まることが無いようにする。
+        # `ipv4`を切ったマシンのアドレスも、IPv4を導ける形に揃えておく。
+        # 後から`ipv4`を戻した時に初めて評価で止まることが無いようにする。
         malformedAddressEntries = lib.filter (
           e: !(builtins.tryEval (builtins.deepSeq (toAddress4 e.value) true)).success
         ) addressEntries;
-
-        # IPv4はインターネットのIPv4だけの宛先へ出るためだけに持たせるので、
-        # インターネットへ出られないマシンに付いていたら外し忘れ。
-        ipv4WithoutInternet = lib.attrNames (
-          lib.filterAttrs (
-            name: entry: entry.ipv4 && !(config.local.machineEgress.${name}.internet or false)
-          ) config.machineAddresses
-        );
 
         uidEntries = lib.mapAttrsToList (name: user: {
           inherit name;
@@ -173,10 +163,6 @@ in
           message = "machineAddresses must be written as fdf2:a855:5a3f:<0-255>::<0-255> (see nixos/isolate/machine-address4.nix), but found: ${
             lib.concatMapStringsSep ", " (e: "${e.value} (${e.name})") malformedAddressEntries
           }";
-        }
-        {
-          assertion = ipv4WithoutInternet == [ ];
-          message = "machineAddresses: IPv4 is only for reaching IPv4-only destinations on the internet, but these machines have it without local.machineEgress.<name>.internet: ${lib.concatStringsSep ", " ipv4WithoutInternet}";
         }
         {
           assertion = duplicateUidValues == [ ];

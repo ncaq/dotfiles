@@ -34,10 +34,6 @@ in
   machineAddresses.ollama = {
     host6 = "fdf2:a855:5a3f:100::20";
     guest6 = "fdf2:a855:5a3f:100::21";
-    # 手で`ollama pull hf.co/...`する時のHugging Faceの配信元のcas-bridge.xethub.hf.coは、
-    # IPv4にしか無い。
-    # registry.ollama.aiとモデルの実体を置くCloudflare R2はIPv6で届く。
-    ipv4 = true;
   };
 
   # DynamicUserにはせずIDを固定する。

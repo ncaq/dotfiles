@@ -17,8 +17,7 @@
   宣言したコンテナはブート時には起動しない。
   `<name>-proxy.socket`がホストのloopbackで待ち受けて、
   最初の接続で`<name>-proxy.service`がコンテナを起動して中継する。
-  転送先はコンテナ側のIPv6アドレスで、
-  ホストとコンテナの間はIPv6で繋ぐ(`nixos/isolate/machine-address4.nix`)。
+  転送先はコンテナ側のIPv6アドレス。
 
   アイドル時の自動停止は誤爆が怖いので設定しない。
   停止したい時は手動で`systemctl stop container@<name>.service`する。

@@ -23,7 +23,11 @@ in
       };
       networks."10-${interface}" = {
         matchConfig.Name = "${interface} ${peer}";
-        networkConfig.LinkLocalAddressing = "ipv6";
+        networkConfig = {
+          LinkLocalAddressing = "ipv6";
+          # テストが流す偽のルータの広告を、コンテナだけに受け取らせます。
+          IPv6AcceptRA = false;
+        };
         linkConfig.RequiredForOnline = "no";
       };
     };

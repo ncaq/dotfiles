@@ -56,6 +56,22 @@ let
       }
     }
   '';
+  lanPeer = "testlanpeer";
+  # Threadのボーダールータが配る経路の代わりです。
+  threadPrefix = "fd12:3456:789a::/64";
+  # 自宅LANの機器が乗っ取られて、偽の広告を流している状態です。
+  # デフォルトルータとしては名乗らず、経路だけを配ります。
+  rogueRouterConfig = pkgs.writeText "home-assistant-rogue-router.conf" ''
+    interface ${lanPeer} {
+      AdvSendAdvert on;
+      MinRtrAdvInterval 3;
+      MaxRtrAdvInterval 4;
+      AdvDefaultLifetime 0;
+      route ${hostAddress}/128 { AdvRoutePreference high; };
+      route 2000::/3 { AdvRoutePreference high; };
+      route ${threadPrefix} { AdvRoutePreference high; };
+    };
+  '';
 in
 if !(config.containers ? hass) then
   null
@@ -71,7 +87,10 @@ else
     inherit port;
     matter_port = hass.services.matterjs-server.port;
     guest_lan_interface = guestLanInterface;
-    lan_peer = "testlanpeer";
+    lan_peer = lanPeer;
+    radvd = lib.getExe' pkgs.radvd "radvd";
+    rogue_router_config = "${rogueRouterConfig}";
+    thread_prefix = threadPrefix;
     accepted_table = acceptedTable;
     accepted_ruleset = "${acceptedRuleset}";
     probe_source_port = probeSourcePort;

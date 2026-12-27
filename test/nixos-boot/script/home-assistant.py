@@ -14,6 +14,9 @@ def test(
     matter_port: int,
     guest_lan_interface: str,
     lan_peer: str,
+    radvd: str,
+    rogue_router_config: str,
+    thread_prefix: str,
     accepted_table: str,
     accepted_ruleset: str,
     probe_source_port: int,
@@ -103,3 +106,21 @@ def test(
     machine.execute(f"{nc} -s {host_address} -z -w 3 {lan_address} {port}")
     machine.succeed(f"{list_counter} spoofed-http-arrived | grep 'packets [1-9]'")
     machine.succeed(f"{list_counter} spoofed-http | grep 'packets 0 '")
+
+    # 自宅LANの機器が流す偽のルータの広告で、経路を奪われてはいけません。
+    # ホストとは平文のHTTPで話すので、奪われると応答がLANへ流れます。
+    machine.succeed(
+        f"systemd-run --unit=rogue-router {radvd} --nodaemon"
+        f" --config={rogue_router_config} --pidfile=/run/rogue-router.pid"
+    )
+    # Threadのボーダールータが配るような経路は受け取ります。
+    # 広告の最後に書いてあるので、これが入れば奪おうとする経路も処理し終わっています。
+    machine.wait_until_succeeds(
+        f"{run} -- {ip} -6 route show {thread_prefix} | grep 'dev {guest_lan_interface}'",
+        timeout=60,
+    )
+    for destination in [host_address, "2001:db8:ffff::1"]:
+        route = machine.succeed(f"{run} -- {ip} -6 route get {destination}")
+        assert " dev eth0 " in route, route
+    # 止める時に、配った経路を取り消す広告を流します。
+    machine.succeed("systemctl stop rogue-router.service")

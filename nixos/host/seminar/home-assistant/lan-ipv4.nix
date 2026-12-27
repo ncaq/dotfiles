@@ -47,6 +47,12 @@ in
         }
       '';
       # 機器を見付けるmDNSとSSDPだけを受ける。
+      #
+      # DLNAの再生機器が状態の変化を知らせるHTTPの通知は、受けずに落とす。
+      # Home Assistantは通知の購読に成功すると音量などを取りに行かなくなるので、
+      # 機器の側で変えた音量などは画面に反映されない。
+      # 反映させたくなったら、`dlna_dmr`の統合の設定で待ち受けるポートを固定して、
+      # そのTCPのポートをここで許可する。
       firewall.extraInputRules = ''
         iifname "${guestLanInterface}" ip saddr ${ipv4Subnet} udp dport 5353 accept comment "mDNS from LAN (IPv4)"
         iifname "${guestLanInterface}" ip saddr ${ipv4Subnet} ip daddr ${ssdpAddress} udp dport 1900 accept comment "SSDP advertisements from LAN"

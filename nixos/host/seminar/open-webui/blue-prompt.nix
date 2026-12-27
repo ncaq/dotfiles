@@ -24,7 +24,7 @@ in
 {
   imports = [ inputs.blue-prompt.nixosModules.default ];
 
-  # Open WebUIの上流は`ollama-backend.nix`のCaddyがbulletを優先して選び、
+  # Open WebUIの上流は`nixos/host/seminar/ollama-failover.nix`のCaddyがbulletを優先して選び、
   # 落ちていればseminarのOllamaへフォールバックする。
   # どちらへ繋がってもこのModelが応答できるように、
   # CUDAのホストとCPUで推論するホストの両方に同じ名前のモデルがあることを確かめる。

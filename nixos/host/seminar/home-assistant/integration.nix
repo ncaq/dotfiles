@@ -38,7 +38,6 @@ _: {
     "playstation_network" # PlayStationのオンラインの状態や遊んでいるゲームを見る
     "radio_browser" # インターネットラジオを流す
     "roborock" # ロボット掃除機を動かしたり掃除の状態を見たりする
-    "smartthings" # SmartThingsに登録した家電などの状態を見て操作する
     "steam_online" # Steamのオンラインの状態や遊んでいるゲームを見る
     "sun" # 日の出と日の入りと太陽の位置を見る
     "switchbot" # SwitchBotの機器をBluetoothで直に操作する

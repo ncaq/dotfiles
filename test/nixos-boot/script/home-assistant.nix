@@ -16,6 +16,9 @@ let
     ps.bleak
     ps.bluetooth-adapters
   ]);
+  dbusProbe = pkgs.writeText "home-assistant-dbus-probe.py" (
+    builtins.readFile ./home-assistant.dbus-probe.py
+  );
   inherit (hass.systemd.services.home-assistant) environment;
   inherit (config.local.homeAssistant) port;
   hostAddress = config.machineAddresses.hass.host6;
@@ -100,7 +103,7 @@ else
     accepted_ruleset = "${acceptedRuleset}";
     probe_source_port = probeSourcePort;
     closed_udp_port = closedUdpPort;
-    dbus_probe = "${lib.getExe' python "python3"} ${./home-assistant.dbus-probe.py}";
+    dbus_probe = "${lib.getExe' python "python3"} ${dbusProbe}";
     # 実際のユニットが使う値で確かめます。
     dbus_environment = {
       inherit (environment) DBUS_SYSTEM_BUS_ADDRESS BLEAK_DBUS_AUTH_UID;

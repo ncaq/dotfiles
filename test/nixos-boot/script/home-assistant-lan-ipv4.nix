@@ -13,6 +13,8 @@ let
   guestLanInterface = "mv-testlan";
   # 自宅LANのIPv4アドレスの、最後の番号を除いた部分です。
   lanPrefix = lib.removeSuffix "0/24" config.local.lan.ipv4Subnet;
+  lanAddress = config.local.homeAssistant.lanAddress4;
+  ssdpAddress = "239.255.255.250";
   # SSDPの探索を送る時の送信元のポートです。
   searchPort = 40001;
   acceptedTable = "home-assistant-lan-ipv4-test";
@@ -25,6 +27,8 @@ let
   # `input`は同じフックでfirewallより後に動くので、落とされたものはここへ来ません。
   acceptedRuleset = pkgs.writeText "home-assistant-lan-ipv4-accepted.nft" ''
     table inet ${acceptedTable} {
+      counter mdns { }
+      counter ssdp-advertisement { }
       counter ssdp-response { }
       ${forClosedPorts (port: ''
         counter arrived-${port} { }
@@ -40,6 +44,8 @@ let
       chain input {
         type filter hook input priority filter + 10; policy accept;
         iifname != "${guestLanInterface}" return
+        ip daddr ${lanAddress} udp dport 5353 counter name mdns
+        ip daddr ${ssdpAddress} udp dport 1900 counter name ssdp-advertisement
         udp dport ${toString searchPort} counter name ssdp-response
         ${forClosedPorts (port: "tcp dport ${port} counter name accepted-${port}")}
       }
@@ -57,8 +63,9 @@ else
     socat = lib.getExe pkgs.socat;
     guest_lan_interface = guestLanInterface;
     lan_peer = "testlanpeer";
-    lan_address = config.local.homeAssistant.lanAddress4;
-    peer_address = "${lanPrefix}2/24";
+    lan_address = lanAddress;
+    peer_address = "${lanPrefix}2";
+    ssdp_address = ssdpAddress;
     lan_broadcast = "${lanPrefix}255";
     closed_ports = closedPorts;
     search_port = searchPort;

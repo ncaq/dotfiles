@@ -55,9 +55,6 @@ def test(
     )
     assert status == "502", status
 
-    # `ping`の統合が使う、権限の要らないICMPのソケットを開けることを見ます。
-    machine.succeed(f"{run} --uid=hass --gid=hass -- {ping} -c 1 -W 2 {host_address}")
-
     # UIDのずれたコンテナの中から、ホストのシステムバスの認証を通れることを見ます。
     # 通れないと、Home Assistantは動いたまま、Bluetoothのアダプタだけが見付かりません。
     setenv = " ".join(

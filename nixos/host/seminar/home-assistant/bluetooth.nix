@@ -60,7 +60,10 @@ in
             BLEAK_DBUS_AUTH_UID = "-1";
           };
           # nixpkgsのモジュールはBluetoothのソケットのために`CAP_NET_ADMIN`と`CAP_NET_RAW`を渡す。
-          # ソケットはどのみち使えず、
+          # `CAP_NET_RAW`は、`default_config`に含まれる`dhcp`の統合が、
+          # DHCPのパケットを監視して機器を見付けるためのものでもある。
+          # Bluetoothのソケットも、監視に使う`AF_PACKET`のソケットも、
+          # コンテナの中ではどのみち使えない(`nixos/container/hardening.nix`)。
           # コンテナの中のfirewallを書き換えられる権限だけが残るので外す。
           serviceConfig = {
             AmbientCapabilities = lib.mkForce [ "" ];

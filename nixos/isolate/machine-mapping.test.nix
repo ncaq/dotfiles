@@ -16,78 +16,62 @@ let
         type = lib.types.anything;
         default = { };
       };
-      local.machineEgress = lib.mkOption {
-        type = lib.types.attrsOf lib.types.anything;
-        default = { };
-      };
     };
   };
+  evaluate =
+    machineAddresses:
+    (lib.evalModules {
+      specialArgs = { inherit localLib; };
+      modules = [
+        ./machine-mapping.nix
+        # `machine-mapping.nix`が受け取る`machineAddress4`を渡す。
+        ./machine-address4.nix
+        # `machine-address4.nix`が受け取る`machineGetaddrinfoLabel`を渡す。
+        ../core/machine-getaddrinfo-label.nix
+        stub
+        { inherit machineAddresses; }
+      ];
+    }).config;
   failures =
-    { machineAddresses, machineEgress }:
-    let
-      evaluated = lib.evalModules {
-        specialArgs = { inherit localLib; };
-        modules = [
-          ./machine-mapping.nix
-          # `machine-mapping.nix`が受け取る`machineAddress4`を渡す。
-          ./machine-address4.nix
-          stub
-          {
-            inherit machineAddresses;
-            local.machineEgress = machineEgress;
-          }
-        ];
-      };
-    in
-    map (a: a.message) (lib.filter (a: !a.assertion) evaluated.config.assertions);
+    machineAddresses:
+    map (a: a.message) (lib.filter (a: !a.assertion) (evaluate machineAddresses).assertions);
   failsOnlyWith = fragment: result: lib.length result == 1 && lib.hasInfix fragment (lib.head result);
 
+  # `kept`はどの検査でもそのまま残し、`replaced`を検査ごとに壊した宣言へ差し替える。
   valid = {
-    machineAddresses = {
-      outside = {
-        host6 = "fdf2:a855:5a3f:100::10";
-        guest6 = "fdf2:a855:5a3f:100::11";
-        ipv4 = true;
-      };
-      inside = {
-        host6 = "fdf2:a855:5a3f:100::20";
-        guest6 = "fdf2:a855:5a3f:100::21";
-      };
+    kept = {
+      host6 = "fdf2:a855:5a3f:100::10";
+      guest6 = "fdf2:a855:5a3f:100::11";
     };
-    machineEgress = {
-      outside.internet = true;
+    replaced = {
+      host6 = "fdf2:a855:5a3f:100::20";
+      guest6 = "fdf2:a855:5a3f:100::21";
     };
   };
-  withInside =
-    inside:
-    valid
-    // {
-      machineAddresses = valid.machineAddresses // {
-        inherit inside;
-      };
-    };
+  withReplaced = replaced: valid // { inherit replaced; };
+
+  addresses =
+    (evaluate (withReplaced {
+      host6 = "fdf2:a855:5a3f:100::20";
+      guest6 = "fdf2:a855:5a3f:100::21";
+      ipv4 = false;
+    })).machineAddresses;
 
   validResult = failures valid;
-  duplicateResult = failures (withInside {
+  duplicateResult = failures (withReplaced {
     host6 = "fdf2:a855:5a3f:100::20";
-    # `outside.guest6`の`fdf2:a855:5a3f:100::11`と同じアドレスを省略せずに書いたもの。
+    # `kept.guest6`の`fdf2:a855:5a3f:100::11`と同じアドレスを省略せずに書いたもの。
     guest6 = "fdf2:a855:5a3f:100:0:0:0:11";
   });
-  malformedResult = failures (withInside {
+  malformedResult = failures (withReplaced {
     host6 = "fdf2:a855:5a3f:100::20";
     guest6 = "fdf2:a855:5a3f:100::1a";
   });
   # 重複の検査は読めないアドレスを揃えずにそのまま比べるので、そちらも巻き込まれない。
-  unparsableResult = failures (withInside {
+  unparsableResult = failures (withReplaced {
     host6 = "fdf2:a855:5a3f:100::20";
     guest6 = "fdf2::g";
   });
-  ipv4WithoutInternetResult = failures (
-    valid
-    // {
-      machineEgress = { };
-    }
-  );
 in
 assert lib.assertMsg (
   validResult == [ ]
@@ -98,6 +82,12 @@ assert lib.assertMsg (failsOnlyWith "must be written as" malformedResult)
   "IPv4を導けない形のアドレスを止めません: ${lib.concatStringsSep "; " malformedResult}";
 assert lib.assertMsg (failsOnlyWith "must be written as" unparsableResult)
   "IPv6として読めないアドレスを形の検査だけで止めません: ${lib.concatStringsSep "; " unparsableResult}";
-assert lib.assertMsg (failsOnlyWith "IPv4 is only for" ipv4WithoutInternetResult)
-  "インターネットへ出ないマシンのIPv4を止めません: ${lib.concatStringsSep "; " ipv4WithoutInternetResult}";
+# 何も書かないマシンがIPv4を持たなくなると、
+# 評価は通ったままIPv4でしか繋がらない宛先へ出られなくなる。
+assert lib.assertMsg (
+  addresses.kept.host4 == "192.168.100.10" && addresses.kept.guest4 == "192.168.100.11"
+) "何も書かないマシンがIPv4を持っていません: ${builtins.toJSON addresses.kept}";
+assert lib.assertMsg (
+  addresses.replaced.host4 == null && addresses.replaced.guest4 == null
+) "`ipv4`を切ったマシンがIPv4を持っています: ${builtins.toJSON addresses.replaced}";
 true

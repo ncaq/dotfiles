@@ -151,7 +151,7 @@ in
         };
         cloudflared = systemdUnitCheck "cloudflared-tunnel-seminar.service";
         # `nixos/core/caddy.nix`が`::1`限定で立てているヘルスエンドポイント。
-        caddy = httpCheck { url = "http://[::1]:2020/health"; };
+        caddy = httpCheck { url = "http://localhost:2020/health"; };
         # smbdはコンテナ内で動いていて、ホストの445番はsystemdのソケットからコンテナへ中継しています(`samba.nix`)。
         # ホストの445番へ繋いでも、ソケットはsystemdが持っているので、
         # コンテナが止まっていても接続そのものは成功してしまいます。

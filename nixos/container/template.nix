@@ -14,6 +14,7 @@
   pkgs,
   config,
   localLib,
+  machineGetaddrinfoLabel,
   ...
 }:
 let
@@ -203,6 +204,8 @@ in
                 # コンテナの中の`/etc/modprobe.d`に書かれるだけで、
                 # カーネルモジュールを読み込むホストには効かない。
                 networking.nftables.enable = lib.mkDefault true;
+                # IPv6の宛先を先に並べさせる。
+                networking.getaddrinfo.label = machineGetaddrinfoLabel;
                 # アドレスを持つコンテナは、名前解決をコンテナの中のsystemd-resolvedに任せる。
                 # ホストの`resolv.conf`が指すのはホストのloopbackのスタブで、
                 # 自分のネットワークを持つコンテナからは届かない。

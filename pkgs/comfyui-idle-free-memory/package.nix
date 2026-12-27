@@ -46,7 +46,7 @@ let
         DynamicUser = true;
         Environment = [
           # 既定は同じマシンで動くComfyUIの既定のポート。
-          "COMFYUI_AUTHORITY=[::1]:8188"
+          "COMFYUI_AUTHORITY=localhost:8188"
           # 活動時刻はComfyUI自身の記録から取るので、
           # 間隔を詰めても取りこぼしは減らない。
           # 解放が実際に走るのが最後の活動から`IDLE_SECONDS`後ちょうどではなく、

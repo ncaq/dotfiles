@@ -82,7 +82,7 @@ in
       # 依存関係では縛らない。
       # 翻訳サーバが落ちていれば、翻訳を呼んだノードがエラーになるだけで、
       # 翻訳を使わないワークフローは動き続ける。
-      comfyui.environment.PLAMO_TRANSLATE_AUTHORITY = "[::1]:${toString port}";
+      comfyui.environment.PLAMO_TRANSLATE_AUTHORITY = "localhost:${toString port}";
     };
   };
 }

@@ -3,14 +3,10 @@
   `machineAddress4`として他のモジュールへ渡す。
   使うのは`machine-mapping.nix`だけ。
 
-  コンテナやmicroVMとホストの間、
-  コンテナやmicroVM同士のやり取りはIPv6で行い、
-  マシンのアドレスもIPv6で宣言する。
-  IPv4を持たせるのは、
-  github.comのようなIPv4でしか繋がらないインターネットの宛先へ出る必要があるマシンだけで、
-  そのマシンにだけこの関数で導いたIPv4を付ける。
+  マシンのアドレスはIPv6で宣言して、
+  IPv4はこの関数で導いたものを付ける。
   IPv4のアドレスを別に宣言せずに導くのは、
-  使う側がIPv4を持つかどうかだけを選べば済むようにするため。
+  アドレスの割り当てを1か所で済ませるため。
   アドレスをULAにしている理由は`machine-mapping.nix`に書いてある。
 
   # IPv4への写し方
@@ -42,7 +38,12 @@
   => "192.168.100.11"
   ```
 */
-{ lib, localLib, ... }:
+{
+  lib,
+  localLib,
+  machineGetaddrinfoLabel,
+  ...
+}:
 let
   # コンテナとmicroVMに配るULAの/48のプレフィックス`fdf2:a855:5a3f::/48`を、
   # `parseIpv6`が揃えた形の先頭3つの部分として並べたもの。
@@ -143,4 +144,20 @@ assert lib.assertMsg (rejects "fdf2:a855:5a3f:100::g") "16進でない文字を�
 assert lib.assertMsg (rejects "fd7a:115c:a1e0:100::11") "別のプレフィックスを通しました";
 {
   _module.args.machineAddress4 = toAddress4;
+
+  # `nixos/core/machine-getaddrinfo-label.nix`の表は、同じプレフィックスを自分でも書いている。
+  # こちらだけを変えると、評価も起動も通ったまま、
+  # マシンのアドレスのラベルがULAのものに戻ってIPv4の宛先が先に並ぶ。
+  # 定義を1つにまとめてモジュールの引数で受け取ると、
+  # 上の`assert`がモジュールの本体を決める前に引数を読むことになり、無限再帰になる。
+  assertions =
+    let
+      cidr = "${lib.concatStringsSep ":" prefix}::/48";
+    in
+    [
+      {
+        assertion = (machineGetaddrinfoLabel.${cidr} or null) == machineGetaddrinfoLabel."::/0";
+        message = "machine-address4: `${cidr}`のラベルが`nixos/core/machine-getaddrinfo-label.nix`でグローバルなIPv6と揃っていません";
+      }
+    ];
 }

@@ -10,7 +10,7 @@ let
 
   # ソケットアクティベーションのプロキシがホスト側で待ち受けているので、
   # コンテナのアドレスではなくループバックを指す。
-  authority = "[::1]:${toString config.containers.comfyui.config.services.comfyui.port}";
+  authority = "localhost:${toString config.containers.comfyui.config.services.comfyui.port}";
 
   mkCommand =
     name: workflow:

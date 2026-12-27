@@ -22,7 +22,7 @@ let
   chatModelLengths = map (model: contextLength.${model}) hostModels.general;
   ollama-client = pkgs.writeShellApplication {
     name = "ollama";
-    runtimeEnv.OLLAMA_HOST = "[::1]:${toString ollama.port}";
+    runtimeEnv.OLLAMA_HOST = "localhost:${toString ollama.port}";
     # `ollama launch claude`がClaude Codeへ渡さない値をここで補う。
     #
     # ollamaはローカルのモデルでは、

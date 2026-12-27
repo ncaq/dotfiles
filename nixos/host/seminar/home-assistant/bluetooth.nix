@@ -7,9 +7,10 @@
   Home Assistantの使うhabluetoothは、ソケットが使えなければD-Busだけで動く。
   使えなくなるのは、固まったアダプタの自動の復旧などに限られる。
 
-  ホストのシステムバスはコンテナの中の誰からでも繋がるが、
+  コンテナからホストのシステムバスに繋ぐと、
   ホストからは`pick`でずらした無権限のUIDに見えるので、
   ホストの一般ユーザでもできることしかできない。
+  ただしBlueZは一般ユーザの命令も受け付ける。
 */
 { pkgs-unstable, ... }:
 let
@@ -79,6 +80,10 @@ in
             CapabilityBoundingSet = lib.mkForce [ "" ];
           };
         };
+
+        # LANの機器と直に話すので、乗っ取られた時に、
+        # ホストのBluetoothのアダプタまで操作されないようにする。
+        systemd.services.matterjs-server.serviceConfig.InaccessiblePaths = [ hostDbusDir ];
 
         # nixpkgsのモジュールはBluetoothの統合を使うとBlueZも有効にするが、
         # コンテナの中のBlueZはアダプタに触れられない。

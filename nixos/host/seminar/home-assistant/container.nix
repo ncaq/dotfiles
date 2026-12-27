@@ -12,10 +12,16 @@ let
   configDir = "/var/lib/hass";
 in
 {
-  # 出口はインターネットだけ。
-  # 天気予報やSwitchBotのクラウドのAPIなどに繋ぐ。
-  # 自宅LANへはここを通らず、`matter.nix`のmacvlanから直に出る。
-  local.machineEgress.hass.internet = true;
+  local.machineEgress.hass = {
+    # 天気予報やSwitchBotのクラウドのAPIなどに繋ぐ。
+    internet = true;
+    # 自宅LANのIPv4の機器に繋ぐ。
+    # Home Assistantの統合には、IPv6でも届く機器にIPv4で繋ぐものが多い。
+    # IPv6では`matter.nix`のmacvlanから、ここを通らずに直に繋がる。
+    # macvlanにIPv4のアドレスを持たせないのは、
+    # DHCPに要る`AF_PACKET`を`nixos/container/hardening.nix`が禁止しているため。
+    lan = config.local.lan.ipv4Subnet;
+  };
 
   # コンテナの名前は、nixpkgsのモジュールが使うユーザ名に合わせる。
   # `local.persist`は残すディレクトリをコンテナと同じ名前のユーザの所有にする。
@@ -36,6 +42,11 @@ in
           "radio_browser"
           # Matterブリッジではオンとオフしかできない家電を、細かく操作する時に使う。
           "switchbot_cloud"
+          # HPのプリンタのインクの残量や状態。
+          "hp_printer"
+          # ロボット掃除機。
+          # 登録はRoborockのアカウントでするが、操作はLANで直に繋ぐ。
+          "roborock"
         ];
         config = {
           default_config = { };

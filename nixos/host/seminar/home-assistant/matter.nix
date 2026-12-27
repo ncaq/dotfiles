@@ -94,6 +94,15 @@ in
                 UseDNS = false;
                 UseDomains = false;
                 DHCPv6Client = false;
+                # `UseGateway`で止まるのはデフォルト経路だけで、
+                # 広告に含まれる個別の経路は宛先を問わず受け取る。
+                # 自宅LANの機器が流す偽の広告でインターネット宛の通信を奪われないように、
+                # Threadのボーダールータが配るULAに絞る。
+                RouteAllowList = [ "fd00::/8" ];
+                # ホストのアドレスもULAなので、上の絞り込みだけでは守れない。
+                # 既定の512では、コンテナの起動スクリプトが張るホストへの経路の1024に勝ち、
+                # Caddyへの平文のHTTPの応答がLANへ流れる。
+                RouteMetric = 4096;
               };
             };
           };

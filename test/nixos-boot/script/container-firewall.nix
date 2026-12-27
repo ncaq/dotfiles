@@ -13,11 +13,12 @@
 let
   nft = lib.getExe' pkgs.nftables "nft";
   nsenter = lib.getExe' pkgs.util-linux "nsenter";
-  # 見るのは、秘密情報が無くてもテストVMで起動するpostgresqlです。
+  # 見るのは、秘密情報が無くてもテストVMで自動で起動するコンテナです。
   # 他のコンテナは秘密情報が無くて起動しないか、socketで起動するものです。
   # テストVMでも実機と同じ`pick`で動くので、
   # `pick`のユーザ名前空間の中で読み込めることもここで見られます。
   startedContainers = lib.filter (name: config.containers ? ${name}) [
+    "hass"
     "postgresql"
   ];
   tables = lib.genAttrs startedContainers (

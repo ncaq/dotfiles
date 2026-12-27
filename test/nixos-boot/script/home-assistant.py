@@ -7,6 +7,11 @@ def test(
     ip: str,
     nc: str,
     nft: str,
+    nsenter: str,
+    config_dir: str,
+    matter_state_dir: str,
+    matter_uid: int,
+    matter_gid: int,
     ping: str,
     container_address: str,
     host_address: str,
@@ -56,6 +61,30 @@ def test(
     for name in ["nf_conntrack_udp_timeout", "nf_conntrack_udp_timeout_stream"]:
         timeout = machine.succeed(f"{run} -- {cat} /proc/sys/net/netfilter/{name}")
         assert int(timeout) == 3700, f"{name}: {timeout}"
+
+    # LANの機器と直に話すmatterjs-serverから、
+    # 同じユーザのHome Assistantの認証情報を読めてはいけません。
+    # 動いているプロセスの名前空間に、同じユーザとして入って見ます。
+    systemctl = "/run/current-system/sw/bin/systemctl"
+    matter_pid, hass_pid = (
+        int(
+            machine.succeed(
+                f"{run} -- {systemctl} show --property=MainPID --value {unit}.service"
+            )
+        )
+        for unit in ["matterjs-server", "home-assistant"]
+    )
+    as_matter = (
+        f"{run} -- {nsenter} --target={matter_pid} --user --mount"
+        f" --setuid={matter_uid} --setgid={matter_gid} --"
+    )
+    ls = "/run/current-system/sw/bin/ls"
+    # 入り方が正しく、本来の権限では読めることの対照です。
+    machine.succeed(f"{as_matter} {ls} {matter_state_dir}")
+    machine.succeed(f"{run} --uid=hass -- {ls} {config_dir}/.storage")
+    # Home Assistantのプロセスから見えるファイルを、`/proc`から辿ることもできません。
+    for root in ["", f"/proc/{hass_pid}/root"]:
+        machine.fail(f"{as_matter} {ls} {root}{config_dir}/.storage")
 
     # LANのインタフェースの設定が失敗すると、
     # リンクローカルのアドレスだけは付いたまま、ルータの広告を受け取らなくなります。

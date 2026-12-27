@@ -81,6 +81,11 @@ else
     ip = lib.getExe' pkgs.iproute2 "ip";
     nc = lib.getExe pkgs.netcat-openbsd;
     nft = lib.getExe' pkgs.nftables "nft";
+    nsenter = lib.getExe' pkgs.util-linux "nsenter";
+    config_dir = hass.services.home-assistant.configDir;
+    matter_state_dir = "/var/lib/${hass.systemd.services.matterjs-server.serviceConfig.StateDirectory}";
+    matter_uid = config.serviceUser.hass.uid;
+    matter_gid = config.serviceUser.hass.gid;
     ping = lib.getExe' pkgs.iputils "ping";
     container_address = config.machineAddresses.hass.guest6;
     host_address = hostAddress;

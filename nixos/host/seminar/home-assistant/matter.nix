@@ -82,6 +82,10 @@ in
                 # MatterはIPv6だけで話すので、IPv4のアドレスは取らない。
                 DHCP = "no";
                 IPv6AcceptRA = true;
+                # 既定では有効で、`AF_PACKET`のソケットを使う。
+                # `nixos/container/hardening.nix`が禁止しているので開けず、
+                # インタフェースの設定の全体が失敗して、ルータの広告も受け取らなくなる。
+                LLDP = false;
               };
               ipv6AcceptRAConfig = {
                 # インターネットへは、他のコンテナと同じくホストとのvethから出る。

@@ -48,6 +48,14 @@ def test(
         timeout = machine.succeed(f"{run} -- {cat} /proc/sys/net/netfilter/{name}")
         assert int(timeout) == 3700, f"{name}: {timeout}"
 
+    # LANのインタフェースの設定が失敗すると、
+    # リンクローカルのアドレスだけは付いたまま、ルータの広告を受け取らなくなります。
+    # テストVMにはルータが居ないので、設定が途中のままなのは正常です。
+    link = machine.succeed(
+        f"{run} -- /run/current-system/sw/bin/networkctl list --no-legend {guest_lan_interface}"
+    )
+    assert link.split()[-1] in {"configuring", "configured"}, link
+
     # macvlanの通信はホストのfirewallを通らないので、
     # コンテナの中のfirewallだけが、自宅LANからHome Assistantへの接続を止めます。
     # `<名前> <状態> <アドレス>/<プレフィックス長>`の形の1行です。

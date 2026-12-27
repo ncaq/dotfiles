@@ -26,11 +26,17 @@ def test(
     machine.succeed(f"{ip} address add {peer_address} dev {lan_peer}")
     # LANの経路自体が通じていることの対照です。
     machine.wait_until_succeeds(f"{ping} -c 1 -W 2 {lan_address}")
-    for port in closed_ports:
-        machine.fail(f"{nc} -z -w 3 {lan_address} {port}")
 
     machine.succeed(f"{run} -- {nft} --file {accepted_ruleset}")
-    counter = f"{run} -- {nft} list counter inet {accepted_table} ssdp-response"
+    list_counter = f"{run} -- {nft} list counter inet {accepted_table}"
+    # 待ち受けが無くても接続は失敗するので、繋がるかではなくfirewallが受け入れたかを見ます。
+    # Home Assistantはまだ起動の途中かもしれず、matterjs-serverは`::1`でしか待ち受けません。
+    for port in closed_ports:
+        machine.execute(f"{nc} -z -w 3 {lan_address} {port}")
+        machine.succeed(f"{list_counter} arrived-{port} | grep 'packets [1-9]'")
+        machine.succeed(f"{list_counter} accepted-{port} | grep 'packets 0 '")
+
+    counter = f"{list_counter} ssdp-response"
     # 返事が無いと`nc`が失敗することがあるので、数だけを見ます。
     respond = f"echo probe | {nc} -u -w 1 {lan_address} {search_port}"
     # 探索を送る前は、同じポートへ送っても落とされます。

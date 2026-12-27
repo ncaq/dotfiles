@@ -16,14 +16,32 @@ let
   # SSDPの探索を送る時の送信元のポートです。
   searchPort = 40001;
   acceptedTable = "home-assistant-lan-ipv4-test";
-  # コンテナの中のfirewallより後に動いて、受け入れられた返事だけを数えます。
+  closedPorts = [
+    config.local.homeAssistant.port
+    hass.services.matterjs-server.port
+  ];
+  forClosedPorts = f: lib.concatMapStringsSep "\n" (port: f (toString port)) closedPorts;
+  # LANからの通信を、コンテナの中のfirewallの前と後で数えます。
+  # `input`は同じフックでfirewallより後に動くので、落とされたものはここへ来ません。
   acceptedRuleset = pkgs.writeText "home-assistant-lan-ipv4-accepted.nft" ''
     table inet ${acceptedTable} {
       counter ssdp-response { }
+      ${forClosedPorts (port: ''
+        counter arrived-${port} { }
+        counter accepted-${port} { }
+      '')}
+
+      chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname != "${guestLanInterface}" return
+        ${forClosedPorts (port: "tcp dport ${port} counter name arrived-${port}")}
+      }
 
       chain input {
         type filter hook input priority filter + 10; policy accept;
-        iifname "${guestLanInterface}" udp dport ${toString searchPort} counter name ssdp-response
+        iifname != "${guestLanInterface}" return
+        udp dport ${toString searchPort} counter name ssdp-response
+        ${forClosedPorts (port: "tcp dport ${port} counter name accepted-${port}")}
       }
     }
   '';
@@ -42,10 +60,7 @@ else
     lan_address = config.local.homeAssistant.lanAddress4;
     peer_address = "${lanPrefix}2/24";
     lan_broadcast = "${lanPrefix}255";
-    closed_ports = [
-      config.local.homeAssistant.port
-      hass.services.matterjs-server.port
-    ];
+    closed_ports = closedPorts;
     search_port = searchPort;
     accepted_table = acceptedTable;
     accepted_ruleset = "${acceptedRuleset}";

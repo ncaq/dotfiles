@@ -9,6 +9,7 @@ def test(
     nft: str,
     ping: str,
     container_address: str,
+    host_address: str,
     port: int,
     matter_port: int,
     guest_lan_interface: str,
@@ -95,3 +96,10 @@ def test(
             timeout=60,
         )
     machine.succeed(f"{list_counter} closed-udp | grep 'packets 0 '")
+
+    # Home Assistantへの接続はホストにだけ許しているので、
+    # 自宅LANの機器がホストのアドレスを名乗っても受け入れてはいけません。
+    # 応答は本物のホストへ返るので、繋がるかではなく受け入れたかを見ます。
+    machine.execute(f"{nc} -s {host_address} -z -w 3 {lan_address} {port}")
+    machine.succeed(f"{list_counter} spoofed-http-arrived | grep 'packets [1-9]'")
+    machine.succeed(f"{list_counter} spoofed-http | grep 'packets 0 '")

@@ -18,6 +18,7 @@ let
   ]);
   inherit (hass.systemd.services.home-assistant) environment;
   inherit (config.local.homeAssistant) port;
+  hostAddress = config.machineAddresses.hass.host6;
   # 差し替えた名前は`../vm/home-assistant.nix`にあります。
   guestLanInterface = "mv-testlan";
   # テストが送るUDPを、コンテナやホストのAvahiが送るmDNSと見分けるための送信元のポートです。
@@ -32,10 +33,19 @@ let
       counter mdns-unicast { }
       counter mdns-multicast { }
       counter closed-udp { }
+      counter spoofed-http-arrived { }
+      counter spoofed-http { }
+
+      # firewallより前に動くので、落とされるものも数えます。
+      chain prerouting {
+        type filter hook prerouting priority raw; policy accept;
+        iifname "${guestLanInterface}" ip6 saddr ${hostAddress} tcp dport ${toString port} counter name spoofed-http-arrived
+      }
 
       chain input {
         type filter hook input priority filter + 10; policy accept;
         iifname != "${guestLanInterface}" return
+        ip6 saddr ${hostAddress} tcp dport ${toString port} counter name spoofed-http
         udp sport ${toString probeSourcePort} jump probe
       }
 
@@ -57,6 +67,7 @@ else
     nft = lib.getExe' pkgs.nftables "nft";
     ping = lib.getExe' pkgs.iputils "ping";
     container_address = config.machineAddresses.hass.guest6;
+    host_address = hostAddress;
     inherit port;
     matter_port = hass.services.matterjs-server.port;
     guest_lan_interface = guestLanInterface;

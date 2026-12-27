@@ -364,7 +364,8 @@ flowchart LR
   繋がらなければseminarのollamaへ回します(`nixos/host/seminar/open-webui/ollama-backend.nix`)。
   どちらもTailscale Service経由で繋ぎます
 - 他のサービスと繋がらないmcp-nixosとsambaとhome-assistantは描いていません。
-  home-assistantは、自宅LANのMatterの機器へmacvlanで直に繋ぎます(`nixos/host/seminar/home-assistant/matter.nix`)
+  home-assistantは、自宅LANの機器へIPv6ではmacvlanで直に繋ぎ(`nixos/host/seminar/home-assistant/matter.nix`)、
+  IPv4ではホストを経由して繋ぎます
 - 監視は描いていません。
   監視のデーモンが各サービスへ繋ぐのは当然のことで、
   描いても線が増えるだけだからです

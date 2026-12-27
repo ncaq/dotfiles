@@ -12,8 +12,7 @@
   自宅LANから入ってくるものはコンテナの中のfirewallで絞る。
 
   Home AssistantのMatterの統合を画面から追加する時は、
-  接続先に`ws://[::1]:5580/ws`を入れる。
-  既定の`localhost`は、待ち受けていないIPv4のアドレスにもなる。
+  接続先は既定の`ws://localhost:5580/ws`のままでよい。
 */
 {
   config,

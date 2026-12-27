@@ -26,6 +26,8 @@ let
         ./machine-mapping.nix
         # `machine-mapping.nix`が受け取る`machineAddress4`を渡す。
         ./machine-address4.nix
+        # `machine-address4.nix`が受け取る`machineGetaddrinfoLabel`を渡す。
+        ../core/machine-getaddrinfo-label.nix
         stub
         { inherit machineAddresses; }
       ];

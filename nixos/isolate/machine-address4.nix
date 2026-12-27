@@ -38,7 +38,12 @@
   => "192.168.100.11"
   ```
 */
-{ lib, localLib, ... }:
+{
+  lib,
+  localLib,
+  machineGetaddrinfoLabel,
+  ...
+}:
 let
   # コンテナとmicroVMに配るULAの/48のプレフィックス`fdf2:a855:5a3f::/48`を、
   # `parseIpv6`が揃えた形の先頭3つの部分として並べたもの。
@@ -139,4 +144,19 @@ assert lib.assertMsg (rejects "fdf2:a855:5a3f:100::g") "16進でない文字を�
 assert lib.assertMsg (rejects "fd7a:115c:a1e0:100::11") "別のプレフィックスを通しました";
 {
   _module.args.machineAddress4 = toAddress4;
+
+  # `nixos/core/machine-getaddrinfo-label.nix`の表は、同じプレフィックスを自分でも書いている。
+  # こちらだけを変えると、評価も起動も通ったまま、
+  # マシンのアドレスのラベルがULAのものに戻ってIPv4の宛先が先に並ぶ。
+  # 表を受け取るのは`isolate`を読み込まないホストもあるので、定義は1つにまとめられない。
+  assertions =
+    let
+      cidr = "${lib.concatStringsSep ":" prefix}::/48";
+    in
+    [
+      {
+        assertion = (machineGetaddrinfoLabel.${cidr} or null) == machineGetaddrinfoLabel."::/0";
+        message = "machine-address4: `${cidr}`のラベルが`nixos/core/machine-getaddrinfo-label.nix`でグローバルなIPv6と揃っていません";
+      }
+    ];
 }

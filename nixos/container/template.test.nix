@@ -134,6 +134,8 @@ let
     (lib.evalModules {
       modules = [
         ./template.nix
+        # `template.nix`が受け取る`machineGetaddrinfoLabel`を渡す。
+        ../core/machine-getaddrinfo-label.nix
         stub
         declarations
       ];
@@ -320,6 +322,10 @@ assert lib.assertMsg (
   containers.pick.config.networking.useHostResolvConf == false
   && containers.pick.config.services.resolved.enable
 ) "アドレスを持つコンテナに名前解決の設定が入っていません";
+# 表が渡らなくても評価も起動も通り、インターネットの宛先でIPv4が先に並ぶだけになる。
+assert lib.assertMsg (
+  containers.pick.config.networking.getaddrinfo.label."fdf2:a855:5a3f::/48" or null == 1
+) "コンテナにIPv6の宛先を先に並べるラベルの表が入っていません";
 assert lib.assertMsg (
   containers.identity.localAddress6 == null
   && !(containers.identity.config ? networking.useHostResolvConf)

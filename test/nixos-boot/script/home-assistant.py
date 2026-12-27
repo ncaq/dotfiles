@@ -103,11 +103,11 @@ def test(
 
     # LANのインタフェースの設定が失敗すると、
     # リンクローカルのアドレスだけは付いたまま、ルータの広告を受け取らなくなります。
-    # テストVMにはルータが居ないので、設定が途中のままなのは正常です。
+    # 固定のIPv4アドレスがあるので、ルータの居ないテストVMでも設定は終わります。
     link = machine.succeed(
         f"{run} -- /run/current-system/sw/bin/networkctl list --no-legend {guest_lan_interface}"
     )
-    assert link.split()[-1] in {"configuring", "configured"}, link
+    assert link.split()[-1] == "configured", link
 
     # Home Assistantは、起動した時に持っていたアドレスでだけmDNSを待ち受けます。
     # LANのアドレスより先に起動すると、動いたまま、LANの機器だけが見付からなくなります。

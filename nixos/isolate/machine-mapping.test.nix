@@ -37,37 +37,38 @@ let
     map (a: a.message) (lib.filter (a: !a.assertion) (evaluate machineAddresses).assertions);
   failsOnlyWith = fragment: result: lib.length result == 1 && lib.hasInfix fragment (lib.head result);
 
+  # `kept`はどの検査でもそのまま残し、`replaced`を検査ごとに壊した宣言へ差し替える。
   valid = {
-    outside = {
+    kept = {
       host6 = "fdf2:a855:5a3f:100::10";
       guest6 = "fdf2:a855:5a3f:100::11";
     };
-    inside = {
+    replaced = {
       host6 = "fdf2:a855:5a3f:100::20";
       guest6 = "fdf2:a855:5a3f:100::21";
     };
   };
-  withInside = inside: valid // { inherit inside; };
+  withReplaced = replaced: valid // { inherit replaced; };
 
   addresses =
-    (evaluate (withInside {
+    (evaluate (withReplaced {
       host6 = "fdf2:a855:5a3f:100::20";
       guest6 = "fdf2:a855:5a3f:100::21";
       ipv4 = false;
     })).machineAddresses;
 
   validResult = failures valid;
-  duplicateResult = failures (withInside {
+  duplicateResult = failures (withReplaced {
     host6 = "fdf2:a855:5a3f:100::20";
-    # `outside.guest6`の`fdf2:a855:5a3f:100::11`と同じアドレスを省略せずに書いたもの。
+    # `kept.guest6`の`fdf2:a855:5a3f:100::11`と同じアドレスを省略せずに書いたもの。
     guest6 = "fdf2:a855:5a3f:100:0:0:0:11";
   });
-  malformedResult = failures (withInside {
+  malformedResult = failures (withReplaced {
     host6 = "fdf2:a855:5a3f:100::20";
     guest6 = "fdf2:a855:5a3f:100::1a";
   });
   # 重複の検査は読めないアドレスを揃えずにそのまま比べるので、そちらも巻き込まれない。
-  unparsableResult = failures (withInside {
+  unparsableResult = failures (withReplaced {
     host6 = "fdf2:a855:5a3f:100::20";
     guest6 = "fdf2::g";
   });
@@ -84,9 +85,9 @@ assert lib.assertMsg (failsOnlyWith "must be written as" unparsableResult)
 # 何も書かないマシンがIPv4を持たなくなると、
 # 評価は通ったままIPv4でしか繋がらない宛先へ出られなくなる。
 assert lib.assertMsg (
-  addresses.outside.host4 == "192.168.100.10" && addresses.outside.guest4 == "192.168.100.11"
-) "何も書かないマシンがIPv4を持っていません: ${builtins.toJSON addresses.outside}";
+  addresses.kept.host4 == "192.168.100.10" && addresses.kept.guest4 == "192.168.100.11"
+) "何も書かないマシンがIPv4を持っていません: ${builtins.toJSON addresses.kept}";
 assert lib.assertMsg (
-  addresses.inside.host4 == null && addresses.inside.guest4 == null
-) "`ipv4`を切ったマシンがIPv4を持っています: ${builtins.toJSON addresses.inside}";
+  addresses.replaced.host4 == null && addresses.replaced.guest4 == null
+) "`ipv4`を切ったマシンがIPv4を持っています: ${builtins.toJSON addresses.replaced}";
 true

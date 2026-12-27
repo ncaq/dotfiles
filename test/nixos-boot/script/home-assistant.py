@@ -99,6 +99,25 @@ def test(
     )
     assert link.split()[-1] in {"configuring", "configured"}, link
 
+    # Home Assistantは、起動した時に持っていたアドレスでだけmDNSを待ち受けます。
+    # LANのアドレスより先に起動すると、動いたまま、LANの機器だけが見付からなくなります。
+    # どちらの時刻もマシンが起動してからのマイクロ秒です。
+    address_ready = int(
+        machine.succeed(
+            f"{run} -- /run/current-system/sw/bin/journalctl --unit=systemd-networkd"
+            f" --grep='^{guest_lan_interface}: Gained IPv6LL' --lines=1 --output=json"
+            " --output-fields=MESSAGE | grep --only-matching"
+            """ '"__MONOTONIC_TIMESTAMP":"[0-9]*"' | grep --only-matching '[0-9]*'"""
+        )
+    )
+    hass_started = int(
+        machine.succeed(
+            f"{run} -- {systemctl} show home-assistant.service"
+            " --property=ExecMainStartTimestampMonotonic --value"
+        )
+    )
+    assert address_ready < hass_started, f"{address_ready} >= {hass_started}"
+
     # macvlanの通信はホストのfirewallを通らないので、
     # コンテナの中のfirewallだけが、自宅LANからHome Assistantへの接続を止めます。
     # `<名前> <状態> <アドレス>/<プレフィックス長>`の形の1行です。

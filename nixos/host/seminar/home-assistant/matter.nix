@@ -58,6 +58,18 @@ in
         };
 
         systemd = {
+          # Home Assistantは、起動した時に持っていたアドレスでだけmDNSを待ち受ける。
+          # 先に起動すると、動いたまま、LANの機器の検出と`.local`の名前の解決だけができなくなる。
+          # 待つのはリンクローカルのアドレスまでで、ルータが落ちていても付く。
+          # LANに繋がらない時もHome Assistantは使えるように、待ち切れなければそのまま起動する。
+          services.home-assistant = {
+            after = [ "systemd-networkd.service" ];
+            # Home Assistantのユニットの隔離の外で動かして、networkdの状態を読めるようにする。
+            serviceConfig.ExecStartPre = lib.mkBefore [
+              "-+${config.systemd.package}/lib/systemd/systemd-networkd-wait-online --interface=${guestLanInterface}:degraded --timeout=10"
+            ];
+          };
+
           services.matterjs-server.serviceConfig = {
             # nixpkgsのモジュールはDynamicUserで動かすので、
             # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。

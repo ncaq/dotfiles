@@ -85,6 +85,11 @@ def test(
     # Home Assistantのプロセスから見えるファイルを、`/proc`から辿ることもできません。
     for root in ["", f"/proc/{hass_pid}/root"]:
         machine.fail(f"{as_matter} {ls} {root}{config_dir}/.storage")
+    # ホストのシステムバスにも繋がれません。
+    # BlueZは誰からの命令も受け付けるので、繋がるとホストのBluetoothのアダプタを操作されます。
+    # 同じ条件で繋がることは、上でHome Assistantとして確かめています。
+    env = " ".join(f"{name}={value}" for name, value in dbus_environment.items())
+    machine.fail(f"{as_matter} /run/current-system/sw/bin/env {env} {dbus_probe}")
 
     # LANのインタフェースの設定が失敗すると、
     # リンクローカルのアドレスだけは付いたまま、ルータの広告を受け取らなくなります。

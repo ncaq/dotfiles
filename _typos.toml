@@ -22,6 +22,8 @@ Hashi = "Hashi"
 IIF = "IIF"
 # rootless Dockerのネットワークドライバpastaを含むnixpkgsのパッケージ名
 passt = "passt"
+# UPnPの一部。CamelCase分割で"Pn"をtypoと判定する。
+Pn = "Pn"
 # Qwen-Image-2.1公式のPE-I2Iが一部の学習データで出す綴り違いのJSONキー`rewrited_prompt`
 rewrited = "rewrited"
 # `gst-thumbnailers`はGStreamerベースのサムネイラ

@@ -15,6 +15,7 @@ def test(
     ping: str,
     container_address: str,
     host_address: str,
+    ollama_url: str,
     port: int,
     matter_port: int,
     guest_lan_interface: str,
@@ -44,6 +45,15 @@ def test(
         f" http://[{container_address}]:{port}/manifest.json"
     )
     assert status == "400", status
+
+    # コンテナの中から、Ollamaへ振り分けるホストのCaddyに届くことを見ます。
+    # テストVMはtailnetに繋がらず振り分ける先が無いので、届けば502が返ります。
+    # firewallが開いていないと、応答が無いまま時間切れになります。
+    status = machine.succeed(
+        f"{run} -- {curl} --silent --max-time 30 --output /dev/null"
+        f" --write-out '%{{http_code}}' {ollama_url}/api/version"
+    )
+    assert status == "502", status
 
     # UIDのずれたコンテナの中から、ホストのシステムバスの認証を通れることを見ます。
     # 通れないと、Home Assistantは動いたまま、Bluetoothのアダプタだけが見付かりません。
@@ -93,28 +103,31 @@ def test(
 
     # LANのインタフェースの設定が失敗すると、
     # リンクローカルのアドレスだけは付いたまま、ルータの広告を受け取らなくなります。
-    # テストVMにはルータが居ないので、設定が途中のままなのは正常です。
+    # 固定のIPv4アドレスがあるので、ルータの居ないテストVMでも設定は終わります。
     link = machine.succeed(
         f"{run} -- /run/current-system/sw/bin/networkctl list --no-legend {guest_lan_interface}"
     )
-    assert link.split()[-1] in {"configuring", "configured"}, link
+    assert link.split()[-1] == "configured", link
 
     # Home Assistantは、起動した時に持っていたアドレスでだけmDNSを待ち受けます。
     # LANのアドレスより先に起動すると、動いたまま、LANの機器だけが見付からなくなります。
+    # 他のトピックがHome Assistantを起動し直していることがあり、
+    # その後の起動は必ずアドレスより後になるので、最初の記録を比べます。
+    # `MESSAGE_ID`は、systemdがユニットを起動し終えた記録のものです。
     # どちらの時刻もマシンが起動してからのマイクロ秒です。
-    address_ready = int(
-        machine.succeed(
-            f"{run} -- /run/current-system/sw/bin/journalctl --unit=systemd-networkd"
-            f" --grep='^{guest_lan_interface}: Gained IPv6LL' --lines=1 --output=json"
-            " --output-fields=MESSAGE | grep --only-matching"
-            """ '"__MONOTONIC_TIMESTAMP":"[0-9]*"' | grep --only-matching '[0-9]*'"""
+    address_ready, hass_started = (
+        int(
+            machine.succeed(
+                f"{run} -- /run/current-system/sw/bin/journalctl --boot {match}"
+                " --lines=+1 --output=json --output-fields=MESSAGE"
+                """ | grep --only-matching '"__MONOTONIC_TIMESTAMP":"[0-9]*"'"""
+                " | grep --only-matching '[0-9]*'"
+            )
         )
-    )
-    hass_started = int(
-        machine.succeed(
-            f"{run} -- {systemctl} show home-assistant.service"
-            " --property=ExecMainStartTimestampMonotonic --value"
-        )
+        for match in [
+            f"--unit=systemd-networkd --grep='^{guest_lan_interface}: Gained IPv6LL'",
+            "--unit=home-assistant MESSAGE_ID=39f53479d3a045ac8e11786248231fbf",
+        ]
     )
     assert address_ready < hass_started, f"{address_ready} >= {hass_started}"
 

@@ -28,11 +28,6 @@ in
     config =
       { lib, ... }:
       {
-        services.home-assistant.extraComponents = [
-          "bluetooth"
-          "switchbot"
-        ];
-
         systemd.services.home-assistant = {
           environment = {
             # ホストのバスへ向けるのはHome Assistantだけにして、

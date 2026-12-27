@@ -24,18 +24,6 @@
       '';
     };
 
-    ollamaPort = lib.mkOption {
-      type = lib.types.port;
-      readOnly = true;
-      default = 11434;
-      description = ''
-        Open WebUIがOllamaを探しに行くホスト側のポート。
-        コンテナのvethのホスト側のIPv6アドレスでCaddyが待ち受けて、
-        bulletとseminarのOllamaへ優先順位付きで振り分ける。
-        ホストのloopbackで待つOllamaのproxyとはbindアドレスが違うので衝突しない。
-      '';
-    };
-
     environment = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };

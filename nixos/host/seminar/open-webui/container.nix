@@ -2,7 +2,7 @@
 #
 # 常時起動のseminarだけで動かして、チャット履歴を1箇所へ集約する。
 # UI自体は負荷の軽い処理なのでseminarのCPUで足りる。
-# 推論は`ollama-backend.nix`がbulletのOllamaへ優先的に振り分ける。
+# 推論は`nixos/host/seminar/ollama-failover.nix`がbulletのOllamaへ優先的に振り分ける。
 {
   pkgs,
   config,
@@ -15,7 +15,7 @@ let
   port = 8080;
   # コンテナのモジュールでは`config`がコンテナ自身のものになるため、
   # ホスト側のオプションはここで束縛しておく。
-  ollamaPort = config.local.openWebui.ollamaPort;
+  ollamaUrl = config.local.ollamaFailover.url;
   extraEnvironment = config.local.openWebui.environment;
   # 上流はPostgreSQL接続の同期エンジンにpsycopg2を使うが、
   # nixpkgsはpsycopg2-binaryとpgvectorを`optional-dependencies.postgres`へ
@@ -30,7 +30,7 @@ in
   # Open WebUIの出口はインターネットだけ。
   # web検索(`web-search.nix`)のAPIと検索結果のページの取得、
   # 書き起こしのモデル(`WHISPER_MODEL`)のHugging Faceからの取得に要る。
-  # OllamaへはホストのCaddy(`ollama-backend.nix`)へ繋ぐので、
+  # OllamaへはホストのCaddy(`nixos/host/seminar/ollama-failover.nix`)へ繋ぐので、
   # 転送ではなくinputで届く。
   # PostgreSQLはUnixソケット。
   #
@@ -38,6 +38,7 @@ in
   # 自宅LANやtailnetや他のコンテナへ転送を許すと、
   # UIを触れる人がそれらへHTTPリクエストを送れるSSRFになる。
   local.machineEgress.open-webui.internet = true;
+  local.ollamaFailover.clients = [ "open-webui" ];
 
   # ベクトル検索に使うpgvector拡張をデータベースへ有効化させる。
   postgresExtension.open-webui = [ "vector" ];
@@ -127,7 +128,7 @@ in
                 PGVECTOR_POOL_SIZE = "5";
                 PGVECTOR_POOL_MAX_OVERFLOW = "10";
                 # ホスト側のCaddyがbullet優先でOllamaへ振り分ける。
-                OLLAMA_BASE_URL = "http://[${addr.host6}]:${toString ollamaPort}";
+                OLLAMA_BASE_URL = ollamaUrl;
               };
           };
         };

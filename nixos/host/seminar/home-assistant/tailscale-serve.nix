@@ -1,5 +1,5 @@
 # Home AssistantをTailscale Serviceとしてtailnet内に公開する。
-{ config, ... }:
+{ lib, config, ... }:
 let
   addr = config.machineAddresses.hass;
   inherit (config.local.homeAssistant) port;
@@ -24,11 +24,19 @@ in
   # 引き換えに、Home Assistantからは全ての接続元がホストに見える。
   # 繋いでくるのはtailnetの自分の端末だけなので、接続元で区別する必要は無い。
   #
+  # `Host`には、端末が繋いでいるHTTPSのポートを明示する。
+  # TLSはTailscale Serveが解くので、Home Assistantから見えるのは平文のHTTPの要求で、
+  # `X-Forwarded-Proto`も、信頼するプロキシを設定しない限り読まれない。
+  # ポートが書かれていないと80番への要求と見なされて、画面で設定した自宅ネットワークのURLと一致しない。
+  # 一致しない間は、OAuthの入口を相対URLで答えるので、
+  # MCPのクライアント(`home/core/mcp.nix`)がログインする先を見付けられない。
+  #
   # ホスト名なしのアドレスにする理由は`nixos/core/tailscale-serve.nix`のリダイレクタと同じ。
   services.caddy.virtualHosts.":${toString port}".extraConfig = ''
     bind [::1]
     reverse_proxy http://[${addr.guest6}]:${toString port} {
       header_up -X-Forwarded-For
+      header_up Host ${lib.removePrefix "https://" config.local.homeAssistant.url}:443
     }
   '';
 }

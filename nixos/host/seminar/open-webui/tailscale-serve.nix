@@ -1,7 +1,7 @@
 # Open WebUIをTailscale Serviceとしてtailnet内に公開する。
 #
 # 公開するホストはseminarだけなのでService名にホスト名は入れない。
-# 推論先の切り替えはOpen WebUIより後ろ(`ollama-backend.nix`)で行うため、
+# 推論先の切り替えはOpen WebUIより後ろ(`nixos/host/seminar/ollama-failover.nix`)で行うため、
 # 利用者から見えるURLはbulletの電源状態によらず変わらない。
 { config, ... }:
 let
@@ -18,7 +18,7 @@ in
   # privateNetworkのコンテナへは、Serveから直接転送せずにホストのCaddyで中継する。
   # 中継のCaddyは、中のOpen WebUIがlistenするまでの接続を再試行して吸収する。
   # Caddyはリダイレクタのためにこのホストで動いていて、
-  # `ollama-backend.nix`でもコンテナとの間に立っているので、
+  # `nixos/host/seminar/ollama-failover.nix`でもコンテナとの間に立っているので、
   # 中継を1つ挟んでも増える部品は無い。
   #
   # `nixos/core/tailscale-serve.nix`のリダイレクタと同じく、ホスト名なしのアドレスにしてHTTPだけで待ち受ける。

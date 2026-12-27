@@ -14,7 +14,7 @@
   Home AssistantのMatterの統合を画面から追加する時は、
   接続先は既定の`ws://localhost:5580/ws`のままでよい。
 
-  Home Assistant自身がmDNSに使うのは、既定ではデフォルト経路のある、ホストとのvethだけになる。
+  Home Assistant自身がmDNSとSSDPに使うのは、既定ではデフォルト経路のある、ホストとのvethだけになる。
   Matter以外の機器を検出したり`.local`の名前で繋いだりするには、
   画面のシステムのネットワークの設定で、このインタフェースも選ぶ。
   YAMLには書けない。
@@ -46,15 +46,12 @@ in
     config =
       { lib, config, ... }:
       {
-        services = {
-          home-assistant.extraComponents = [ "matter" ];
-          matterjs-server = {
-            enable = true;
-            # 認証の無いWebSocketなので、同じコンテナのHome Assistantにだけ見せる。
-            listenAddress = "::1";
-            # ホストとのvethへmDNSを出さない。
-            extraArgs = [ "--primary-interface=${guestLanInterface}" ];
-          };
+        services.matterjs-server = {
+          enable = true;
+          # 認証の無いWebSocketなので、同じコンテナのHome Assistantにだけ見せる。
+          listenAddress = "::1";
+          # ホストとのvethへmDNSを出さない。
+          extraArgs = [ "--primary-interface=${guestLanInterface}" ];
         };
 
         systemd = {
@@ -92,15 +89,15 @@ in
           # ホストとのvethはコンテナの起動スクリプトが設定していて、ここでは触らない。
           network = {
             enable = true;
-            # LANのインタフェースは、ルータの広告を受け取るまで設定が終わらない。
-            # 待たせると、ルータが落ちている間は、
+            # LANのインタフェースは、リンクが繋がってアドレスが付くまで設定が終わらない。
+            # 待たせると、LANのケーブルが抜けている間などは、
             # Home Assistantを含むコンテナの全体が起動の制限時間を超えて失敗し続ける。
             # インターネットへ出るvethは、systemdが動き出す前に設定が終わっている。
             wait-online.enable = false;
             networks."20-lan" = {
               matchConfig.Name = guestLanInterface;
               networkConfig = {
-                # MatterはIPv6だけで話すので、IPv4のアドレスは取らない。
+                # IPv4のアドレスは`lan-ipv4.nix`が固定で割り当てる。
                 DHCP = "no";
                 IPv6AcceptRA = true;
                 # 既定では有効で、`AF_PACKET`のソケットを使う。

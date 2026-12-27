@@ -454,6 +454,7 @@
               fourmolu.enable = true;
               gofmt.enable = true;
               hlint.enable = true;
+              keep-sorted.enable = true;
               nixf-diagnose.enable = true;
               nixfmt.enable = true;
               prettier.enable = true;
@@ -622,6 +623,7 @@
               actionlint
               deadnix
               editorconfig-checker
+              keep-sorted
               nixf-diagnose
               nixfmt
               prettier

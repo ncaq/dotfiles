@@ -29,8 +29,11 @@ let
   accountDir = "/run/home-assistant-account";
   accountFile = "${accountDir}/account.json";
 
+  # 初期設定が閉じるのは、済んだ手順が上流の全ての手順と一致する時だけ。
+  # 上流が手順を増やすと、済んでいる環境には移行の処理が新しい手順を1度だけ足すので、
+  # 置き換えずに足して、それを消さないようにする。
   finishOnboarding = pkgs.writeText "home-assistant-finish-onboarding.jq" ''
-    .data.done = ["user", "core_config", "analytics", "integration"]
+    .data.done = ((.data.done // []) + ["user", "core_config", "analytics", "integration"] | unique)
   '';
   # Home Assistantはユーザ名の大文字と小文字を区別しない。
   setAccount = pkgs.writeText "home-assistant-set-account.jq" ''

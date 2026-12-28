@@ -31,7 +31,7 @@ _: {
     "ipp" # ネットワークプリンタのインクの残量や状態を見る
     "matter" # Matterの機器と、ハブが中継する赤外線の家電を操作する
     "mcp" # 外部のMCPサーバの道具を会話エージェントに使わせる
-    "mcp_server" # Claude Codeなどから機器の状態を読んで操作する
+    "mcp_server" # Claude.aiなどから機器の状態を読んで操作する
     "met" # 天気予報を見る
     "ollama" # 自宅のGPUで動くモデルを会話エージェントにする
     "playstation_network" # PlayStationのオンラインの状態や遊んでいるゲームを見る

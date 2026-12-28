@@ -40,6 +40,14 @@ in
     local.persist = [ stateDir ];
     config =
       { lib, config, ... }:
+      let
+        # 待つのはリンクローカルのアドレスまでで、ルータが落ちていても付く。
+        # LANに繋がらない時も起動はするように、待ち切れなければそのまま先へ進む。
+        # ユニットの隔離の外で動かして、networkdの状態を読めるようにする。
+        waitForLan = lib.mkBefore [
+          "-+${config.systemd.package}/lib/systemd/systemd-networkd-wait-online --interface=${guestLanInterface}:degraded --timeout=10"
+        ];
+      in
       {
         services.matterjs-server = {
           enable = true;
@@ -52,17 +60,16 @@ in
         systemd = {
           # Home Assistantは、起動した時に持っていたアドレスでだけmDNSを待ち受ける。
           # 先に起動すると、動いたまま、LANの機器の検出と`.local`の名前の解決だけができなくなる。
-          # 待つのはリンクローカルのアドレスまでで、ルータが落ちていても付く。
-          # LANに繋がらない時もHome Assistantは使えるように、待ち切れなければそのまま起動する。
           services.home-assistant = {
             after = [ "systemd-networkd.service" ];
-            # Home Assistantのユニットの隔離の外で動かして、networkdの状態を読めるようにする。
-            serviceConfig.ExecStartPre = lib.mkBefore [
-              "-+${config.systemd.package}/lib/systemd/systemd-networkd-wait-online --interface=${guestLanInterface}:degraded --timeout=10"
-            ];
+            serviceConfig.ExecStartPre = waitForLan;
           };
 
+          services.matterjs-server.after = [ "systemd-networkd.service" ];
           services.matterjs-server.serviceConfig = {
+            # アドレスが付く前に起動すると、機器への最初の接続に失敗して、やり直すまで間が空く。
+            # その間はハブのボタンなどが届かない。
+            ExecStartPre = waitForLan;
             # nixpkgsのモジュールはDynamicUserで動かすので、
             # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。
             DynamicUser = lib.mkForce false;
@@ -75,7 +82,7 @@ in
             # `/proc`のHome Assistantのプロセスから辿る道は、
             # nixpkgsのモジュールの`PrivateUsers`と`ProtectProc`で塞がっている。
             InaccessiblePaths = [ config.services.home-assistant.configDir ];
-            # LANのインタフェースにアドレスがまだ無いと、起動に失敗して終了する。
+            # 待ち切れずにLANのインタフェースにアドレスがまだ無いと、起動に失敗して終了する。
             # nixpkgsのモジュールは再起動を設定していない。
             Restart = "on-failure";
             RestartSec = "5s";

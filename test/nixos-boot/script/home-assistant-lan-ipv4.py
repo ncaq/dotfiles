@@ -38,13 +38,8 @@ def test(
         machine.succeed(f"{list_counter} accepted-{port} | grep 'packets 0 '")
 
     # 機器を見付けるためのmDNSと、機器が自分から流すSSDPの広告は、逆に受け入れます。
-    # マルチキャストはグループに参加していないと届きません。
-    # テストVMのHome AssistantはLANのインタフェースを選んでいないので、代わりに参加します。
-    machine.succeed(
-        "systemd-run --machine=hass --quiet --collect --unit=ssdp-member --"
-        f" {socat} -u UDP4-RECV:1900,reuseaddr"
-        f",ip-add-membership={ssdp_address}:{lan_address} STDOUT"
-    )
+    # マルチキャストはグループに参加していないと届かないので、
+    # SSDPの広告が届くのは、Home AssistantがLANのインタフェースを使っている時だけです。
     for name, destination in {
         "mdns": f"{lan_address}:5353",
         "ssdp-advertisement": f"{ssdp_address}:1900,ip-multicast-if={peer_address}",
@@ -52,9 +47,8 @@ def test(
         machine.wait_until_succeeds(
             f"echo probe | {socat} -u STDIN UDP4-DATAGRAM:{destination};"
             f" {list_counter} {name} | grep 'packets [1-9]'",
-            timeout=30,
+            timeout=120,
         )
-    machine.succeed("systemctl --machine=hass stop ssdp-member.service")
 
     counter = f"{list_counter} ssdp-response"
     # 返事が無いと`nc`が失敗することがあるので、数だけを見ます。

@@ -13,11 +13,6 @@
 
   Home AssistantのMatterの統合を画面から追加する時は、
   接続先は既定の`ws://localhost:5580/ws`のままでよい。
-
-  Home Assistant自身がmDNSとSSDPに使うのは、既定ではデフォルト経路のある、ホストとのvethだけになる。
-  Matter以外の機器を検出したり`.local`の名前で繋いだりするには、
-  画面のシステムのネットワークの設定で、このインタフェースも選ぶ。
-  YAMLには書けない。
 */
 {
   config,

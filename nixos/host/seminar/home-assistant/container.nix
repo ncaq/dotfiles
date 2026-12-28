@@ -7,7 +7,8 @@
 */
 { config, ... }:
 let
-  inherit (config.local.homeAssistant) port trustedProxy;
+  addr = config.machineAddresses.hass;
+  inherit (config.local.homeAssistant) port;
   configDir = "/var/lib/hass";
 in
 {
@@ -54,7 +55,7 @@ in
       # `matter.nix`のmacvlanで自宅LANにも直に繋がるので、
       # ホストのアドレスを名乗るLANの機器を受け入れないように、ホストとのvethに限る。
       networking.firewall.extraInputRules = ''
-        iifname "eth0" ip6 saddr ${trustedProxy} tcp dport ${toString port} accept comment "Home Assistant from the host"
+        iifname "eth0" ip6 saddr ${addr.host6} tcp dport ${toString port} accept comment "Home Assistant from the host"
       '';
     };
   };

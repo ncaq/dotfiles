@@ -1,4 +1,5 @@
-# Home Assistantの自動化(`nixos/host/seminar/home-assistant/automation.nix`)が、
+# Home Assistantの自動化(`nixos/host/seminar/home-assistant/automation.nix`)と、
+# それが使う赤外線のリモコンのアクション(`switchbot-remote.nix`)が、
 # 実機と同じ版のHome Assistantの中で、決めた値と順序の時にだけ操作を送ることを確認します。
 # 書き間違えても評価とビルドは通り、
 # Home Assistantもログに書くだけで動き続けます。
@@ -15,11 +16,19 @@
 let
   hass = config.containers.hass.config.services.home-assistant;
   python = hass.finalPackage.python3Packages.python.withPackages (
-    ps: [ (ps.toPythonModule hass.finalPackage) ] ++ hass.finalPackage.getPackages "automation" ps
+    ps:
+    [
+      (ps.toPythonModule hass.finalPackage)
+      ps.switchbot-api
+    ]
+    ++ hass.finalPackage.getPackages "automation" ps
   );
   arguments = pkgs.writeText "home-assistant-automation.json" (
     builtins.toJSON {
       inherit (hass.config) automation;
+      custom_components = map (
+        component: "${component}/custom_components/${component.domain}"
+      ) hass.customComponents;
       # 自動化が使うエンティティの名前が、実際に宣言されているものかを確かめるためのもの。
       entities = lib.concatMap (
         block: map (entity: entity.default_entity_id) (lib.concatLists (lib.attrValues block))

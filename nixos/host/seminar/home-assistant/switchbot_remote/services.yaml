@@ -1,0 +1,20 @@
+press_button:
+  name: リモコンのボタンを押す
+  description: SwitchBotに登録した赤外線のリモコンのボタンを、名前を指定して押します。
+  fields:
+    entity_id:
+      name: リモコン
+      description: SwitchBot Cloudの統合が作った、リモコンのエンティティ。
+      required: true
+      selector:
+        entity:
+          integration: switchbot_cloud
+          domain: switch
+          multiple: true
+    button:
+      name: ボタン
+      description: SwitchBotのアプリに表示されるボタンの名前。
+      required: true
+      example: 常夜灯
+      selector:
+        text:

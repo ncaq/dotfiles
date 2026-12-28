@@ -5,6 +5,7 @@
   ここに書いたものは画面では編集できないが、一時的に止めることはできる。
 
   SwitchBotの機器は`switchbot-fallback.nix`のまとめたエンティティで扱う。
+  赤外線の照明はクラウドの統合にしか無いので、そのエンティティを直に使う。
 */
 _:
 let
@@ -13,6 +14,7 @@ let
   door = "binary_sensor.ncaq_room_door";
   ventilationFan = "switch.ventilation_fan";
   circulator = "fan.ncaq_room_circulator";
+  light = "switch.ncaq_room_light";
 
   # 今の状態を条件にして操作を省くことはしない。
   # ボットは壁のスイッチを指で押すだけなので、
@@ -91,6 +93,32 @@ in
       alias = "ncaqの部屋のドアが閉まった時、サーキュレーターをオフ";
       triggers = doorChanged "on" "off";
       actions = turn "fan.turn_off" circulator;
+    }
+    {
+      id = "good_morning_ncaq";
+      alias = "おはよう ncaq";
+      triggers = [
+        {
+          trigger = "time";
+          at = "10:00:00";
+        }
+      ];
+      conditions = [
+        {
+          condition = "state";
+          entity_id = presence;
+          state = "on";
+        }
+      ];
+      actions = [
+        {
+          action = "switchbot_remote.press_button";
+          data = {
+            entity_id = light;
+            button = "パソコンくっきり";
+          };
+        }
+      ];
     }
   ];
 }

@@ -8,7 +8,7 @@
 # pyright: reportUntypedFunctionDecorator=false
 """自動化がHome Assistantの中で、決めた時にだけ操作を送るか確かめる。
 
-使い方: <`automation`の設定と、宣言されているエンティティのIDのJSON>
+使い方: <`automation`の設定と、カスタムコンポーネントと、宣言されているエンティティのIDのJSON>
 
 センサーの状態を直に書き込み、送られた操作を見る。
 """
@@ -18,9 +18,11 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from types import MappingProxyType, SimpleNamespace
 from typing import Any
 
-from homeassistant import bootstrap, config_entries, core, loader, setup
+from homeassistant import bootstrap, config_entries, core, exceptions, loader, setup
+from homeassistant.helpers import entity_registry
 
 UNAVAILABLE = "unavailable"
 
@@ -31,6 +33,8 @@ VENTILATION_ON = ("switch.turn_on", "switch.ventilation_fan")
 VENTILATION_OFF = ("switch.turn_off", "switch.ventilation_fan")
 CIRCULATOR_ON = ("fan.turn_on", "fan.ncaq_room_circulator")
 CIRCULATOR_OFF = ("fan.turn_off", "fan.ncaq_room_circulator")
+LIGHT = "switch.ncaq_room_light"
+LIGHT_DEVICE = "02-202612280000-00000000"
 
 
 class Checker:
@@ -94,8 +98,93 @@ async def check_circulator(checker: Checker) -> None:
         await checker.expect(DOOR, state, [])
 
 
-async def main(automation: list[dict[str, Any]], entities: list[str]) -> None:
+class FakeApi:
+    """SwitchBotのクラウドのAPIの代わりに、送られた命令を記録する。"""
+
+    def __init__(self) -> None:
+        self.commands: list[tuple[str, str, str]] = []
+
+    async def send_command(
+        self, device_id: str, command: str, command_type: str
+    ) -> None:
+        self.commands.append((device_id, command, command_type))
+
+
+def add_light(hass: core.HomeAssistant) -> FakeApi:
+    """SwitchBot Cloudの統合が作るリモコンのエンティティを、統合を動かさずに用意する。"""
+    api = FakeApi()
+    entry = config_entries.ConfigEntry(
+        data={},
+        discovery_keys=MappingProxyType({}),
+        domain="switchbot_cloud",
+        minor_version=1,
+        options={},
+        source=config_entries.SOURCE_USER,
+        state=config_entries.ConfigEntryState.LOADED,
+        subentries_data=None,
+        title="SwitchBot Cloud",
+        unique_id=None,
+        version=1,
+    )
+    entry.runtime_data = SimpleNamespace(api=api)
+    hass.config_entries._entries[entry.entry_id] = entry
+    entity_registry.async_get(hass).async_get_or_create(
+        "switch",
+        "switchbot_cloud",
+        LIGHT_DEVICE,
+        suggested_object_id=LIGHT.removeprefix("switch."),
+        config_entry=entry,
+    )
+    return api
+
+
+async def check_good_morning(checker: Checker) -> None:
+    hass = checker.hass
+    api = add_light(hass)
+    automation = next(
+        state.entity_id
+        for state in hass.states.async_all("automation")
+        if state.attributes["id"] == "good_morning_ncaq"
+    )
+    for presence, expected in [
+        ("off", []),
+        ("on", [(LIGHT_DEVICE, "パソコンくっきり", "customize")]),
+    ]:
+        await checker.expect(PRESENCE, presence, [])
+        # 時刻を待たずに、条件から先だけを動かす。
+        await hass.services.async_call(
+            "automation",
+            "trigger",
+            {"entity_id": automation, "skip_condition": False},
+            blocking=True,
+        )
+        await hass.async_block_till_done()
+        if api.commands != expected:
+            sys.exit(f"在室が{presence}のおはよう: {api.commands} != {expected}")
+
+
+async def check_unknown_remote(hass: core.HomeAssistant) -> None:
+    """エンティティの名前が変わった時に、黙って何もしないままにならないことを見る。"""
+    try:
+        await hass.services.async_call(
+            "switchbot_remote",
+            "press_button",
+            {"entity_id": "switch.unknown", "button": "全灯"},
+            blocking=True,
+        )
+    except exceptions.ServiceValidationError:
+        return
+    sys.exit("知らないリモコンのボタンを押せたことになっています")
+
+
+async def main(
+    automation: list[dict[str, Any]], custom_components: list[str], entities: list[str]
+) -> None:
     with tempfile.TemporaryDirectory() as directory:
+        for component in map(Path, custom_components):
+            link = Path(directory) / "custom_components" / component.name
+            link.parent.mkdir(exist_ok=True)
+            link.symlink_to(component)
         hass = core.HomeAssistant(directory)
         # 足りない依存をインストールしようとせずに、そのまま失敗させる。
         hass.config.skip_pip = True
@@ -105,6 +194,7 @@ async def main(automation: list[dict[str, Any]], entities: list[str]) -> None:
         checker = Checker(hass, entities)
         for component, config in [
             ("homeassistant", {}),
+            ("switchbot_remote", {"switchbot_remote": {}}),
             ("automation", {"automation": automation}),
         ]:
             if not await setup.async_setup_component(hass, component, config):
@@ -119,9 +209,13 @@ async def main(automation: list[dict[str, Any]], entities: list[str]) -> None:
 
         await check_ventilation(checker)
         await check_circulator(checker)
+        await check_good_morning(checker)
+        await check_unknown_remote(hass)
         print(f"{len(automation)}個の自動化の動きを確かめました")
         await hass.async_stop(force=True)
 
 
 arguments = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-asyncio.run(main(arguments["automation"], arguments["entities"]))
+asyncio.run(
+    main(arguments["automation"], arguments["custom_components"], arguments["entities"])
+)

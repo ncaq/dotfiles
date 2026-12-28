@@ -1,6 +1,7 @@
 """機器がLANに繋がった時に流す、DHCPREQUESTのブロードキャストを1つ送ります。
 
-引数は送り出すインタフェースの名前と、求めるアドレスと、名乗るホスト名です。
+引数は送り出すインタフェースの名前と、そのインタフェースのアドレスと、
+求めるアドレスと、名乗るホスト名です。
 """
 
 import fcntl
@@ -11,7 +12,7 @@ import sys
 SIOCGIFHWADDR = 0x8927
 
 
-def main(interface: str, address: str, hostname: str) -> None:
+def main(interface: str, source: str, address: str, hostname: str) -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         device = interface.encode()
         reply = fcntl.ioctl(sock, SIOCGIFHWADDR, struct.pack("256s", device))
@@ -19,7 +20,7 @@ def main(interface: str, address: str, hostname: str) -> None:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, device)
-        sock.bind(("", 68))
+        sock.bind((source, 68))
         name = hostname.encode()
         packet = b"".join(
             [

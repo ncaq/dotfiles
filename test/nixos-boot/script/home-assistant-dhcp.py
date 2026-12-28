@@ -35,7 +35,7 @@ def test(
 
     # 監視が始まる前に流れたものは拾えないので、見付かるまで送り直します。
     machine.wait_until_succeeds(
-        f"{dhcp_request} {lan_peer} {dhcp_address} {dhcp_hostname};"
+        f"{dhcp_request} {lan_peer} {ptr_address} {dhcp_address} {dhcp_hostname};"
         f" {discovered(dhcp_address, dhcp_hostname)}",
         timeout=60,
     )

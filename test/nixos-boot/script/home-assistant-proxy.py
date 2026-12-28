@@ -45,9 +45,7 @@ def test(
     # 宣言したHTTPの設定は、Home Assistantが今の版の形に変換して書き戻します。
     # 形が合わないと、宣言は捨てられて既定の設定に戻ります。
     check = f"{run} -- {jq} --exit-status"
-    machine.succeed(
-        f"{check} '.data.stable.login_attempts_threshold == 1000' {http_storage}"
-    )
+    machine.succeed(f"{check} .data.stable.use_x_forwarded_for {http_storage}")
 
     # 自宅の位置のように画面で設定したものを、起動の時に消してはいけません。
     # 宣言した項目は、画面で変えても元に戻ります。

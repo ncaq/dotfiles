@@ -13,11 +13,6 @@
 
   Home AssistantのMatterの統合を画面から追加する時は、
   接続先は既定の`ws://localhost:5580/ws`のままでよい。
-
-  Home Assistant自身がmDNSとSSDPに使うのは、既定ではデフォルト経路のある、ホストとのvethだけになる。
-  Matter以外の機器を検出したり`.local`の名前で繋いだりするには、
-  画面のシステムのネットワークの設定で、このインタフェースも選ぶ。
-  YAMLには書けない。
 */
 {
   config,
@@ -126,7 +121,7 @@ in
                 RouteAllowList = [ "fd00::/8" ];
                 # ホストのアドレスもULAなので、上の絞り込みだけでは守れない。
                 # 既定の512では、コンテナの起動スクリプトが張るホストへの経路の1024に勝ち、
-                # Caddyへの平文のHTTPの応答がLANへ流れる。
+                # cloudflaredへの平文のHTTPの応答がLANへ流れる。
                 RouteMetric = 4096;
               };
             };

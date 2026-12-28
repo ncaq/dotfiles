@@ -9,6 +9,8 @@ let
   mcpNixosAddr = config.machineAddresses.mcp-nixos.guest6;
   garageAddr = config.machineAddresses.garage.guest6;
   stalwartMcpAddr = config.machineAddresses.stalwart-mcp.guest6;
+  hassAddr = config.machineAddresses.hass.guest6;
+  inherit (config.local) homeAssistant;
 in
 {
   # To initialize (first time only):
@@ -37,6 +39,7 @@ in
         "mcp-nixos.ncaq.net" = "http://[${mcpNixosAddr}]:8080";
         "garage.ncaq.net" = "http://[${garageAddr}]:3900";
         "stalwart-mcp.ncaq.net" = "http://[${stalwartMcpAddr}]:3000";
+        ${homeAssistant.hostName} = "http://[${hassAddr}]:${toString homeAssistant.port}";
       }
       // lib.mapAttrs' (
         name: endpoint: lib.nameValuePair "${name}.ncaq.net" "http://${endpoint}"

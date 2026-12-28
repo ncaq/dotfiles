@@ -5,28 +5,15 @@
     port = lib.mkOption {
       type = lib.types.port;
       readOnly = true;
-      # `services.home-assistant.config.http.server_port`には書けない。
-      # Home AssistantはHTTPの設定をYAMLから読まなくなっていて、
-      # 画面で変えた値を自分の状態として持つ。
       default = 8123;
-      description = ''
-        Home AssistantがHTTPで待ち受けるポート。
-        上流の既定値と同じで、ここを変えてもHome Assistantの待ち受けは変わらない。
-      '';
+      description = "Home AssistantがHTTPで待ち受けるポート。";
     };
 
-    url = lib.mkOption {
+    hostName = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      default = "https://${lib.removePrefix "svc:" config.local.tailscaleServe.services.home-assistant.service}.${config.local.tailscale.tailnet}";
-      defaultText = lib.literalMD ''
-        `tailscaleServe`のService名とtailnetのMagicDNSのsuffixから組み立てたURL。
-      '';
-      description = ''
-        tailnetの端末がHome Assistantを開くURL。
-        画面のネットワークの設定の、自宅ネットワークのURLにも同じものを入力する。
-        YAMLに書けない理由は`container.nix`の`homeassistant.time_zone`と同じ。
-      '';
+      default = "home-assistant.ncaq.net";
+      description = "Cloudflare TunnelでHome Assistantを公開するホスト名。";
     };
 
     lanAddress4 = lib.mkOption {

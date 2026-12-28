@@ -9,6 +9,7 @@ def test(
     nft: str,
     nsenter: str,
     config_dir: str,
+    account_dir: str,
     matter_state_dir: str,
     matter_uid: int,
     matter_gid: int,
@@ -35,16 +36,9 @@ def test(
     # 中のコマンドを、ホストから中のsystemdに頼んで動かします。
     run = "systemd-run --machine=hass --pipe --wait --quiet --collect"
 
-    # Tailscale Serveは`X-Forwarded-For`を付けて転送してきます。
-    # Caddyが取り除かないと、Home Assistantは全ての要求を400で拒否します。
-    request = f"{curl} --silent --max-time 5 --header 'X-Forwarded-For: 2001:db8::1'"
-    machine.wait_until_succeeds(f"{request} --fail http://[::1]:{port}/manifest.json")
-    # 取り除く必要が無くなっていたら、上の確認は何も見ていないことになります。
-    status = machine.succeed(
-        f"{request} --output /dev/null --write-out '%{{http_code}}'"
-        f" http://[{container_address}]:{port}/manifest.json"
+    machine.wait_until_succeeds(
+        f"{curl} --fail --silent --max-time 5 http://[{container_address}]:{port}/manifest.json"
     )
-    assert status == "400", status
 
     # コンテナの中から、Ollamaへ振り分けるホストのCaddyに届くことを見ます。
     # テストVMはtailnetに繋がらず振り分ける先が無いので、届けば502が返ります。
@@ -91,10 +85,13 @@ def test(
     ls = "/run/current-system/sw/bin/ls"
     # 入り方が正しく、本来の権限では読めることの対照です。
     machine.succeed(f"{as_matter} {ls} {matter_state_dir}")
-    machine.succeed(f"{run} --uid=hass -- {ls} {config_dir}/.storage")
+    secret_dirs = [f"{config_dir}/.storage", account_dir]
+    for secret_dir in secret_dirs:
+        machine.succeed(f"{run} --uid=hass -- {ls} {secret_dir}")
     # Home Assistantのプロセスから見えるファイルを、`/proc`から辿ることもできません。
     for root in ["", f"/proc/{hass_pid}/root"]:
-        machine.fail(f"{as_matter} {ls} {root}{config_dir}/.storage")
+        for secret_dir in secret_dirs:
+            machine.fail(f"{as_matter} {ls} {root}{secret_dir}")
     # ホストのシステムバスにも繋がれません。
     # BlueZは誰からの命令も受け付けるので、繋がるとホストのBluetoothのアダプタを操作されます。
     # 同じ条件で繋がることは、上でHome Assistantとして確かめています。

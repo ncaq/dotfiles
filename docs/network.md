@@ -196,6 +196,7 @@ flowchart TB
       direction LR
       forgejo@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejo<br/>web、git、LFS", pos: "b", h: 32, constraint: "on" }
       mcp@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/mcp.svg", label: "mcp-nixos<br/>microVM", pos: "b", h: 32, constraint: "on" }
+      hass@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/home-assistant.svg", label: "home-assistant", pos: "b", h: 32, constraint: "on" }
     end
     subgraph BOTH["Tunnelとtailnetの両方"]
       subgraph BOTHSVC["Tailscale Services"]
@@ -210,7 +211,6 @@ flowchart TB
       subgraph TSOSVC["Tailscale Services"]
         direction LR
         owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
-        hass@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/home-assistant.svg", label: "home-assistant", pos: "b", h: 32, constraint: "on" }
         ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-seminar", pos: "b", h: 32, constraint: "on" }
       end
       subgraph TSOPORT["ホストのポート"]

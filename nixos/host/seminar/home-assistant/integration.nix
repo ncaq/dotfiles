@@ -11,8 +11,8 @@
 _: {
   # コメントには、その統合で何が出来るのかを書く。
   #
-  # `google_translate`と`met`と`radio_browser`は初期設定が、
-  # `ipp`はプリンタの広告を受けるたびに、Home Assistantが自分から読み込む。
+  # `google_translate`と`met`と`radio_browser`は、追加済みなので起動するたびに、
+  # `ipp`はプリンタの広告を受けるたびに、Home Assistantが読み込む。
   # 使わなくても依存が無いとエラーになるので消さない。
   containers.hass.config.services.home-assistant.extraComponents = [
     # keep-sorted start
@@ -31,7 +31,7 @@ _: {
     "ipp" # ネットワークプリンタのインクの残量や状態を見る
     "matter" # Matterの機器と、ハブが中継する赤外線の家電を操作する
     "mcp" # 外部のMCPサーバの道具を会話エージェントに使わせる
-    "mcp_server" # Claude Codeなどから機器の状態を読んで操作する
+    "mcp_server" # Claude.aiなどから機器の状態を読んで操作する
     "met" # 天気予報を見る
     "ollama" # 自宅のGPUで動くモデルを会話エージェントにする
     "playstation_network" # PlayStationのオンラインの状態や遊んでいるゲームを見る

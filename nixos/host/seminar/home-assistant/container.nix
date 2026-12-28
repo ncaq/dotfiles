@@ -51,7 +51,7 @@ in
       users.users.hass.homeMode = "0750";
 
       # Home Assistantは全てのアドレスで待ち受けるので、
-      # ホストのCaddy(`tailscale-serve.nix`)からの接続だけを許可して、自宅LANには開けない。
+      # ホストのcloudflaredからの接続だけを許可して、自宅LANには開けない。
       # `matter.nix`のmacvlanで自宅LANにも直に繋がるので、
       # ホストのアドレスを名乗るLANの機器を受け入れないように、ホストとのvethに限る。
       networking.firewall.extraInputRules = ''

@@ -225,6 +225,10 @@ async def check_dining_presence(checker: Checker) -> None:
         await checker.write(dark, "3")
         for sensor in sensors:
             await checker.detect(sensor, DINING_FULL)
+    # 途切れて戻った時も、人が居て暗ければ点ける。
+    for sensor in sensors:
+        await checker.write(sensor, UNAVAILABLE)
+        await checker.write(sensor, "on", DINING_FULL)
     # 境目の1つ上では点けない。
     for levels, bright_level, dark_level in [
         (HUB_LEVELS, "4", "3"),
@@ -238,6 +242,13 @@ async def check_dining_presence(checker: Checker) -> None:
 async def check_dining_absence(checker: Checker) -> None:
     await checker.write(DINING_PRESENCE, "off")
     await checker.advance(290)
+    await checker.advance(301, DINING_DIM)
+    # 待っている途中で途切れても、戻ってから数え直して暗くする。
+    await checker.write(DINING_PRESENCE, "on", DINING_FULL)
+    await checker.write(DINING_PRESENCE, "off")
+    await checker.write(DINING_PRESENCE, UNAVAILABLE)
+    await checker.advance(301)
+    await checker.write(DINING_PRESENCE, "off")
     await checker.advance(301, DINING_DIM)
     # 途中で戻ってきたら暗くしない。
     await checker.write(DINING_PRESENCE, "on", DINING_FULL)

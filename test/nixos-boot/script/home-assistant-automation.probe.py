@@ -181,6 +181,9 @@ async def check_ventilation(checker: Checker) -> None:
     await checker.write(CO2, "1001", VENTILATION_ON)
     # 超えている間に何度も送らない。
     await checker.write(CO2, "1200")
+    # 途切れて戻った時は、その間に跨いだかもしれないので送り直す。
+    await checker.write(CO2, UNAVAILABLE)
+    await checker.write(CO2, "1200", VENTILATION_ON)
     await checker.write(CO2, "801")
     await checker.write(CO2, "799", VENTILATION_OFF)
 

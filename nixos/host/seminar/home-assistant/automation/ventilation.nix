@@ -4,6 +4,9 @@ let
   inherit (homeAssistantAutomation) act stateIs;
 
   # 濃度がしきい値を跨いだ時に1度だけ動く。
+  # センサーが途切れて戻った時も、しきい値の先に居れば動く。
+  # 手で変えた換気扇を上書きすることになるが、
+  # 途切れている間にしきい値を跨いでも、換気を始めたり止めたりし損ねない方を取る。
   co2Crosses =
     threshold:
     {

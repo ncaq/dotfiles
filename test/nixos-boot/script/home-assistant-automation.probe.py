@@ -20,6 +20,7 @@ from typing import Any
 from home_assistant_harness import run, running_home_assistant
 from homeassistant import config_entries, core, exceptions
 from homeassistant.helpers import entity_registry
+from switchbot_api import SwitchBotConnectionError
 
 UNAVAILABLE = "unavailable"
 
@@ -67,7 +68,7 @@ class Checker:
             "fan.turn_off",
         ]:
             hass.services.async_register(*service.split("."), self._record)
-        self._add_remotes()
+        self.switchbot_entry = self._add_remotes()
 
     @core.callback
     def _record(self, call: core.ServiceCall) -> None:
@@ -88,7 +89,7 @@ class Checker:
             sys.exit(f"実際の照明で確かめていないボタンです: {device_id} {command}")
         self.calls.append((command, device_id))
 
-    def _add_remotes(self) -> None:
+    def _add_remotes(self) -> config_entries.ConfigEntry:
         """SwitchBot Cloudの統合が作るリモコンのエンティティを、統合を動かさずに用意する。
 
         見分けやすいように、機器のIDはエンティティのIDと同じにする。
@@ -116,6 +117,7 @@ class Checker:
                 suggested_object_id=light.removeprefix("switch."),
                 config_entry=entry,
             )
+        return entry
 
     @asynccontextmanager
     async def _expecting(
@@ -277,18 +279,47 @@ async def check_dining_buttons(checker: Checker) -> None:
     checker.expect_state(PAUSED, "off")
 
 
-async def check_unknown_remote(checker: Checker) -> None:
-    """エンティティの名前が変わった時に、黙って何もしないままにならないことを見る。"""
+async def expect_press_error(
+    checker: Checker, entity_id: str, expected: type[Exception]
+) -> None:
+    """リモコンのボタンを押せない時に、黙って何もしないままにならないことを見る。"""
     try:
         await checker.hass.services.async_call(
             "switchbot_remote",
             "press_button",
-            {"entity_id": "switch.unknown", "button": "常夜灯"},
+            {"entity_id": entity_id, "button": "常夜灯"},
             blocking=True,
         )
-    except exceptions.ServiceValidationError:
+    except exceptions.HomeAssistantError as error:
+        # `ServiceValidationError`は`HomeAssistantError`を継承しているので、型そのものを比べる。
+        if type(error) is not expected:
+            sys.exit(f"{entity_id}のボタンを押した時: {error!r} != {expected}")
         return
-    sys.exit("知らないリモコンのボタンを押せたことになっています")
+    sys.exit(f"{entity_id}のボタンを押せたことになっています")
+
+
+class RejectingApi:
+    async def send_command(self, *_arguments: str) -> None:
+        """APIがボタンの名前を`invalid value`で拒否した時に、ライブラリが投げる例外を投げる。"""
+        raise SwitchBotConnectionError
+
+
+async def check_press_errors(checker: Checker) -> None:
+    """SwitchBot Cloudの統合を壊すので、最後に動かす。"""
+    # エンティティの名前が変わった時。
+    await expect_press_error(
+        checker, "switch.unknown", exceptions.ServiceValidationError
+    )
+
+    entry = checker.switchbot_entry
+    entry._async_set_state(
+        checker.hass, config_entries.ConfigEntryState.SETUP_RETRY, None
+    )
+    await expect_press_error(checker, DINING_LIGHT, exceptions.HomeAssistantError)
+
+    entry._async_set_state(checker.hass, config_entries.ConfigEntryState.LOADED, None)
+    entry.runtime_data = SimpleNamespace(api=RejectingApi())
+    await expect_press_error(checker, DINING_LIGHT, exceptions.HomeAssistantError)
 
 
 async def main(
@@ -319,7 +350,7 @@ async def main(
             check_dining_presence,
             check_dining_absence,
             check_dining_buttons,
-            check_unknown_remote,
+            check_press_errors,
         ]
         for check in checks:
             await check(checker)

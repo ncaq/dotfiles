@@ -14,7 +14,7 @@ let
   hass = config.containers.hass.config.services.home-assistant;
   inherit (config.local.homeAssistant) hostName;
   coreConfig = "${hass.configDir}/.storage/core.config";
-  # 画面で自宅の名前とURLを変えた後の状態にします。
+  # 画面で自宅の標高と名前とURLを変えた後の状態にします。
   changeCoreConfig = pkgs.writeShellApplication {
     name = "home-assistant-change-core-config";
     runtimeInputs = with pkgs; [
@@ -22,7 +22,8 @@ let
       moreutils
     ];
     text = ''
-      jq '.data.location_name = "changed" | .data.external_url = null' ${coreConfig} | sponge ${coreConfig}
+      jq '.data += {elevation: 123, location_name: "changed", external_url: null}' ${coreConfig} |
+        sponge ${coreConfig}
     '';
   };
   # 書き込みの途中で電源が落ちたような、壊れた状態にします。

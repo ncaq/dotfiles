@@ -56,11 +56,13 @@ def test(
     )
     machine.wait_until_succeeds(get_metadata, timeout=120)
     machine.succeed(
-        f"""{check} '.data.location_name == "changed"' {core_config}""",
+        f"{check} '.data.elevation == 123' {core_config}",
+        f"""{check} '.data.location_name == "自宅"' {core_config}""",
         f"""{check} '.data.external_url == "{url}"' {core_config}""",
     )
 
     # ファイルが壊れていても、宣言した項目だけで起動します。
+    # 作り直したファイルの形の変換で、宣言した言語が英語に戻ってもいけません。
     for broken in ["{", ""]:
         machine.succeed(
             f"{systemctl} stop home-assistant.service",
@@ -69,3 +71,4 @@ def test(
         )
         metadata = machine.wait_until_succeeds(get_metadata, timeout=120)
         assert f'"authorization_endpoint":"{url}/' in metadata, metadata
+        machine.succeed(f"""{check} '.data.language == "ja"' {core_config}""")

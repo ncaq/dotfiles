@@ -89,6 +89,7 @@ else
       }
     )}";
     account = "${account "declared"}";
+    renamed_account = "${account "renamed"}";
     account_dir = "/run/home-assistant-account";
     auth_storage = "${storageDir}/auth";
     inherit origin password;

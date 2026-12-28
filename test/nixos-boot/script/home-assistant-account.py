@@ -9,6 +9,7 @@ def test(
     add_other: str,
     new_admin: str,
     account: str,
+    renamed_account: str,
     account_dir: str,
     auth_storage: str,
     origin: str,
@@ -28,8 +29,9 @@ def test(
     assert status == "404", status
     machine.fail(f"{login} a a")
 
+    install = "install --mode=0400 --owner=hass --group=hass"
     machine.succeed(
-        f"install --mode=0400 --owner=hass --group=hass {account} {account_dir}/account.json",
+        f"{install} {account} {account_dir}/account.json",
         f"{systemctl} restart home-assistant.service",
     )
     machine.wait_until_succeeds(wait_ready, timeout=120)
@@ -55,3 +57,13 @@ def test(
         f"{login} declared '{password}'",
         f"{login} other '{password}'",
     )
+
+    # 利用者が居る時に違うユーザ名を宣言しても、入口は増えません。
+    # 増えると、ワンタイムパスワードの無い管理者が新しく作られます。
+    machine.succeed(
+        f"{install} {renamed_account} {account_dir}/account.json",
+        f"{systemctl} restart home-assistant.service",
+    )
+    machine.wait_until_succeeds(wait_ready, timeout=120)
+    machine.fail(f"{login} renamed '{password}'")
+    machine.succeed(f"{login} declared '{password}'")

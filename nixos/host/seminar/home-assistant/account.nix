@@ -24,6 +24,7 @@
 }:
 let
   inherit (config.local.homeAssistant) updateStorage;
+  storageDir = "${config.containers.hass.config.services.home-assistant.configDir}/.storage";
   templateName = "home-assistant-account.json";
   accountDir = "/run/home-assistant-account";
   accountFile = "${accountDir}/account.json";
@@ -69,15 +70,31 @@ let
           }]
       end
   '';
+  isLinked = pkgs.writeText "home-assistant-is-linked.jq" ''
+    $account[0].username as $username
+    | any(
+        .data.credentials[];
+        .auth_provider_type == "homeassistant"
+          and (.data.username | ascii_downcase) == ($username | ascii_downcase)
+      )
+  '';
   writeStorage = pkgs.writeShellApplication {
     name = "home-assistant-write-account-storage";
+    runtimeInputs = [ pkgs.jq ];
     text = ''
       ${lib.getExe updateStorage} onboarding --from-file ${finishOnboarding}
       if [[ -e ${accountFile} ]]; then
-        ${lib.getExe updateStorage} auth_provider.homeassistant \
-          --slurpfile account ${accountFile} --from-file ${setAccount}
         ${lib.getExe updateStorage} auth \
           --slurpfile account ${accountFile} --from-file ${createOwner}
+        # どの利用者にも紐付かないアカウントを足すと、最初にログインした時に、
+        # ワンタイムパスワードの無い管理者が新しく作られる。
+        if jq --exit-status --slurpfile account ${accountFile} --from-file ${isLinked} \
+          ${storageDir}/auth >/dev/null; then
+          ${lib.getExe updateStorage} auth_provider.homeassistant \
+            --slurpfile account ${accountFile} --from-file ${setAccount}
+        else
+          echo '宣言したユーザ名の利用者が居ません。アカウントを書き込まずに起動します' >&2
+        fi
       else
         echo 'アカウントの秘密情報がありません。宣言したアカウントを書き込まずに起動します' >&2
       fi
@@ -137,6 +154,9 @@ in
     # ```
     # nix shell nixpkgs#mkpasswd --command mkpasswd --method=bcrypt --rounds=12 | tr -d '\n' | base64 --wrap=0
     # ```
+    #
+    # ユーザ名を変える時は、先に画面で変えてから、`username`を同じ値にする。
+    # 食い違っている間は、パスワードも書き込まれない。
     secrets = {
       "home-assistant-username" = {
         sopsFile = ../../../../secrets/seminar/home-assistant.yaml;

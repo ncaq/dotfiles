@@ -8,19 +8,14 @@
 # pyright: reportUntypedFunctionDecorator=false
 """BluetoothとクラウドをまとめたエンティティがHome Assistantの中で切り替わるか確かめる。
 
-使い方: <`template`の設定のJSON>
-
 元のエンティティの状態を直に書き込み、まとめたエンティティの状態と、操作が送られる先を見る。
 """
 
-import asyncio
-import json
 import sys
-import tempfile
-from pathlib import Path
 from typing import Any
 
-from homeassistant import bootstrap, config_entries, core, loader, setup
+from home_assistant_harness import run, running_home_assistant
+from homeassistant import core
 
 UNAVAILABLE = "unavailable"
 
@@ -147,22 +142,7 @@ async def check_fan(checker: Checker, merged: str, bluetooth: str, cloud: str) -
 
 
 async def main(template: list[dict[str, Any]], sources: dict[str, list[str]]) -> None:
-    with tempfile.TemporaryDirectory() as directory:
-        hass = core.HomeAssistant(directory)
-        # 足りない依存をインストールしようとせずに、そのまま失敗させる。
-        hass.config.skip_pip = True
-        loader.async_setup(hass)
-        hass.config_entries = config_entries.ConfigEntries(hass, {})
-        await bootstrap.async_load_base_functionality(hass)
-        for component, config in [
-            ("homeassistant", {}),
-            ("template", {"template": template}),
-        ]:
-            if not await setup.async_setup_component(hass, component, config):
-                sys.exit(f"{component}を読み込めません")
-        await hass.async_start()
-        await hass.async_block_till_done()
-
+    async with running_home_assistant({"template": template}) as hass:
         checker = Checker(hass)
         for merged, (bluetooth, cloud) in sources.items():
             domain = merged.split(".")[0]
@@ -173,8 +153,6 @@ async def main(template: list[dict[str, Any]], sources: dict[str, list[str]]) ->
             if domain == "fan":
                 await check_fan(checker, merged, bluetooth, cloud)
         print(f"{len(sources)}個のエンティティの切り替わりを確かめました")
-        await hass.async_stop(force=True)
 
 
-arguments = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-asyncio.run(main(arguments["template"], arguments["sources"]))
+run(main)

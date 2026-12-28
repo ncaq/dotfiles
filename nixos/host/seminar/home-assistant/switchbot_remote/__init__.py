@@ -23,40 +23,40 @@ ATTR_BUTTON = "button"
 
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 
+PRESS_BUTTON_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        probatio.Required(ATTR_BUTTON): cv.string,
+    }
+)
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    async def press_button(call: ServiceCall) -> None:
-        button = call.data[ATTR_BUTTON]
+
+async def press_button(hass: HomeAssistant, entity_id: str, button: str) -> None:
+    entity = er.async_get(hass).async_get(entity_id)
+    if entity is None or entity.platform != SWITCHBOT_CLOUD:
+        raise ServiceValidationError(
+            f"{entity_id}はSwitchBot Cloudのエンティティではありません"
+        )
+    entry = hass.config_entries.async_get_entry(entity.config_entry_id)
+    if entry is None or entry.state is not ConfigEntryState.LOADED:
+        raise HomeAssistantError("SwitchBot Cloudの統合が動いていません")
+    try:
+        # リモコンのエンティティの`unique_id`は、SwitchBotの機器のIDそのもの。
+        await entry.runtime_data.api.send_command(entity.unique_id, button, "customize")
+    except SwitchBotError as error:
+        # APIが知らない名前は`invalid value`で拒否される。
+        # アプリに表示される名前でも、拒否されるものがある。
+        raise HomeAssistantError(
+            f"{entity_id}の「{button}」を送れませんでした: {error!r}"
+        ) from error
+
+
+async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
+    async def handle_press_button(call: ServiceCall) -> None:
         for entity_id in call.data[ATTR_ENTITY_ID]:
-            entity = er.async_get(hass).async_get(entity_id)
-            if entity is None or entity.platform != SWITCHBOT_CLOUD:
-                raise ServiceValidationError(
-                    f"{entity_id}はSwitchBot Cloudのエンティティではありません"
-                )
-            entry = hass.config_entries.async_get_entry(entity.config_entry_id)
-            if entry is None or entry.state is not ConfigEntryState.LOADED:
-                raise HomeAssistantError("SwitchBot Cloudの統合が動いていません")
-            # リモコンのエンティティの`unique_id`は、SwitchBotの機器のIDそのもの。
-            # APIが知らない名前は`invalid value`で拒否される。
-            # アプリに表示される名前でも、拒否されるものがある。
-            try:
-                await entry.runtime_data.api.send_command(
-                    entity.unique_id, button, "customize"
-                )
-            except SwitchBotError as error:
-                raise HomeAssistantError(
-                    f"{entity_id}の「{button}」を送れませんでした: {error!r}"
-                ) from error
+            await press_button(hass, entity_id, call.data[ATTR_BUTTON])
 
     hass.services.async_register(
-        DOMAIN,
-        "press_button",
-        press_button,
-        schema=probatio.Schema(
-            {
-                probatio.Required(ATTR_ENTITY_ID): cv.entity_ids,
-                probatio.Required(ATTR_BUTTON): cv.string,
-            }
-        ),
+        DOMAIN, "press_button", handle_press_button, schema=PRESS_BUTTON_SCHEMA
     )
     return True

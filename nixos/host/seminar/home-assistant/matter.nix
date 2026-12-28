@@ -65,27 +65,29 @@ in
             serviceConfig.ExecStartPre = waitForLan;
           };
 
-          services.matterjs-server.after = [ "systemd-networkd.service" ];
-          services.matterjs-server.serviceConfig = {
-            # アドレスが付く前に起動すると、機器への最初の接続に失敗して、やり直すまで間が空く。
-            # その間はハブのボタンなどが届かない。
-            ExecStartPre = waitForLan;
-            # nixpkgsのモジュールはDynamicUserで動かすので、
-            # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。
-            DynamicUser = lib.mkForce false;
-            User = "hass";
-            Group = "hass";
-            # `local.persist`がホスト側に用意する`0750`と揃える(`nixos/container/template.nix`)。
-            StateDirectoryMode = lib.mkForce "0750";
-            # LANの機器と直に話すので、乗っ取られた時に、
-            # 同じユーザのHome Assistantの認証情報まで読まれないようにする。
-            # `/proc`のHome Assistantのプロセスから辿る道は、
-            # nixpkgsのモジュールの`PrivateUsers`と`ProtectProc`で塞がっている。
-            InaccessiblePaths = [ config.services.home-assistant.configDir ];
-            # 待ち切れずにLANのインタフェースにアドレスがまだ無いと、起動に失敗して終了する。
-            # nixpkgsのモジュールは再起動を設定していない。
-            Restart = "on-failure";
-            RestartSec = "5s";
+          services.matterjs-server = {
+            after = [ "systemd-networkd.service" ];
+            serviceConfig = {
+              # アドレスが付く前に起動すると、機器への最初の接続に失敗して、やり直すまで間が空く。
+              # その間はハブのボタンなどが届かない。
+              ExecStartPre = waitForLan;
+              # nixpkgsのモジュールはDynamicUserで動かすので、
+              # bind mountしたStateDirectoryを固定ユーザで扱えるように上書きする。
+              DynamicUser = lib.mkForce false;
+              User = "hass";
+              Group = "hass";
+              # `local.persist`がホスト側に用意する`0750`と揃える(`nixos/container/template.nix`)。
+              StateDirectoryMode = lib.mkForce "0750";
+              # LANの機器と直に話すので、乗っ取られた時に、
+              # 同じユーザのHome Assistantの認証情報まで読まれないようにする。
+              # `/proc`のHome Assistantのプロセスから辿る道は、
+              # nixpkgsのモジュールの`PrivateUsers`と`ProtectProc`で塞がっている。
+              InaccessiblePaths = [ config.services.home-assistant.configDir ];
+              # 待ち切れずにLANのインタフェースにアドレスがまだ無いと、起動に失敗して終了する。
+              # nixpkgsのモジュールは再起動を設定していない。
+              Restart = "on-failure";
+              RestartSec = "5s";
+            };
           };
 
           # ホストとのvethはコンテナの起動スクリプトが設定していて、ここでは触らない。

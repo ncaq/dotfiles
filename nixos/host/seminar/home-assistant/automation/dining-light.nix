@@ -2,13 +2,15 @@
   ダイニングの照明を人の居る間だけ点ける自動化と、それをハブ3のボタンで止める切り替え。
 
   ボタンは、SwitchBotのアプリのハブ3のMatterの設定で作った仮想ボタンで、
-  ハブ3の画面のショートカットに置いて押す。
+  ハブ3の画面でダイヤルを回して選んで押す。
   ハブ3の画面で押したSwitchBotのシーンは、APIからもMatterからもHome Assistantに伝わらない。
 
   ボタンのエンティティのIDは、作った順の番号の付いたものから、画面で役割の名前に変えておく。
 */
-_:
+{ homeAssistantAutomation, ... }:
 let
+  inherit (homeAssistantAutomation) act pressRemoteButton stateIs;
+
   presence = "binary_sensor.dining_presence";
   light = "switch.rihinkurumu_taininkunoraito";
   paused = "input_boolean.auto_lighting_paused";
@@ -33,33 +35,24 @@ let
     below = level + 1;
   };
 
-  notPaused = {
-    condition = "state";
-    entity_id = paused;
-    state = "off";
-  };
+  notPaused = stateIs paused "off";
 
   # アプリで「全灯」と表示されるボタンは、名前では押せずにAPIに拒否される。
   # この照明では、リモコンの種類を問わずに送れるオンが同じ全灯になる。
-  turnOnFull = {
-    action = "switch.turn_on";
-    target.entity_id = light;
-  };
+  turnOnFull = act "switch.turn_on" light;
 
   # ボタンのエンティティの状態は、最後に押された時刻になる。
   # 機器が途切れて戻った時に、前に押された時刻へ戻る変化は除く。
   # 一度も押されていない間は`unknown`なので、そこからの変化は最初に押されたものとして受け取る。
-  pressed = entity_id: [
-    {
-      trigger = "state";
-      inherit entity_id;
-      not_from = [ "unavailable" ];
-      not_to = [
-        "unavailable"
-        "unknown"
-      ];
-    }
-  ];
+  pressed = entity_id: {
+    trigger = "state";
+    inherit entity_id;
+    not_from = [ "unavailable" ];
+    not_to = [
+      "unavailable"
+      "unknown"
+    ];
+  };
 in
 {
   containers.hass.config.services.home-assistant.config = {
@@ -103,26 +96,15 @@ in
           }
         ];
         conditions = [ notPaused ];
-        actions = [
-          {
-            action = "switchbot_remote.press_button";
-            data = {
-              entity_id = light;
-              button = "常夜灯";
-            };
-          }
-        ];
+        actions = [ (pressRemoteButton light "常夜灯") ];
       }
       {
         id = "all_lights_on_button";
         alias = "照明全点灯";
-        triggers = pressed "event.hub3_all_lights_button";
+        triggers = [ (pressed "event.hub3_all_lights_button") ];
         actions = [
           # 照明を送る途中で失敗しても、自動管理は止まっているように、先に止める。
-          {
-            action = "input_boolean.turn_on";
-            target.entity_id = paused;
-          }
+          (act "input_boolean.turn_on" paused)
           # 点けるのはハブ3のある部屋だけで、それぞれの個室の照明には触らない。
           turnOnFull
         ];
@@ -130,13 +112,8 @@ in
       {
         id = "auto_lighting_button";
         alias = "照明自動管理";
-        triggers = pressed "event.hub3_auto_lighting_button";
-        actions = [
-          {
-            action = "input_boolean.turn_off";
-            target.entity_id = paused;
-          }
-        ];
+        triggers = [ (pressed "event.hub3_auto_lighting_button") ];
+        actions = [ (act "input_boolean.turn_off" paused) ];
       }
     ];
   };

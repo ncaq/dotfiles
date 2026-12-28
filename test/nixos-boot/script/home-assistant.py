@@ -35,16 +35,9 @@ def test(
     # 中のコマンドを、ホストから中のsystemdに頼んで動かします。
     run = "systemd-run --machine=hass --pipe --wait --quiet --collect"
 
-    # Tailscale Serveは`X-Forwarded-For`を付けて転送してきます。
-    # Caddyが取り除かないと、Home Assistantは全ての要求を400で拒否します。
-    request = f"{curl} --silent --max-time 5 --header 'X-Forwarded-For: 2001:db8::1'"
-    machine.wait_until_succeeds(f"{request} --fail http://[::1]:{port}/manifest.json")
-    # 取り除く必要が無くなっていたら、上の確認は何も見ていないことになります。
-    status = machine.succeed(
-        f"{request} --output /dev/null --write-out '%{{http_code}}'"
-        f" http://[{container_address}]:{port}/manifest.json"
+    machine.wait_until_succeeds(
+        f"{curl} --fail --silent --max-time 5 http://[{container_address}]:{port}/manifest.json"
     )
-    assert status == "400", status
 
     # コンテナの中から、Ollamaへ振り分けるホストのCaddyに届くことを見ます。
     # テストVMはtailnetに繋がらず振り分ける先が無いので、届けば502が返ります。

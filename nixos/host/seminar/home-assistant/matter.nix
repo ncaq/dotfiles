@@ -126,7 +126,7 @@ in
                 RouteAllowList = [ "fd00::/8" ];
                 # ホストのアドレスもULAなので、上の絞り込みだけでは守れない。
                 # 既定の512では、コンテナの起動スクリプトが張るホストへの経路の1024に勝ち、
-                # Caddyへの平文のHTTPの応答がLANへ流れる。
+                # cloudflaredへの平文のHTTPの応答がLANへ流れる。
                 RouteMetric = 4096;
               };
             };

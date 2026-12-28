@@ -29,5 +29,11 @@
         ルータのDHCPが配る範囲で、`interface`にはこの範囲のアドレスが付く。
       '';
     };
+    gateway4 = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "192.168.10.1";
+      description = "自宅LANのルータのIPv4アドレス。";
+    };
   };
 }

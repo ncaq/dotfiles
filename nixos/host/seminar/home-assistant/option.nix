@@ -23,7 +23,8 @@
       default = "192.168.10.188";
       description = ''
         コンテナが自宅LANで使うIPv4アドレス。
-        DHCPに要る`AF_PACKET`を`nixos/container/hardening.nix`が禁止しているので、固定で割り当てる。
+        Home Assistantは起動した時に持っていたアドレスでだけmDNSを待ち受けるので、
+        DHCPで後から付いたり変わったりしないように、固定で割り当てる。
       '';
     };
 

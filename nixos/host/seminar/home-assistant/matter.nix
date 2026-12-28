@@ -95,13 +95,9 @@ in
                 # IPv4のアドレスは`lan-ipv4.nix`が固定で割り当てる。
                 DHCP = "no";
                 IPv6AcceptRA = true;
-                # 既定では有効で、`AF_PACKET`のソケットを使う。
-                # `nixos/container/hardening.nix`が禁止しているので開けず、
-                # インタフェースの設定の全体が失敗して、ルータの広告も受け取らなくなる。
-                LLDP = false;
               };
               ipv6AcceptRAConfig = {
-                # インターネットへは、他のコンテナと同じくホストとのvethから出る。
+                # IPv6では、インターネットへは他のコンテナと同じくホストとのvethから出る。
                 # ルータの広告からは、自分のアドレスと、
                 # Threadのボーダールータが配る経路だけを受け取る。
                 UseGateway = false;

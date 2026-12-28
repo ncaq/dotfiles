@@ -3,7 +3,8 @@
 
   SwitchBotの機器をHome Assistantから扱う。
   センサーやボットはBluetoothで直に繋ぎ(`bluetooth.nix`)、
-  ハブが中継する赤外線の家電はMatterブリッジとして取り込む(`matter.nix`)。
+  赤外線の家電はクラウドを経由して操作する(`switchbot-remote.nix`)。
+  ハブのボタンが押されたことはMatterで受け取る(`matter.nix`)。
 */
 { config, ... }:
 let

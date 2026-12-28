@@ -1,0 +1,11 @@
+{
+  "domain": "switchbot_remote",
+  "name": "SwitchBot Remote",
+  "after_dependencies": ["switchbot_cloud"],
+  "codeowners": ["@ncaq"],
+  "documentation": "https://github.com/ncaq/dotfiles",
+  "integration_type": "service",
+  "iot_class": "cloud_push",
+  "requirements": [],
+  "version": "1.0.0"
+}

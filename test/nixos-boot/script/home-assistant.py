@@ -108,11 +108,12 @@ def test(
 
     # Home Assistantは、起動した時に持っていたアドレスでだけmDNSを待ち受けます。
     # LANのアドレスより先に起動すると、動いたまま、LANの機器だけが見付からなくなります。
+    # matterjs-serverも、先に起動すると機器への最初の接続に失敗します。
     # 他のトピックがHome Assistantを起動し直していることがあり、
     # その後の起動は必ずアドレスより後になるので、最初の記録を比べます。
     # `MESSAGE_ID`は、systemdがユニットを起動し終えた記録のものです。
-    # どちらの時刻もマシンが起動してからのマイクロ秒です。
-    address_ready, hass_started = (
+    # どの時刻もマシンが起動してからのマイクロ秒です。
+    address_ready, *started = (
         int(
             machine.succeed(
                 f"{run} -- /run/current-system/sw/bin/journalctl --boot {match}"
@@ -124,9 +125,10 @@ def test(
         for match in [
             f"--unit=systemd-networkd --grep='^{guest_lan_interface}: Gained IPv6LL'",
             "--unit=home-assistant MESSAGE_ID=39f53479d3a045ac8e11786248231fbf",
+            "--unit=matterjs-server MESSAGE_ID=39f53479d3a045ac8e11786248231fbf",
         ]
     )
-    assert address_ready < hass_started, f"{address_ready} >= {hass_started}"
+    assert address_ready < min(started), f"{address_ready} >= {started}"
 
     # macvlanの通信はホストのfirewallを通らないので、
     # コンテナの中のfirewallだけが、自宅LANからHome Assistantへの接続を止めます。

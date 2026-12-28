@@ -86,6 +86,7 @@ else
     nft = lib.getExe' pkgs.nftables "nft";
     nsenter = lib.getExe' pkgs.util-linux "nsenter";
     config_dir = hass.services.home-assistant.configDir;
+    account_dir = "/run/home-assistant-account";
     matter_state_dir = "/var/lib/${hass.systemd.services.matterjs-server.serviceConfig.StateDirectory}";
     matter_uid = config.serviceUser.hass.uid;
     matter_gid = config.serviceUser.hass.gid;

@@ -9,6 +9,7 @@ def test(
     nft: str,
     nsenter: str,
     config_dir: str,
+    account_dir: str,
     matter_state_dir: str,
     matter_uid: int,
     matter_gid: int,
@@ -84,10 +85,13 @@ def test(
     ls = "/run/current-system/sw/bin/ls"
     # 入り方が正しく、本来の権限では読めることの対照です。
     machine.succeed(f"{as_matter} {ls} {matter_state_dir}")
-    machine.succeed(f"{run} --uid=hass -- {ls} {config_dir}/.storage")
+    secret_dirs = [f"{config_dir}/.storage", account_dir]
+    for secret_dir in secret_dirs:
+        machine.succeed(f"{run} --uid=hass -- {ls} {secret_dir}")
     # Home Assistantのプロセスから見えるファイルを、`/proc`から辿ることもできません。
     for root in ["", f"/proc/{hass_pid}/root"]:
-        machine.fail(f"{as_matter} {ls} {root}{config_dir}/.storage")
+        for secret_dir in secret_dirs:
+            machine.fail(f"{as_matter} {ls} {root}{secret_dir}")
     # ホストのシステムバスにも繋がれません。
     # BlueZは誰からの命令も受け付けるので、繋がるとホストのBluetoothのアダプタを操作されます。
     # 同じ条件で繋がることは、上でHome Assistantとして確かめています。

@@ -66,6 +66,9 @@ Nixの側は`localLib.nixosTestScript.fromFile`で読み込んで、渡す引数
 テストのマシンの中で動かすPythonのプログラムも、
 `nixos-boot/script/build-egress.udp-probe.py`のように`.py`に書いて、
 Nixの側は`builtins.readFile`で読み込みます。
+他の`.py`を`import`するプログラムは、
+`nixos-boot/home-assistant-probe.nix`のように、
+`lib.fileset.toSource`で`import`する先と同じディレクトリに置いて動かします。
 
 ## マシンを動かさずに確かめるもの
 

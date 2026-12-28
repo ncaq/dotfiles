@@ -9,7 +9,12 @@
 */
 { config, localLib, ... }:
 let
-  inherit (config.local.homeAssistant) port hostName lanInterface;
+  inherit (config.local.homeAssistant)
+    port
+    hostName
+    lanInterface
+    updateStorage
+    ;
   addr = config.machineAddresses.hass;
   url = "https://${hostName}";
 in
@@ -73,31 +78,25 @@ in
       # Claude.aiのようなMCPのクライアントがログインする先を見付けられない。
       # `internal_url`を空にすると、
       # 自宅LANには開けていないコンテナのアドレスを、テレビなどに再生させるURLに使う。
-      core = storageFile "core.config" {
-        internal_url = url;
-        external_url = url;
-      };
+      setUrls = pkgs.writeText "home-assistant-set-urls.jq" ''
+        .data += ${
+          builtins.toJSON {
+            internal_url = url;
+            external_url = url;
+          }
+        }
+      '';
 
       writeStorage = pkgs.writeShellApplication {
-        name = "home-assistant-write-storage";
-        runtimeInputs = with pkgs; [
-          coreutils
-          jq
-        ];
+        name = "home-assistant-write-network-storage";
+        runtimeInputs = [ pkgs.coreutils ];
         text = ''
           cd ${lib.escapeShellArg config.services.home-assistant.configDir}
           mkdir -p .storage
-          cd .storage
-          install --mode=0600 ${http} http
-          install --mode=0600 ${network} core.network
+          install --mode=0600 ${http} .storage/http
+          install --mode=0600 ${network} .storage/core.network
           # 画面で設定した自宅の位置なども入っているので、宣言した項目だけを書き換える。
-          # 書き込みの途中で止まっても失わないように、別のファイルに書いてから置き換える。
-          if [[ -e core.config ]]; then
-            jq --slurpfile declared ${core} '.data += $declared[0].data' core.config >core.config.new
-            mv core.config.new core.config
-          else
-            install --mode=0600 ${core} core.config
-          fi
+          ${lib.getExe updateStorage} core.config --from-file ${setUrls}
         '';
       };
     in

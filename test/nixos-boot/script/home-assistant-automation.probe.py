@@ -17,6 +17,7 @@ import asyncio
 import json
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 from typing import Any
@@ -45,8 +46,9 @@ HUB_LEVELS = [
     "sensor.rihinkurumu_hub3_8a47_light_level",
     "sensor.rihinkurumu_hahu3_light_level",
 ]
-FULL = (DINING_LIGHT, "全灯")
+FULL = ("switch.turn_on", DINING_LIGHT)
 DIM = (DINING_LIGHT, "常夜灯")
+GOOD_MORNING = (LIGHT, "パソコンくっきり")
 ALL_LIGHTS_BUTTON = "event.hub3_all_lights_button"
 AUTO_LIGHTING_BUTTON = "event.hub3_auto_lighting_button"
 PAUSED = "input_boolean.auto_lighting_paused"
@@ -77,7 +79,8 @@ class Checker:
     ) -> None:
         """状態を書き込んだ時に、過不足なく`expected`の操作が送られることを見る。"""
         for used in [entity_id, *(target for _, target in expected)]:
-            if used not in self.entities:
+            # 照明はクラウドの統合が作るもので、`switchbot-fallback.nix`では宣言していない。
+            if used not in [*self.entities, LIGHT, DINING_LIGHT]:
                 sys.exit(f"{used}は`switchbot-fallback.nix`にありません")
         self.calls.clear()
         self.hass.states.async_set(entity_id, state)
@@ -124,9 +127,13 @@ class FakeApi:
     ) -> None:
         if command_type != "customize":
             sys.exit(f"ボタンの名前ではない命令です: {command_type}")
+        # APIはアプリに表示される名前でも拒否することがあるので、
+        # 実際の照明で受け付けられた名前だけを通す。
+        if (device_id, command) not in [DIM, GOOD_MORNING]:
+            sys.exit(f"実際の照明で確かめていないボタンです: {device_id} {command}")
         self.pressed.append((device_id, command))
 
-    def expect(self, situation: str, expected: list[tuple[str, str]]) -> None:
+    def expect(self, situation: str, expected: Sequence[tuple[str, str]]) -> None:
         if self.pressed != expected:
             sys.exit(f"{situation}: {self.pressed} != {expected}")
         self.pressed.clear()
@@ -185,14 +192,18 @@ class DiningChecker:
         for entity_id in entity_ids:
             await self.checker.expect(entity_id, state, [])
 
-    async def detect(self, sensor: str) -> None:
+    async def detect(self, sensor: str, expected: list[tuple[str, str]]) -> None:
         await self.write("off", sensor)
-        await self.write("on", sensor)
+        await self.checker.expect(sensor, "on", expected)
 
-    async def press_hub(self, button: str, pressed_at: str) -> None:
+    async def press_hub(
+        self, button: str, pressed_at: str, expected: list[tuple[str, str]]
+    ) -> None:
         self.checker.calls.clear()
         self.hass.states.async_set(button, pressed_at)
         await self.hass.async_block_till_done()
+        if self.checker.calls != expected:
+            sys.exit(f"{button}が{pressed_at}の時: {self.checker.calls} != {expected}")
 
     def expect_paused(self, expected: str) -> None:
         state = self.hass.states.get(PAUSED)
@@ -203,66 +214,55 @@ class DiningChecker:
         await self.write("off", *self.sensors)
         await self.write("8", *HUB_LEVELS)
         await self.write("12", DINING_LEVEL)
-        await advance(self.hass, 301)
-        self.api.pressed.clear()
-
         # 明るければ点けない。
         await self.write("on", *self.sensors)
-        self.api.expect("明るい時の検知", [])
         # ハブ3の片方だけが暗さを伝えていても点ける。
         for dark, bright in [HUB_LEVELS, reversed(HUB_LEVELS)]:
             await self.write("8", bright)
             await self.write("3", dark)
             for sensor in self.sensors:
-                await self.detect(sensor)
-                self.api.expect(f"{dark}だけが暗い時の{sensor}の検知", [FULL])
+                await self.detect(sensor, [FULL])
         # 境目の1つ上では点けない。
         for levels, value, dark in [
             (HUB_LEVELS, "4", "3"),
             ([DINING_LEVEL], "14", "13"),
         ]:
             await self.write(value, *levels)
-            await self.detect(HUB_MOTIONS[0])
-            self.api.expect(f"{levels}が{value}の時の検知", [])
+            await self.detect(HUB_MOTIONS[0], [])
             await self.write(dark, *levels)
 
     async def check_absence(self) -> None:
+        self.api.pressed.clear()
         await self.write("off", DINING_PRESENCE)
         await advance(self.hass, 290)
         self.api.expect("居なくなって5分経つ前", [])
         await advance(self.hass, 301)
         self.api.expect("居なくなって5分経った時", [DIM])
         # 途中で戻ってきたら暗くしない。
-        await self.write("on", DINING_PRESENCE)
-        await self.detect(DINING_PRESENCE)
-        self.api.pressed.clear()
+        await self.checker.expect(DINING_PRESENCE, "on", [FULL])
+        await self.detect(DINING_PRESENCE, [FULL])
         await advance(self.hass, 301)
         self.api.expect("5分経つ前に戻ってきた時", [])
 
     async def check_buttons(self) -> None:
         # 全点灯のボタンでダイニングの照明だけを点けて、自動管理を止める。
         self.expect_paused("off")
-        await self.press_hub(ALL_LIGHTS_BUTTON, "2026-12-28T12:00:00.000+00:00")
-        self.api.expect("全点灯のボタン", [FULL])
-        if self.checker.calls:
-            sys.exit(f"全点灯のボタンで他の機器も動きました: {self.checker.calls}")
+        await self.press_hub(ALL_LIGHTS_BUTTON, "2026-12-28T12:00:00.000+00:00", [FULL])
         self.expect_paused("on")
         await self.write("off", *self.sensors)
         await advance(self.hass, 301)
         await self.write("on", *self.sensors)
-        self.api.expect("自動管理を止めている間", [])
 
         # 自動管理のボタンで元に戻す。
-        await self.press_hub(AUTO_LIGHTING_BUTTON, "2026-12-28T12:10:00.000+00:00")
+        await self.press_hub(AUTO_LIGHTING_BUTTON, "2026-12-28T12:10:00.000+00:00", [])
         self.expect_paused("off")
-        await self.detect(HUB_MOTIONS[0])
-        self.api.expect("自動管理に戻した後の検知", [FULL])
+        await self.detect(HUB_MOTIONS[0], [FULL])
 
         # ハブ3が途切れて戻っただけの時は、押されたことにしない。
         for state in [UNAVAILABLE, "2026-12-28T12:00:00.000+00:00"]:
-            await self.press_hub(ALL_LIGHTS_BUTTON, state)
-            self.api.expect(f"全点灯のボタンが{state}になった時", [])
+            await self.press_hub(ALL_LIGHTS_BUTTON, state, [])
             self.expect_paused("off")
+        self.api.expect("自動管理を止めている間とボタンを押した時", [])
 
 
 async def check_good_morning(checker: Checker, api: FakeApi) -> None:
@@ -274,7 +274,7 @@ async def check_good_morning(checker: Checker, api: FakeApi) -> None:
     )
     for presence, expected in [
         ("off", []),
-        ("on", [(LIGHT, "パソコンくっきり")]),
+        ("on", [GOOD_MORNING]),
     ]:
         await checker.expect(PRESENCE, presence, [])
         # 時刻を待たずに、条件から先だけを動かす。

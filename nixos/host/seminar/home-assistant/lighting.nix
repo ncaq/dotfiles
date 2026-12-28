@@ -39,12 +39,11 @@ let
     state = "off";
   };
 
-  press = button: {
-    action = "switchbot_remote.press_button";
-    data = {
-      entity_id = light;
-      inherit button;
-    };
+  # アプリで「全灯」と表示されるボタンは、名前では押せずにAPIに拒否される。
+  # この照明では、リモコンの種類を問わずに送れるオンが同じ全灯になる。
+  turnOnFull = {
+    action = "switch.turn_on";
+    target.entity_id = light;
   };
 
   # ボタンのエンティティの状態は、最後に押された時刻になる。
@@ -90,7 +89,7 @@ in
           }
           (atMost 13 "sensor.dining_light_level")
         ];
-        actions = [ (press "全灯") ];
+        actions = [ turnOnFull ];
       }
       {
         id = "dining_light_dim_absence";
@@ -104,7 +103,15 @@ in
           }
         ];
         conditions = [ notPaused ];
-        actions = [ (press "常夜灯") ];
+        actions = [
+          {
+            action = "switchbot_remote.press_button";
+            data = {
+              entity_id = light;
+              button = "常夜灯";
+            };
+          }
+        ];
       }
       {
         id = "all_lights_on_button";
@@ -117,7 +124,7 @@ in
             target.entity_id = paused;
           }
           # 点けるのはハブ3のある部屋だけで、それぞれの個室の照明には触らない。
-          (press "全灯")
+          turnOnFull
         ];
       }
       {

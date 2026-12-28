@@ -13,7 +13,7 @@ press_button:
           multiple: true
     button:
       name: ボタン
-      description: SwitchBotのアプリに表示されるボタンの名前。
+      description: SwitchBotのアプリに表示されるボタンの名前。APIが受け付けずにエラーになる名前もあります。
       required: true
       example: 常夜灯
       selector:

@@ -37,7 +37,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             if entry is None or entry.state is not ConfigEntryState.LOADED:
                 raise HomeAssistantError("SwitchBot Cloudの統合が動いていません")
             # リモコンのエンティティの`unique_id`は、SwitchBotの機器のIDそのもの。
-            # APIはボタンの名前が間違っていても成功と答えるので、ここでは気付けない。
+            # APIが知らない名前は`invalid value`で拒否される。
+            # アプリに表示される名前でも、拒否されるものがある。
             try:
                 await entry.runtime_data.api.send_command(
                     entity.unique_id, button, "customize"

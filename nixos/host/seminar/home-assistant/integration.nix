@@ -11,8 +11,8 @@
 _: {
   # コメントには、その統合で何が出来るのかを書く。
   #
-  # `google_translate`と`met`と`radio_browser`は初期設定が、
-  # `ipp`はプリンタの広告を受けるたびに、Home Assistantが自分から読み込む。
+  # `google_translate`と`met`と`radio_browser`は、追加済みなので起動するたびに、
+  # `ipp`はプリンタの広告を受けるたびに、Home Assistantが読み込む。
   # 使わなくても依存が無いとエラーになるので消さない。
   containers.hass.config.services.home-assistant.extraComponents = [
     # keep-sorted start

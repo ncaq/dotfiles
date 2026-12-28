@@ -7,8 +7,29 @@
 }:
 let
   inherit (config.containers.hass.config.services.home-assistant) configDir;
+  inherit (config.local.homeAssistant) updateStorage;
 in
 {
+  options.local.homeAssistant.updateExistingStorage = lib.mkOption {
+    type = lib.types.package;
+    readOnly = true;
+    default = pkgs.writeShellApplication {
+      name = "home-assistant-update-existing-storage";
+      runtimeInputs = [ pkgs.jq ];
+      text = ''
+        file=${lib.escapeShellArg configDir}/.storage/$1
+        if [[ -e $file ]] && jq --exit-status '.data | type == "object"' "$file" >/dev/null; then
+          ${lib.getExe updateStorage} "$@"
+        fi
+      '';
+    };
+    defaultText = lib.literalMD "既にある状態のファイルだけを`jq`で書き換えるコマンド";
+    description = ''
+      引数は`updateStorage`と同じで、ファイルが無いか壊れている時は何もしないコマンド。
+      統合やエンティティの一覧のように、`data`が空だとHome Assistantが読み込めないファイルに使う。
+    '';
+  };
+
   options.local.homeAssistant.updateStorage = lib.mkOption {
     type = lib.types.package;
     readOnly = true;

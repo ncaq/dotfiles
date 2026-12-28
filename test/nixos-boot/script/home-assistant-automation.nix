@@ -1,4 +1,4 @@
-# Home Assistantの自動化(`nixos/host/seminar/home-assistant/automation.nix`)と、
+# Home Assistantの自動化(`nixos/host/seminar/home-assistant`の`automation.nix`と`lighting.nix`)と、
 # それが使う赤外線のリモコンのアクション(`switchbot-remote.nix`)が、
 # 実機と同じ版のHome Assistantの中で、決めた値と順序の時にだけ操作を送ることを確認します。
 # 書き間違えても評価とビルドは通り、
@@ -25,13 +25,18 @@ let
   );
   arguments = pkgs.writeText "home-assistant-automation.json" (
     builtins.toJSON {
-      inherit (hass.config) automation;
+      inherit (hass.config) automation input_boolean;
       custom_components = map (
         component: "${component}/custom_components/${component.domain}"
       ) hass.customComponents;
-      # 自動化が使うエンティティの名前が、実際に宣言されているものかを確かめるためのもの。
+      # 自動化が使うエンティティの名前が、まとめたものか、その元のものかを確かめるためのもの。
       entities = lib.concatMap (
-        block: map (entity: entity.default_entity_id) (lib.concatLists (lib.attrValues block))
+        block:
+        lib.concatMap (
+          entity:
+          [ entity.default_entity_id ]
+          ++ lib.match ".*has_value\\('([^']+)'\\) or has_value\\('([^']+)'\\).*" entity.availability
+        ) (lib.concatLists (lib.attrValues block))
       ) hass.config.template;
     }
   );

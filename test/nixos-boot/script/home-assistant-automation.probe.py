@@ -8,7 +8,7 @@
 # pyright: reportUntypedFunctionDecorator=false
 """自動化がHome Assistantの中で、決めた時にだけ操作を送るか確かめる。
 
-使い方: <`automation`の設定と、カスタムコンポーネントと、宣言されているエンティティのIDのJSON>
+使い方: <設定とカスタムコンポーネントと、SwitchBotのエンティティのIDのJSON>
 
 センサーの状態を直に書き込み、送られた操作を見る。
 """
@@ -34,7 +34,22 @@ VENTILATION_OFF = ("switch.turn_off", "switch.ventilation_fan")
 CIRCULATOR_ON = ("fan.turn_on", "fan.ncaq_room_circulator")
 CIRCULATOR_OFF = ("fan.turn_off", "fan.ncaq_room_circulator")
 LIGHT = "switch.ncaq_room_light"
-LIGHT_DEVICE = "02-202612280000-00000000"
+DINING_LIGHT = "switch.rihinkurumu_taininkunoraito"
+DINING_PRESENCE = "binary_sensor.dining_presence"
+DINING_LEVEL = "sensor.dining_light_level"
+HUB_MOTIONS = [
+    "binary_sensor.rihinkurumu_hub3_8a47_motion",
+    "binary_sensor.rihinkurumu_hahu3_motion",
+]
+HUB_LEVELS = [
+    "sensor.rihinkurumu_hub3_8a47_light_level",
+    "sensor.rihinkurumu_hahu3_light_level",
+]
+FULL = (DINING_LIGHT, "全灯")
+DIM = (DINING_LIGHT, "常夜灯")
+ALL_LIGHTS_BUTTON = "event.hub3_all_lights_button"
+AUTO_LIGHTING_BUTTON = "event.hub3_auto_lighting_button"
+PAUSED = "input_boolean.auto_lighting_paused"
 
 
 class Checker:
@@ -63,7 +78,7 @@ class Checker:
         """状態を書き込んだ時に、過不足なく`expected`の操作が送られることを見る。"""
         for used in [entity_id, *(target for _, target in expected)]:
             if used not in self.entities:
-                sys.exit(f"{used}は宣言されていません")
+                sys.exit(f"{used}は`switchbot-fallback.nix`にありません")
         self.calls.clear()
         self.hass.states.async_set(entity_id, state)
         await self.hass.async_block_till_done()
@@ -99,19 +114,29 @@ async def check_circulator(checker: Checker) -> None:
 
 
 class FakeApi:
-    """SwitchBotのクラウドのAPIの代わりに、送られた命令を記録する。"""
+    """SwitchBotのクラウドのAPIの代わりに、押されたリモコンとボタンを記録する。"""
 
     def __init__(self) -> None:
-        self.commands: list[tuple[str, str, str]] = []
+        self.pressed: list[tuple[str, str]] = []
 
     async def send_command(
         self, device_id: str, command: str, command_type: str
     ) -> None:
-        self.commands.append((device_id, command, command_type))
+        if command_type != "customize":
+            sys.exit(f"ボタンの名前ではない命令です: {command_type}")
+        self.pressed.append((device_id, command))
+
+    def expect(self, situation: str, expected: list[tuple[str, str]]) -> None:
+        if self.pressed != expected:
+            sys.exit(f"{situation}: {self.pressed} != {expected}")
+        self.pressed.clear()
 
 
-def add_light(hass: core.HomeAssistant) -> FakeApi:
-    """SwitchBot Cloudの統合が作るリモコンのエンティティを、統合を動かさずに用意する。"""
+def add_lights(hass: core.HomeAssistant) -> FakeApi:
+    """SwitchBot Cloudの統合が作るリモコンのエンティティを、統合を動かさずに用意する。
+
+    見分けやすいように、機器のIDはエンティティのIDと同じにする。
+    """
     api = FakeApi()
     entry = config_entries.ConfigEntry(
         data={},
@@ -128,19 +153,120 @@ def add_light(hass: core.HomeAssistant) -> FakeApi:
     )
     entry.runtime_data = SimpleNamespace(api=api)
     hass.config_entries._entries[entry.entry_id] = entry
-    entity_registry.async_get(hass).async_get_or_create(
-        "switch",
-        "switchbot_cloud",
-        LIGHT_DEVICE,
-        suggested_object_id=LIGHT.removeprefix("switch."),
-        config_entry=entry,
-    )
+    for light in [LIGHT, DINING_LIGHT]:
+        entity_registry.async_get(hass).async_get_or_create(
+            "switch",
+            "switchbot_cloud",
+            light,
+            suggested_object_id=light.removeprefix("switch."),
+            config_entry=entry,
+        )
     return api
 
 
-async def check_good_morning(checker: Checker) -> None:
+async def advance(hass: core.HomeAssistant, seconds: float) -> None:
+    """待たずに、その秒数の間に動くはずのタイマーを動かす。"""
+    for timer in list(hass.loop._scheduled):
+        if not timer.cancelled() and timer.when() - hass.loop.time() <= seconds:
+            timer._run()
+            timer.cancel()
+    await hass.async_block_till_done()
+
+
+class DiningChecker:
+    sensors = (*HUB_MOTIONS, DINING_PRESENCE)
+
+    def __init__(self, checker: Checker, api: FakeApi) -> None:
+        self.checker = checker
+        self.hass = checker.hass
+        self.api = api
+
+    async def write(self, state: str, *entity_ids: str) -> None:
+        for entity_id in entity_ids:
+            await self.checker.expect(entity_id, state, [])
+
+    async def detect(self, sensor: str) -> None:
+        await self.write("off", sensor)
+        await self.write("on", sensor)
+
+    async def press_hub(self, button: str, pressed_at: str) -> None:
+        self.checker.calls.clear()
+        self.hass.states.async_set(button, pressed_at)
+        await self.hass.async_block_till_done()
+
+    def expect_paused(self, expected: str) -> None:
+        state = self.hass.states.get(PAUSED)
+        if state is None or state.state != expected:
+            sys.exit(f"{PAUSED}が{expected}になっていません: {state}")
+
+    async def check_presence(self) -> None:
+        await self.write("off", *self.sensors)
+        await self.write("8", *HUB_LEVELS)
+        await self.write("12", DINING_LEVEL)
+        await advance(self.hass, 301)
+        self.api.pressed.clear()
+
+        # 明るければ点けない。
+        await self.write("on", *self.sensors)
+        self.api.expect("明るい時の検知", [])
+        # ハブ3の片方だけが暗さを伝えていても点ける。
+        for dark, bright in [HUB_LEVELS, reversed(HUB_LEVELS)]:
+            await self.write("8", bright)
+            await self.write("3", dark)
+            for sensor in self.sensors:
+                await self.detect(sensor)
+                self.api.expect(f"{dark}だけが暗い時の{sensor}の検知", [FULL])
+        # 境目の1つ上では点けない。
+        for levels, value, dark in [
+            (HUB_LEVELS, "4", "3"),
+            ([DINING_LEVEL], "14", "13"),
+        ]:
+            await self.write(value, *levels)
+            await self.detect(HUB_MOTIONS[0])
+            self.api.expect(f"{levels}が{value}の時の検知", [])
+            await self.write(dark, *levels)
+
+    async def check_absence(self) -> None:
+        await self.write("off", DINING_PRESENCE)
+        await advance(self.hass, 290)
+        self.api.expect("居なくなって5分経つ前", [])
+        await advance(self.hass, 301)
+        self.api.expect("居なくなって5分経った時", [DIM])
+        # 途中で戻ってきたら暗くしない。
+        await self.write("on", DINING_PRESENCE)
+        await self.detect(DINING_PRESENCE)
+        self.api.pressed.clear()
+        await advance(self.hass, 301)
+        self.api.expect("5分経つ前に戻ってきた時", [])
+
+    async def check_buttons(self) -> None:
+        # 全点灯のボタンでダイニングの照明だけを点けて、自動管理を止める。
+        self.expect_paused("off")
+        await self.press_hub(ALL_LIGHTS_BUTTON, "2026-12-28T12:00:00.000+00:00")
+        self.api.expect("全点灯のボタン", [FULL])
+        if self.checker.calls:
+            sys.exit(f"全点灯のボタンで他の機器も動きました: {self.checker.calls}")
+        self.expect_paused("on")
+        await self.write("off", *self.sensors)
+        await advance(self.hass, 301)
+        await self.write("on", *self.sensors)
+        self.api.expect("自動管理を止めている間", [])
+
+        # 自動管理のボタンで元に戻す。
+        await self.press_hub(AUTO_LIGHTING_BUTTON, "2026-12-28T12:10:00.000+00:00")
+        self.expect_paused("off")
+        await self.detect(HUB_MOTIONS[0])
+        self.api.expect("自動管理に戻した後の検知", [FULL])
+
+        # ハブ3が途切れて戻っただけの時は、押されたことにしない。
+        for state in [UNAVAILABLE, "2026-12-28T12:00:00.000+00:00"]:
+            await self.press_hub(ALL_LIGHTS_BUTTON, state)
+            self.api.expect(f"全点灯のボタンが{state}になった時", [])
+            self.expect_paused("off")
+
+
+async def check_good_morning(checker: Checker, api: FakeApi) -> None:
     hass = checker.hass
-    api = add_light(hass)
     automation = next(
         state.entity_id
         for state in hass.states.async_all("automation")
@@ -148,7 +274,7 @@ async def check_good_morning(checker: Checker) -> None:
     )
     for presence, expected in [
         ("off", []),
-        ("on", [(LIGHT_DEVICE, "パソコンくっきり", "customize")]),
+        ("on", [(LIGHT, "パソコンくっきり")]),
     ]:
         await checker.expect(PRESENCE, presence, [])
         # 時刻を待たずに、条件から先だけを動かす。
@@ -159,8 +285,7 @@ async def check_good_morning(checker: Checker) -> None:
             blocking=True,
         )
         await hass.async_block_till_done()
-        if api.commands != expected:
-            sys.exit(f"在室が{presence}のおはよう: {api.commands} != {expected}")
+        api.expect(f"在室が{presence}のおはよう", expected)
 
 
 async def check_unknown_remote(hass: core.HomeAssistant) -> None:
@@ -178,7 +303,10 @@ async def check_unknown_remote(hass: core.HomeAssistant) -> None:
 
 
 async def main(
-    automation: list[dict[str, Any]], custom_components: list[str], entities: list[str]
+    automation: list[dict[str, Any]],
+    input_boolean: dict[str, Any],
+    custom_components: list[str],
+    entities: list[str],
 ) -> None:
     with tempfile.TemporaryDirectory() as directory:
         for component in map(Path, custom_components):
@@ -195,6 +323,7 @@ async def main(
         for component, config in [
             ("homeassistant", {}),
             ("switchbot_remote", {"switchbot_remote": {}}),
+            ("input_boolean", {"input_boolean": input_boolean}),
             ("automation", {"automation": automation}),
         ]:
             if not await setup.async_setup_component(hass, component, config):
@@ -209,13 +338,16 @@ async def main(
 
         await check_ventilation(checker)
         await check_circulator(checker)
-        await check_good_morning(checker)
+        api = add_lights(hass)
+        await check_good_morning(checker, api)
+        dining = DiningChecker(checker, api)
+        await dining.check_presence()
+        await dining.check_absence()
+        await dining.check_buttons()
         await check_unknown_remote(hass)
         print(f"{len(automation)}個の自動化の動きを確かめました")
         await hass.async_stop(force=True)
 
 
 arguments = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-asyncio.run(
-    main(arguments["automation"], arguments["custom_components"], arguments["entities"])
-)
+asyncio.run(main(**arguments))

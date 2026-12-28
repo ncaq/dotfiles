@@ -5,27 +5,43 @@
   さらに、DLNAやUPnPの機器を見付けるSSDPのマルチキャストと、
   Wake-on-LANのブロードキャストは、ホストを経由する転送では届かない。
   `matter.nix`のmacvlanに、IPv4のアドレスも持たせる。
-
-  Wake-on-LANの統合を画面から追加する時は、
-  ブロードキャストアドレスに自宅LANのもの(`192.168.10.255`)を入力する。
-  既定の`255.255.255.255`は、デフォルト経路のあるホストとのvethへ出てしまう。
 */
 {
   lib,
   config,
   localLib,
+  publicDns,
   ...
 }:
 let
   inherit (config.local.homeAssistant) lanInterface lanAddress4;
-  inherit (config.local.lan) ipv4Subnet;
+  inherit (config.local.lan) ipv4Subnet gateway4;
   guestLanInterface = localLib.nspawnIfname "mv-${lanInterface}";
   prefixLength = lib.last (lib.splitString "/" ipv4Subnet);
   ssdpAddress = "239.255.255.250";
 in
 {
+  # ホストとのvethにはIPv4を持たせず、IPv4ではインターネットへも自宅LANのルータから直に出る。
+  #
+  # `dhcp`の統合は、範囲の全てのアドレスの名前をルータにPTRで問い合わせて探しもする。
+  # 名前の返ったものだけを、ARPで得たMACアドレスと組にする。
+  # 探す範囲と問い合わせる先はIPv4のデフォルト経路から決まり、Home Assistantの設定では選べない。
+  # デフォルト経路がホストとのvethにあると、自分しか居ない/32だけを探して終わる。
+  # 今のルータはLANの機器のPTRに答えないので、答えるDNSサーバを置くまでは何も見付からない。
+  #
+  # IPv4の宛先は`local.machineEgress`で絞られなくなるが、届く範囲は広がらない。
+  # 自宅LANへは元からmacvlanで届き、tailnetと他のコンテナへの経路はルータに無い。
+  machineAddresses.hass.ipv4 = false;
+
   containers.hass.config = {
-    systemd.network.networks."20-lan".address = [ "${lanAddress4}/${prefixLength}" ];
+    systemd.network.networks."20-lan" = {
+      address = [ "${lanAddress4}/${prefixLength}" ];
+      gateway = [ gateway4 ];
+    };
+
+    # `nixos/container/dns.nix`は、vethにIPv4の無いコンテナにはIPv6のサーバだけを渡す。
+    # ここではルータからIPv4のサーバにも届くので、予備として後ろに足す。
+    services.resolved.settings.Resolve.FallbackDNS = lib.mkAfter (publicDns.toResolved publicDns.ipv4);
 
     networking = {
       # SSDPの探索はマルチキャストで送るので、機器から直に返る応答はconntrackに載らない。

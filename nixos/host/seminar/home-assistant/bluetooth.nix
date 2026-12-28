@@ -37,15 +37,13 @@ in
             # `-1`はdbus-fastの`UID_NOT_SPECIFIED`で、UIDを名乗らない指定になる。
             BLEAK_DBUS_AUTH_UID = "-1";
           };
-          # nixpkgsのモジュールはBluetoothのソケットのために`CAP_NET_ADMIN`と`CAP_NET_RAW`を渡す。
-          # `CAP_NET_RAW`は、`default_config`に含まれる`dhcp`の統合が、
-          # DHCPのパケットを監視して機器を見付けるためのものでもある。
-          # Bluetoothのソケットも、監視に使う`AF_PACKET`のソケットも、
-          # コンテナの中ではどのみち使えない(`nixos/container/hardening.nix`)。
+          # nixpkgsのモジュールはBluetoothのソケットのために`CAP_NET_ADMIN`も渡すが、
+          # ソケットはコンテナの中ではどのみち使えない。
           # コンテナの中のfirewallを書き換えられる権限だけが残るので外す。
+          # `CAP_NET_RAW`は`dhcp.nix`の監視に要るので残す。
           serviceConfig = {
-            AmbientCapabilities = lib.mkForce [ "" ];
-            CapabilityBoundingSet = lib.mkForce [ "" ];
+            AmbientCapabilities = lib.mkForce [ "CAP_NET_RAW" ];
+            CapabilityBoundingSet = lib.mkForce [ "CAP_NET_RAW" ];
           };
         };
 

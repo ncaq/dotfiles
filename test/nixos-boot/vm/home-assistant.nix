@@ -31,5 +31,10 @@ in
         linkConfig.RequiredForOnline = "no";
       };
     };
+    # `../script/home-assistant-dhcp.py`が、ルータの代わりのDNSサーバを機器の側で動かします。
+    networking.firewall.interfaces.${peer}.allowedUDPPorts = [ 53 ];
+    # `../script/home-assistant-dhcp.py`が、見付けた機器をログから読みます。
+    containers.hass.config.services.home-assistant.config.logger.logs."homeassistant.components.dhcp" =
+      "debug";
   };
 }

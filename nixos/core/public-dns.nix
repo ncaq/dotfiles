@@ -9,6 +9,7 @@
 
   - 実機のホストのsystemd-resolved(`nixos/hardware/networking.nix`)
   - コンテナのsystemd-resolvedのフォールバック(`nixos/container/dns.nix`)
+  - Home Assistantのコンテナが自宅LANのルータから使うIPv4のサーバ(`nixos/host/seminar/home-assistant/lan-ipv4.nix`)
   - microVMのsystemd-networkd(`nixos/microvm/tap.nix`)
   - NixOS Containerのゲストとして動くホストのsystemd-resolvedのフォールバック(`nixos/host/ynspise/network.nix`)
 
@@ -19,7 +20,7 @@
   systemd-resolvedは先頭のサーバを使い、応答しなくなった時に次へ移るので、
   並び順がそのまま優先順位になる。
   IPv4のサーバはIPv6で届かない時の予備にする。
-  IPv4を持たないマシンには`ipv4`を渡さない。
+  IPv4でインターネットへ出られないマシンには`ipv4`を渡さない。
   アドレスファミリごとにフィールドを分けているのは、
   使う側がアドレスの文字列からアドレスファミリを推測せずに済むようにするため。
 

@@ -368,7 +368,8 @@ flowchart LR
   どちらもTailscale Service経由で繋ぎます
 - 他のサービスと繋がらないmcp-nixosとsambaは描いていません
 - home-assistantが繋ぐ家電やクラウドのサービスは描いていません。
-  自宅LANの機器へは、ホストを経由せずにmacvlanで直に繋ぎます(`nixos/host/seminar/home-assistant/matter.nix`)
+  自宅LANの機器へは、ホストを経由せずにmacvlanで直に繋ぎます(`nixos/host/seminar/home-assistant/matter.nix`)。
+  IPv4ではインターネットへもそこから出ます(`nixos/host/seminar/home-assistant/lan-ipv4.nix`)
 - 監視は描いていません。
   監視のデーモンが各サービスへ繋ぐのは当然のことで、
   描いても線が増えるだけだからです

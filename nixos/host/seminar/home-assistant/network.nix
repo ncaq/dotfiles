@@ -56,9 +56,10 @@ in
         # 総当たりは、infra.ncaq.netの`cloudflare/seminar_home_assistant.tf`のレート制限で抑える。
       };
 
-      # mDNSとSSDPに使うインタフェース。
-      # 既定ではデフォルト経路のある、ホストとのvethだけになる。
-      # Matter以外の機器を検出したり`.local`の名前で繋いだりするために、自宅LANのmacvlanも使わせる。
+      # mDNSとSSDPとDHCPの監視に使うインタフェース。
+      # 既定ではIPv4のデフォルト経路のあるものだけになる。
+      # Matter以外の機器を検出したり`.local`の名前で繋いだりするために、
+      # 経路に依らずに自宅LANのmacvlanを使わせる。
       network = storageFile "core.network" {
         configured_adapters = [
           "eth0"

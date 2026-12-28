@@ -66,7 +66,9 @@ def test(
     )
 
     # Wake-on-LANのブロードキャストも、ホストとのvethではなくLANへ出ます。
-    route = machine.succeed(f"{run} -- {ip} -4 route get {lan_broadcast}")
-    assert f" dev {guest_lan_interface} " in route, route
+    # `255.255.255.255`は、Wake-on-LANの統合の既定の宛先です。
+    for destination in [lan_broadcast, "255.255.255.255"]:
+        route = machine.succeed(f"{run} -- {ip} -4 route get {destination}")
+        assert f" dev {guest_lan_interface} " in route, route
 
     machine.succeed(f"{ip} address del {peer_address}/24 dev {lan_peer}")

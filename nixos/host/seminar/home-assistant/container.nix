@@ -12,8 +12,9 @@ let
   configDir = "/var/lib/hass";
 in
 {
-  # 天気予報やSwitchBotのクラウドのAPIなどに繋ぐ。
+  # 天気予報やSwitchBotのクラウドのAPIなどにIPv6で繋ぐ。
   # 自宅LANの機器へは`matter.nix`のmacvlanから、ここを通らずに直に繋がる。
+  # IPv4ではインターネットへもそちらから出る(`lan-ipv4.nix`)。
   local.machineEgress.hass.internet = true;
 
   # コンテナの名前は、nixpkgsのモジュールが使うユーザ名に合わせる。

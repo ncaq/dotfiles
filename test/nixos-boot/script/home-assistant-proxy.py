@@ -11,6 +11,7 @@ def test(
     http_storage: str,
     core_config: str,
     change_core_config: str,
+    break_core_config: str,
 ) -> None:
     """`origin`はcloudflaredが中継する先、`url`は端末が開くURLです。"""
     machine.wait_for_unit("container@hass.service")
@@ -60,3 +61,13 @@ def test(
         f"""{check} '.data.location_name == "changed"' {core_config}""",
         f"""{check} '.data.external_url == "{url}"' {core_config}""",
     )
+
+    # ファイルが壊れていても、宣言した項目だけで起動します。
+    for broken in ["{", ""]:
+        machine.succeed(
+            f"{systemctl} stop home-assistant.service",
+            f"{run} --uid=hass -- {break_core_config} '{broken}'",
+            f"{systemctl} start home-assistant.service",
+        )
+        metadata = machine.wait_until_succeeds(get_metadata, timeout=120)
+        assert f'"authorization_endpoint":"{url}/' in metadata, metadata

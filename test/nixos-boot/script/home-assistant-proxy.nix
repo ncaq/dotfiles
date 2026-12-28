@@ -25,6 +25,13 @@ let
       jq '.data.location_name = "changed" | .data.external_url = null' ${coreConfig} | sponge ${coreConfig}
     '';
   };
+  # 書き込みの途中で電源が落ちたような、壊れた状態にします。
+  breakCoreConfig = pkgs.writeShellApplication {
+    name = "home-assistant-break-core-config";
+    text = ''
+      printf '%s' "$1" >${coreConfig}
+    '';
+  };
 in
 if !(config.containers ? hass) then
   null
@@ -39,4 +46,5 @@ else
     http_storage = "${hass.configDir}/.storage/http";
     core_config = coreConfig;
     change_core_config = lib.getExe changeCoreConfig;
+    break_core_config = lib.getExe breakCoreConfig;
   }

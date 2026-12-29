@@ -1,7 +1,7 @@
 # `socket-forward.nix`が作るsocketが、コンテナに従って待ち受けたり止まったりすることを確認します。
 #
 # socketとコンテナの依存関係は、片方が欠けても評価とブートは通り、中継もできたまま退行します。
-# 実機のsocketがtailnetからだけ繋がることは、ブートテストの`test/nixos-boot/script/tailnet-only-proxy.nix`が見ます。
+# 実機のsocketがtailnetからだけ繋がることは、`nixos/host/seminar/tailnet-only-proxy.test.nix`が見ます。
 { testers, localLib }:
 let
   targetAddress = "fd00::2";

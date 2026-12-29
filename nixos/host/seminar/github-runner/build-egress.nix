@@ -43,7 +43,7 @@ let
   # nix-daemonがビルドへ割り当てるUIDの範囲。
   # `auto-allocate-uids`が使う`start-id`と`id-count`の、Nixの既定値。
   # 設定で変えていないことをassertionで、
-  # Nixの既定値が変わっていないことをブートテストで確かめる。
+  # Nixの既定値が変わっていないことを`build-egress.test.nix`で確かめる。
   startId = 872415232;
   idCount = 8388608;
 in
@@ -57,7 +57,7 @@ in
     };
     description = ''
       出口を絞っている、Nixのビルドのプロセスの最初と最後のUID。
-      ブートテストが実機のNixの設定と比べるために読む。
+      `build-egress.test.nix`がNixの既定値と比べるために読む。
     '';
   };
 

@@ -127,10 +127,10 @@ let
         #   インターネット宛と区別が付かず通る。
         #   今の自宅LANにそのような宛先は無い。
         #
-        # ルータ役とLAN役を立てる多ノードのVMテストで振る舞いを固定することはしない。
+        # ルータ役とLAN役を立てる多ノードのテストで振る舞いを固定することはしない。
         # 確かめたいのはカーネルの`rt nexthop`がon-linkの宛先で自身を返すことで、
         # そのためだけにテストのトポロジを組む費用に見合わない。
-        # ブートテストはルールの形だけを見る。
+        # `machine-egress.test.nix`はルールの形だけを見る。
         if m.lan == null then
           [
             ''${match} ip6 daddr != @private-networks6 rt ip6 nexthop fe80::/10 accept comment "${names}: internet (IPv6)"''

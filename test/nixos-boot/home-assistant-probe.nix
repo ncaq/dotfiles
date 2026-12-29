@@ -16,6 +16,8 @@
 }:
 let
   hass = config.containers.hass.config.services.home-assistant;
+  # `template`には、赤外線の照明のように組になっていないエンティティもある。
+  isSwitchbotFallback = entity: lib.hasPrefix "switchbot_fallback_" entity.unique_id;
 in
 {
   /**
@@ -29,7 +31,7 @@ in
         lib.nameValuePair entity.default_entity_id (
           lib.match ".*has_value\\('([^']+)'\\) or has_value\\('([^']+)'\\).*" entity.availability
         )
-      ) (lib.concatLists (lib.attrValues block))
+      ) (lib.filter isSwitchbotFallback (lib.concatLists (lib.attrValues block)))
     ) hass.config.template
   );
 

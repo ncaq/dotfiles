@@ -12,7 +12,8 @@ _: {
   # コメントには、その統合で何が出来るのかを書く。
   #
   # `google_translate`と`met`と`radio_browser`は、追加済みなので起動するたびに、
-  # `ipp`はプリンタの広告を受けるたびに、Home Assistantが読み込む。
+  # `ipp`と`homekit_controller`と`ibeacon`は、対応する機器の広告を受けるたびに、
+  # Home Assistantが読み込む。
   # 使わなくても依存が無いとエラーになるので消さない。
   containers.hass.config.services.home-assistant.extraComponents = [
     # keep-sorted start
@@ -27,8 +28,11 @@ _: {
     "google_tasks" # Google ToDoリストを表示して編集する
     "google_translate" # 文字を読み上げる
     "holiday" # 祝日のカレンダーを見る
+    "homekit_controller" # HomeKit対応の機器を操作する
     "hp_printer" # HPのプリンタのインクの残量や状態を見る
+    "ibeacon" # iBeaconの電波を出す機器が近くに居るかを見る
     "ipp" # ネットワークプリンタのインクの残量や状態を見る
+    "isal" # 画面やAPIの通信の圧縮を速くする。画面から追加しなくても使われる
     "matter" # Matterの機器を操作する
     "mcp" # 外部のMCPサーバの道具を会話エージェントに使わせる
     "mcp_server" # Claude.aiなどから機器の状態を読んで操作する

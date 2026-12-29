@@ -1,6 +1,6 @@
 press_button:
   name: リモコンのボタンを押す
-  description: SwitchBotに登録した赤外線のリモコンのボタンを、名前を指定して押します。
+  description: SwitchBotに登録した赤外線のリモコンのボタンを、名前を指定して押します。押したリモコンの状態はオンになるので、消すボタンには使わずにオフを送ってください。
   fields:
     entity_id:
       name: リモコン

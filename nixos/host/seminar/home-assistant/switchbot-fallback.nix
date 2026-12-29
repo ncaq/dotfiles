@@ -12,13 +12,9 @@
   元のエンティティのIDは画面で決まる。
   Home Assistantが機器と部屋の名前から付けたIDには部屋の持ち主の名前が入るので、
   `ncaq_`で始まるものは画面で変えておく。
-  まとめた元のエンティティは、起動する前に隠す。
-  画面で表示に戻しても、次に起動した時にまた隠れる。
 */
-{ lib, config, ... }:
+{ lib, ... }:
 let
-  inherit (config.local.homeAssistant) updateExistingStorage;
-
   # Bluetoothのエンティティの値が分からない間だけ、クラウドのエンティティのIDになる式。
   # 電波が途切れると、Bluetoothのエンティティは利用不可になる。
   activeOf = { bluetooth, cloud }: "('${bluetooth}' if has_value('${bluetooth}') else '${cloud}')";
@@ -215,29 +211,14 @@ let
       );
 in
 {
-  containers.hass.config =
-    { lib, pkgs, ... }:
-    let
-      # 統合が自分で隠したものは、その記録を残すために触らない。
-      hideSources = pkgs.writeText "home-assistant-hide-switchbot-sources.jq" ''
-        (
-          .data.entities[]?
-          | select(.hidden_by == null and (.entity_id | IN(${builtins.toJSON sourceIds}[])))
-          | .hidden_by
-        ) = "user"
-      '';
-    in
+  local.homeAssistant.hiddenEntities = sourceIds;
+
+  containers.hass.config.services.home-assistant.config.template = [
     {
-      services.home-assistant.config.template = [
-        {
-          sensor = mkEntities "sensor" sensors;
-          binary_sensor = mkEntities "binary_sensor" binarySensors;
-          switch = mkEntities "switch" switches;
-          fan = mkEntities "fan" fans;
-        }
-      ];
-      systemd.services.home-assistant.preStart = ''
-        ${lib.getExe updateExistingStorage} core.entity_registry --from-file ${hideSources}
-      '';
-    };
+      sensor = mkEntities "sensor" sensors;
+      binary_sensor = mkEntities "binary_sensor" binarySensors;
+      switch = mkEntities "switch" switches;
+      fan = mkEntities "fan" fans;
+    }
+  ];
 }

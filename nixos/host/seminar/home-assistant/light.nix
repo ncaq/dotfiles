@@ -6,14 +6,9 @@
 
   赤外線は送るだけで、照明の本当の状態は分からない。
   状態は最後に送った操作で、起動してから一度も送っていない間は不明になる。
-
-  元のスイッチは、同じ照明が2つ並ばないように、起動する前に隠す。
-  自動化は隠したスイッチをそのまま使える。
 */
-{ lib, config, ... }:
+{ lib, ... }:
 let
-  inherit (config.local.homeAssistant) updateExistingStorage;
-
   lights = {
     dining = {
       name = "ダイニング ライト";
@@ -50,25 +45,11 @@ let
       turn_on = call "switch.turn_on";
       turn_off = call "switch.turn_off";
     };
-
-  sourceIds = lib.mapAttrsToList (_: light: light.source) lights;
 in
 {
-  containers.hass.config =
-    { lib, pkgs, ... }:
-    let
-      hideSources = pkgs.writeText "home-assistant-hide-light-sources.jq" ''
-        (
-          .data.entities[]?
-          | select(.hidden_by == null and (.entity_id | IN(${builtins.toJSON sourceIds}[])))
-          | .hidden_by
-        ) = "user"
-      '';
-    in
-    {
-      services.home-assistant.config.template = [ { light = lib.mapAttrsToList mkLight lights; } ];
-      systemd.services.home-assistant.preStart = ''
-        ${lib.getExe updateExistingStorage} core.entity_registry --from-file ${hideSources}
-      '';
-    };
+  local.homeAssistant.hiddenEntities = lib.mapAttrsToList (_: light: light.source) lights;
+
+  containers.hass.config.services.home-assistant.config.template = [
+    { light = lib.mapAttrsToList mkLight lights; }
+  ];
 }

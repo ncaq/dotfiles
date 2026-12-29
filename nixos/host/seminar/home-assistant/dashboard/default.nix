@@ -1,0 +1,1 @@
+{ importDirModules, ... }: { imports = importDirModules ./.; }

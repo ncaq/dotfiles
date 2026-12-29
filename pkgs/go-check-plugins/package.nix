@@ -26,6 +26,7 @@ buildGoModule (finalAttrs: {
   subPackages = [
     "check-http"
     "check-postgresql"
+    "check-ssl-cert"
     "check-tcp"
   ];
 

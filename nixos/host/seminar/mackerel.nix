@@ -69,6 +69,30 @@ let
       ]) statuses
       ++ extraArgs
     );
+  # Cloudflareのエッジが配っている証明書の残り日数のチェック。
+  # 更新はCloudflareが自動で行い、期限の24時間前まで試み続けます。
+  # 途中の検証の失敗は再試行で解消するのが普通なので見ずに、
+  # 更新が進まないまま期限が近付いたことだけを見ます。
+  # 更新が始まるのは90日の証明書なら期限の30日前で、
+  # 実際に配られている60日の証明書については書かれていません。
+  # 正常な更新の前に警告が出るようなら、閾値を下げます。
+  # https://developers.cloudflare.com/ssl/reference/certificate-validity-periods/
+  # 繋がらない時と証明書の検証に失敗した時も異常になります。
+  certificateCheck =
+    host:
+    mkCheck [
+      (lib.getExe' pkgs.go-check-plugins "check-ssl-cert")
+      "--host"
+      host
+      "--warning"
+      "14"
+      "--critical"
+      "7"
+    ]
+    // {
+      # 日単位でしか変わらない値なので、エージェントが許す最長の間隔にします。
+      check_interval = 60;
+    };
   # GitHub Actionsのランナのチェック。
   # APIはランナの一覧を読むだけのPATで読みます。
   # 登録トークンを発行するPATは書き込みの権限を持つので使い回しません。
@@ -230,6 +254,17 @@ in
           name = "github-runner-dotfiles-x64";
           label = "GitHub Runner x64 dotfiles";
         };
+        # Cloudflare Tunnelで公開しているホストは、
+        # Universal SSLの`*.ncaq.net`の証明書を共有しているので、1つだけ見れば足ります。
+        # `garage.ncaq.net`はこのホストの上ではローカルのCaddyを向いていて(`caddy.nix`)、
+        # Cloudflareの証明書を見られないので使えません。
+        certificate-universal-ssl = certificateCheck "forgejo.ncaq.net";
+        # PagesとR2のカスタムドメインは、
+        # Universal SSLとは別の証明書をホストごとに持っています。
+        certificate-apex = certificateCheck "ncaq.net";
+        certificate-www = certificateCheck "www.ncaq.net";
+        certificate-mta-sts = certificateCheck "mta-sts.ncaq.net";
+        certificate-cdn = certificateCheck "cdn.ncaq.net";
       }
       # niks3はルートのGETがread proxyに渡ってS3から`index.html`を取るので、
       # Garageの負荷に巻き込まれますし、

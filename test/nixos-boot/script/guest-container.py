@@ -29,6 +29,6 @@ def test(machine: BaseMachine, users: dict[str, str]) -> None:
 
         # tailnetには繋がりませんが、
         # ユニットのハードニングとTUNのデバイスがコンテナの中で成り立つことは見られます。
-        machine.succeed(
-            f"{run} -- {sw}/systemctl is-active sshd.socket tailscaled.service"
-        )
+        # `is-active`は1つでも動いていれば成功するので、まとめて渡さずに1つずつ見ます。
+        for unit in ["sshd.socket", "tailscaled.service"]:
+            machine.succeed(f"{run} -- {sw}/systemctl is-active {unit}")

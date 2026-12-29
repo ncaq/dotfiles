@@ -41,6 +41,7 @@ let
   # ファイルごとに引数の形が違うので、ディレクトリを走査せずに明示的に並べる。
   # ファイルを足したらここにも1行足す。
   localLib = {
+    containerDefinitions = import ./container-definitions.nix;
     cpuOptimizedOverlay = import ./cpu-optimized-overlay.nix;
     cpuTargets = import ./cpu-targets.nix { inherit lib; };
     duplicates = import ./duplicates.nix { inherit lib; };
@@ -49,6 +50,7 @@ let
     importDirModules = import ./import-dir-modules.nix { inherit lib; };
     ipv6AddressType = import ./ipv6-address-type.nix { inherit lib; };
     localPackagesOverlay = import ./local-packages-overlay.nix { inherit lib inputs localLib; };
+    nftablesRules = import ./nftables-rules.nix { inherit lib; };
     niks3TailscaleHost = import ./niks3-tailscale-host.nix { inherit lib; };
     niks3TailscaleService = import ./niks3-tailscale-service.nix;
     niks3TailscaleUrl = import ./niks3-tailscale-url.nix { inherit lib; };

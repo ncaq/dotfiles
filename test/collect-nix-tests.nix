@@ -1,16 +1,23 @@
 /**
   モジュールの隣に置いたテストを、ファイルごとに`checks`のderivationにする。
   評価時にしか走らない純粋なNixのテストと、
-  モジュールだけを読み込んだマシンで実際に動かすNixOS Testの2種類がある。
+  モジュールや実機の構成の一部を実際に動かすテストの2種類がある。
 
-  型: { lib, localLib, runCommand, testers } -> AttrSet Derivation
+  型: { lib, localLib, hostDefs, system, runCommand, testers } -> AttrSet Derivation
 
   何を集めるか:
     リポジトリの中の、名前が`.test.nix`で終わるファイルを再帰的に集めて、1ファイルを1つのテストにする。
-    評価のテストは`{ lib }`を受け取り、全ての表明を通ると`true`を返す。
-    NixOS Testは`{ testers }`か`{ lib, testers }`を受け取り、`testers.runNixOSTest`のderivationを返す。
-    どちらも`lib/`の定義を使うテストは`localLib`も受け取れる。
+    評価のテストは、全ての表明を通ると`true`を返す。
+    実際に動かすテストは`testers`か`runCommand`を受け取り、derivationを返す。
+    どちらも、下の引数のうち求めたものだけを受け取る。
     置き場所と名前の付け方は`test/README.md`に書いている。
+
+  テストが受け取れる引数:
+    - `lib`と`localLib`
+    - `testers`: `testers.runNixOSTest`でマシンを動かすテストが受け取る
+    - `runCommand`: マシンを動かさずに、ビルドの中でプログラムを動かすテストが受け取る
+    - ホストの名前(`seminar`など): そのホストの実機の構成。`lib.nixosSystem`の返り値で、
+      `seminar.config`や`seminar.pkgs`を読む
 
   属性名:
     `nix-test-`に、リポジトリのルートからの相対パスの`.test.nix`を除いて、
@@ -31,6 +38,8 @@
 {
   lib,
   localLib,
+  hostDefs,
+  system,
   runCommand,
   testers,
 }:
@@ -48,27 +57,35 @@ let
       lib.removeSuffix suffix (lib.removePrefix "./" (lib.path.removePrefix root path))
     );
 
+  availableArgs = {
+    inherit
+      lib
+      localLib
+      runCommand
+      testers
+      ;
+  }
+  // lib.mapAttrs (_: def: def.nixosSystem) hostDefs;
+
   # `builtins.seq`でテストの値を強制してからビルドを成功させる。
   # 強制はderivationのinstantiation時にだけ起きるので、
   # `nix flake show`のように属性へ触れるだけのコマンドではテストは走らない。
   #
-  # `testers`を受け取るテストは、モジュールを実際に動かすNixOS Testで、
-  # 返したderivationをそのまま載せる。
+  # `testers`か`runCommand`を受け取るテストは、返したderivationをそのまま載せる。
   # どちらの形かは関数の引数で見分けるので、見分けるためにテストの値を強制することはない。
   mkNixTest =
     path:
     let
       name = nameOf path;
       test = import path;
+      wanted = lib.functionArgs test;
+      # `lib`を使わないテストが受け取らずに済むように、求められた引数だけを渡す。
+      result = test (builtins.intersectAttrs wanted availableArgs);
     in
     lib.nameValuePair name (
-      if lib.functionArgs test ? testers then
-        # `lib`を使わないテストが受け取らずに済むように、求められた引数だけを渡す。
-        test (builtins.intersectAttrs (lib.functionArgs test) { inherit lib localLib testers; })
+      if wanted ? testers || wanted ? runCommand then
+        result
       else
-        let
-          result = test (builtins.intersectAttrs (lib.functionArgs test) { inherit lib localLib; });
-        in
         runCommand name {
           passed = builtins.seq (
             assert result;
@@ -77,7 +94,16 @@ let
         } ''echo "$passed" > "$out"''
     );
 
-  tests = map mkNixTest (lib.filter isTest (lib.filesystem.listFilesRecursive root));
+  # 実機の構成を受け取るテストは、そのホストと同じ`system`でだけ動かせる。
+  runsOnSystem =
+    path:
+    lib.all (def: def.system == system) (
+      lib.attrValues (builtins.intersectAttrs (lib.functionArgs (import path)) hostDefs)
+    );
+
+  tests = map mkNixTest (
+    lib.filter (path: isTest path && runsOnSystem path) (lib.filesystem.listFilesRecursive root)
+  );
 
   # `/`と`.`を`-`へ置き換えるので、`a/b-c.test.nix`と`a-b/c.test.nix`のような別のファイルが同じ名前になり得る。
   # `lib.listToAttrs`は重複した名前の片方を黙って捨てるので、

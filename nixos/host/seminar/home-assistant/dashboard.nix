@@ -142,10 +142,11 @@ in
                   (remoteButton "mdi:weather-night" "常夜灯" "switch.rihinkurumu_taininkunoraito")
                   (tile "在室" "binary_sensor.dining_presence")
                   (tile "照明の自動管理を止める" "input_boolean.auto_lighting_paused")
+                  (tile "換気扇" "switch.ventilation_fan")
+                  # 1段に2枚並び、常夜灯のボタンだけは2段分の高さがある。
+                  # ここまでで4段がちょうど埋まるので、テレビとレコーダーは同じ段に並ぶ。
                   (tile "テレビ" "switch.rihinkurumu_regza_65x8900l")
                   (tile "レコーダー" "switch.rihinkurumu_teisukuhureya_bdr_bdz_zw1800")
-                  (tile "換気扇" "switch.ventilation_fan")
-                  (tile "Alexaのおやすみモード" "switch.flock_do_not_disturb")
                   (withFeatures [
                     "media-player-playback"
                     "media-player-volume-slider"

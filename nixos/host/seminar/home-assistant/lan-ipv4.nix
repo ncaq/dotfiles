@@ -9,14 +9,12 @@
 {
   lib,
   config,
-  localLib,
   publicDns,
   ...
 }:
 let
-  inherit (config.local.homeAssistant) lanInterface lanAddress4;
+  inherit (config.local.homeAssistant) guestLanInterface lanAddress4;
   inherit (config.local.lan) ipv4Subnet gateway4;
-  guestLanInterface = localLib.nspawnIfname "mv-${lanInterface}";
   prefixLength = lib.last (lib.splitString "/" ipv4Subnet);
   ssdpAddress = "239.255.255.250";
 in

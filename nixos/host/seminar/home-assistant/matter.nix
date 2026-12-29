@@ -16,14 +16,11 @@
 */
 {
   config,
-  localLib,
   utils,
   ...
 }:
 let
-  inherit (config.local.homeAssistant) lanInterface;
-  # nspawnがコンテナの中のmacvlanに付ける名前。
-  guestLanInterface = localLib.nspawnIfname "mv-${lanInterface}";
+  inherit (config.local.homeAssistant) lanInterface guestLanInterface;
   lanDevice = "sys-subsystem-net-devices-${utils.escapeSystemdPath lanInterface}.device";
   stateDir = "/var/lib/matterjs-server";
 in

@@ -9,14 +9,7 @@
   seminar,
 }:
 let
-  container = import ./test/container.nix {
-    inherit
-      lib
-      localLib
-      testers
-      seminar
-      ;
-  };
+  container = import ./test/container.nix { inherit localLib testers seminar; };
   inherit (seminar.config.local.lan) gateway4;
   ptrAddress = container.lanAddress4 2;
   ptrHostname = "ptr-probe";
@@ -24,6 +17,10 @@ in
 container.runTest {
   name = "dhcp";
   script = ./dhcp.test.py;
+  symbols = [
+    "hass"
+    "lan"
+  ];
 
   # 見付けたことはデバッグのログにだけ出ます。
   hassModule.services.home-assistant.config.logger.logs."homeassistant.components.dhcp" = "debug";
@@ -50,9 +47,9 @@ container.runTest {
 
   args = {
     peer_interface = container.peerInterface;
+    gateway_address = gateway4;
     ptr_address = ptrAddress;
     ptr_hostname = ptrHostname;
     dhcp_address = container.lanAddress4 50;
-    dhcp_hostname = "dhcp-probe";
   };
 }

@@ -11,14 +11,7 @@
 }:
 let
   inherit (seminar) pkgs;
-  container = import ./test/container.nix {
-    inherit
-      lib
-      localLib
-      testers
-      seminar
-      ;
-  };
+  container = import ./test/container.nix { inherit localLib testers seminar; };
   inherit (seminar.config.local.homeAssistant) port hostName;
   password = "correct horse battery staple";
   account =
@@ -47,7 +40,7 @@ container.runTest {
     # 宣言するアカウントと、画面で足すアカウントと、宣言のユーザ名を変えた後のアカウントです。
     accounts = lib.genAttrs [ "declared" "other" "renamed" ] account;
     account_file = "/run/home-assistant-account/account.json";
-    storage_dir = "${container.hass.services.home-assistant.configDir}/.storage";
+    storage_dir = container.storageDir;
     address = container.address.guest6;
     inherit port;
     client_id = "https://${hostName}/";

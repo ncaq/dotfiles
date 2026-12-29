@@ -7,24 +7,17 @@
 # 読めるようにしているのはACLで、
 # Nixのビルドのサンドボックスの中で動くコンテナのテストではACLを付けられません。
 #
-# 全てのマシンに送る設定が入っていることは、
+# 起動しないものも含めた全てのマシンに送る設定が入っていることは、
 # `nixos/container/log.nix`と`nixos/microvm/log.nix`のassertionが見ています。
 {
   lib,
   config,
-  startsInTestVm,
+  startedContainers,
+  startedMicrovms,
   ...
 }:
 let
-  # 見られるのは、テストVMでも起動するマシンだけです。
-  # microVMは`startsInTestVm`のもの、
-  # コンテナは秘密情報が無くてもテストVMで起動するpostgresqlです。
-  vmNames = lib.filter startsInTestVm (lib.attrNames (config.microvm.vms or { }));
-  startedUnits =
-    lib.genAttrs vmNames (name: "microvm@${name}.service")
-    // lib.optionalAttrs (config.containers ? postgresql) {
-      postgresql = "container@postgresql.service";
-    };
+  startedUnits = startedContainers // startedMicrovms;
   wheelUsers = lib.filter (
     name:
     let

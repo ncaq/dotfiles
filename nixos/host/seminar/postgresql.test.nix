@@ -14,30 +14,34 @@
   localLib,
   seminar,
 }:
+let
+  inherit (seminar.config) containers postgresClient postgresExtension;
+  # クライアントから、そのソケットのあるディレクトリへの対応です。
+  socketDirs = lib.genAttrs postgresClient (
+    client:
+    dirOf (
+      lib.head containers.postgresql.config.systemd.sockets."postgresql-proxy-${client}".listenStreams
+    )
+  );
+in
+assert lib.assertMsg (lib.length postgresClient >= 2) "他のクライアントのソケットを試すのに、クライアントが2つ以上要ります";
+assert lib.assertMsg (postgresExtension != { }) "確かめる拡張がありません";
 testers.runNixOSTest {
   name = "seminar-postgresql";
 
   # コンテナの定義が`nixpkgs.pkgs`でホストの`pkgs`を渡しているので、書き込めるようにします。
   node.pkgsReadOnly = false;
 
-  containers.machine = {
-    imports = localLib.containerDefinitions seminar "postgresql";
-    # 実機ではホストが用意してbind mountで渡すディレクトリです。
-    systemd.tmpfiles.rules = lib.filter (lib.hasInfix "/postgresql") seminar.config.systemd.tmpfiles.rules;
-  };
+  containers.machine.imports = localLib.containerDefinitions seminar "postgresql";
 
-  testScript =
-    let
-      clients = seminar.config.postgresClient;
-      extensions = seminar.config.postgresExtension;
-    in
-    assert lib.assertMsg (lib.length clients >= 2) "他のクライアントのソケットを試すのに、クライアントが2つ以上要ります";
-    assert lib.assertMsg (extensions != { }) "確かめる拡張がありません";
-    localLib.nixosTestScript.fromFile ./postgresql.test.py {
-      symbols = [
-        "machine"
-        "subtest"
-      ];
-      args = { inherit clients extensions; };
+  testScript = localLib.nixosTestScript.fromFile ./postgresql.test.py {
+    symbols = [
+      "machine"
+      "subtest"
+    ];
+    args = {
+      socket_dirs = socketDirs;
+      extensions = postgresExtension;
     };
+  };
 }

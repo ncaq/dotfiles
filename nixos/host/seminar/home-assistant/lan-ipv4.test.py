@@ -36,9 +36,7 @@ def test(
     ssdp_address: str,
     lan_broadcast: str,
     closed_ports: list[int],
-    accepted_table: str,
 ) -> None:
-    """`accepted_table`は、コンテナの中のfirewallが受け入れたものを数えるテーブルです。"""
     hass.start()
 
     # LANの経路自体が通じていることの対照です。
@@ -48,13 +46,6 @@ def test(
         for port in closed_ports:
             assert not can_connect(lan_address, port), port
 
-    def send_mdns() -> None:
-        assert send_udp(lan_address, 5353) == "sent"
-
-    def send_ssdp_advertisement() -> None:
-        with multicast_socket(peer_address) as sock:
-            sock.sendto(b"probe", (ssdp_address, 1900))
-
     # 機器を見付けるためのmDNSと、機器が自分から流すSSDPの広告は、逆に受け入れます。
     # マルチキャストはグループに参加していないと届かないので、
     # SSDPの広告が届くのは、Home AssistantがLANのインタフェースを使っている時だけです。
@@ -63,15 +54,12 @@ def test(
         f"ip maddress show dev {guest_lan_interface} | grep --fixed-strings {ssdp_address}",
         timeout=datetime.timedelta(seconds=120),
     )
-    for counter, send in {
-        "mdns": send_mdns,
-        "ssdp-advertisement": send_ssdp_advertisement,
-    }.items():
-        with network_of(lan):
-            send()
-        hass.succeed(
-            f"nft list counter inet {accepted_table} {counter} | grep 'packets [1-9]'"
-        )
+    with network_of(lan):
+        assert send_udp(lan_address, 5353) == "sent"
+        with multicast_socket(peer_address) as sock:
+            sock.sendto(b"probe", (ssdp_address, 1900))
+    for counter in ["mdns", "ssdp-advertisement"]:
+        hass.succeed(f"nft list counter inet accepted {counter} | grep 'packets [1-9]'")
 
     # SSDPの探索への返事は、探索を送ったポートだけが、送ってから10秒の間だけ受け入れます。
     with network_of(hass):

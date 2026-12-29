@@ -7,12 +7,12 @@
   そこで、Home Assistantが自分の状態を持つ`.storage`のファイルへ、起動する前に書き込む。
   画面で変えても、次に起動した時にここの値へ戻る。
 */
-{ config, localLib, ... }:
+{ config, ... }:
 let
   inherit (config.local.homeAssistant)
     port
     hostName
-    lanInterface
+    guestLanInterface
     updateStorage
     ;
   addr = config.machineAddresses.hass;
@@ -63,7 +63,7 @@ in
       network = storageFile "core.network" {
         configured_adapters = [
           "eth0"
-          (localLib.nspawnIfname "mv-${lanInterface}")
+          guestLanInterface
         ];
       };
 

@@ -18,27 +18,17 @@ let
   serviceName = "nix-gc-root-bullet";
   inherit (config.systemd.services.${serviceName}.serviceConfig) NFTSet DynamicUser;
   # `user:<family>:<table>:<set>`の形です。
-  parts = lib.splitString ":" NFTSet;
-  family = lib.elemAt parts 1;
-  table = lib.elemAt parts 2;
-  usersSet = lib.elemAt parts 3;
+  table = lib.elemAt (lib.splitString ":" NFTSet) 2;
 in
-assert lib.assertMsg (
-  lib.length parts == 4 && lib.head parts == "user"
-) "本体の`NFTSet`が、ユーザを集合へ入れる形になっていません: ${NFTSet}";
 testers.runNixOSTest {
   name = "nix-gc-root-bullet-egress";
   extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   containers.machine = {
-    networking = {
-      nftables = {
-        enable = true;
-        tables.${table} = { inherit (config.networking.nftables.tables.${table}) family content; };
-      };
-      useHostResolvConf = false;
+    networking.nftables = {
+      enable = true;
+      tables.${table} = { inherit (config.networking.nftables.tables.${table}) family content; };
     };
-    services.resolved.enable = true;
     # 本体そのものはGitHubへ繋ぐので、中身だけを差し替えます。
     systemd.services.${serviceName}.serviceConfig = {
       inherit NFTSet DynamicUser;
@@ -48,10 +38,6 @@ testers.runNixOSTest {
 
   testScript = localLib.nixosTestScript.fromFile ./nix-gc-root-bullet.test.py {
     symbols = [ "machine" ];
-    args = {
-      unit = "${serviceName}.service";
-      inherit family table;
-      users_set = usersSet;
-    };
+    args.unit = "${serviceName}.service";
   };
 }

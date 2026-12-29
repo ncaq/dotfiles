@@ -13,43 +13,39 @@ def as_user(user: str) -> str:
     return f"env LC_ALL=C setpriv --reuid={user} --regid={user} --init-groups"
 
 
-def socket_dir(client: str) -> str:
-    return f"/run/postgresql-client/{client}"
-
-
 def test(
     machine: BaseMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
-    clients: list[str],
+    socket_dirs: dict[str, str],
     extensions: dict[str, list[str]],
 ) -> None:
-    """`clients`は、中継のソケットを持つクライアントのユーザです。
+    """`socket_dirs`は、クライアントのユーザから、自分専用の中継のソケットの置き場所への対応です。
     `extensions`は、データベースの名前から、そこへ作る拡張の名前のリストへの対応です。
     """
     # ロールとデータベースと拡張を作り終えるまで待ちます。
     machine.wait_for_unit("postgresql-setup.service")
 
     with subtest("自分のソケットから、自分のユーザとして自分のデータベースへ繋がる"):
-        for client in clients:
+        for client, socket_dir in socket_dirs.items():
             user = machine.succeed(
-                f"{as_user(client)} psql -h {socket_dir(client)} -d {client}"
+                f"{as_user(client)} psql -h {socket_dir} -d {client}"
                 " -tAc 'SELECT current_user'"
             ).strip()
             assert user == client, (client, user)
 
     # 繋がらないこと自体はソケットの不備でも起きるので、断られた理由まで見ます。
     with subtest("自分のソケットから、他のユーザを名乗れない"):
-        for client in clients:
+        for client, socket_dir in socket_dirs.items():
             output = machine.fail(
-                f"{as_user(client)} psql -h {socket_dir(client)} -U postgres -d postgres"
+                f"{as_user(client)} psql -h {socket_dir} -U postgres -d postgres"
                 " -tAc 'SELECT 1' 2>&1"
             )
             assert 'Peer authentication failed for user "postgres"' in output, output
 
     with subtest("他のクライアントのソケットには繋がれない"):
-        for client, other in itertools.permutations(clients, 2):
+        for client, other in itertools.permutations(socket_dirs, 2):
             output = machine.fail(
-                f"{as_user(client)} psql -h {socket_dir(other)} -d {other}"
+                f"{as_user(client)} psql -h {socket_dirs[other]} -d {other}"
                 " -tAc 'SELECT 1' 2>&1"
             )
             assert "Permission denied" in output, output

@@ -41,7 +41,7 @@ let
   # ファイルごとに引数の形が違うので、ディレクトリを走査せずに明示的に並べる。
   # ファイルを足したらここにも1行足す。
   localLib = {
-    containerDefinitions = import ./container-definitions.nix;
+    containerDefinitions = import ./container-definitions.nix { inherit lib; };
     cpuOptimizedOverlay = import ./cpu-optimized-overlay.nix;
     cpuTargets = import ./cpu-targets.nix { inherit lib; };
     duplicates = import ./duplicates.nix { inherit lib; };

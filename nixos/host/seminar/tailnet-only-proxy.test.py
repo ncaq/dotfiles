@@ -1,11 +1,15 @@
 import ipaddress
 import itertools
+from concurrent.futures import ThreadPoolExecutor
 
 from nspawn_network import can_connect, network_of
 from test_driver.machine import NspawnMachine
 
 # 相手のマシンの、`machine`へ繋がるインタフェースです。
 PEER_INTERFACE = "peer"
+# 自宅LANのグローバルIPv6の代わりの、ドキュメント用のネットワークです。
+# LANからでも、どこからでも届くアドレスへの接続は許可していません。
+LAN_GLOBAL_NETWORK = "2001:db8:10::/64"
 
 
 def address_in(network: str) -> str:
@@ -42,19 +46,20 @@ def test(
     tailnet: NspawnMachine,
     lan_interface: str,
     lan_ssh_networks: list[str],
-    lan_global_network: str,
     tailscale_interface: str,
     tailnet_networks: list[str],
     ssh_port: int,
     ports: list[int],
 ) -> None:
     """`lan_ssh_networks`は、自宅LANのうちsshを許可している送信元のネットワークです。
-    `lan_global_network`は、許可していないグローバルなIPv6のネットワークです。
     `ports`は、全てのアドレスで待ち受けてコンテナへ中継するTCPのポートです。
     """
+    # 1つずつ待たずに済むように、先に全て起動し始めます。
+    for node in [machine, lan, tailnet]:
+        node.start()
     machine.wait_for_unit("nftables.service")
     machine.wait_for_unit("sockets.target")
-    lan_networks = [*lan_ssh_networks, lan_global_network]
+    lan_networks = [*lan_ssh_networks, LAN_GLOBAL_NETWORK]
     attach(machine, lan, lan_interface, lan_networks)
     attach(machine, tailnet, tailscale_interface, tailnet_networks)
 
@@ -62,10 +67,19 @@ def test(
         # LANからの接続を丸ごと落としているだけではないことの対照です。
         for network in lan_ssh_networks:
             assert can_connect(address_in(network), ssh_port), network
-        assert not can_connect(address_in(lan_global_network), ssh_port)
 
-        for port, network in itertools.product(ports, lan_networks):
-            assert not can_connect(address_in(network), port), (network, port)
+        # 時間切れを待つので同時に繋ぎます。作ったスレッドも同じ名前空間に入ります。
+        blocked = [
+            (LAN_GLOBAL_NETWORK, ssh_port),
+            *itertools.product(lan_networks, ports),
+        ]
+        with ThreadPoolExecutor(max_workers=len(blocked)) as pool:
+            attempts = {
+                (network, port): pool.submit(can_connect, address_in(network), port)
+                for network, port in blocked
+            }
+        for attempt, connected in attempts.items():
+            assert not connected.result(), attempt
 
     with network_of(tailnet):
         for port, network in itertools.product(ports, tailnet_networks):

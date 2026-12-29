@@ -1,44 +1,36 @@
 import datetime
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 from nspawn_network import can_connect, network_of, send_udp
 from test_driver.machine import NspawnMachine
 
-LS = "/run/current-system/sw/bin/ls"
 # systemdがユニットを起動し終えた記録の`MESSAGE_ID`です。
 UNIT_STARTED = "39f53479d3a045ac8e11786248231fbf"
 
 
 def check_isolation(
-    hass: NspawnMachine,
-    matter_uid: int,
-    matter_gid: int,
-    matter_state_dir: str,
-    secret_dirs: list[str],
+    hass: NspawnMachine, matter_state_dir: str, secret_dirs: list[str]
 ) -> None:
     """matterjs-serverから、同じユーザのHome Assistantの認証情報を読めてはいけません。
 
     matterjs-serverはLANの機器と直に話すので、乗っ取られた時のために分けてあります。
     動いているプロセスの名前空間に、同じユーザとして入って見ます。
     """
-    matter_pid, hass_pid = (
-        int(hass.get_unit_property(f"{unit}.service", "MainPID"))
-        for unit in ["matterjs-server", "home-assistant"]
-    )
+    matter = hass.get_unit_info("matterjs-server.service")
+    hass_pid = hass.get_unit_property("home-assistant.service", "MainPID")
     as_matter = (
-        f"nsenter --target={matter_pid} --user --mount"
-        f" --setuid={matter_uid} --setgid={matter_gid} --"
+        f"nsenter --target={matter['MainPID']} --user --mount"
+        f" --setuid={matter['UID']} --setgid={matter['GID']} --"
     )
     # 入り方が正しく、本来の権限では読めることの対照です。
-    hass.succeed(f"{as_matter} {LS} {matter_state_dir}")
+    hass.succeed(f"{as_matter} ls {matter_state_dir}")
     for secret_dir in secret_dirs:
-        hass.succeed(
-            f"setpriv --reuid=hass --regid=hass --init-groups {LS} {secret_dir}"
-        )
+        hass.succeed(f"setpriv --reuid=hass --regid=hass --init-groups ls {secret_dir}")
     # Home Assistantのプロセスから見えるファイルを、`/proc`から辿ることもできません。
     for root in ["", f"/proc/{hass_pid}/root"]:
         for secret_dir in secret_dirs:
-            hass.fail(f"{as_matter} {LS} {root}{secret_dir}")
+            hass.fail(f"{as_matter} ls {root}{secret_dir}")
 
 
 def check_startup_order(hass: NspawnMachine, guest_lan_interface: str) -> None:
@@ -67,23 +59,16 @@ def test(
     lan: NspawnMachine,
     secret_dirs: list[str],
     matter_state_dir: str,
-    matter_uid: int,
-    matter_gid: int,
     host_address: str,
     port: int,
     matter_port: int,
     guest_lan_interface: str,
     peer_interface: str,
-    radvd: str,
-    rogue_router_config: str,
     thread_prefix: str,
-    accepted_table: str,
     probe_source_port: int,
     closed_udp_port: int,
 ) -> None:
-    """`peer_interface`は、`lan`のマシンの、自宅LANに居るインタフェースです。
-    `accepted_table`は、コンテナの中のfirewallが受け入れたものを数えるテーブルです。
-    """
+    """`peer_interface`は、`lan`のマシンの、自宅LANに居るインタフェースです。"""
     lan.start()
     hass.start()
 
@@ -95,7 +80,7 @@ def test(
         timeout = hass.succeed(f"cat /proc/sys/net/netfilter/{name}")
         assert int(timeout) == 3700, f"{name}: {timeout}"
 
-    check_isolation(hass, matter_uid, matter_gid, matter_state_dir, secret_dirs)
+    check_isolation(hass, matter_state_dir, secret_dirs)
     check_startup_order(hass, guest_lan_interface)
 
     # LANのインタフェースの設定が失敗すると、
@@ -118,15 +103,26 @@ def test(
     lan.wait_until_succeeds(f"ping -c 1 -W 2 {lan_address}")
 
     with network_of(lan):
-        # macvlanの通信はホストのfirewallを通らないので、
-        # コンテナの中のfirewallだけが、自宅LANからHome Assistantへの接続を止めます。
-        for closed_port in [port, matter_port]:
-            assert not can_connect(lan_address, closed_port), closed_port
-        # Home Assistantへの接続はホストにだけ許しているので、
-        # 自宅LANの機器がホストのアドレスを名乗っても受け入れてはいけません。
-        # 応答は本物のホストへ返るので、どちらにしても繋がりません。
-        # 受け入れたかは、下でコンテナの側から見ます。
-        assert not can_connect(lan_address, port, source=host_address)
+        # 時間切れを待つので同時に繋ぎます。作ったスレッドも同じ名前空間に入ります。
+        with ThreadPoolExecutor() as pool:
+            attempts = {
+                (closed_port, source): pool.submit(
+                    can_connect, lan_address, closed_port, source
+                )
+                for closed_port, source in [
+                    # macvlanの通信はホストのfirewallを通らないので、
+                    # コンテナの中のfirewallだけが、自宅LANからの接続を止めます。
+                    (port, None),
+                    (matter_port, None),
+                    # Home Assistantへの接続はホストにだけ許しているので、
+                    # 自宅LANの機器がホストのアドレスを名乗っても受け入れてはいけません。
+                    # 応答は本物のホストへ返るので、どちらにしても繋がりません。
+                    # 受け入れたかは、下でコンテナの側から見ます。
+                    (port, host_address),
+                ]
+            }
+        for attempt, connected in attempts.items():
+            assert not connected.result(), attempt
 
         # 機器を見付けるmDNSは、逆にfirewallを通らないといけません。
         # 許可のルールが何にも一致しなくなると、Matterの機器だけが見付からなくなります。
@@ -146,15 +142,12 @@ def test(
         "spoofed-http-arrived": True,
         "spoofed-http": False,
     }.items():
-        listed = hass.succeed(f"nft list counter inet {accepted_table} {counter}")
+        listed = hass.succeed(f"nft list counter inet accepted {counter}")
         assert ("packets 0 " not in listed) == is_counted, listed
 
     # 自宅LANの機器が流す偽のルータの広告で、経路を奪われてはいけません。
     # ホストとは平文のHTTPで話すので、奪われると応答がLANへ流れます。
-    lan.succeed(
-        f"systemd-run --unit=rogue-router {radvd} --nodaemon"
-        f" --config={rogue_router_config} --pidfile=/run/rogue-router.pid"
-    )
+    lan.succeed("systemctl start radvd.service")
     # Threadのボーダールータが配るような経路は受け取ります。
     # 広告の最後に書いてあるので、これが入れば奪おうとする経路も処理し終わっています。
     hass.wait_until_succeeds(

@@ -9,42 +9,31 @@ from urllib.request import Request, urlopen
 from nspawn_network import network_of
 from test_driver.machine import NspawnMachine
 
-# 端末のアドレスです。
-CLIENT_ADDRESS = "2001:db8::1"
 
-
-def request_via_cloudflared(origin: str, host_name: str, path: str) -> Request:
-    """端末からの要求を、cloudflaredが中継した時の形にします。"""
-    # 宛先はテストが渡すコンテナのアドレスだけです。
-    return Request(  # noqa: S310
-        f"{origin}{path}",
-        headers={
-            "Host": host_name,
-            # Cloudflareは、端末が送ってきた`X-Forwarded-For`を消さずに、
-            # 端末のアドレスを後ろに足します。
-            # 端末がローカルのアドレスを騙っている状態です。
-            "X-Forwarded-For": f"192.168.0.1,{CLIENT_ADDRESS}",
-            "X-Forwarded-Proto": "https",
-        },
-    )
-
-
-def check_urls(origin: str, host_name: str) -> None:
-    """Home Assistantが、端末から見たURLを答えることを見ます。"""
+def check_urls(origin: str, host_name: str, client_address: str) -> None:
+    """端末からの要求をcloudflaredが中継した時に、端末から見たURLを答えることを見ます。"""
     url = f"https://{host_name}/"
+    headers = {
+        "Host": host_name,
+        # Cloudflareは、端末が送ってきた`X-Forwarded-For`を消さずに、
+        # 端末のアドレスを後ろに足します。
+        # 端末がローカルのアドレスを騙っている状態です。
+        "X-Forwarded-For": f"192.168.0.1,{client_address}",
+        "X-Forwarded-Proto": "https",
+    }
 
-    metadata_request = request_via_cloudflared(
-        origin, host_name, "/.well-known/oauth-authorization-server"
-    )
-    with urlopen(metadata_request, timeout=10) as response:  # noqa: S310
+    def request(path: str) -> Request:
+        # 宛先はテストが渡すコンテナのアドレスだけです。
+        return Request(f"{origin}{path}", headers=headers)  # noqa: S310
+
+    metadata_path = "/.well-known/oauth-authorization-server"
+    with urlopen(request(metadata_path), timeout=10) as response:  # noqa: S310
         metadata = json.load(response)
     assert metadata["authorization_endpoint"].startswith(url), metadata
 
     # MCPのクライアントは、トークンの無い要求への応答からOAuthの入口を辿ります。
     try:
-        urlopen(  # noqa: S310
-            request_via_cloudflared(origin, host_name, "/api/"), timeout=10
-        )
+        urlopen(request("/api/"), timeout=10)  # noqa: S310
     except HTTPError as error:
         assert error.code == 401, error
         challenge = error.headers["WWW-Authenticate"]
@@ -57,10 +46,11 @@ def test(
     hass: NspawnMachine,
     host: NspawnMachine,
     host_name: str,
+    client_address: str,
     origin: str,
     storage_dir: str,
 ) -> None:
-    """`origin`は、cloudflaredが中継する先です。"""
+    """`client_address`は端末のアドレスで、`origin`はcloudflaredが中継する先です。"""
 
     def check_after_startup() -> None:
         destination = urlsplit(origin)
@@ -73,7 +63,7 @@ def test(
             timeout=datetime.timedelta(seconds=120),
         )
         with network_of(host):
-            check_urls(origin, host_name)
+            check_urls(origin, host_name, client_address)
 
     def read_storage(key: str) -> dict[str, Any]:
         return json.loads(hass.succeed(f"cat {storage_dir}/{key}"))
@@ -99,7 +89,7 @@ def test(
     # 認証に失敗した記録に、Home Assistantが接続元と見なしたアドレスが残ります。
     hass.wait_until_succeeds(
         "journalctl --boot --unit=home-assistant"
-        f" --grep='invalid authentication from .*[(]{CLIENT_ADDRESS}[)]'",
+        f" --grep='invalid authentication from .*[(]{client_address}[)]'",
         timeout=datetime.timedelta(seconds=30),
     )
 

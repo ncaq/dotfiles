@@ -5,7 +5,7 @@
 
   トピック:
     `script/`のトピックは、同じ名前の`.nix`と`.py`の組で書く。
-    `.nix`は`{ lib, pkgs, config, startsInTestVm }`を受け取り、
+    `.nix`は`{ lib, pkgs, config, startedContainers, startedMicrovms }`を受け取り、
     `.py`の`test`へ渡す引数の属性集合を返す。
     `machine`はここで渡すので、返すのはNixの値だけでよい。
     `config`はテストVMではなく実機の構成で、確かめる対象をそこから集める。
@@ -55,14 +55,21 @@ lib.mapAttrs
       secretDependents = import ./secret-dependents.nix { inherit lib config; };
       tailscaleDependents = import ./tailscale-dependents.nix { inherit lib config; };
       disabledUnits = lib.unique (secretDependents.disabled ++ tailscaleDependents.disabled);
+      # マシンの名前からユニットへの対応のうち、テストVMでも起動するものだけにする。
+      startedUnits = lib.filterAttrs (
+        _: unit: !lib.elem unit (secretDependents.unstartable ++ tailscaleDependents.unstartable)
+      );
       args = {
         inherit lib pkgs config;
-        # テストVMでも起動するmicroVMかどうか。
-        startsInTestVm =
-          vmName:
-          !lib.elem "microvm@${vmName}.service" (
-            secretDependents.unstartable ++ tailscaleDependents.unstartable
-          );
+        # `autoStart`でないコンテナは、socketへの接続で起動する。
+        startedContainers = startedUnits (
+          lib.mapAttrs (name: _: "container@${name}.service") (
+            lib.filterAttrs (_: container: container.autoStart) config.containers
+          )
+        );
+        startedMicrovms = startedUnits (
+          lib.mapAttrs (name: _: "microvm@${name}.service") (config.microvm.vms or { })
+        );
       };
       topics = lib.filter (topic: topic.args != null) (
         map (path: {

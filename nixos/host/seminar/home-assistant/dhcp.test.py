@@ -47,16 +47,18 @@ def test(
     hass: NspawnMachine,
     lan: NspawnMachine,
     peer_interface: str,
+    gateway_address: str,
     ptr_address: str,
     ptr_hostname: str,
     dhcp_address: str,
-    dhcp_hostname: str,
 ) -> None:
     """`peer_interface`は、`lan`のマシンの、自宅LANに居るインタフェースです。"""
     # ARPとPTRで探すのは、起動し終えた時と、その後の1時間ごとです。
     # 1回目で見付かるように、ルータの代わりを先に動かします。
     lan.wait_for_unit("dnsmasq.service")
-    hass.start()
+    # 実機ではルータは既にARPの表に載っています。
+    # 載っていないと、探す前に載るのを10秒待たれます。
+    hass.wait_until_succeeds(f"ping -c 1 -W 2 {gateway_address}")
 
     def wait_discovered(address: str, hostname: str) -> None:
         hass.wait_until_succeeds(
@@ -69,5 +71,5 @@ def test(
 
     # ここまで来ていれば監視も始まっているので、流したものは必ず拾えます。
     with network_of(lan):
-        send_dhcp_request(peer_interface, ptr_address, dhcp_address, dhcp_hostname)
-    wait_discovered(dhcp_address, dhcp_hostname)
+        send_dhcp_request(peer_interface, ptr_address, dhcp_address, "dhcp-probe")
+    wait_discovered(dhcp_address, "dhcp-probe")

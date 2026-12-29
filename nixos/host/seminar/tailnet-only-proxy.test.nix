@@ -50,11 +50,6 @@ let
     lan = 1;
     tailnet = 2;
   };
-
-  # 中継先のコンテナの代わりに、同じポートで待ち受けるだけのユニットです。
-  listenUnits =
-    f:
-    lib.genAttrs' (ports ++ [ sshPort ]) (port: lib.nameValuePair "listen-${toString port}" (f port));
 in
 assert lib.assertMsg (ports != [ ]) "ホストの全てのアドレスで待ち受けて中継するポートがありません";
 testers.runNixOSTest {
@@ -75,14 +70,13 @@ testers.runNixOSTest {
           tables.nixos-fw = { inherit (config.networking.nftables.tables.nixos-fw) family content; };
         };
       };
+      # 中継先のコンテナの代わりに、同じポートで待ち受けるだけのユニットです。
       systemd = {
-        sockets = listenUnits (port: {
+        sockets.listen = {
           wantedBy = [ "sockets.target" ];
-          listenStreams = [ (toString port) ];
-        });
-        services = listenUnits (_: {
-          serviceConfig.ExecStart = "${lib.getExe' pkgs.coreutils "sleep"} infinity";
-        });
+          listenStreams = map toString (ports ++ [ sshPort ]);
+        };
+        services.listen.serviceConfig.ExecStart = "${lib.getExe' pkgs.coreutils "sleep"} infinity";
       };
     };
   }
@@ -101,8 +95,6 @@ testers.runNixOSTest {
         # リンクローカルは、自動で付くアドレスが決まった値にならないので、決まったアドレスを足します。
         "fe80::/64"
       ];
-      # 実機のグローバルIPv6の代わりに、ドキュメント用のアドレスを使います。
-      lan_global_network = "2001:db8:10::/64";
       tailscale_interface = tailscaleInterface;
       tailnet_networks = [
         config.local.tailscale.ipv4Range

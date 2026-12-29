@@ -119,8 +119,7 @@ let
     }
     ```
 
-    複数のテストスクリプトで使う処理は、Nixで連結したりコマンドにして渡したりせずに、ここへ置いて`import`する。
-    1つのテストだけで使うものは、そのテストスクリプトのトップレベルの関数にする。
+    何を置くかは`test/README.md`に書いている。
   */
   supportPackages = pythonPackages: [
     (pythonPackages.buildPythonPackage {

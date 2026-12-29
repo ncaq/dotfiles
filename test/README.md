@@ -44,8 +44,8 @@ Nixで書いたテストのうち、
   `pkgs/nix-store-maintenance/module.test.nix`のように、
   モジュールだけを`lib.evalModules`で読み込む`.test.nix`に書く
 - そのモジュールを読み込む全てのホストで成り立つべきもの。
-  モジュールの`assertions`に書く。`nixos/container/nosuid.nix`のように、
-  実機の宣言が正しい限り落ちない検査には、落ちることを確かめる`.test.nix`も付ける
+  モジュールの`assertions`に書く。
+  `nixos/container/nosuid.nix`のように判定に手順のある検査には、落ちることを確かめる`.test.nix`も付ける
 - 特定のホストの構成を組み立てた結果で決まるもの。
   `nixos/host/seminar/lan.test.nix`のように、ホストを受け取る`.test.nix`に書く
 - nixpkgsのモジュールと合成した結果で決まり、マシンも動かすもの。

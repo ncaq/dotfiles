@@ -1,33 +1,28 @@
 # Home Assistantのコンテナが自宅LANのIPv4の機器と直に話せて、
 # LANから開いているのが機器を探した時の返事だけであることを確認します(`lan-ipv4.nix`)。
 {
-  lib,
   localLib,
   testers,
   seminar,
 }:
 let
-  container = import ./test/container.nix {
-    inherit
-      lib
-      localLib
-      testers
-      seminar
-      ;
-  };
+  container = import ./test/container.nix { inherit localLib testers seminar; };
   inherit (container) guestLanInterface;
   lanAddress = seminar.config.local.homeAssistant.lanAddress4;
   peerAddress = container.lanAddress4 2;
   ssdpAddress = "239.255.255.250";
-  acceptedTable = "home-assistant-lan-ipv4-test";
 in
 container.runTest {
   name = "lan-ipv4";
   script = ./lan-ipv4.test.py;
+  symbols = [
+    "hass"
+    "lan"
+  ];
 
   # コンテナの中のfirewallが受け入れた、LANからの通信を数えます。
   # 同じフックでfirewallより後に動くので、落とされたものはここへ来ません。
-  hassModule.networking.nftables.tables.${acceptedTable} = {
+  hassModule.networking.nftables.tables.accepted = {
     family = "inet";
     content = ''
       counter mdns { }
@@ -56,6 +51,5 @@ container.runTest {
       seminar.config.local.homeAssistant.port
       container.hass.services.matterjs-server.port
     ];
-    accepted_table = acceptedTable;
   };
 }

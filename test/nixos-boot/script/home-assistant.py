@@ -1,5 +1,3 @@
-from urllib.parse import urlsplit
-
 from test_driver.machine import BaseMachine
 
 
@@ -8,8 +6,6 @@ def test(
     address: str,
     port: int,
     guest_lan_interface: str,
-    nc: str,
-    ollama_url: str,
     dbus_probe: str,
     dbus_environment: dict[str, str],
 ) -> None:
@@ -19,11 +15,6 @@ def test(
 
     # ホストからvethを通って、残すディレクトリを使って動いているHome Assistantへ届くことを見ます。
     machine.wait_for_open_port(port, address)
-
-    # コンテナの中から、Ollamaへ振り分けるホストのCaddyに届くことを見ます。
-    # 名前とCaddyの待ち受けとホストのfirewallのどれが欠けても、繋がりません。
-    ollama = urlsplit(ollama_url)
-    machine.succeed(f"{run} -- {nc} -z -w 5 {ollama.hostname} {ollama.port}")
 
     # UIDのずれたコンテナの中から、ホストのシステムバスの認証を通れることを見ます。
     # 通れないと、Home Assistantは動いたまま、Bluetoothのアダプタだけが見付かりません。

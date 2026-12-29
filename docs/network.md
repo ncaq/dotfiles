@@ -217,6 +217,7 @@ flowchart TB
         direction LR
         samba@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/samba.svg", label: "samba<br/>:445", pos: "b", h: 32, constraint: "on" }
         forgejossh@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/forgejo.svg", label: "forgejoのssh<br/>:2222", pos: "b", h: 32, constraint: "on" }
+        ynspisessh@{ img: "https://media.githubusercontent.com/media/ncaq/dotfiles/master/docs/logo/openssh.png", label: "ynspiseの<br/>ssh、mosh", pos: "b", h: 32, constraint: "on" }
       end
     end
     subgraph TSLAN["tailnetと自宅LANの両方"]
@@ -261,7 +262,7 @@ flowchart TB
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc
-  class cf,tss,tsdirect,lan,forgejo,mcp,n3pub,n3priv,stal,garage,owui,hass,ollamaS,semssh,samba,forgejossh,ollamaB,comfy,bulssh logo
+  class cf,tss,tsdirect,lan,forgejo,mcp,n3pub,n3priv,stal,garage,owui,hass,ollamaS,semssh,samba,forgejossh,ynspisessh,ollamaB,comfy,bulssh logo
 ```
 
 - Cloudflare Tunnelの名前と転送先は`nixos/host/seminar/cloudflare-tunnel.nix`に、
@@ -278,7 +279,9 @@ flowchart TB
   seminarが`garage.ncaq.net`をCaddyのアドレスへ向けていて(`nixos/host/seminar/caddy.nix`)、
   そのアドレスをexit nodeの経路と一緒に広告しているためです(`nixos/host/seminar/tailscale-exit-node.nix`)
 - sshとmoshは全てのホストがtailnetから受け付けます(`nixos/core/ssh.nix`)。
-  サーバは自宅LANからも受け付けます(`nixos/server/ssh.nix`)
+  サーバは自宅LANからも受け付けます(`nixos/server/ssh.nix`)。
+  ynspiseはseminarの上のコンテナですが独立したホストなので、
+  seminarのアドレスではなくynspise自身のtailnetのアドレスで受け付けます
 - sambaはtailnetからだけ受け付けます(`nixos/host/seminar/samba.nix`)
 - Cloudflare Tunnelはhttpsの1回の転送量の制限が厳しいので、
   forgejoはsshでもcloneやpushができるようにしています。

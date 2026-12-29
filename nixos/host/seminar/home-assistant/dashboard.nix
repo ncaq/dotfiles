@@ -9,7 +9,7 @@
   書かないと画面で付けた機器の名前が出るが、
   それには部屋の持ち主の名前が入っていて、表示が他のカードと揃わない。
 */
-{ config, ... }:
+{ lib, config, ... }:
 let
   inherit (config.local.homeAssistant) updateExistingStorage updateStorage;
 
@@ -55,6 +55,28 @@ let
         inherit icon name;
         show_state = false;
       };
+  # Alexaのアプリで作った定型アクションを実行する。
+  # 家中の家電をまとめて動かすものがあり、押し間違えると戻すのが面倒なので、必ず確認を挟む。
+  alexaRoutine =
+    icon: name: entity_id: confirmation:
+    lib.recursiveUpdate (performOnTap "button.press" { inherit entity_id; } {
+      type = "button";
+      inherit icon name;
+      show_state = false;
+    }) { tap_action.confirmation.text = confirmation; };
+  # Alexaのアラームなどは、何も掛かっていない間は利用不可になる。
+  whenAvailable =
+    card:
+    card
+    // {
+      visibility = [
+        {
+          condition = "state";
+          inherit (card) entity;
+          state_not = "unavailable";
+        }
+      ];
+    };
   airConditioner =
     entity:
     withFeatures [
@@ -113,14 +135,29 @@ in
               max_columns = 4;
               sections = [
                 (section [
-                  (heading "mdi:sofa" "リビングとダイニング")
+                  (heading "mdi:sofa" "リビング")
                   (tile "温度" "sensor.living_temperature")
                   (tile "湿度" "sensor.living_humidity")
-                  (tile "ダイニングのライト" "light.dining")
+                  (tile "ライト" "light.dining")
                   (remoteButton "mdi:weather-night" "常夜灯" "switch.rihinkurumu_taininkunoraito")
-                  (tile "ダイニングの在室" "binary_sensor.dining_presence")
+                  (tile "在室" "binary_sensor.dining_presence")
                   (tile "照明の自動管理を止める" "input_boolean.auto_lighting_paused")
+                  (tile "テレビ" "switch.rihinkurumu_regza_65x8900l")
+                  (tile "レコーダー" "switch.rihinkurumu_teisukuhureya_bdr_bdz_zw1800")
                   (tile "換気扇" "switch.ventilation_fan")
+                  (tile "Alexaのおやすみモード" "switch.flock_do_not_disturb")
+                  (withFeatures [
+                    "media-player-playback"
+                    "media-player-volume-slider"
+                  ] (tile "Echo Dot" "media_player.flock"))
+                  (whenAvailable (tile "次のアラーム" "sensor.flock_next_alarm"))
+                  (whenAvailable (tile "次のタイマー" "sensor.flock_next_timer"))
+                  (whenAvailable (tile "次のリマインダー" "sensor.flock_next_reminder"))
+                  (alexaRoutine "mdi:weather-sunset-up" "おはよう" "button.ncaq_ncaq_net_ohayou" "Alexaの「おはよう」を実行しますか?")
+                  (alexaRoutine "mdi:exit-run" "出かけます"
+                    "button.ncaq_ncaq_net_chu_kakemasu_zhao_ming_terehi_eakon_yin_le_woohu"
+                    "照明、テレビ、エアコン、音楽をオフにしますか?"
+                  )
                   (withFeatures [ "vacuum-commands" ] (tile "ロボット掃除機" "vacuum.rihinkurumu_roborock_qrevo_c"))
                 ])
                 (section [

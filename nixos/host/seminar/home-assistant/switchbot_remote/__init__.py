@@ -8,8 +8,9 @@
 """SwitchBotに登録した赤外線のリモコンのボタンを、名前を指定して押すアクション。"""
 
 import probatio
+from homeassistant.components.switch import DATA_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -52,9 +53,13 @@ async def press_button(hass: HomeAssistant, entity_id: str, button: str) -> None
     # 上流の統合が状態を変えるのは、オンとオフを送った時だけ。
     # ボタンで点けてもオフのままだと、次に消そうとした時に点ける命令が送られる。
     # 消すのはどのリモコンでも`switch.turn_off`で出来るので、名前のボタンは点けるものとして扱う。
-    # リモコンは状態を問い合わせられないので、次にオンかオフを送るまで上書きされない。
-    if (state := hass.states.get(entity_id)) is not None:
-        hass.states.async_set(entity_id, STATE_ON, state.attributes)
+    #
+    # 上流はリモコンでも定期的に、エンティティが内部に持つ値で状態を書き直す。
+    # `hass.states`に書くだけではその時に戻るので、
+    # 上流がオンを送った後と同じように内部の値を変える。
+    if (switch := hass.data[DATA_COMPONENT].get_entity(entity_id)) is not None:
+        switch._attr_is_on = True
+        switch.async_write_ha_state()
 
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:

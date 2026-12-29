@@ -117,7 +117,9 @@ let
   mismatches = lib.filterAttrs (name: wanted: rulesOf name != wanted) expected;
 
   hasRule = words: lib.any (matches words) rules;
-  missingRanges = lib.filter (range: !hasRule [ range ]) [
+  # `fe80::/10`は許可のルールにもあるので、
+  # 範囲だけが書かれた、集合の要素の行を探す。
+  missingRanges = lib.filter (range: !lib.elem [ range ] rules) [
     # 自宅LANと他のコンテナ。
     "192.168.0.0/16"
     # tailnet。

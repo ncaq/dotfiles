@@ -32,6 +32,8 @@ def status_of(host_name: str, address: str, authorizations: list[str]) -> int:
     context = ssl.create_default_context()
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
+    # 既定の下限と同じですが、CodeQLは既定では古い版も許すものとして警告するので明示します。
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     connection = HTTPSConnection(host_name)
     # 名前は引けないので、宛先のアドレスへ自分で繋ぎます。
     connection.sock = context.wrap_socket(

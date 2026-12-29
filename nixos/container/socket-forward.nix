@@ -68,7 +68,8 @@ let
           # switch-to-configurationは変更されたソケットを起動し直さないが、
           # `sockets.target`が求めるソケットのうち動いていないものは起動する。
           "sockets.target"
-          # 上の2つは止まったソケットを起動しないので、コンテナを起動した時に待ち受けへ戻す。
+          # `partOf`と`StopPropagatedFrom`は止まったソケットを起動しないので、
+          # コンテナを起動した時に待ち受けへ戻す。
           containerService
         ];
       };

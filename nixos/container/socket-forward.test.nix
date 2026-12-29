@@ -47,6 +47,8 @@ testers.runNixOSTest {
                 exec ${lib.getExe pkgs.python3} -m http.server \
                   --bind ${targetAddress} --directory "/run/demo/$VERSION" ${toString port}
               '';
+              # nixpkgsのコンテナのユニットと同じ方針です。
+              Restart = "on-failure";
             };
           };
           # 他のコンテナの停止に時間がかかって、構成の切り替えが止める段階に留まるのを真似ます。

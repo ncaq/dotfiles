@@ -4,6 +4,7 @@ from contextlib import AbstractContextManager
 from test_driver.machine import BaseMachine
 
 CONTAINER = "container@demo.service"
+PROXY = "demo-http-proxy.service"
 SOCKET = "demo-http-proxy.socket"
 
 
@@ -47,6 +48,25 @@ def test(
 
     with subtest("コンテナを再起動しても待ち受けに戻る"):
         machine.succeed(f"systemctl restart {CONTAINER}")
+        assert state(SOCKET) == "active", state(SOCKET)
+        assert machine.wait_until_succeeds(connect).strip() == "old"
+
+    # コンテナの中の`poweroff`のように、systemdのジョブを経ずに止まる場合です。
+    # proxyが動いていると接続はそちらへ届いて、コンテナを起動する経路を通らないので、先に止めます。
+    with subtest("自分で止まったコンテナは、接続が届いても止まったままになる"):
+        machine.succeed(f"systemctl stop {PROXY}")
+        machine.succeed(f"systemctl kill --signal=TERM {CONTAINER}")
+        assert_stays_stopped()
+        assert state(SOCKET) == "inactive", state(SOCKET)
+        machine.succeed(f"systemctl start {CONTAINER}")
+        assert machine.wait_until_succeeds(connect).strip() == "old"
+
+    with subtest("異常終了したコンテナが自動で再起動すると、待ち受けに戻る"):
+        machine.succeed(f"systemctl kill --signal=KILL {CONTAINER}")
+        machine.wait_until_succeeds(
+            f"systemctl show {CONTAINER} | grep -qx NRestarts=1"
+        )
+        machine.wait_for_unit(CONTAINER)
         assert state(SOCKET) == "active", state(SOCKET)
         assert machine.wait_until_succeeds(connect).strip() == "old"
 

@@ -47,6 +47,20 @@ in
     # 既定では、押すとエンティティの詳細が開く。
     inherit performOnTap;
 
+    # 赤外線で操作する機器は、起動してから一度も操作していない間は状態が不明になる。
+    # アイコンを押した時の既定の操作は、オフの時にだけ点けるので、不明の時は消す命令を送ってしまう。
+    # アクションの方は、オンの時にだけ消すので、不明の時も1回で点く。
+    infraredTile =
+      name: entity:
+      tile name entity
+      // {
+        icon_tap_action = {
+          action = "perform-action";
+          perform_action = "homeassistant.toggle";
+          data.entity_id = entity;
+        };
+      };
+
     # 赤外線のリモコンのボタンを、名前で押す(`switchbot-remote.nix`)。
     # 拒否される名前もあるので、押せることを実際の照明で確かめたボタンだけを使う。
     remoteButton =

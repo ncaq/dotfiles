@@ -59,6 +59,22 @@ async def main(template: list[dict[str, Any]], sources: dict[str, str]) -> None:
                 # 先頭は、ライトへの操作そのもの。
                 if calls[1:] != [("switch", service, [source])]:
                     sys.exit(f"{light} {service}: {calls}")
+            # ダッシュボードのアイコンが使う操作。状態が不明でも1回で点かないといけない。
+            for state, service in [
+                ("unknown", "turn_on"),
+                ("off", "turn_on"),
+                ("on", "turn_off"),
+            ]:
+                hass.states.async_set(source, state)
+                await hass.async_block_till_done()
+                calls.clear()
+                await hass.services.async_call(
+                    "homeassistant", "toggle", {"entity_id": light}, blocking=True
+                )
+                await hass.async_block_till_done()
+                sent = [call for call in calls if call[0] == "switch"]
+                if sent != [("switch", service, [source])]:
+                    sys.exit(f"{light}が{state}の時のtoggle: {calls}")
         print(f"{len(sources)}個の照明を確かめました")
 
 

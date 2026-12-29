@@ -12,6 +12,7 @@ let
     alexaRoutine
     dailyGraph
     heading
+    infraredTile
     performOnTap
     remoteButton
     section
@@ -24,15 +25,15 @@ let
     (heading "mdi:sofa" "リビング")
     (tile "温度" "sensor.living_temperature")
     (tile "湿度" "sensor.living_humidity")
-    (tile "ライト" "light.dining")
+    (infraredTile "ライト" "light.dining")
     (remoteButton "mdi:weather-night" "常夜灯" "switch.rihinkurumu_taininkunoraito")
     (tile "在室" "binary_sensor.dining_presence")
     (tile "照明の自動管理を止める" "input_boolean.auto_lighting_paused")
     (tile "換気扇" "switch.ventilation_fan")
     # 1段に2枚並び、常夜灯のボタンだけは2段分の高さがある。
     # ここまでで4段がちょうど埋まるので、テレビとレコーダーは同じ段に並ぶ。
-    (tile "テレビ" "switch.rihinkurumu_regza_65x8900l")
-    (tile "レコーダー" "switch.rihinkurumu_teisukuhureya_bdr_bdz_zw1800")
+    (infraredTile "テレビ" "switch.rihinkurumu_regza_65x8900l")
+    (infraredTile "レコーダー" "switch.rihinkurumu_teisukuhureya_bdr_bdz_zw1800")
     (withFeatures [
       "media-player-playback"
       "media-player-volume-slider"
@@ -53,7 +54,7 @@ let
     (tile "湿度" "sensor.ncaq_room_humidity")
     (tile "CO2" "sensor.ncaq_room_co2")
     (tile "ドア" "binary_sensor.ncaq_room_door")
-    (tile "ライト" "light.ncaq_room")
+    (infraredTile "ライト" "light.ncaq_room")
     (remoteButton "mdi:monitor-shimmer" "パソコンくっきり" "switch.ncaq_room_light")
     (tile "在室" "binary_sensor.ncaq_room_presence")
     (performOnTap "script.wake_bullet" { } (tile "bulletを起動" "script.wake_bullet"))
@@ -65,7 +66,7 @@ let
     (heading "mdi:bed" "hankyuの部屋")
     (tile "温度" "sensor.hubmini_matter_c8d3_temperature")
     (tile "湿度" "sensor.hubmini_matter_c8d3_humidity")
-    (tile "ライト" "light.hankyu_room")
+    (infraredTile "ライト" "light.hankyu_room")
     (airConditioner "climate.hankyu_room_air_conditioner")
   ];
 

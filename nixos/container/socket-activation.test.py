@@ -3,44 +3,59 @@ from contextlib import AbstractContextManager
 
 from test_driver.machine import BaseMachine
 
+CONTAINER = "container@demo.service"
+PROXY = "demo-proxy.service"
+
 
 def test(
     machine: BaseMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
-    target_address: str,
-    target_port: str,
-    check_port: str,
-    exec_start: str,
+    port: str,
 ) -> None:
-    """`target_address`と`target_port`は、中継先になるコンテナ側のアドレスとポートです。
-    `check_port`は、proxyを代わりに待ち受けさせるポートです。
-    `exec_start`は、proxyのユニットが動かすコマンドです。
-    """
-    machine.wait_for_unit("sockets.target")
+    """`port`は、ホスト側のsocketが待ち受けるポートです。"""
+    streams = [f"[::1]:{port}", f"127.0.0.1:{port}"]
 
-    # 接続すると起動の引き金になって中のコンテナが起き上がろうとするので、`ss`で見ます。
-    with subtest("両方のloopbackで待ち受ける"):
-        for stream in [f"[::1]:{target_port}", f"127.0.0.1:{target_port}"]:
-            machine.wait_until_succeeds(f"ss -Hltn | grep -qF ' {stream} '")
+    def state(unit: str) -> str:
+        return machine.succeed(
+            f"systemctl show --property=ActiveState --value {unit}"
+        ).strip()
 
-    # proxyのユニットの`ExecStart`をそのまま動かして見ます。
-    # テストのマシンの中でさらにコンテナを起動することはできないので、
-    # 転送先のアドレスをloopbackに付けて、そこへ代わりのHTTPサーバを立てます。
-    with subtest("転送先へ中継する"):
-        machine.succeed(f"ip -6 addr add {target_address}/128 dev lo nodad")
-        machine.succeed("mkdir -p /tmp/demo && echo ok > /tmp/demo/index.html")
-        machine.succeed(
-            "systemd-run --unit=demo-check-target"
-            f" python3 -m http.server --bind {target_address} --directory /tmp/demo {target_port}"
-        )
-        machine.wait_until_succeeds(
-            f"curl --fail --silent --max-time 3 'http://[{target_address}]:{target_port}/'"
-        )
-        machine.succeed(
-            "systemd-run --unit=demo-check-proxy"
-            f" systemd-socket-activate --listen='[::1]:{check_port}' {exec_start}"
-        )
-        relayed = machine.wait_until_succeeds(
-            f"curl --fail --silent --max-time 3 'http://[::1]:{check_port}/'"
+    def assert_relays(stream: str) -> None:
+        """接続を1回だけ試して、起動の引き金になった接続がそのまま中継されることを確認します。"""
+        relayed = machine.succeed(
+            f"curl --fail --silent --show-error --max-time 60 'http://{stream}/'"
         )
         assert relayed.strip() == "ok", relayed
+        assert state(CONTAINER) == "active", state(CONTAINER)
+
+    def wait_until_inactive(unit: str) -> None:
+        # test driverは`pipefail`で動かすので、`grep -q`へ繋ぐと、
+        # 先に終わった`grep`のせいで`systemctl`がSIGPIPEで失敗することがあります。
+        machine.wait_until_succeeds(
+            f'[ "$(systemctl show --property=ActiveState --value {unit})" = inactive ]',
+            timeout=10,
+        )
+
+    machine.wait_for_unit("sockets.target")
+
+    # 接続すると起動の引き金になるので、`ss`で見ます。
+    with subtest("両方のloopbackで待ち受けるだけでは、コンテナは起動しない"):
+        for stream in streams:
+            machine.wait_until_succeeds(f"ss -Hltn | grep -qF ' {stream} '")
+        assert state(CONTAINER) == "inactive", state(CONTAINER)
+
+    for stream in streams:
+        with subtest(f"{stream}への最初の接続でコンテナが起動して中継される"):
+            assert_relays(stream)
+            machine.succeed(f"systemctl stop {CONTAINER}")
+            wait_until_inactive(PROXY)
+
+    # コンテナの中の`poweroff`のように、systemdのジョブを経ずに止まる場合です。
+    # proxyが残ると、接続はそちらへ届いて、コンテナを起動する経路を通りません。
+    with subtest("自分で止まったコンテナが、次の接続で起動する"):
+        assert_relays(streams[0])
+        assert state(PROXY) == "active", state(PROXY)
+        machine.succeed(f"systemctl kill --signal=TERM {CONTAINER}")
+        wait_until_inactive(CONTAINER)
+        wait_until_inactive(PROXY)
+        assert_relays(streams[0])

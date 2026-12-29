@@ -1,13 +1,12 @@
-# `socket-activation.nix`が作るproxyの、待ち受けと中継を確認します。
+# `socket-activation.nix`が作るproxyの、待ち受けと中継と、コンテナの起動を確認します。
 #
-# 待ち受けるIPv6とIPv4のloopbackは、片方が消えても評価とブートは通ったまま退行します。
+# 待ち受けるIPv6とIPv4のloopbackや、proxyとコンテナの依存関係は、
+# 片方が欠けても評価とブートは通ったまま退行します。
 # 実機で他のユニットとポートが衝突していないことは、ブートテストの`loopback-listen`が見ます。
 { testers, localLib }:
 let
   targetAddress = "fd00::2";
-  targetPort = "8000";
-  # 実際のsocketのポートと重ならない番号にします。
-  checkPort = "47000";
+  port = 8000;
 in
 testers.runNixOSTest {
   name = "container-socket-activation";
@@ -15,7 +14,7 @@ testers.runNixOSTest {
   node.specialArgs.hardening = localLib.hardening;
 
   containers.machine =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     {
       imports = [
         ./socket-activation.nix
@@ -27,29 +26,42 @@ testers.runNixOSTest {
         localAddress6 = targetAddress;
         local.socketActivation = {
           label = "Demo";
-          port = pkgs.lib.toInt targetPort;
+          inherit port;
           healthPath = "/";
         };
-        config.system.stateVersion = pkgs.lib.trivial.release;
+        config.system.stateVersion = lib.trivial.release;
       };
-      environment.systemPackages = [
-        pkgs.curl
-        pkgs.python3
-      ];
+      systemd.services = {
+        # テストのマシンの中でさらにコンテナを起動することはできず、
+        # 見たいのもユニット同士の関係だけなので、
+        # コンテナのユニットの中身をHTTPサーバに差し替えます。
+        # コンテナ側のアドレスはloopbackに付けます。
+        "container@demo" = {
+          # 短い間に何度も起動し直すので、起動の回数の制限を外します。
+          # 下のproxyもコンテナと一緒に起動し直すので、同じようにします。
+          startLimitIntervalSec = lib.mkForce 0;
+          serviceConfig = lib.mkForce {
+            ExecStart = pkgs.writeShellScript "demo-container" ''
+              ${lib.getExe' pkgs.iproute2 "ip"} -6 addr replace ${targetAddress}/128 dev lo nodad
+              mkdir -p /run/demo
+              echo ok > /run/demo/index.html
+              exec ${lib.getExe pkgs.python3} -m http.server \
+                --bind ${targetAddress} --directory /run/demo ${toString port}
+            '';
+            # nixpkgsのコンテナのユニットと同じ方針です。
+            Restart = "on-failure";
+          };
+        };
+        demo-proxy.startLimitIntervalSec = 0;
+      };
+      environment.systemPackages = [ pkgs.curl ];
     };
 
-  testScript =
-    { containers, ... }:
-    localLib.nixosTestScript.fromFile ./socket-activation.test.py {
-      symbols = [
-        "machine"
-        "subtest"
-      ];
-      args = {
-        target_address = targetAddress;
-        target_port = targetPort;
-        check_port = checkPort;
-        exec_start = containers.machine.systemd.services.demo-proxy.serviceConfig.ExecStart;
-      };
-    };
+  testScript = localLib.nixosTestScript.fromFile ./socket-activation.test.py {
+    symbols = [
+      "machine"
+      "subtest"
+    ];
+    args.port = toString port;
+  };
 }

@@ -45,7 +45,9 @@ let
     {
       services."${name}-proxy" = {
         description = "systemd-socket-proxyd for on-demand ${label} activation";
-        requires = [ containerService ];
+        # `requires`では、コンテナの中の`poweroff`のようにコンテナが自分で止まった時に、このserviceだけが残る。
+        # 残ったserviceが接続を受け取り続けるので、ソケットがこのserviceを起動し直さず、コンテナも起動しない。
+        bindsTo = [ containerService ];
         after = [ containerService ];
         # コンテナのready通知より後にサービスがlistenを開始するため、疎通まで待つ。
         preStart = ''

@@ -1,7 +1,6 @@
 {
   config,
   pkgs,
-  socketProxyd,
   ...
 }:
 let
@@ -25,6 +24,8 @@ in
       # LFSオブジェクトをgarage(S3互換)に保存します。
       garageBucket = true;
       persist = [ "/var/lib/forgejo" ];
+      # 繋いでよい相手は下の`networking.firewall.extraInputRules`で絞る。
+      socketForward.ssh.port = sshPort;
     };
     config =
       { config, ... }:
@@ -112,25 +113,4 @@ in
     iifname "${tailscaleInterface}" ip saddr ${config.local.tailscale.ipv4Range} tcp dport ${toString sshPort} accept comment "forgejo ssh from tailnet"
     iifname "${tailscaleInterface}" ip6 saddr ${config.local.tailscale.ipv6Range} tcp dport ${toString sshPort} accept comment "forgejo ssh from tailnet"
   '';
-
-  # ホストのsshの待ち受けをコンテナへ中継する。
-  # DNATで転送しない理由は`nixos/container/socket-proxyd.nix`に書いている。
-  systemd = {
-    services.forgejo-ssh-proxy = {
-      description = "Forward ssh connections to the forgejo container";
-      requires = [ "container@forgejo.service" ];
-      after = [ "container@forgejo.service" ];
-      serviceConfig = socketProxyd {
-        address = addr.guest6;
-        port = sshPort;
-      };
-    };
-    sockets.forgejo-ssh-proxy = {
-      description = "ssh socket forwarded to the forgejo container";
-      # tailnetのアドレスは起動の時点ではまだ無いことがあるので、全てのアドレスで待ち受けて、
-      # 繋いでよい相手は上の`networking.firewall.extraInputRules`で絞る。
-      listenStreams = [ (toString sshPort) ];
-      wantedBy = [ "sockets.target" ];
-    };
-  };
 }

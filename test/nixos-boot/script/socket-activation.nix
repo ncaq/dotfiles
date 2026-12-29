@@ -10,7 +10,7 @@
 { lib, config, ... }:
 let
   # 対象はユニットの名前ではなく、コンテナの`local.socketActivation`の宣言から選びます。
-  # `samba.nix`のように、常に起動しているコンテナへ中継する`-proxy`のsocketもあるからです。
+  # `local.socketForward`のように、常に起動しているコンテナへ中継する`-proxy`のsocketもあるからです。
   activated = lib.filterAttrs (_: c: (c.local.socketActivation or null) != null) config.containers;
   listenStreams = lib.concatLists (
     lib.mapAttrsToList (

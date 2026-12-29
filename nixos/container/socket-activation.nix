@@ -26,6 +26,7 @@
   lib,
   pkgs,
   config,
+  proxyTargetAddress,
   socketProxyd,
   ...
 }:
@@ -35,13 +36,10 @@ let
     name: container:
     let
       inherit (container.local.socketActivation) label port healthPath;
-      # アドレスの無いコンテナへは中継できない。
-      # そのまま文字列へ埋め込むと原因の分からないエラーで評価が止まるので、理由を添えて止める。
-      localAddress6 =
-        if container.localAddress6 == null then
-          throw "containers.${name}.local.socketActivation: 中継先になる`localAddress6`がありません。`machineAddresses.${name}`を宣言してください"
-        else
-          container.localAddress6;
+      address = proxyTargetAddress {
+        containerName = name;
+        optionName = "socketActivation";
+      };
       containerService = "container@${name}.service";
     in
     {
@@ -51,25 +49,20 @@ let
         after = [ containerService ];
         # コンテナのready通知より後にサービスがlistenを開始するため、疎通まで待つ。
         preStart = ''
-          until ${lib.getExe pkgs.curl} --fail --silent --output /dev/null "http://[${localAddress6}]:${toString port}${healthPath}"; do
+          until ${lib.getExe pkgs.curl} --fail --silent --output /dev/null "http://[${address}]:${toString port}${healthPath}"; do
             ${pkgs.coreutils}/bin/sleep 1
           done
         '';
-        serviceConfig =
-          socketProxyd {
-            address = localAddress6;
-            inherit port;
-          }
-          // {
-            # 初回のDB migrationや埋め込みモデル取得を許容しつつ、疎通待ちに上限を設ける。
-            TimeoutStartSec = "5min";
-            # 恒久的に起動できない状態で1秒間隔の再試行を繰り返さないよう、
-            # nixpkgsの`ollama-model-loader`と同じ指数バックオフを使う。
-            Restart = "on-failure";
-            RestartSec = "1s";
-            RestartMaxDelaySec = "2h";
-            RestartSteps = 10;
-          };
+        serviceConfig = socketProxyd { inherit address port; } // {
+          # 初回のDB migrationや埋め込みモデル取得を許容しつつ、疎通待ちに上限を設ける。
+          TimeoutStartSec = "5min";
+          # 恒久的に起動できない状態で1秒間隔の再試行を繰り返さないよう、
+          # nixpkgsの`ollama-model-loader`と同じ指数バックオフを使う。
+          Restart = "on-failure";
+          RestartSec = "1s";
+          RestartMaxDelaySec = "2h";
+          RestartSteps = 10;
+        };
       };
       sockets."${name}-proxy" = {
         description = "Socket for on-demand ${label} activation";

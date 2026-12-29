@@ -101,6 +101,12 @@ def test(
     lan_address = f"{link_local.split('/')[0]}%{peer_interface}"
     # LANの経路自体が通じていることの対照です。
     lan.wait_until_succeeds(f"ping -c 1 -W 2 {lan_address}")
+    # マルチキャストは、matterjs-serverがグループに参加するまで届きません。
+    # ポートの待ち受けと参加のどちらが先かは、上流の作り次第です。
+    hass.wait_until_succeeds(
+        f"ip maddress show dev {guest_lan_interface} | grep --fixed-strings ff02::fb",
+        timeout=datetime.timedelta(seconds=60),
+    )
 
     with network_of(lan):
         # 時間切れを待つので同時に繋ぎます。作ったスレッドも同じ名前空間に入ります。

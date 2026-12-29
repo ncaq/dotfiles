@@ -19,12 +19,10 @@ let
       lib.filter (table: table.enable) (lib.attrValues guest.networking.nftables.tables)
     );
 in
-if !config.networking.nftables.enable then
-  null
-else
-  {
-    host_tables = tablesOf config;
-    container_tables = lib.mapAttrs (
-      name: _: tablesOf config.containers.${name}.local.guestConfig
-    ) startedContainers;
-  }
+assert lib.assertMsg config.networking.nftables.enable "nftablesが無効なので、宣言したテーブルが読み込まれません";
+{
+  host_tables = tablesOf config;
+  container_tables = lib.mapAttrs (
+    name: _: tablesOf config.containers.${name}.local.guestConfig
+  ) startedContainers;
+}

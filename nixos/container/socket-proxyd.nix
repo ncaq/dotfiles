@@ -24,6 +24,7 @@
   ```
 
   `address`は転送先のIPv6アドレスで、角括弧で囲まない。
+  コンテナへ中継する時は、同じくここで渡す`proxyTargetAddress`で求める。
 */
 {
   lib,
@@ -32,6 +33,21 @@
   ...
 }:
 {
+  # 中継先になる、コンテナ側のIPv6アドレスを返す。
+  # `optionName`は、中継を宣言した`containers.<name>.local`のオプションの名前。
+  #
+  # アドレスの無いコンテナへは中継できない。
+  # そのまま文字列へ埋め込むと原因の分からないエラーで評価が止まるので、理由を添えて止める。
+  _module.args.proxyTargetAddress =
+    { containerName, optionName }:
+    let
+      inherit (config.containers.${containerName}) localAddress6;
+    in
+    if localAddress6 == null then
+      throw "containers.${containerName}.local.${optionName}: 中継先になる`localAddress6`がありません。`machineAddresses.${containerName}`を宣言してください"
+    else
+      localAddress6;
+
   _module.args.socketProxyd =
     { address, port }:
     # 角括弧付きで渡されても評価は通り、中継だけが失敗するので、ここで止める。

@@ -21,23 +21,21 @@
 {
   lib,
   config,
+  proxyTargetAddress,
   socketProxyd,
   ...
 }:
 let
   proxyOf =
-    containerName: container: protocol:
+    containerName: protocol:
     { port }:
     let
       name = "${containerName}-${protocol}-proxy";
       containerService = "container@${containerName}.service";
-      # アドレスの無いコンテナへは中継できない。
-      # そのまま文字列へ埋め込むと原因の分からないエラーで評価が止まるので、理由を添えて止める。
-      address =
-        if container.localAddress6 == null then
-          throw "containers.${containerName}.local.socketForward: 中継先になる`localAddress6`がありません。`machineAddresses.${containerName}`を宣言してください"
-        else
-          container.localAddress6;
+      address = proxyTargetAddress {
+        inherit containerName;
+        optionName = "socketForward";
+      };
     in
     {
       services.${name} = {
@@ -99,8 +97,7 @@ in
   config.systemd = lib.mkMerge (
     lib.concatLists (
       lib.mapAttrsToList (
-        containerName: container:
-        lib.mapAttrsToList (proxyOf containerName container) container.local.socketForward
+        containerName: container: lib.mapAttrsToList (proxyOf containerName) container.local.socketForward
       ) config.containers
     )
   );

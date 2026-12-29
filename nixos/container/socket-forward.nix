@@ -57,12 +57,17 @@ let
         # 手で止めたコンテナが勝手に起動するだけでなく、
         # 構成の切り替えでは、新しいユニットを読み込む前にコンテナが古い定義で動き続けるか起動し直して、
         # 新しい定義が反映されないまま切り替えが成功で終わる。
+        #
+        # `partOf`はジョブとしての停止と再起動だけを伝えるので、
+        # コンテナの中の`poweroff`のようにコンテナが自分で止まった時のために`StopPropagatedFrom`も書く。
+        # `bindsTo`は、ソケットの起動がコンテナの起動を引き込むので使わない。
         partOf = [ containerService ];
+        unitConfig.StopPropagatedFrom = [ containerService ];
         wantedBy = [
           # switch-to-configurationは変更されたソケットを起動し直さないが、
           # `sockets.target`が求めるソケットのうち動いていないものは起動する。
           "sockets.target"
-          # `partOf`は止める時にしか効かないので、コンテナを起動した時に待ち受けへ戻す。
+          # 上の2つは止まったソケットを起動しないので、コンテナを起動した時に待ち受けへ戻す。
           containerService
         ];
       };

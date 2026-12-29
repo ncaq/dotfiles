@@ -1,25 +1,27 @@
 /**
-  Home Assistantの設定の一部を、実機と同じ版のHome Assistantに読み込ませて確かめるコマンドを作る関数。
+  Home Assistantの設定の一部を、実機と同じ版のHome Assistantに読み込ませて確かめるテストを作る関数。
 
   書き間違えても評価とビルドは通り、Home Assistantもログに書くだけで動き続けるので、
   実際に読み込ませて動きを見る。
 
-  テストVMには機器もクラウドのアカウントも無いので、
-  動いているコンテナのHome Assistantは使わずに、
-  同じパッケージを別に起動して、エンティティの状態を書き込む。
-  起動する部分は`script/home_assistant_harness.py`が受け持つ。
+  機器もクラウドのアカウントも無いので、
+  コンテナの中のHome Assistantは使わずに、
+  同じパッケージをビルドの中で直に起動して、エンティティの状態を書き込む。
+  起動する部分は`home_assistant_harness.py`が受け持つ。
 */
 {
   lib,
-  pkgs,
-  config,
+  runCommand,
+  seminar,
 }:
 let
-  hass = config.containers.hass.config.services.home-assistant;
+  hass = seminar.config.containers.hass.config.services.home-assistant;
   # `template`には、赤外線の照明のように組になっていないエンティティもある。
   isSwitchbotFallback = entity: lib.hasPrefix "switchbot_fallback_" entity.unique_id;
 in
 {
+  inherit hass;
+
   /**
     `switchbot-fallback.nix`でまとめたエンティティのIDから、元の2つのエンティティのIDへの対応。
   */
@@ -36,18 +38,23 @@ in
   );
 
   /**
+    `<name>.probe.py`が成功で終わることを確かめるderivationを返す。
+
     引数:
-      - `name`: `script/`の中の`<name>.probe.py`を動かす
+      - `name`: このディレクトリの`<name>.probe.py`を動かす
       - `component`: 読み込む統合。依存するPythonのパッケージを環境に入れる
       - `extraPackages`: それ以外に環境へ入れるPythonのパッケージ
       - `arguments`: `<name>.probe.py`の`main`へ渡す引数
+      - `rejectErrorLog`: `ERROR`を含むログが出たら失敗にする。
+        `<name>.probe.py`が、ログのレベルを出すように設定しておく
   */
-  command =
+  check =
     {
       name,
       component,
       extraPackages ? _: [ ],
       arguments,
+      rejectErrorLog ? false,
     }:
     let
       python = hass.finalPackage.python3Packages.python.withPackages (
@@ -59,13 +66,25 @@ in
       # Pythonは動かしたファイルの実体のあるディレクトリから`import`を探すので、
       # シンボリックリンクで並べずに、同じディレクトリへ写す。
       scripts = lib.fileset.toSource {
-        root = ./script;
+        root = ./.;
         fileset = lib.fileset.unions [
-          (./script + "/${name}.probe.py")
-          ./script/home_assistant_harness.py
+          (./. + "/${name}.probe.py")
+          ./home_assistant_harness.py
         ];
       };
-      argumentsFile = pkgs.writeText "${name}.json" (builtins.toJSON arguments);
     in
-    "${lib.getExe' python "python3"} ${scripts}/${name}.probe.py ${argumentsFile}";
+    runCommand "home-assistant-${name}"
+      {
+        arguments = builtins.toJSON arguments;
+        passAsFile = [ "arguments" ];
+      }
+      ''
+        ${lib.getExe' python "python3"} ${scripts}/${name}.probe.py "$argumentsPath" 2>&1 | tee "$out"
+        ${lib.optionalString rejectErrorLog ''
+          if grep --quiet ERROR "$out"; then
+            echo "Home Assistantがエラーをログに書いています" >&2
+            exit 1
+          fi
+        ''}
+      '';
 }

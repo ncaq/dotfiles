@@ -1,16 +1,13 @@
-# ダッシュボード(`nixos/host/seminar/home-assistant/dashboard`)のカードが、
+# ダッシュボード(`dashboard`)のカードが、
 # 宣言したエンティティを正しいIDで指していることを確認します。
 #
 # IDを変えたり打ち間違えたりしても、評価もビルドも通り、
 # 画面のカードだけがエンティティを見つけられなくなります。
-{
-  lib,
-  config,
-  ...
-}:
+{ lib, seminar }:
 let
-  inherit (config.containers.hass.config.services.home-assistant) lovelaceConfig;
-  hass = config.containers.hass.config.services.home-assistant.config;
+  homeAssistant = seminar.config.containers.hass.config.services.home-assistant;
+  inherit (homeAssistant) lovelaceConfig;
+  hass = homeAssistant.config;
 
   # カードが値を出すエンティティと、押した時に操作するエンティティのID。
   collect =
@@ -46,7 +43,7 @@ let
     ++ map (id: "input_boolean.${id}") (lib.attrNames hass.input_boolean)
     ++ map (id: "script.${id}") (lib.attrNames hass.script)
     # 画面で決まるIDだが、宣言したエンティティの元として他でも使っている。
-    ++ config.local.homeAssistant.hiddenEntities;
+    ++ seminar.config.local.homeAssistant.hiddenEntities;
 
   # 宣言したエンティティと同じ種類で、IDが画面で決まるもの。
   external = [
@@ -72,14 +69,11 @@ let
   );
   unused = lib.subtractLists referenced external;
 in
-if !(config.containers ? hass) then
-  null
-else
-  assert lib.assertMsg (referenced != [ ]) "ダッシュボードがエンティティを1つも指していません";
-  assert lib.assertMsg (
-    unknown == [ ]
-  ) "ダッシュボードが、宣言に無いエンティティを指しています: ${lib.concatStringsSep ", " unknown}";
-  assert lib.assertMsg (
-    unused == [ ]
-  ) "ダッシュボードで使っていないエンティティが、除外の一覧に残っています: ${lib.concatStringsSep ", " unused}";
-  null
+assert lib.assertMsg (referenced != [ ]) "ダッシュボードがエンティティを1つも指していません";
+assert lib.assertMsg (
+  unknown == [ ]
+) "ダッシュボードが、宣言に無いエンティティを指しています: ${lib.concatStringsSep ", " unknown}";
+assert lib.assertMsg (
+  unused == [ ]
+) "ダッシュボードで使っていないエンティティが、除外の一覧に残っています: ${lib.concatStringsSep ", " unused}";
+true

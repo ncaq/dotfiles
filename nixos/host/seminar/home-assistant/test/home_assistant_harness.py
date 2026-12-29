@@ -7,7 +7,7 @@
 # pyright: reportUnknownParameterType=false
 """設定の一部だけを読み込んだHome Assistantを、テストのプロセスの中で動かす。
 
-`../home-assistant-probe.nix`が`*.probe.py`と同じディレクトリに置く。
+`probe.nix`が`*.probe.py`と同じディレクトリに置く。
 """
 
 import asyncio

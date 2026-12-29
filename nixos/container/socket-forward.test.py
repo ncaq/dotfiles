@@ -1,0 +1,65 @@
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+
+from test_driver.machine import BaseMachine
+
+CONTAINER = "container@demo.service"
+SOCKET = "demo-http-proxy.socket"
+
+
+def test(
+    machine: BaseMachine,
+    subtest: Callable[[str], AbstractContextManager[None]],
+    url: str,
+    release_file: str,
+) -> None:
+    """`url`は、ホスト側のsocketへ繋ぐURLです。
+    `release_file`は、停止の途中で待っているユニットを先へ進めるファイルです。
+    """
+    connect = f"curl --fail --silent --max-time 3 '{url}'"
+
+    def state(unit: str) -> str:
+        return machine.succeed(
+            f"systemctl show --property=ActiveState --value {unit}"
+        ).strip()
+
+    def assert_stays_stopped() -> None:
+        """接続が届いても、コンテナが起動しないことを確認します。"""
+        machine.wait_until_succeeds(
+            f"systemctl show {CONTAINER} | grep -qx ActiveState=inactive"
+        )
+        machine.fail(connect)
+        assert state(CONTAINER) == "inactive", state(CONTAINER)
+
+    machine.wait_for_unit("multi-user.target")
+
+    with subtest("コンテナへ中継する"):
+        assert machine.wait_until_succeeds(connect).strip() == "old"
+
+    with subtest("手で止めたコンテナは、接続が届いても止まったままになる"):
+        machine.succeed(f"systemctl stop {CONTAINER}")
+        assert_stays_stopped()
+
+    with subtest("コンテナを起動すると待ち受けに戻る"):
+        machine.succeed(f"systemctl start {CONTAINER}")
+        assert state(SOCKET) == "active", state(SOCKET)
+        assert machine.wait_until_succeeds(connect).strip() == "old"
+
+    with subtest("コンテナを再起動しても待ち受けに戻る"):
+        machine.succeed(f"systemctl restart {CONTAINER}")
+        assert state(SOCKET) == "active", state(SOCKET)
+        assert machine.wait_until_succeeds(connect).strip() == "old"
+
+    with subtest("構成の切り替えの途中に接続が届いても、新しい定義で起動する"):
+        machine.succeed(
+            "systemd-run --unit=switch --service-type=oneshot --remain-after-exit --no-block"
+            " /run/current-system/specialisation/new/bin/switch-to-configuration test"
+        )
+        machine.wait_until_succeeds(
+            "systemctl show slow-stop.service | grep -qx ActiveState=deactivating"
+        )
+        assert_stays_stopped()
+        machine.succeed(f"touch {release_file}")
+        machine.wait_for_unit("switch.service")
+        assert state(SOCKET) == "active", state(SOCKET)
+        assert machine.wait_until_succeeds(connect).strip() == "new"

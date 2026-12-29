@@ -29,7 +29,6 @@
   config,
   hardening,
   restrictMountOptions,
-  socketProxyd,
   username,
   ...
 }:
@@ -57,15 +56,22 @@ let
 in
 {
   containers.samba = {
-    # 共有の中のファイルはホストのユーザの`ncaq`が持っている。
-    # idmapで同じ数値のIDのまま見せて、
-    # コンテナの中の`ncaq`へ切り替えたsmbdがそのまま読み書きできるようにする。
-    # 状態とログのファイルはrootが持っていて、こちらもコンテナの中のrootの持ち物に見える。
-    # どれもbtrfsの上にあり、idmapped mountに対応している。
-    local.idmapBindMounts = lib.genAttrs [ chihiroPath stateDir logDir ] (path: {
-      hostPath = path;
-      isReadOnly = false;
-    });
+    local = {
+      # 共有の中のファイルはホストのユーザの`ncaq`が持っている。
+      # idmapで同じ数値のIDのまま見せて、
+      # コンテナの中の`ncaq`へ切り替えたsmbdがそのまま読み書きできるようにする。
+      # 状態とログのファイルはrootが持っていて、こちらもコンテナの中のrootの持ち物に見える。
+      # どれもbtrfsの上にあり、idmapped mountに対応している。
+      idmapBindMounts = lib.genAttrs [ chihiroPath stateDir logDir ] (path: {
+        hostPath = path;
+        isReadOnly = false;
+      });
+      # 中継するので、`smbstatus`やログにはクライアントのアドレスが出ない。
+      # 認証はユーザとパスワードで行っていて、
+      # smbdの側ではアドレスで絞っていないので、それで困ることは無い。
+      # 繋いでよい相手は下の`networking.firewall.extraInputRules`で絞る。
+      socketForward.smb.port = smbPort;
+    };
     extraFlags = [
       "--load-credential=${passwordCredential}:${config.sops.secrets.${passwordCredential}.path}"
     ];
@@ -298,51 +304,25 @@ in
   local.machineEgress.samba = { };
 
   # SMBはtailnetからだけ受け付ける。
-  # 445番はホストの全てのアドレスで待ち受けて(下の`samba-proxy`のソケット)、
+  # 445番はホストの全てのアドレスで待ち受けて(上の`local.socketForward`)、
   # 繋いでよい相手はここで絞る。
   networking.firewall.extraInputRules = ''
     iifname "${tailscaleInterface}" ip saddr ${tailscaleIpv4Range} tcp dport ${toString smbPort} accept comment "SMB from tailnet"
     iifname "${tailscaleInterface}" ip6 saddr ${tailscaleIpv6Range} tcp dport ${toString smbPort} accept comment "SMB from tailnet"
   '';
 
-  systemd = {
-    tmpfiles.rules = [
-      # Sambaのゴミ箱へ入ってから、通常のゴミ箱と同じ日数が経ったものを消す。
-      # Sambaはファイルを1つずつゴミ箱へ移動するので、その時にctimeが更新される。
-      # systemd-tmpfilesはatimeとmtimeとctimeの全てが期限より古いファイルだけを消すため、
-      # 元のファイルがどれだけ古くても、ゴミ箱へ入ってからの日数で数えられる。
-      # `e`は中身だけを掃除して、ディレクトリ自体は作りも消しもしない。
-      "e ${chihiroPath}/${recycleDir} - - - ${toString config.local.trash.retentionDays}d"
-      # コンテナへbind mountする元。
-      # 中身はコンテナの中のSambaが作る。
-      "d ${stateDir} 0755 root root -"
-      "d ${logDir} 0755 root root -"
-    ];
-
-    # ホストの445番はsystemdのソケットが待ち受けて、
-    # `systemd-socket-proxyd`がコンテナの445番へTCPを中継する。
-    # DNATで転送しない理由は`nixos/container/socket-proxyd.nix`に書いている。
-    #
-    # 中継するので、`smbstatus`やログにはクライアントのアドレスが出ない。
-    # 認証はユーザとパスワードで行っていて、
-    # smbdの側ではアドレスで絞っていないので、それで困ることは無い。
-    services.samba-proxy = {
-      description = "Forward SMB connections to the Samba container";
-      requires = [ "container@samba.service" ];
-      after = [ "container@samba.service" ];
-      serviceConfig = socketProxyd {
-        address = addr.guest6;
-        port = smbPort;
-      };
-    };
-    sockets.samba-proxy = {
-      description = "SMB socket forwarded to the Samba container";
-      # ポートだけを書くと、IPv4とIPv6の両方のホストの全てのアドレスで待ち受ける。
-      # 繋いでよい相手は上の`networking.firewall.extraInputRules`で絞る。
-      listenStreams = [ (toString smbPort) ];
-      wantedBy = [ "sockets.target" ];
-    };
-  };
+  systemd.tmpfiles.rules = [
+    # Sambaのゴミ箱へ入ってから、通常のゴミ箱と同じ日数が経ったものを消す。
+    # Sambaはファイルを1つずつゴミ箱へ移動するので、その時にctimeが更新される。
+    # systemd-tmpfilesはatimeとmtimeとctimeの全てが期限より古いファイルだけを消すため、
+    # 元のファイルがどれだけ古くても、ゴミ箱へ入ってからの日数で数えられる。
+    # `e`は中身だけを掃除して、ディレクトリ自体は作りも消しもしない。
+    "e ${chihiroPath}/${recycleDir} - - - ${toString config.local.trash.retentionDays}d"
+    # コンテナへbind mountする元。
+    # 中身はコンテナの中のSambaが作る。
+    "d ${stateDir} 0755 root root -"
+    "d ${logDir} 0755 root root -"
+  ];
 
   sops.secrets.${passwordCredential} = {
     sopsFile = ../../../secrets/samba.yaml;

@@ -3,7 +3,7 @@
   `socketProxyd`として他のモジュールへ渡す。
 
   `socket-activation.nix`のオンデマンド起動の中継と、
-  `nixos/host/seminar/samba.nix`や`nixos/host/seminar/forgejo.nix`の常に起動するコンテナへの中継で共用して、
+  `socket-forward.nix`の常に起動するコンテナへの中継で共用して、
   片方だけ直した写しが残らないようにする。
   使う側は、起動の待ち方や再起動の方針だけを`//`で重ねる。
 

@@ -255,7 +255,7 @@ in
       }) withServiceUser
       ++ lib.mapAttrsToList (name: c: {
         assertion = c.forwardPorts == [ ];
-        message = "containers.${name}.forwardPorts: DNATで転送するとinputのfirewallで相手を絞れないので、ホストのsocketから`socketProxyd`で中継してください(`nixos/container/socket-proxyd.nix`)";
+        message = "containers.${name}.forwardPorts: DNATで転送するとinputのfirewallで相手を絞れないので、`local.socketForward`で中継してください(`nixos/container/socket-forward.nix`)";
       }) config.containers
       ++ lib.mapAttrsToList (name: c: {
         assertion = c.flake == null || c.local.guestConfig != null;

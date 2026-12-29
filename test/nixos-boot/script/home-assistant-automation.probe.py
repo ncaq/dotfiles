@@ -19,8 +19,10 @@ from typing import Any
 
 from home_assistant_harness import run, running_home_assistant
 from homeassistant import config_entries, core, exceptions
+from homeassistant.components.switch import DATA_COMPONENT
+from homeassistant.components.switchbot_cloud.coordinator import SwitchBotCoordinator
 from homeassistant.helpers import entity_registry
-from switchbot_api import SwitchBotConnectionError
+from switchbot_api import Remote, SwitchBotConnectionError
 
 UNAVAILABLE = "unavailable"
 
@@ -61,14 +63,20 @@ class Checker:
         self.hass = hass
         self.entities = entities
         self.calls: list[Call] = []
+        self.switchbot_entry = self._add_switchbot_entry()
+        # リモコンの状態を定期的に書き直すもの。
+        self.coordinators: dict[str, SwitchBotCoordinator] = {}
+
+    async def prepare(self) -> None:
+        await self._add_remotes()
+        # 本物の`switch`の統合が登録したアクションを差し替えるので、リモコンの後に登録する。
         for service in [
             "switch.turn_on",
             "switch.turn_off",
             "fan.turn_on",
             "fan.turn_off",
         ]:
-            hass.services.async_register(*service.split("."), self._record)
-        self.switchbot_entry = self._add_remotes()
+            self.hass.services.async_register(*service.split("."), self._record)
 
     @core.callback
     def _record(self, call: core.ServiceCall) -> None:
@@ -89,11 +97,8 @@ class Checker:
             sys.exit(f"実際の照明で確かめていないボタンです: {device_id} {command}")
         self.calls.append((command, device_id))
 
-    def _add_remotes(self) -> config_entries.ConfigEntry:
-        """SwitchBot Cloudの統合が作るリモコンのエンティティを、統合を動かさずに用意する。
-
-        見分けやすいように、機器のIDはエンティティのIDと同じにする。
-        """
+    def _add_switchbot_entry(self) -> config_entries.ConfigEntry:
+        """SwitchBot Cloudの統合を、アカウントに繋がずに動いていることにする。"""
         entry = config_entries.ConfigEntry(
             data={},
             discovery_keys=MappingProxyType({}),
@@ -107,17 +112,55 @@ class Checker:
             unique_id=None,
             version=1,
         )
-        entry.runtime_data = SimpleNamespace(api=self)
         self.hass.config_entries._entries[entry.entry_id] = entry
+        return entry
+
+    async def _add_remotes(self) -> None:
+        """統合が作る本物のリモコンのエンティティを用意する。
+
+        状態がどう書き直されるかは、統合の作りで決まるため。
+        見分けやすいように、機器のIDはエンティティのIDと同じにする。
+        """
+        switches: list[tuple[Remote, SwitchBotCoordinator]] = []
         for light in [LIGHT, DINING_LIGHT]:
+            remote = Remote(
+                deviceId=light, deviceName=light, remoteType="Light", hubDeviceId=""
+            )
+            self.coordinators[light] = SwitchBotCoordinator(
+                self.hass, self.switchbot_entry, self, remote, False
+            )
+            switches.append((remote, self.coordinators[light]))
             entity_registry.async_get(self.hass).async_get_or_create(
                 "switch",
                 "switchbot_cloud",
                 light,
                 suggested_object_id=light.removeprefix("switch."),
-                config_entry=entry,
+                config_entry=self.switchbot_entry,
             )
-        return entry
+        self.switchbot_entry.runtime_data = SimpleNamespace(
+            api=self, devices=SimpleNamespace(switches=switches)
+        )
+        # アカウントとHTTPサーバが要る部分は、動いていることにして読み込ませない。
+        for component in ["webhook", "switchbot_cloud"]:
+            self.hass.config.components.add(component)
+        await self.hass.config_entries.async_forward_entry_setups(
+            self.switchbot_entry, ["switch"]
+        )
+        await self.hass.async_block_till_done()
+
+    async def turn_off_remote(self, light: str) -> None:
+        """赤外線を送らずに、オフを送った後の状態にする。"""
+        entity = self.hass.data[DATA_COMPONENT].get_entity(light)
+        entity._attr_is_on = False
+        entity.async_write_ha_state()
+        await self.hass.async_block_till_done()
+
+    async def expect_remote_state(self, light: str, expected: str) -> None:
+        """今の状態だけでなく、統合が定期的に書き直した後の状態も見る。"""
+        self.expect_state(light, expected)
+        await self.coordinators[light].async_refresh()
+        await self.hass.async_block_till_done()
+        self.expect_state(light, expected, "定期更新の後に")
 
     @asynccontextmanager
     async def _expecting(
@@ -171,10 +214,10 @@ class Checker:
                 blocking=True,
             )
 
-    def expect_state(self, entity_id: str, expected: str) -> None:
+    def expect_state(self, entity_id: str, expected: str, situation: str = "") -> None:
         state = self.hass.states.get(entity_id)
         if state is None or state.state != expected:
-            sys.exit(f"{entity_id}が{expected}になっていません: {state}")
+            sys.exit(f"{situation}{entity_id}が{expected}になっていません: {state}")
 
 
 async def check_ventilation(checker: Checker) -> None:
@@ -281,13 +324,11 @@ async def check_dining_buttons(checker: Checker) -> None:
 
 async def check_press_state(checker: Checker) -> None:
     """名前で押すボタンで点けた照明の状態が、消えたままにならないことを見る。"""
-    attributes = {"friendly_name": "照明"}
-    checker.hass.states.async_set(LIGHT, "off", attributes)
+    await checker.turn_off_remote(LIGHT)
+    await checker.expect_remote_state(LIGHT, "off")
     await checker.write(PRESENCE, "on")
     await checker.trigger("good_morning_ncaq", GOOD_MORNING)
-    checker.expect_state(LIGHT, "on")
-    if (actual := checker.hass.states.get(LIGHT).attributes) != attributes:
-        sys.exit(f"{LIGHT}の属性が変わりました: {actual}")
+    await checker.expect_remote_state(LIGHT, "on")
 
 
 async def expect_press_error(
@@ -331,9 +372,9 @@ async def check_press_errors(checker: Checker) -> None:
     entry._async_set_state(checker.hass, config_entries.ConfigEntryState.LOADED, None)
     entry.runtime_data = SimpleNamespace(api=RejectingApi())
     # 送れなかった時は、点いたことにしない。
-    checker.hass.states.async_set(DINING_LIGHT, "off")
+    await checker.turn_off_remote(DINING_LIGHT)
     await expect_press_error(checker, DINING_LIGHT, exceptions.HomeAssistantError)
-    checker.expect_state(DINING_LIGHT, "off")
+    await checker.expect_remote_state(DINING_LIGHT, "off")
 
 
 async def main(
@@ -357,6 +398,7 @@ async def main(
             sys.exit(f"動いていない自動化があります: {states}")
 
         checker = Checker(hass, entities)
+        await checker.prepare()
         checks = [
             check_ventilation,
             check_circulator,

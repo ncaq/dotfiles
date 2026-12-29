@@ -279,6 +279,17 @@ async def check_dining_buttons(checker: Checker) -> None:
     checker.expect_state(PAUSED, "off")
 
 
+async def check_press_state(checker: Checker) -> None:
+    """名前で押すボタンで点けた照明の状態が、消えたままにならないことを見る。"""
+    attributes = {"friendly_name": "照明"}
+    checker.hass.states.async_set(LIGHT, "off", attributes)
+    await checker.write(PRESENCE, "on")
+    await checker.trigger("good_morning_ncaq", GOOD_MORNING)
+    checker.expect_state(LIGHT, "on")
+    if (actual := checker.hass.states.get(LIGHT).attributes) != attributes:
+        sys.exit(f"{LIGHT}の属性が変わりました: {actual}")
+
+
 async def expect_press_error(
     checker: Checker, entity_id: str, expected: type[Exception]
 ) -> None:
@@ -319,7 +330,10 @@ async def check_press_errors(checker: Checker) -> None:
 
     entry._async_set_state(checker.hass, config_entries.ConfigEntryState.LOADED, None)
     entry.runtime_data = SimpleNamespace(api=RejectingApi())
+    # 送れなかった時は、点いたことにしない。
+    checker.hass.states.async_set(DINING_LIGHT, "off")
     await expect_press_error(checker, DINING_LIGHT, exceptions.HomeAssistantError)
+    checker.expect_state(DINING_LIGHT, "off")
 
 
 async def main(
@@ -350,6 +364,7 @@ async def main(
             check_dining_presence,
             check_dining_absence,
             check_dining_buttons,
+            check_press_state,
             check_press_errors,
         ]
         for check in checks:

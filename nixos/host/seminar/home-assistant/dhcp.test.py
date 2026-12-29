@@ -2,11 +2,14 @@ import datetime
 import fcntl
 import socket
 import struct
+import time
 
 from nspawn_network import network_of
 from test_driver.machine import NspawnMachine
 
 SIOCGIFHWADDR = 0x8927
+# 機器が見付かるまで待つ時間です。
+TIMEOUT = datetime.timedelta(seconds=180)
 
 
 def send_dhcp_request(interface: str, source: str, address: str, hostname: str) -> None:
@@ -43,6 +46,14 @@ def send_dhcp_request(interface: str, source: str, address: str, hostname: str) 
         sock.sendto(packet, ("255.255.255.255", 67))
 
 
+def find_discovered(address: str, hostname: str) -> str:
+    """Home Assistantが機器を見付けた記録を探すコマンドです。無ければ失敗します。"""
+    return (
+        "journalctl --boot --unit=home-assistant"
+        f" --grep='Processing updated address data for {address}: .* hostname={hostname}$'"
+    )
+
+
 def test(
     hass: NspawnMachine,
     lan: NspawnMachine,
@@ -60,16 +71,13 @@ def test(
     # 載っていないと、探す前に載るのを10秒待たれます。
     hass.wait_until_succeeds(f"ping -c 1 -W 2 {gateway_address}")
 
-    def wait_discovered(address: str, hostname: str) -> None:
-        hass.wait_until_succeeds(
-            "journalctl --boot --unit=home-assistant"
-            f" --grep='Processing updated address data for {address}: .* hostname={hostname}$'",
-            timeout=datetime.timedelta(seconds=180),
-        )
+    hass.wait_until_succeeds(find_discovered(ptr_address, ptr_hostname), TIMEOUT)
 
-    wait_discovered(ptr_address, ptr_hostname)
-
-    # ここまで来ていれば監視も始まっているので、流したものは必ず拾えます。
-    with network_of(lan):
-        send_dhcp_request(peer_interface, ptr_address, dhcp_address, "dhcp-probe")
-    wait_discovered(dhcp_address, "dhcp-probe")
+    # Home Assistantは、ARPとPTRで探し始めた後にDHCPの監視を始めます。
+    # 監視より先に流したものは拾われないので、見付かるまで流し直します。
+    deadline = time.monotonic() + TIMEOUT.total_seconds()
+    while hass.execute(find_discovered(dhcp_address, "dhcp-probe"))[0] != 0:
+        assert time.monotonic() < deadline, "DHCPREQUESTから機器が見付かりません"
+        with network_of(lan):
+            send_dhcp_request(peer_interface, ptr_address, dhcp_address, "dhcp-probe")
+        time.sleep(1)

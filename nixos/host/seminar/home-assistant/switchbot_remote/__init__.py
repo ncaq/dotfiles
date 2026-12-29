@@ -9,7 +9,7 @@
 
 import probatio
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -49,6 +49,12 @@ async def press_button(hass: HomeAssistant, entity_id: str, button: str) -> None
         raise HomeAssistantError(
             f"{entity_id}の「{button}」を送れませんでした: {error!r}"
         ) from error
+    # 上流の統合が状態を変えるのは、オンとオフを送った時だけ。
+    # ボタンで点けてもオフのままだと、次に消そうとした時に点ける命令が送られる。
+    # 消すのはどのリモコンでも`switch.turn_off`で出来るので、名前のボタンは点けるものとして扱う。
+    # リモコンは状態を問い合わせられないので、次にオンかオフを送るまで上書きされない。
+    if (state := hass.states.get(entity_id)) is not None:
+        hass.states.async_set(entity_id, STATE_ON, state.attributes)
 
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:

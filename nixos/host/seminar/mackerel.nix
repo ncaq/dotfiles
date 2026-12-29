@@ -259,12 +259,13 @@ in
         # `garage.ncaq.net`はこのホストの上ではローカルのCaddyを向いていて(`caddy.nix`)、
         # Cloudflareの証明書を見られないので使えません。
         certificate-universal-ssl = certificateCheck "forgejo.ncaq.net";
-        # PagesとR2のカスタムドメインは、
+        # PagesとR2とAI Searchのカスタムドメインは、
         # Universal SSLとは別の証明書をホストごとに持っています。
         certificate-apex = certificateCheck "ncaq.net";
         certificate-www = certificateCheck "www.ncaq.net";
         certificate-mta-sts = certificateCheck "mta-sts.ncaq.net";
         certificate-cdn = certificateCheck "cdn.ncaq.net";
+        certificate-search-for-agents = certificateCheck "search-for-agents.ncaq.net";
       }
       # niks3はルートのGETがread proxyに渡ってS3から`index.html`を取るので、
       # Garageの負荷に巻き込まれますし、

@@ -67,12 +67,10 @@ let
   }
   // lib.mapAttrs (_: def: def.nixosSystem) hostDefs;
 
-  # `builtins.seq`でテストの値を強制してからビルドを成功させる。
-  # 強制はderivationのinstantiation時にだけ起きるので、
-  # `nix flake show`のように属性へ触れるだけのコマンドではテストは走らない。
-  #
-  # `testers`か`runCommand`を受け取るテストは、返したderivationをそのまま載せる。
-  # どちらの形かは関数の引数で見分けるので、見分けるためにテストの値を強制することはない。
+  # テストの値を強制するのは、derivationのinstantiation時だけにする。
+  # `nix flake show`のように属性へ触れて名前を読むだけのコマンドで、
+  # テストや実機の構成を評価しないためである。
+  # どちらの形のテストかも関数の引数で見分けて、見分けるために値を強制することはしない。
   mkNixTest =
     path:
     let
@@ -84,8 +82,19 @@ let
     in
     lib.nameValuePair name (
       if wanted ? testers || wanted ? runCommand then
-        result
+        # テストの最上位の`assert`は、返したderivationに触れるだけで評価されるので包む。
+        lib.lazyDerivation {
+          derivation = result;
+          passthru = {
+            inherit name;
+          }
+          // lib.optionalAttrs (wanted ? testers) {
+            # 失敗を調べる時に、マシンを対話的に動かすためのもの。
+            inherit (result) driverInteractive;
+          };
+        }
       else
+        # `builtins.seq`でテストの値を強制してからビルドを成功させる。
         runCommand name {
           passed = builtins.seq (
             assert result;

@@ -17,23 +17,24 @@
   - 構成をホストの外に持つコンテナ(`template.nix`)へ、`local.idmapBindMounts`で書き込める形で渡すディレクトリ。
     中のrootには人やエージェントがsshで入って`sudo`でなれる
 
-  他のコンテナの`local.persist`のディレクトリは見ない。
-  `template.nix`が`0750`でサービスユーザの所有にしていて、
-  ホストの権限の無いユーザは辿れないため。
+  他のコンテナへ`local.idmapBindMounts`で渡すディレクトリは見ない。
+  `local.persist`から渡るものは`template.nix`が`0750`でサービスユーザの所有にしていて、
+  ホストの権限の無いユーザは辿れない。
+  誰でも辿れるディレクトリを直に書く時は(`nixos/host/seminar/samba.nix`)、
+  書く側が`nosuid`のマウントの上に置く。
 */
 { lib, config, ... }:
 let
-  # ディレクトリを覆うマウントは、パスの前方一致が最も長いもの。
-  covers =
-    path: mountPoint: mountPoint == "/" || path == mountPoint || lib.hasPrefix "${mountPoint}/" path;
   mountOptionsOf =
     path:
     let
-      longest = lib.foldl' (
-        best: mountPoint: if lib.stringLength mountPoint > lib.stringLength best then mountPoint else best
-      ) "" (lib.filter (covers path) (lib.attrNames config.fileSystems));
+      covering = lib.filter (mountPoint: lib.path.hasPrefix (/. + mountPoint) (/. + path)) (
+        lib.attrNames config.fileSystems
+      );
     in
-    config.fileSystems.${longest}.options or [ ];
+    # 効くのは最も内側のマウント。
+    # 同じパスを覆うもの同士は片方がもう片方の先頭の部分なので、名前の順で最後になる。
+    if covering == [ ] then [ ] else config.fileSystems.${lib.last covering}.options;
 
   guests = lib.filterAttrs (_: c: c.flake != null) config.containers;
   writableDirectories = [

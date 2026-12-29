@@ -39,7 +39,6 @@
   config,
   inputs,
   hardening,
-  journalForward,
   ...
 }:
 let
@@ -277,12 +276,6 @@ in
           lib.any (directory: lib.hasPrefix "${directory}/" key.path) (lib.attrNames guest.local.guestPersist)
         ) guest.services.openssh.hostKeys;
       message = "${name}: 中のsshdのホスト鍵が、残すディレクトリの外にあります";
-    }
-    {
-      assertion =
-        (guest.services.journald.settings.Journal.ForwardToSocket or null)
-        == journalForward.containerSocket;
-      message = "${name}: 中の構成がjournalを送る先が、ホストが見せるソケット(${journalForward.containerSocket})と食い違っています";
     }
   ];
 }

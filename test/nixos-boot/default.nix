@@ -9,10 +9,9 @@
     `.py`の`test`へ渡す引数の属性集合を返す。
     `machine`はここで渡すので、返すのはNixの値だけでよい。
     `config`はテストVMではなく実機の構成で、確かめる対象をそこから集める。
-    テストVMはホストの`fileSystems`を持たないので、マウントもそこから確かめる。
-    そのホストに確かめる対象が無い時と、`assert`だけで確かめ終わる時は、`null`を返す。
-    `assert`だけのトピックは`.py`を持たない。
-    どちらもファイルを足すだけで全ホストのテストに加わる。
+    そのホストに確かめる対象が無い時は`null`を返す。
+    ファイルを足すだけで全ホストのテストに加わる。
+    足す前に、ブートしなくても確かめられないかを`test/README.md`で確かめる。
 
     確かめる対象があるかは守りたいもの(コンテナを持つホストなど)で決めて、
     守り方(マウントやテーブルの宣言など)には連動させない。
@@ -20,7 +19,7 @@
     宣言が消えた時に検査ごと消えずに評価で止まるようにする。
 
   なぜトピックごとにVMを分けないか:
-    1回のテストの時間の大半はブートで、ブートした後の確認は全部で十数秒しかかからない。
+    1回のテストの時間の大半はブートで、ブートした後の確認は全部で数秒しかかからない。
     トピックごとにVMを分けてもブートの回数が増えるだけになる。
     ホストごとのテストは別のderivationなので、ホスト同士は並列に走る。
 */
@@ -84,6 +83,12 @@ lib.mapAttrs
       };
       nodes.machine = {
         imports = hostDef.modules ++ [ ./vm ];
+        # テストVMはホストの`fileSystems`を丸ごと差し替えるので、そのままでは実機と違うマウントになる。
+        # ディレクトリを`nosuid`などにするために自分自身へ重ねるbind mountは、
+        # 他のファイルシステムに依らずに作れるので、実機と同じものを渡す。
+        virtualisation.fileSystems = lib.mapAttrs (_: fileSystem: {
+          inherit (fileSystem) device fsType options;
+        }) (lib.filterAttrs (mountPoint: fileSystem: fileSystem.device == mountPoint) config.fileSystems);
         # ユニットの種類を問わずに無効化できるように、`systemd.services`などではなく`systemd.units`へ書く。
         systemd.units = lib.genAttrs disabledUnits (_: {
           enable = lib.mkForce false;

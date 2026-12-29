@@ -117,5 +117,14 @@ in
     );
   };
 
-  config.systemd = lib.mkMerge (lib.mapAttrsToList proxyOf activated);
+  config = {
+    systemd = lib.mkMerge (lib.mapAttrsToList proxyOf activated);
+
+    # 上の既定値は、`template.nix`の既定値と個々のコンテナの宣言との優先度の組み合わせで決まる。
+    # どれかを書き換えると、GPUを掴むコンテナがブートの時に起動するようになる。
+    assertions = lib.mapAttrsToList (name: container: {
+      assertion = !container.autoStart;
+      message = "containers.${name}: `local.socketActivation`で起動するコンテナが、`autoStart`でブートの時にも起動します";
+    }) activated;
+  };
 }

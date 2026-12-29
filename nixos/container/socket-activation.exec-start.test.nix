@@ -13,6 +13,10 @@
 let
   stub = {
     options = {
+      assertions = lib.mkOption {
+        type = lib.types.listOf lib.types.unspecified;
+        default = [ ];
+      };
       systemd = lib.mkOption {
         type = lib.types.submodule {
           freeformType = lib.types.attrsOf lib.types.anything;

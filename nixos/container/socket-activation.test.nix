@@ -1,7 +1,7 @@
 # `socket-activation.nix`が作るproxyの、待ち受けと中継を確認します。
 #
 # 待ち受けるIPv6とIPv4のloopbackは、片方が消えても評価とブートは通ったまま退行します。
-# 実機の宣言がproxyへ繋がっていることは、ブートテストの`test/nixos-boot/script/socket-activation.nix`が見ます。
+# 実機で他のユニットとポートが衝突していないことは、ブートテストの`loopback-listen`が見ます。
 { testers, localLib }:
 let
   targetAddress = "fd00::2";

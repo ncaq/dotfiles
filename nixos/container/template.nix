@@ -113,12 +113,12 @@ in
             };
             guestConfig = lib.mkOption {
               type = lib.types.nullOr lib.types.raw;
-              default = null;
+              default = if config.flake == null then config.config else null;
+              defaultText = lib.literalMD "`flake`を書いていなければ`containers.<name>.config`、書いていれば`null`";
               description = ''
-                構成をホストの外に持つコンテナの、中の構成。
-                `containers.<name>.config`を持たないコンテナの中の構成を、
-                ブートテストのようにコンテナを種類を問わずに見るものが読めるようにする。
-                `flake`を書いたコンテナは必ず渡す。
+                コンテナの中の構成。
+                構成をホストの外に持つかを問わずに全てのコンテナを見るものが読む。
+                `flake`を書いたコンテナは`containers.<name>.config`を持たないので、必ず渡す。
               '';
             };
             # `pick`では素のbind mountだと所有者が無効なUIDに見えて、

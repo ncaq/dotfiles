@@ -81,6 +81,20 @@ in
       logSocket = "${config.microvm.stateDir}/${name}/notify.vsock_${toString journalForward.vsockPort}";
     });
 
+    # どちらも、submoduleやテンプレートのユニットへ足した定義と、各VMの定義の合成で決まります。
+    # 外れても、VMは動き続けてログだけが静かに残らなくなるか、既定のjournalを押し出せるようになります。
+    assertions = lib.concatMap (name: [
+      {
+        assertion =
+          config.microvm.vms.${name}.config.config.services.journald.settings.Journal ? ForwardToSocket;
+        message = "microvm.vms.${name}: 中のjournalをホストの受け手へ送る設定が入っていません";
+      }
+      {
+        assertion = (config.systemd.services."microvm@${name}".serviceConfig.LogNamespace or null) == name;
+        message = "microvm.vms.${name}: コンソールをjournalのnamespaceへ分けていません";
+      }
+    ]) vmNames;
+
     environment.etc = lib.genAttrs' vmNames (
       name:
       lib.nameValuePair "systemd/journald@${name}.conf" {

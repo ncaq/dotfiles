@@ -58,6 +58,16 @@ in
       logSocket = "${socketDirOf name}/socket";
     }) config.containers;
 
+    # 送り先はsubmoduleへ足した定義と各コンテナの定義の合成で決まる。
+    # 外れても、コンテナは動き続けてログだけが静かに残らなくなり、
+    # 障害が起きて読もうとした時に初めて気付くことになる。
+    # 構成をホストの外に持つコンテナは自分で送り先を書くので、書き忘れや食い違いもここで分かる。
+    assertions = lib.mapAttrsToList (name: c: {
+      assertion =
+        (c.local.guestConfig.services.journald.settings.Journal.ForwardToSocket or null) == containerSocket;
+      message = "containers.${name}: 中のjournalをホストの受け手(${containerSocket})へ送る設定が入っていません";
+    }) config.containers;
+
     systemd.services = lib.mapAttrs' (
       name: _:
       lib.nameValuePair "container@${name}" {

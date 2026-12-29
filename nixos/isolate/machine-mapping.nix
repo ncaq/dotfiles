@@ -165,6 +165,13 @@ in
           }";
         }
         {
+          # 外れても、IPv4で繋がる宛先には届き続けるので気付けない。
+          assertion =
+            config.machineAddresses == { }
+            || (config.networking.nat.enable && config.networking.nat.enableIPv6);
+          message = "machineAddresses are ULAs, so networking.nat.enable and networking.nat.enableIPv6 are required to reach the internet over IPv6";
+        }
+        {
           assertion = duplicateUidValues == [ ];
           message = "serviceUser uid values must be unique, but found duplicates: ${formatDuplicates toString uidEntries}";
         }

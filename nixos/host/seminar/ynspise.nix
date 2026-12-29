@@ -39,7 +39,6 @@
   config,
   inputs,
   hardening,
-  journalForward,
   ...
 }:
 let
@@ -269,10 +268,14 @@ in
       message = "${name}: 中の構成の`networking.hosts`が、ホスト上のCaddyへ向ける名前(${builtins.toJSON caddyHosts})と食い違っています";
     }
     {
+      # コンテナは`ephemeral`なので、外に置くと再起動のたびにホスト鍵が変わります。
       assertion =
-        (guest.services.journald.settings.Journal.ForwardToSocket or null)
-        == journalForward.containerSocket;
-      message = "${name}: 中の構成がjournalを送る先が、ホストが見せるソケット(${journalForward.containerSocket})と食い違っています";
+        guest.services.openssh.hostKeys != [ ]
+        && lib.all (
+          key:
+          lib.any (directory: lib.hasPrefix "${directory}/" key.path) (lib.attrNames guest.local.guestPersist)
+        ) guest.services.openssh.hostKeys;
+      message = "${name}: 中のsshdのホスト鍵が、残すディレクトリの外にあります";
     }
   ];
 }

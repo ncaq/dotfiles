@@ -55,6 +55,16 @@
         # Linuxのインタフェース名は15文字まで。
         # 超えると評価は通って、ホストでVMを起動する時にTAPの作成で初めて失敗する。
         longTapEntries = lib.filter (e: lib.stringLength e.value > 15) tapEntries;
+        # ホスト側のアドレスは、VMの定義とは別に`systemd.network.networks`へ書く(`tap.nix`)。
+        # 書き忘れたり名前が食い違ったりしても、VMは起動してホストと繋がらないだけになる。
+        hasHostAddress6 =
+          tap:
+          lib.any (
+            network:
+            (network.matchConfig.Name or null) == tap
+            && lib.any (address: lib.hasInfix ":" address.Address) network.addresses
+          ) (lib.attrValues config.systemd.network.networks);
+        unaddressedTapEntries = lib.filter (e: !hasHostAddress6 e.value) tapEntries;
         macEntries = map (i: {
           name = i.vm;
           value = i.mac;
@@ -74,6 +84,12 @@
           assertion = longTapEntries == [ ];
           message = "microVM TAP interface ids must be at most 15 characters, but found: ${
             lib.concatMapStringsSep ", " (e: "${e.value} (${e.name})") longTapEntries
+          }";
+        }
+        {
+          assertion = unaddressedTapEntries == [ ];
+          message = "microVM TAP interfaces must have a host-side IPv6 address in systemd.network.networks, but it is missing for: ${
+            lib.concatMapStringsSep ", " (e: "${e.value} (${e.name})") unaddressedTapEntries
           }";
         }
         {

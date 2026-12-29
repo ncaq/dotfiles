@@ -436,7 +436,12 @@
           # 実際にビルドする`ciJobs`では要らなくなる。
           evalChecks = nixosEvalChecks // hmEvalChecks;
           nixTests = import ./test/collect-nix-tests.nix {
-            inherit lib localLib;
+            inherit
+              lib
+              localLib
+              hostDefs
+              system
+              ;
             inherit (pkgs) runCommand testers;
           };
           pythonPyright = import ./test/python-pyright.nix { inherit pkgs; };

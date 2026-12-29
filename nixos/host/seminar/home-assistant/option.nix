@@ -1,5 +1,10 @@
 # Home Assistantのモジュール同士が共有する値を宣言するオプション。
-{ lib, config, ... }:
+{
+  lib,
+  config,
+  localLib,
+  ...
+}:
 {
   options.local.homeAssistant = {
     port = lib.mkOption {
@@ -36,6 +41,14 @@
         コンテナへ自宅LANのmacvlanを渡す元になる、ホスト側のインタフェース名。
         実機の物理NICが無いテストVMでは差し替える。
       '';
+    };
+
+    guestLanInterface = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = localLib.nspawnIfname "mv-${config.local.homeAssistant.lanInterface}";
+      defaultText = lib.literalMD "`lanInterface`から導いた名前。15文字に収まらない名前はnspawnが縮めた後の名前";
+      description = "nspawnがコンテナの中の自宅LANのmacvlanに付けるインタフェース名。";
     };
   };
 }

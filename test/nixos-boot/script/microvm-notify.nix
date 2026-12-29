@@ -4,7 +4,7 @@
   lib,
   pkgs,
   config,
-  startsInTestVm,
+  startedMicrovms,
   ...
 }:
 let
@@ -19,11 +19,9 @@ let
   # 上の値と違えば何でも構いません。
   restartErrno = "124";
   # テストVMでも起動して、通知をvsockで受け取るmicroVMだけを見ます。
-  vmNames = lib.attrNames (
-    lib.filterAttrs (
-      name: vm: startsInTestVm name && vm.config.config.microvm.declaredRunner.supportsNotifySocket
-    ) (config.microvm.vms or { })
-  );
+  vmNames = lib.filter (
+    name: config.microvm.vms.${name}.config.config.microvm.declaredRunner.supportsNotifySocket
+  ) (lib.attrNames startedMicrovms);
   # ゲストがvsockのポート8888へ繋ぐと、cloud-hypervisorがホストのこのソケットへ繋ぎます。
   notifySocket = name: "${config.microvm.stateDir}/${name}/notify.vsock_8888";
 

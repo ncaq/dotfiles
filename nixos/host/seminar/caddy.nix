@@ -148,12 +148,11 @@ in
       #
       # どこからも向けられていない名前の仮想ホストは作りません。
       # ランナとynspiseの定義を全て外した時のniks3の名前がそうなります。
-      # 作ると引数の無い`bind`になり、どこで待ち受けるかがCaddyの暗黙の挙動で決まります。
-      # Caddy 2.11.9はその仮想ホストを設定ごと落としますが、それには頼りません。
+      # `listenAddresses`が空だと`bind`が付かず、ホストの443を全てのアドレスで待ち受けるためです。
       virtualHosts = lib.mapAttrs (name: backend: {
         useACMEHost = name;
+        listenAddresses = map (addr: "[${addr}]") (bindAddrsOf name);
         extraConfig = ''
-          bind ${lib.concatMapStringsSep " " (addr: "[${addr}]") (bindAddrsOf name)}
           ${lib.optionalString (niks3Backends ? ${name}) niks3StaticTokenGuard}
           reverse_proxy ${backend}
         '';

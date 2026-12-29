@@ -36,6 +36,7 @@
   ```
 
   マシンの型は、VMとコンテナに共通の`BaseMachine`で受ける。
+  `supportPackages`の`nspawn_network`のように、コンテナでしか使えないものを使う時は`NspawnMachine`で受ける。
   `subtest`は`Callable[[str], AbstractContextManager[None]]`で受ける。
 
   # なぜ引数で渡すか
@@ -108,6 +109,35 @@ let
   */
   fromFile = file: spec: builtins.readFile file + "\n\n" + call spec;
 
+  /**
+    `test/support`のモジュールを、テストスクリプトから`import`できるようにする。
+    `testers.runNixOSTest`の`extraPythonPackages`に渡す。
+
+    ```nix
+    testers.runNixOSTest {
+      extraPythonPackages = localLib.nixosTestScript.supportPackages;
+    }
+    ```
+
+    何を置くかは`test/README.md`に書いている。
+  */
+  supportPackages = pythonPackages: [
+    (pythonPackages.buildPythonPackage {
+      pname = "nixos-test-support";
+      version = "0";
+      pyproject = false;
+      src = lib.fileset.toSource {
+        root = ../test/support;
+        fileset = lib.fileset.fileFilter (file: file.hasExt "py") ../test/support;
+      };
+      installPhase = ''
+        runHook preInstall
+        install -D --mode=0444 --target-directory="$out/${pythonPackages.python.sitePackages}" ./*.py
+        runHook postInstall
+      '';
+    })
+  ];
+
   # 以下は末尾の`assert`のための入力。
   literals = toPython {
     flag = true;
@@ -167,5 +197,10 @@ assert lib.assertMsg (
 assert lib.assertMsg (builtins.hasContext derivationLiteral) "derivationのリテラルが文字列のコンテキストを保っていません";
 assert lib.assertMsg (builtins.hasContext nestedLiteral) "リストと属性集合の中の文字列が、文字列のコンテキストを保っていません";
 {
-  inherit toPython call fromFile;
+  inherit
+    toPython
+    call
+    fromFile
+    supportPackages
+    ;
 }

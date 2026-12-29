@@ -7,12 +7,12 @@
   そこで、Home Assistantが自分の状態を持つ`.storage`のファイルへ、起動する前に書き込む。
   画面で変えても、次に起動した時にここの値へ戻る。
 */
-{ config, localLib, ... }:
+{ config, ... }:
 let
   inherit (config.local.homeAssistant)
     port
     hostName
-    lanInterface
+    guestLanInterface
     updateStorage
     ;
   addr = config.machineAddresses.hass;
@@ -30,7 +30,7 @@ in
       # `.storage`の形式は公開されていない内部のもので、上流の更新で変わる。
       # 最初の版の形で書けば、今の版の形への変換はHome Assistantがする。
       # 最初の版の形はもう変わらないので、更新に合わせて書き直さずに済む。
-      # 変換されなくなったことには、ブートテストの`home-assistant-proxy`と`home-assistant-lan-ipv4`で気付ける。
+      # 変換されなくなったことには、`network.test.nix`と`lan-ipv4.test.nix`で気付ける。
       storageFile =
         key: data:
         pkgs.writeText "home-assistant-storage-${key}.json" (
@@ -63,7 +63,7 @@ in
       network = storageFile "core.network" {
         configured_adapters = [
           "eth0"
-          (localLib.nspawnIfname "mv-${lanInterface}")
+          guestLanInterface
         ];
       };
 

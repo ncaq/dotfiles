@@ -27,7 +27,7 @@ def test(
     def assert_forwards_to(version: str) -> None:
         """ソケットが待ち受けていて、`version`の定義のコンテナへ中継することを確認します。"""
         assert state(SOCKET) == "active", state(SOCKET)
-        assert machine.wait_until_succeeds(connect).strip() == version
+        assert machine.wait_until_succeeds(connect, timeout=30).strip() == version
 
     def assert_stays_stopped() -> None:
         """接続が届いても、コンテナが起動しないことを確認します。"""

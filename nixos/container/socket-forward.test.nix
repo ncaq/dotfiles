@@ -38,6 +38,9 @@ testers.runNixOSTest {
           # コンテナのユニットの中身を、自分の版を返すHTTPサーバに差し替えます。
           # コンテナ側のアドレスはloopbackに付けます。
           "container@demo" = {
+            # 短い間に何度も起動し直すので、起動の回数の制限を外します。
+            # 下のproxyもコンテナと一緒に起動し直すので、同じようにします。
+            startLimitIntervalSec = lib.mkForce 0;
             environment.VERSION = "old";
             serviceConfig = lib.mkForce {
               ExecStart = pkgs.writeShellScript "demo-container" ''
@@ -51,6 +54,7 @@ testers.runNixOSTest {
               Restart = "on-failure";
             };
           };
+          demo-http-proxy.startLimitIntervalSec = 0;
           # 他のコンテナの停止に時間がかかって、構成の切り替えが止める段階に留まるのを真似ます。
           slow-stop = {
             wantedBy = [ "multi-user.target" ];

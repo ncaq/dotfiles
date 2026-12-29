@@ -40,7 +40,10 @@ let
     {
       services.${name} = {
         description = "Forward ${protocol} connections to the ${containerName} container";
-        requires = [ containerService ];
+        # `requires`では、コンテナが自分で止まった時にこのserviceだけが残る。
+        # 残ったserviceは待ち受けのファイル記述子を持ったままなので、ポートが開いたままになり、
+        # コンテナを起動し直しても、systemdは動いているserviceのソケットの起動を拒む。
+        bindsTo = [ containerService ];
         after = [ containerService ];
         serviceConfig = socketProxyd { inherit address port; };
       };
@@ -51,14 +54,14 @@ let
         listenStreams = [ (toString port) ];
         # コンテナを止める時はソケットも止める。
         # ソケットが待ち受けたままだと、コンテナを止めている間に届いた接続がproxyを起動して、
-        # proxyの`requires`がコンテナの起動を引き込む。
+        # proxyの`bindsTo`がコンテナの起動を引き込む。
         # 手で止めたコンテナが勝手に起動するだけでなく、
         # 構成の切り替えでは、新しいユニットを読み込む前にコンテナが古い定義で動き続けるか起動し直して、
         # 新しい定義が反映されないまま切り替えが成功で終わる。
         #
         # `partOf`はジョブとしての停止と再起動だけを伝えるので、
         # コンテナの中の`poweroff`のようにコンテナが自分で止まった時のために`StopPropagatedFrom`も書く。
-        # `bindsTo`は、ソケットの起動がコンテナの起動を引き込むので使わない。
+        # ソケットに`bindsTo`を書くと、ソケットの起動がコンテナの起動を引き込むので使わない。
         partOf = [ containerService ];
         unitConfig.StopPropagatedFrom = [ containerService ];
         wantedBy = [

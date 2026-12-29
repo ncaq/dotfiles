@@ -13,20 +13,19 @@
 let
   inherit (seminar) config;
   instances = lib.attrNames config.local.niks3.instances;
+  virtualHosts = lib.getAttrs (map (
+    name: "${name}.ncaq.net"
+  ) instances) config.services.caddy.virtualHosts;
 
-  # niks3の名前から、それを向けている全てのアドレスへの対応です。
-  # Caddyは、名前を向けているアドレスだけでその名前を受けます。
-  addresses = lib.genAttrs (map (name: "${name}.ncaq.net") instances) (
-    hostName:
-    lib.concatMap (hosts: lib.attrNames (lib.filterAttrs (_: lib.elem hostName) hosts)) (
-      lib.attrValues config.local.caddyMachineHosts
-    )
-  );
+  bracket = address: "[${address}]";
+  unbracket = address: lib.removePrefix "[" (lib.removeSuffix "]" address);
+  # niks3の名前から、Caddyがその名前を受けるアドレスへの対応です。
+  addresses = lib.mapAttrs (_: host: map unbracket host.listenAddresses) virtualHosts;
   backendAddresses = map (name: config.machineAddresses.${name}.guest6) instances;
 in
 assert lib.assertMsg (
   addresses != { } && lib.all (listens: listens != [ ]) (lib.attrValues addresses)
-) "ホストのCaddyへ向けたniks3の名前がありません: ${builtins.toJSON addresses}";
+) "ホストのCaddyがniks3の名前を受けるアドレスがありません: ${builtins.toJSON addresses}";
 testers.runNixOSTest {
   name = "seminar-caddy";
   extraPythonPackages = localLib.nixosTestScript.supportPackages;
@@ -40,19 +39,20 @@ testers.runNixOSTest {
     services.caddy = {
       enable = true;
       virtualHosts =
-        lib.mapAttrs (hostName: _: {
+        lib.mapAttrs (_: host: {
+          inherit (host) listenAddresses;
           # 実機の証明書はACMEで取るので、Caddyに自己署名の証明書を作らせます。
           extraConfig = ''
             tls internal
-            ${config.services.caddy.virtualHosts.${hostName}.extraConfig}
+            ${host.extraConfig}
           '';
-        }) addresses
+        }) virtualHosts
         // {
           # 転送先のniks3の代わりです。
-          ":${toString config.local.niks3.port}".extraConfig = ''
-            bind ${lib.concatMapStringsSep " " (address: "[${address}]") backendAddresses}
-            respond "niks3"
-          '';
+          ":${toString config.local.niks3.port}" = {
+            listenAddresses = map bracket backendAddresses;
+            extraConfig = ''respond "niks3"'';
+          };
         };
     };
   };

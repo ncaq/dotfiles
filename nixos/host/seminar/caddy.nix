@@ -152,8 +152,8 @@ in
       # Caddy 2.11.9はその仮想ホストを設定ごと落としますが、それには頼りません。
       virtualHosts = lib.mapAttrs (name: backend: {
         useACMEHost = name;
+        listenAddresses = map (addr: "[${addr}]") (bindAddrsOf name);
         extraConfig = ''
-          bind ${lib.concatMapStringsSep " " (addr: "[${addr}]") (bindAddrsOf name)}
           ${lib.optionalString (niks3Backends ? ${name}) niks3StaticTokenGuard}
           reverse_proxy ${backend}
         '';

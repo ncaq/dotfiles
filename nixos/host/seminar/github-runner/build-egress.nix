@@ -38,7 +38,7 @@
 
   ランナを動かすホストだけの都合なので、seminarのランナの設定と並べて置いている。
 */
-{ lib, config, ... }:
+{ config, ... }:
 let
   # nix-daemonがビルドへ割り当てるUIDの範囲。
   # `auto-allocate-uids`が使う`start-id`と`id-count`の、Nixの既定値。
@@ -48,48 +48,40 @@ let
   idCount = 8388608;
 in
 {
-  options.local.nixBuildUids = lib.mkOption {
-    type = lib.types.attrsOf lib.types.ints.positive;
-    readOnly = true;
-    default = {
-      first = startId;
-      last = startId + idCount - 1;
-    };
-    description = ''
-      出口を絞っている、Nixのビルドのプロセスの最初と最後のUID。
-      `build-egress.test.nix`がNixの既定値と比べるために読む。
+  networking.nftables.tables.nix-build-egress = {
+    family = "inet";
+    # UIDを集合にしておくと、テストが実機のテーブルを書き換えずに、自分の使えるUIDを足せる。
+    content = ''
+      ${config.local.privateNetworkSets}
+      set build-users {
+        typeof meta skuid
+        flags interval
+        elements = { ${toString startId}-${toString (startId + idCount - 1)} }
+      }
+
+      chain output {
+        type filter hook output priority filter; policy accept;
+        meta skuid @build-users jump build
+      }
+
+      chain build {
+        ${config.local.internetOnlyOutputRules}
+      }
     '';
   };
 
-  config = {
-    networking.nftables.tables.nix-build-egress = {
-      family = "inet";
-      content = ''
-        ${config.local.privateNetworkSets}
-        chain output {
-          type filter hook output priority filter; policy accept;
-          meta skuid ${toString config.local.nixBuildUids.first}-${toString config.local.nixBuildUids.last} jump build
-        }
-
-        chain build {
-          ${config.local.internetOnlyOutputRules}
-        }
-      '';
-    };
-
-    assertions = [
-      {
-        assertion = config.nix.settings.auto-allocate-uids or false;
-        message = "nix-build-egress: ビルドのUIDの範囲で絞っているので、`auto-allocate-uids`が要ります";
-      }
-      {
-        assertion = !(config.nix.settings ? start-id) && !(config.nix.settings ? id-count);
-        message = "nix-build-egress: `start-id`と`id-count`を変える時は、絞るUIDの範囲も合わせる必要があります";
-      }
-      {
-        assertion = config.services.resolved.enable;
-        message = "nix-build-egress: ビルドの名前解決をsystemd-resolvedのスタブ宛だけ通しているので、systemd-resolvedが要ります";
-      }
-    ];
-  };
+  assertions = [
+    {
+      assertion = config.nix.settings.auto-allocate-uids or false;
+      message = "nix-build-egress: ビルドのUIDの範囲で絞っているので、`auto-allocate-uids`が要ります";
+    }
+    {
+      assertion = !(config.nix.settings ? start-id) && !(config.nix.settings ? id-count);
+      message = "nix-build-egress: `start-id`と`id-count`を変える時は、絞るUIDの範囲も合わせる必要があります";
+    }
+    {
+      assertion = config.services.resolved.enable;
+      message = "nix-build-egress: ビルドの名前解決をsystemd-resolvedのスタブ宛だけ通しているので、systemd-resolvedが要ります";
+    }
+  ];
 }

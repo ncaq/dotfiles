@@ -34,6 +34,10 @@ in
           # 自宅の位置は公開のリポジトリに書けないので、画面に任せる。
           # 書けるものは`core-config.nix`と`network.nix`が`.storage`のファイルへ書き込む。
           homeassistant.time_zone = null;
+          # Lovelaceはダッシュボードの内部での名前で、`resources`は追加のカードのファイルの一覧。
+          # nixpkgsのモジュールは、カードを1つも足していなくても空の一覧を書く。
+          # 一覧は画面で管理しているので、YAMLにもあると起動のたびに警告が出る。
+          lovelace.resources = null;
           # 画面で作るオートメーションとシーンとスクリプトの置き場所。
           # `configuration.yaml`はNixが生成するので、画面が書く先は別のファイルに分けて読み込む。
           "automation ui" = "!include automations.yaml";

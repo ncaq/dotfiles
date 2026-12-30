@@ -10,7 +10,7 @@ let
   inherit (config.local.homeAssistant) updateExistingStorage;
   inherit (config.local.ollama) models;
   # 接続先はbulletとseminarのどちらにもなるので、両方にあるモデルを使う。
-  sharedModels = lib.intersectLists models.cuda.general models.cpu.general;
+  sharedModels = lib.intersectLists models.vram32GiB.general models.cpu.general;
   declared = {
     model = lib.head sharedModels;
     # 統合は長さを必ず送るので、項目を消すと統合の既定の8192になる。

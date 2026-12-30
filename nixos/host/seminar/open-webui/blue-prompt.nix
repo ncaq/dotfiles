@@ -27,17 +27,17 @@ in
   # Open WebUIの上流は`nixos/host/seminar/ollama-failover.nix`のCaddyがbulletを優先して選び、
   # 落ちていればseminarのOllamaへフォールバックする。
   # どちらへ繋がってもこのModelが応答できるように、
-  # CUDAのホストとCPUで推論するホストの両方に同じ名前のモデルがあることを確かめる。
+  # bulletの構成とseminarの構成の両方に同じ名前のモデルがあることを確かめる。
   # モデルを入れ替えた時に名前を直し忘れても、
   # 評価の時点で気付ける。
   assertions =
     map
-      (accelerator: {
-        assertion = lib.elem baseModelId config.local.ollama.models.${accelerator}.general;
-        message = "blue-promptの上流モデル${baseModelId}がlocal.ollama.models.${accelerator}.generalにありません。";
+      (profile: {
+        assertion = lib.elem baseModelId config.local.ollama.models.${profile}.general;
+        message = "blue-promptの上流モデル${baseModelId}がlocal.ollama.models.${profile}.generalにありません。";
       })
       [
-        "cuda"
+        "vram32GiB"
         "cpu"
       ];
 

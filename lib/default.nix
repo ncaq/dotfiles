@@ -59,7 +59,7 @@ let
     nixosTestScript = import ./nixos-test-script.nix { inherit lib; };
     nixpkgsConfig = import ./nixpkgs-config.nix { inherit lib; };
     nspawnIfname = import ./nspawn-ifname.nix { inherit lib; };
-    ollamaContext = import ./ollama-context.nix;
+    ollamaContext = import ./ollama-context.nix { inherit lib; };
     ollamaModelNames = import ./ollama-model-names.nix;
     ollamaTailscaleService = import ./ollama-tailscale-service.nix;
     ollamaTailscaleUrl = import ./ollama-tailscale-url.nix { inherit lib; };

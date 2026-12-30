@@ -1,7 +1,9 @@
 /**
-  アクセラレータごとに、役割から実際のモデル名を引く表。
+  Ollamaに使わせるVRAMの量で分けた構成ごとに、役割から実際のモデル名を引く表。
 
-  型: { cuda = { general, translate }; cpu = { general, translate }; embedding; }
+  型: { vram32GiB = { general, translate }; cpu = { general, translate }; embedding; }
+
+  それぞれの構成に要るVRAMの量は`lib/ollama-context.nix`の`requiredVramMiB`にある。
 
   NixOSモジュールからは`localLib.ollamaModelNames`を直接読まず、
   `nixos/ollama/model.nix`がここから設定する`local.ollama.models`を参照すること。
@@ -35,7 +37,7 @@ let
 in
 {
   # モデルごとのcontextの長さとVRAMの空きの実測は`lib/ollama-context.nix`にある。
-  cuda = {
+  vram32GiB = {
     general = [
       # Googleの31Bのdense。visionに対応する。
       # 一段上のq8_0は本体だけで30.39GiBあり、KVキャッシュを載せる余地が無い。
@@ -52,14 +54,14 @@ in
   # 総パラメータではなくactive parameterが効くため、
   # 基本的に同じ品質帯ならdenseよりMoEの方が圧倒的に速い。
   cpu = {
-    # CUDAのホストと同じactive 3BのMoE。
+    # `vram32GiB`と同じactive 3BのMoE。
     general = [ qwen4Uncensored ];
     # 31BのdenseはCPUでは待っていられる速度が出ないので8Bにする。
     # 配布元の評価では8Bと31Bの翻訳精度の差は小さい。
     translate = [ "plamo-3-translate-8b:q4_k_m" ];
   };
   # RAGの埋め込みに使うモデル。
-  # アクセラレータ別にしない理由は`nixos/ollama/option.nix`のオプションの説明にある。
+  # 構成別にしない理由は`nixos/ollama/option.nix`のオプションの説明にある。
   #
   # モデルの選定はblue-promptのKnowledge 10011チャンクと20問での実測に基づく。
   # multilingual-e5-largeはtop3命中率0.70/MRR 0.605で、

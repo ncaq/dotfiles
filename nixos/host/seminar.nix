@@ -4,6 +4,7 @@
     # `common-cpu-amd`はこれが読み込む。
     nixos-hardware.nixosModules.common-cpu-amd-pstate
     nixos-hardware.nixosModules.common-gpu-amd
+    nixos-hardware.nixosModules.common-gpu-nvidia-nonprime
     nixos-hardware.nixosModules.common-pc-ssd
 
     ../server

@@ -88,11 +88,12 @@ container.runTest {
 
   args = {
     # LANの機器と直に話すmatterjs-serverから、読めてはいけないものです。
-    # Home Assistantの認証情報と、ホストのシステムバスを見せる場所があります。
+    # Home Assistantの認証情報と、ホストのシステムバスを見せる場所と、メディアの共有があります。
     secret_dirs = [
       container.storageDir
       "/run/home-assistant-account"
       "/run/host-dbus"
+      hass.services.home-assistant.config.homeassistant.media_dirs.local
     ];
     matter_state_dir = "/var/lib/${hass.systemd.services.matterjs-server.serviceConfig.StateDirectory}";
     host_address = address.host6;

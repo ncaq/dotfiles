@@ -26,6 +26,10 @@ let
   # `host`と`lan`のマシンの、`hass`へ繋がるインタフェース。
   peerInterface = "peer";
 
+  # `containerDefinitions`が作るのはbind mountする場所までなので、
+  # メディアの共有の中のディレクトリは、ホストのtmpfilesのルールをそのまま使って作る。
+  mediaRules = lib.filter (lib.hasPrefix "d ${hass.services.home-assistant.config.homeassistant.media_dirs.local}/") config.systemd.tmpfiles.rules;
+
   vlans = {
     veth = 1;
     lan = 2;
@@ -101,6 +105,7 @@ in
       containers = lib.getAttrs symbols {
         hass = {
           imports = localLib.containerDefinitions seminar "hass" ++ [ hassModule ];
+          systemd.tmpfiles.rules = mediaRules;
           virtualisation.interfaces = {
             eth0.vlan = vlans.veth;
             ${guestLanInterface}.vlan = vlans.lan;

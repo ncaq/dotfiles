@@ -186,7 +186,7 @@ flowchart TB
   subgraph IN["入口"]
     direction LR
     cf@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/cloudflare.svg", label: "Cloudflare Tunnel<br/>*.ncaq.net<br/>インターネットから", pos: "b", h: 32, constraint: "on" }
-    tss@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "Tailscale Services<br/>svc:*、80と443だけ<br/>tailnetから", pos: "b", h: 32, constraint: "on" }
+    tss@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "Tailscale Services<br/>svc:*<br/>tailnetから", pos: "b", h: 32, constraint: "on" }
     tsdirect@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/tailscale.svg", label: "ホストのアドレス<br/>tailnetから", pos: "b", h: 32, constraint: "on" }
     lan@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/router.svg", label: "ホストのアドレス<br/>自宅LANから", pos: "b", h: 32, constraint: "on" }
   end
@@ -221,6 +221,8 @@ flowchart TB
       end
     end
     subgraph TSLAN["tailnetと自宅LANの両方"]
+      direction LR
+      whisper["faster-whisper<br/>:10300"]
       semssh@{ img: "https://media.githubusercontent.com/media/ncaq/dotfiles/master/docs/logo/openssh.png", label: "ssh、mosh", pos: "b", h: 32, constraint: "on" }
     end
   end
@@ -246,19 +248,20 @@ flowchart TB
   tss tss_tsosvc@--> TSOSVC
   tss tss_bulsvc@--> BULSVC
   tsdirect tsdirect_tsoport@--> TSOPORT
+  tss tss_whisper@--> whisper
   tsdirect tsdirect_semssh@--> semssh
   tsdirect tsdirect_bulssh@--> bulssh
   %% bulletをseminarの下の段へ置くための見えない線。
   %% 無いとbulletが入口とseminarの間に挟まり、seminarへの線と交差する。
   SEM ~~~ BUL
-  lan lan_semssh@--> semssh
+  lan lan_tslan@--> TSLAN
 
   classDef internet stroke:#e5484d,stroke-width:2px
   classDef tailnet stroke:#0090ff,stroke-width:2px
   classDef lan stroke:#f76b15,stroke-width:2px
   class cf_pub,cf_both internet
-  class tsdirect_garage,tss_bothsvc,tss_tsosvc,tss_bulsvc,tsdirect_tsoport,tsdirect_semssh,tsdirect_bulssh tailnet
-  class lan_semssh lan
+  class tsdirect_garage,tss_bothsvc,tss_tsosvc,tss_bulsvc,tss_whisper,tsdirect_tsoport,tsdirect_semssh,tsdirect_bulssh tailnet
+  class lan_tslan lan
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc
@@ -269,7 +272,7 @@ flowchart TB
   WAFなどの名前ごとの設定はinfra.ncaq.netの`cloudflare/seminar_*.tf`にあります
 - Tailscale Servicesは各ホストの`local.tailscaleServe`が広告して(`nixos/core/tailscale-serve.nix`)、
   infra.ncaq.netの`tailscale/service.tf`が定義と承認をします。
-  Serviceの裏で待ち受けるポートは公開せず、80と443だけを受けます
+  HTTPのServiceは、裏で待ち受けるポートは公開せず、80と443だけを受けます
 - niks3は、
   tailnetからは全権限を持つ静的なAPIトークンで使い、
   インターネットからはOIDCで認証したGitHub Actionsのワークフローだけが書き込めます。
@@ -283,6 +286,9 @@ flowchart TB
   ynspiseはseminarの上のコンテナですが独立したホストなので、
   seminarのアドレスではなくynspise自身のtailnetのアドレスで受け付けます
 - sambaはtailnetからだけ受け付けます(`nixos/host/seminar/samba.nix`)
+- 音声を文字に起こすfaster-whisperは、HTTPではないWyomingプロトコルなので、
+  Tailscale Servicesでも443番ではなく10300番で受けます。
+  自宅LANからはホストの同じ番号のポートで受け付けて、mDNSでも広告します(`nixos/host/seminar/faster-whisper.nix`)
 - Cloudflare Tunnelはhttpsの1回の転送量の制限が厳しいので、
   forgejoはsshでもcloneやpushができるようにしています。
   sshはtailnetからだけ受け付けて、
@@ -316,6 +322,7 @@ flowchart LR
     end
     caddy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/caddy.svg", label: "Caddy :443<br/>vethのホスト側アドレスだけ", pos: "b", h: 32, constraint: "on" }
     ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama", pos: "b", h: 32, constraint: "on" }
+    whisper["faster-whisper"]
     subgraph DATA["データ"]
       direction LR
       pg@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/postgresql.svg", label: "postgresql<br/>Unixソケットだけ", pos: "b", h: 32, constraint: "on" }
@@ -337,6 +344,7 @@ flowchart LR
   runner -- "キャッシュの登録" --> caddy
   ynspise --> caddy
   caddy --> garage & NIKS3
+  hass -- "Wyoming" --> whisper
   %% 線のIDの書き方は最初の図に書いている。
   owui owui_ollamaB@-- "bulletを優先" --> ollamaB
   owui owui_ollamaS@-. "フォールバック" .-> ollamaS

@@ -45,33 +45,33 @@ def test(
     lan: NspawnMachine,
     tailnet: NspawnMachine,
     lan_interface: str,
-    lan_ssh_networks: list[str],
+    lan_allowed_networks: list[str],
     tailscale_interface: str,
     tailnet_networks: list[str],
-    ssh_port: int,
-    ports: list[int],
+    lan_ports: list[int],
+    tailnet_only_ports: list[int],
 ) -> None:
-    """`lan_ssh_networks`は、自宅LANのうちsshを許可している送信元のネットワークです。
-    `ports`は、全てのアドレスで待ち受けてコンテナへ中継するTCPのポートです。
+    """`lan_allowed_networks`は、自宅LANのうち`lan_ports`への接続を許可している送信元のネットワークです。
+    `tailnet_only_ports`は、LANからは繋がらず、tailnetから繋がるTCPのポートです。
     """
     # 1つずつ待たずに済むように、先に全て起動し始めます。
     for node in [machine, lan, tailnet]:
         node.start()
     machine.wait_for_unit("nftables.service")
     machine.wait_for_unit("sockets.target")
-    lan_networks = [*lan_ssh_networks, LAN_GLOBAL_NETWORK]
+    lan_networks = [*lan_allowed_networks, LAN_GLOBAL_NETWORK]
     attach(machine, lan, lan_interface, lan_networks)
     attach(machine, tailnet, tailscale_interface, tailnet_networks)
 
     with network_of(lan):
         # LANからの接続を丸ごと落としているだけではないことの対照です。
-        for network in lan_ssh_networks:
-            assert can_connect(address_in(network), ssh_port), network
+        for network, port in itertools.product(lan_allowed_networks, lan_ports):
+            assert can_connect(address_in(network), port), (network, port)
 
         # 時間切れを待つので同時に繋ぎます。作ったスレッドも同じ名前空間に入ります。
         blocked = [
-            (LAN_GLOBAL_NETWORK, ssh_port),
-            *itertools.product(lan_networks, ports),
+            *itertools.product([LAN_GLOBAL_NETWORK], lan_ports),
+            *itertools.product(lan_networks, tailnet_only_ports),
         ]
         with ThreadPoolExecutor(max_workers=len(blocked)) as pool:
             attempts = {
@@ -82,5 +82,5 @@ def test(
             assert not connected.result(), attempt
 
     with network_of(tailnet):
-        for port, network in itertools.product(ports, tailnet_networks):
+        for port, network in itertools.product(tailnet_only_ports, tailnet_networks):
             assert can_connect(address_in(network), port), (network, port)

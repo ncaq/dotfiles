@@ -190,6 +190,24 @@ in
           "--timeout"
           "3"
         ];
+        # sambaと同じ理由で、コンテナのアドレスへ直接繋ぎます。
+        # Wyomingの`describe`を送って、モデルの情報が返ることまで見ます。
+        # サーバはモデルを読み込み終えてから待ち受けるので、返ればモデルも載っています。
+        # パターンのキーの先頭の引用符を省く理由は、mcp-nixosのチェックと同じです。
+        faster-whisper = mkCheck [
+          (lib.getExe' pkgs.go-check-plugins "check-tcp")
+          "--hostname"
+          "[${config.machineAddresses.faster-whisper.guest6}]"
+          "--port"
+          (toString config.local.fasterWhisper.port)
+          "--escape"
+          "--send"
+          ''{"type":"describe"}\n''
+          "--expect-pattern"
+          ''type": ?"info"''
+          "--timeout"
+          "3"
+        ];
         # サーバはコンテナ内で動いていて、`healthcheck`専用の中継のソケットへ繋ぎます(`postgresql.nix`)。
         # ソケットは`healthcheck`ユーザにだけ繋げるようになっていて、
         # エージェントはそのユーザで動いているので、そのままpeer認証で繋がります。

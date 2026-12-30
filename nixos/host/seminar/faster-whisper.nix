@@ -47,18 +47,21 @@ let
   # 短い命令をCPUだけですぐに認識できる。
   #
   # Nix storeから渡す。
-  # 名前で指定すると初回の起動でインターネットから取得するので、
+  # 手元に無いモデルは、サーバが起動する時にインターネットから取得するので、
   # コンテナの出口を開けることになる。
-  model = pkgs.linkFarm "sherpa-onnx-nemo-haas-ja" (
-    lib.mapAttrs
+  modelName = "sherpa-onnx-nemo-haas-ja-v1.0-int8";
+  models = pkgs.linkFarm "faster-whisper-models" (
+    lib.mapAttrs'
       (
         file: hash:
-        localLib.fetchHuggingFace pkgs {
-          owner = "csukuangfj";
-          repo = "sherpa-onnx-nemo-haas-ja-v1.0-int8";
-          rev = "590e659cbb14dc72b709fb0d41a5a7239e9239f3";
-          inherit file hash;
-        }
+        lib.nameValuePair "${modelName}/${file}" (
+          localLib.fetchHuggingFace pkgs {
+            owner = "csukuangfj";
+            repo = modelName;
+            rev = "590e659cbb14dc72b709fb0d41a5a7239e9239f3";
+            inherit file hash;
+          }
+        )
       )
       {
         "decoder.int8.onnx" = "sha256-kI+SeQTxc7iH31yLhWoBEbgTNx+SlxCE7IvB6v+Zbfo=";
@@ -113,10 +116,14 @@ in
               zeroconf.enable = false;
               # モデルの形式に対応する、sherpa-onnxで計算する。
               sttLibrary = "sherpa";
-              model = "${model}";
+              # モデルのパスを直接渡さずに、置き場所の中の名前で指定する。
+              # サーバの3.11.0からは、`/`を含むとHugging Faceのリポジトリの名前として扱われる。
+              model = modelName;
               language = "ja";
               device = "cpu";
               extraArgs = [
+                "--download-dir"
+                "${models}"
                 "--cpu-threads"
                 (toString config.local.cpuCores)
                 # 声の無い前後の区間を落としてから認識する。

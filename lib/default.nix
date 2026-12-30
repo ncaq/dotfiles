@@ -46,6 +46,7 @@ let
     cpuTargets = import ./cpu-targets.nix { inherit lib; };
     duplicates = import ./duplicates.nix { inherit lib; };
     fetchHuggingFace = pkgs: import ./fetch-hugging-face.nix { inherit pkgs; };
+    gpuSpecs = import ./gpu-specs.nix { inherit lib; };
     hardening = import ./systemd-hardening.nix;
     importDirModules = import ./import-dir-modules.nix { inherit lib; };
     ipv6AddressType = import ./ipv6-address-type.nix { inherit lib; };

@@ -12,5 +12,8 @@
 
     ./seminar
   ];
-  local.cpuTarget = "AMD Ryzen 5 7600 6-Core Processor";
+  local = {
+    cpuTarget = "AMD Ryzen 5 7600 6-Core Processor";
+    gpus = [ "TU106 [GeForce GTX 1650]" ];
+  };
 }

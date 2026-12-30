@@ -20,8 +20,7 @@
 let
   cfg = config.local.fasterWhisper;
   addr = config.machineAddresses.faster-whisper;
-  hostName = "faster-whisper";
-  inherit (cfg) port;
+  inherit (cfg) hostName port;
   inherit (config.local) lan;
 
   # テストVMのようにドライバの無いホストではCPUで推論する。
@@ -82,13 +81,20 @@ in
       description = "Wyomingプロトコルで待ち受けるポート。コンテナ側とホスト側で共通。";
     };
 
+    hostName = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = "faster-whisper";
+      description = "`clients`のコンテナの中から繋ぐ時の名前。名前は`/etc/hosts`でだけ引ける。";
+    };
+
     clients = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
       example = [ "hass" ];
       description = ''
         音声認識を使うコンテナの名前。
-        ここに書いたコンテナの中からは、`${hostName}`という名前で繋がる。
+        ここに書いたコンテナの中からは、`hostName`の名前で繋がる。
       '';
     };
   };

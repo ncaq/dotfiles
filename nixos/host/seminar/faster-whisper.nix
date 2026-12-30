@@ -174,7 +174,14 @@ in
     # サーバは、クライアントが申告した長さの分だけ、確かめずにメモリへ溜める。
     # 繋げる機器の1台がおかしくなっても、他のサービスを巻き込まないように上限を設ける。
     # 普段の使用量より十分に大きい、大雑把な値。
-    systemd.services."container@faster-whisper".serviceConfig.MemoryMax = "8G";
+    #
+    # スワップを使ってでも認識を続けてほしいが、ホストのスワップを使い切る前には止める。
+    # `MemoryHigh`は付けない。
+    # 暴走したサーバが絞られるだけで止まらず、応答しないまま残って再起動もしなくなる。
+    systemd.services."container@faster-whisper".serviceConfig = {
+      MemoryMax = "8G";
+      MemorySwapMax = "8G";
+    };
 
     networking.firewall.extraInputRules = ''
       iifname "${lan.interface}" ip saddr ${lan.ipv4Subnet} tcp dport ${toString port} accept comment "Wyoming from LAN"

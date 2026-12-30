@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, config, ... }:
 {
   # 自宅LANの情報。
   # NetworkManagerにDHCPで任せているので`networking.interfaces`には宣言が無く、
@@ -13,11 +13,10 @@
     interface = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      default = "enp7s0";
+      default = "lan0";
       description = ''
         自宅LANに繋がる物理NICのインタフェース名。
-        systemdのpredictable network interface namesによるPCIスロット由来の名前なので、
-        NICを別のスロットへ差し替えたりマザーボードを替えたりすると変わる。
+        下の`.link`がこの名前を付ける。
       '';
     };
     ipv4Subnet = lib.mkOption {
@@ -34,6 +33,27 @@
       readOnly = true;
       default = "192.168.10.1";
       description = "自宅LANのルータのIPv4アドレス。";
+    };
+  };
+
+  # systemdが既定で付ける名前はPCIのバス番号に由来する。
+  # バス番号は、GPUやNVMe SSDを足したり外したりするだけで、NICに触らなくても変わる。
+  # 名前が変わるとfirewallの許可やコンテナのmacvlanが存在しないインタフェースを指すので、
+  # NICのMACアドレスで見分けて固定の名前を付ける。
+  #
+  # `.link`はudevが読むので、systemd-networkdの管理下に無いNICにも効く。
+  # 最初に一致した1つだけが適用されるので、
+  # systemdの`99-default.link`より前に並ぶ名前にする。
+  config.systemd.network.links."10-lan" = {
+    # オンボード有線NICのMACアドレス。
+    # このNICを親にするインタフェースが同じMACアドレスを名乗っても一致しないように、
+    # 現在のアドレスではなくハードウェアに焼かれたアドレスと比べる。
+    matchConfig.PermanentMACAddress = "9c:6b:00:17:28:ee";
+    linkConfig = {
+      Name = config.local.lan.interface;
+      # `99-default.link`が適用されなくなるので、
+      # PCIのバス番号などに由来する名前でも引けるように、同じ値を書く。
+      AlternativeNamesPolicy = "database onboard slot path mac";
     };
   };
 }

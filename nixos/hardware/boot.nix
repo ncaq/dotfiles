@@ -36,6 +36,20 @@
             enable = true;
             # デフォルトでMicrosoftやファームウェアの鍵が含まれるため、
             # ファームウェア特有の事情がない限り`extraArgs`の設定は基本的に不要です。
+            #
+            # Windowsを起動しないホストでもMicrosoftの鍵は外しません。
+            # 市販のGPUなどのOption ROMはMicrosoftの鍵で署名されているので、
+            # 鍵が無いとファームウェアに実行を拒否されて、
+            # 後から挿したGPUで画面が出なくなることがあります。
+            #
+            # 登録されるのは`/var/lib/sbctl/keys`が無くて鍵を新しく作った時だけです。
+            # 登録済みのホストの`db`を後から今の設定に合わせる時は、以下のコマンドを使います。
+            # sudo sbctl enroll-keys --partial db --microsoft --firmware-builtin --ignore-immutable
+            # `db`へ足すのではなく全体を置き換えるので、
+            # `--microsoft --firmware-builtin`の所はそのホストの`extraArgs`と同じにします。
+            # `--append`は登録済みの証明書を二重に入れるので使いません。
+            # 次の起動からPCR7が変わるので、
+            # PCR7に縛ったTPM2の登録がある時は、先に別の方法で復号できるようにしておきます。
           };
         };
         extraConfig = ''

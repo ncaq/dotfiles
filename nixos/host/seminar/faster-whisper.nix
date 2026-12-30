@@ -171,6 +171,11 @@ in
       };
     };
 
+    # サーバは、クライアントが申告した長さの分だけ、確かめずにメモリへ溜める。
+    # 繋げる機器の1台がおかしくなっても、他のサービスを巻き込まないように上限を設ける。
+    # 普段の使用量より十分に大きい、大雑把な値。
+    systemd.services."container@faster-whisper".serviceConfig.MemoryMax = "8G";
+
     networking.firewall.extraInputRules = ''
       iifname "${lan.interface}" ip saddr ${lan.ipv4Subnet} tcp dport ${toString port} accept comment "Wyoming from LAN"
       iifname "${lan.interface}" ip6 saddr fe80::/10 tcp dport ${toString port} accept comment "Wyoming from LAN link-local IPv6"

@@ -83,3 +83,5 @@ def test(
     )
     assert "INFO:faster_whisper:Processing audio" in journal, journal
     assert text not in journal, journal
+    # 監視のチェックは数分ごとに繋ぐので、そのたびにエラーを書かせてはいけません。
+    assert "Traceback" not in journal, journal

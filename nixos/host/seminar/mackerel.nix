@@ -191,20 +191,16 @@ in
           "3"
         ];
         # sambaと同じ理由で、コンテナのアドレスへ直接繋ぎます。
-        # Wyomingの`describe`を送って、モデルの情報が返ることまで見ます。
-        # サーバはモデルを読み込み終えてから待ち受けるので、返ればモデルも載っています。
-        # パターンのキーの先頭の引用符を省く理由は、mcp-nixosのチェックと同じです。
+        # サーバはモデルを読み込み終えてから待ち受けるので、繋がればモデルも載っています。
+        # Wyomingの`describe`を送って応答まで見ることはしません。
+        # `check-tcp`は応答を途中までしか読まずに切断するので、
+        # サーバがチェックのたびにエラーをログに書きます。
         faster-whisper = mkCheck [
           (lib.getExe' pkgs.go-check-plugins "check-tcp")
           "--hostname"
           "[${config.machineAddresses.faster-whisper.guest6}]"
           "--port"
           (toString config.local.fasterWhisper.port)
-          "--escape"
-          "--send"
-          ''{"type":"describe"}\n''
-          "--expect-pattern"
-          ''type": ?"info"''
           "--timeout"
           "3"
         ];

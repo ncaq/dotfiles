@@ -49,24 +49,27 @@ let
   # Nix storeから渡す。
   # 手元に無いモデルは、サーバが起動する時にインターネットから取得するので、
   # コンテナの出口を開けることになる。
-  modelName = "sherpa-onnx-nemo-haas-ja-v1.0-int8";
+  #
+  # sherpa-onnxの作者が公開している変換ではなく、有志の変換を使う。
+  # 前者はdecoderに`mode`という入力が増えていて、sherpa-onnxの2.0.4までは動かせない。
+  modelName = "Haas-ja-v1.5-sherpa-onnx-int8-fast";
   models = pkgs.linkFarm "faster-whisper-models" (
     lib.mapAttrs'
       (
         file: hash:
         lib.nameValuePair "${modelName}/${file}" (
           localLib.fetchHuggingFace pkgs {
-            owner = "csukuangfj";
+            owner = "mikasa0231";
             repo = modelName;
-            rev = "590e659cbb14dc72b709fb0d41a5a7239e9239f3";
+            rev = "6f056441f35d650261e86f0a9d19b65fd7419bf8";
             inherit file hash;
           }
         )
       )
       {
-        "decoder.int8.onnx" = "sha256-kI+SeQTxc7iH31yLhWoBEbgTNx+SlxCE7IvB6v+Zbfo=";
-        "encoder.int8.onnx" = "sha256-PJIj8F64+ySQFwnItWz+VkWfoB9nAsgkCFyhb9l54W8=";
-        "joiner.int8.onnx" = "sha256-u9dYOgytccxTFNIHYFfPejbeYvkpj3CCEdlYSm278ZY=";
+        "decoder.onnx" = "sha256-sKLqbBIqRLpOuvjtpfFmx941mNyBZo348jLBmPqF1xc=";
+        "encoder.tuned.onnx" = "sha256-K8kPK/86He4p3umKeHSxvKr6gjlZ1MIK4qYP4zE2n28=";
+        "joiner.onnx" = "sha256-LKE0OoXF1Ic/wgzpLzpr38+IH/JHSRaiEJ8yZ7UyGDs=";
         "tokens.txt" = "sha256-7HixPF2fFWzw1f29a1rsV4VoDzGckmMMEdXRGxS4OoQ=";
       }
   );

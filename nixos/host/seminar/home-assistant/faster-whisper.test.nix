@@ -26,18 +26,14 @@ container.runTest {
       servers.main = {
         enable = true;
         inherit (whisper.servers.main)
+          device
+          extraArgs
           language
           model
           sttLibrary
           uri
           ;
         zeroconf.enable = false;
-        # テストのサンドボックスにはGPUが無く、CPUは`float16`に対応しません。
-        device = "cpu";
-        extraArgs = [
-          "--compute-type"
-          "int8"
-        ];
       };
     };
   };

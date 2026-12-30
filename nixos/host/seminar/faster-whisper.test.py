@@ -72,7 +72,7 @@ def test(
     with network_of(peer):
         server, source = (address, port), allowed_sources[0]
         text = transcribe(server, source, rate, width, audio)
-        # Whisperは、声の無い区間を落とさないと、無音にも決まり文句を返します。
+        # モデルにそのまま渡すと、無音にも何かの言葉を当てはめます。
         silence = transcribe(server, source, rate, width, bytes(3 * rate * width))
     assert text
     assert silence == "", silence
@@ -81,7 +81,7 @@ def test(
     journal = whisper.succeed(
         "journalctl --sync; journalctl --unit=wyoming-faster-whisper-main --output=cat"
     )
-    assert "INFO:faster_whisper:Processing audio" in journal, journal
+    assert "INFO:wyoming_faster_whisper.__main__:Ready" in journal, journal
     assert text not in journal, journal
     # 監視のチェックは数分ごとに繋ぐので、そのたびにエラーを書かせてはいけません。
     assert "Traceback" not in journal, journal

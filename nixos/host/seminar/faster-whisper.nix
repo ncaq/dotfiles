@@ -1,5 +1,8 @@
 /**
-  音声を文字に起こすfaster-whisperを、Wyomingプロトコルで公開するNixOS Containerの定義。
+  音声を文字に起こすサーバを、Wyomingプロトコルで公開するNixOS Containerの定義。
+
+  faster-whisperという名前は、サーバのソフトウェアのwyoming-faster-whisperから取っている。
+  Whisper以外のモデルも動かせるもので、使うモデルとは関係が無い。
 
   WyomingはHTTPではなく、JSONの行と音声のバイト列を流す独自のTCPのプロトコルで、
   OpenAI互換のAPIしか話せないクライアントからは使えない。
@@ -12,6 +15,7 @@
 */
 {
   pkgs,
+  pkgs-unstable,
   lib,
   config,
   localLib,
@@ -23,51 +27,44 @@ let
   inherit (cfg) hostName port;
   inherit (config.local) lan;
 
-  # テストVMのようにドライバの無いホストではCPUで推論する。
-  # GTX 1650の速度はCPUと大きくは変わらないが、
-  # 専用のVRAMを使って、メインメモリとCPUを他のサービスに空けておける。
-  enableCuda = config.hardware.nvidia.enabled;
-  # 推論に必要な最小限だけを渡す。理由は`nixos/ollama/container.nix`と同じ。
-  nvidiaDevices = [
-    "/dev/nvidia-uvm"
-    "/dev/nvidia0"
-    "/dev/nvidiactl"
-  ];
+  # モデルを読むには、stableにあるものより新しいsherpa-onnxが要る。
+  package = pkgs-unstable.wyoming-faster-whisper.overridePythonAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      # 以下の2つを変える。
+      #
+      # - 声が無ければ、認識せずに空の文章を返す。
+      #   上流は`--vad-clip`で声が見付からないと、元の音声をそのまま認識する。
+      #   モデルは物音にも何かの言葉を当てはめるので、
+      #   音声アシスタントが話しかけられたと取り違える。
+      # - 認識した文章を既定のログに書かない。
+      #   家の中で話したことが、ホストのjournalに溜まっていくため。
+      ./faster-whisper.patch
+    ];
+  });
 
-  # CUDA版の依存は、CUDAチームのキャッシュ(`lib/nix-caches.nix`)から取れる。
-  package =
-    (if enableCuda then pkgs.pkgsCuda else pkgs).wyoming-faster-whisper.overridePythonAttrs
-      (old: {
-        # 認識した文章をjournalに残さない。
-        # サーバは認識した文章をINFOのログへそのまま書くので、
-        # 家の中で話したことがホストのjournalに溜まっていく。
-        # ユニットの`LogFilterPatterns`は、NixOS Testのコンテナの中で試すと効かなかったので、書き出す側を変える。
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace wyoming_faster_whisper/dispatch_handler.py \
-            --replace-fail "_LOGGER.info(text)" "_LOGGER.debug(text)"
-        '';
-      });
-
-  # モデルはNix storeから渡す。
-  # 名前で指定すると初回の起動でHugging Faceから取得するので、
-  # コンテナの出口をインターネットへ開けることになる。
-  model = pkgs.linkFarm "faster-whisper-large-v3-turbo" (
+  # 日本語専用のモデル。
+  # 必ず30秒分を計算するWhisperと違って、声の長さの分しか計算しないので、
+  # 短い命令をCPUだけですぐに認識できる。
+  #
+  # Nix storeから渡す。
+  # 名前で指定すると初回の起動でインターネットから取得するので、
+  # コンテナの出口を開けることになる。
+  model = pkgs.linkFarm "sherpa-onnx-nemo-haas-ja" (
     lib.mapAttrs
       (
         file: hash:
         localLib.fetchHuggingFace pkgs {
-          owner = "dropbox-dash";
-          repo = "faster-whisper-large-v3-turbo";
-          rev = "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf";
+          owner = "csukuangfj";
+          repo = "sherpa-onnx-nemo-haas-ja-v1.0-int8";
+          rev = "590e659cbb14dc72b709fb0d41a5a7239e9239f3";
           inherit file hash;
         }
       )
       {
-        "config.json" = "sha256-sCU+psDTvqax4Z6RoCrP07U/RGc2Lvy1o+axbJs6m34=";
-        "model.bin" = "sha256-52Yg+D1fW2nv09h+PcGAwb0h35++us/UM15eHvzAGNo=";
-        "preprocessor_config.json" = "sha256-fMxixvJ2WvHztGwAybWJRCaDWgUCHIucAe7LbftUJxE=";
-        "tokenizer.json" = "sha256-KXsTNyrEORYoVkT7loet08xi7ioa22DaPcJcyUwYcf0=";
-        "vocabulary.json" = "sha256-xpJg8qsm1lm3w5j5orK0jtDfFsO0fXMmeC/Zy6cWkME=";
+        "decoder.int8.onnx" = "sha256-kI+SeQTxc7iH31yLhWoBEbgTNx+SlxCE7IvB6v+Zbfo=";
+        "encoder.int8.onnx" = "sha256-PJIj8F64+ySQFwnItWz+VkWfoB9nAsgkCFyhb9l54W8=";
+        "joiner.int8.onnx" = "sha256-u9dYOgytccxTFNIHYFfPejbeYvkpj3CCEdlYSm278ZY=";
+        "tokens.txt" = "sha256-7HixPF2fFWzw1f29a1rsV4VoDzGckmMMEdXRGxS4OoQ=";
       }
   );
 in
@@ -104,24 +101,6 @@ in
       faster-whisper = {
         # 繋いでよい相手は下の`networking.firewall.extraInputRules`で絞る。
         local.socketForward.wyoming.port = port;
-        allowedDevices = lib.optionals enableCuda (
-          map (node: {
-            inherit node;
-            modifier = "rw";
-          }) nvidiaDevices
-        );
-        bindMounts = lib.mkIf enableCuda (
-          lib.genAttrs nvidiaDevices (device: {
-            hostPath = device;
-            isReadOnly = false;
-          })
-          // {
-            "/run/opengl-driver" = {
-              hostPath = "/run/opengl-driver";
-              isReadOnly = true;
-            };
-          }
-        );
         config = {
           services.wyoming.faster-whisper = {
             inherit package;
@@ -132,25 +111,17 @@ in
               # サーバ自身の広告はIPv4にしか対応していない上に、
               # コンテナの中から出してもvethの先の自宅LANには届かない。
               zeroconf.enable = false;
-              sttLibrary = "faster-whisper";
+              # モデルの形式に対応する、sherpa-onnxで計算する。
+              sttLibrary = "sherpa";
               model = "${model}";
               language = "ja";
-              device = if enableCuda then "cuda" else "cpu";
+              device = "cpu";
               extraArgs = [
-                # CTranslate2の文書ではGTX 1650でも`int8`を含む型を使えるが、
-                # 実際には起動はしても、認識のたびに`CUBLAS_STATUS_NOT_SUPPORTED`で失敗する。
-                # 同じ版のCUDA 13.5とモデルでも、RTX 5090では動く。原因は分かっていない。
-                # `float32`は4GiBのVRAMに載らない。
-                #
-                # GTX 16シリーズでは`float16`の出力が壊れるという報告があるが、
-                # seminarのGTX 1650では正しく認識できることを確かめている。
-                # https://github.com/SYSTRAN/faster-whisper/issues/1372
-                "--compute-type"
-                (if enableCuda then "float16" else "int8")
-                # 声の無い区間を落としてから認識する。
-                # Whisperは無音や雑音にも「ご視聴ありがとうございました」のような決まり文句を返す。
-                # 音声アシスタントが物音で起きた時に、それを話しかけられた言葉として扱ってしまう。
-                "--vad-filter"
+                "--cpu-threads"
+                (toString config.local.cpuCores)
+                # 声の無い前後の区間を落としてから認識する。
+                "--vad-clip"
+                "sherpa"
               ];
             };
           };

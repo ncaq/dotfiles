@@ -2,8 +2,6 @@
 # 無音からは何も聞き取らず、
 # 宣言した相手からだけ繋がり、認識した文章をjournalに残さないことを確認します(`faster-whisper.nix`)。
 #
-# テストのサンドボックスにはGPUが無いので、CPUで推論します。
-# CUDAで動くことは実機でしか確かめられません。
 # 自宅LANからホストのポートへ繋がることは、`tailnet-only-proxy.test.nix`が見ます。
 {
   lib,
@@ -52,15 +50,6 @@ testers.runNixOSTest {
   containers = {
     whisper = {
       imports = localLib.containerDefinitions seminar "faster-whisper";
-      services.wyoming.faster-whisper.servers.main = {
-        device = lib.mkForce "cpu";
-        # CPUは`float16`に対応しません。
-        # 同じオプションは後のものが使われるので、実機の他の引数を残したまま型だけを変えます。
-        extraArgs = lib.mkAfter [
-          "--compute-type"
-          "int8"
-        ];
-      };
       virtualisation.interfaces.eth0.vlan = 1;
       systemd.network = mkNetwork "eth0" [ address.guest6 ];
     };

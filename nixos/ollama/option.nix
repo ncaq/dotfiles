@@ -12,8 +12,9 @@
   ...
 }:
 let
-  contextLength = localLib.ollamaContext.length;
-  # そのアクセラレータで使うモデルを役割ごとに並べたもの。
+  cfg = config.local.ollama;
+  inherit (localLib.ollamaContext) requiredVramMiB;
+  # その構成で使うモデルを役割ごとに並べたもの。
   roleType = lib.types.submodule {
     options = {
       general = lib.mkOption {
@@ -37,23 +38,54 @@ let
 in
 {
   options.local.ollama = {
+    vramMiB = lib.mkOption {
+      type = lib.types.ints.unsigned;
+      default = 0;
+      description = ''
+        Ollamaに使わせてよいVRAMの量。
+        使うモデルとcontextの長さは、この量に収まる構成から選ばれる。
+
+        積んでいる量から自動で決めないのは、
+        GPUを他の用途に空けておきたいホストもあるためである。
+        0の時と、収まるGPUの構成が無い時は、GPUを使わずにCPUで推論する。
+      '';
+    };
+
+    profile = lib.mkOption {
+      type = lib.types.enum (lib.attrNames requiredVramMiB);
+      readOnly = true;
+      default = lib.foldl' (
+        best: name:
+        if requiredVramMiB.${name} <= cfg.vramMiB && requiredVramMiB.${name} > requiredVramMiB.${best} then
+          name
+        else
+          best
+      ) "cpu" (lib.attrNames requiredVramMiB);
+      defaultText = lib.literalMD "`vramMiB`に収まる中で、要るVRAMが最も多い構成";
+      description = ''
+        このホストで使う構成の名前。
+        構成ごとに要るVRAMの量は`lib/ollama-context.nix`の`requiredVramMiB`にある。
+        VRAMの量からモデルや長さを計算で決めることはせずに、
+        実測して決めた構成の中から選ぶ。
+      '';
+    };
+
     enableCuda = lib.mkOption {
       type = lib.types.bool;
-      default = config.hardware.nvidia.enabled;
-      defaultText = lib.literalExpression "config.hardware.nvidia.enabled";
+      readOnly = true;
+      default = requiredVramMiB.${cfg.profile} > 0;
+      defaultText = lib.literalMD "選ばれた構成がVRAMを使うかどうか";
       description = ''
         NVIDIAのGPUで推論するかどうか。
         falseならCPU向けのパッケージを使い、GPUのデバイスもコンテナへ渡さない。
-        GPUを積んだホストを増やしてもここを編集しなくて済むように、
-        NVIDIAのドライバを使うかどうかから導く。
       '';
     };
 
     contextLength = lib.mkOption {
       type = lib.types.attrsOf lib.types.int;
       readOnly = true;
-      default = contextLength.${if config.local.ollama.enableCuda then "cuda" else "cpu"};
-      defaultText = lib.literalExpression ''contextLength.''${if config.local.ollama.enableCuda then "cuda" else "cpu"}'';
+      default = localLib.ollamaContext.length.${cfg.profile};
+      defaultText = lib.literalExpression "localLib.ollamaContext.length.\${config.local.ollama.profile}";
       description = ''
         このホストで動かすモデルの名前から、contextの長さを引く表。
         `model.nix`がモデルの`num_ctx`へ焼き込む。
@@ -81,9 +113,9 @@ in
     models = lib.mkOption {
       type = lib.types.submodule {
         options = {
-          cuda = lib.mkOption {
+          vram32GiB = lib.mkOption {
             type = roleType;
-            description = "NVIDIAのGPUで推論するホストのモデル。";
+            description = "32GiB級のVRAMをOllamaに使わせるホストのモデル。";
           };
 
           cpu = lib.mkOption {
@@ -96,7 +128,7 @@ in
             description = ''
               RAGの埋め込みに使うモデル。
 
-              アクセラレータ別にしないのは、
+              構成別にしないのは、
               Open WebUIの`RAG_EMBEDDING_MODEL`が1つの固定文字列で、
               リクエストを受けるホストはCaddyのフェイルオーバが実行時に決めるためである。
               ホストごとにモデルが違うと、
@@ -109,7 +141,7 @@ in
       };
       readOnly = true;
       description = ''
-        アクセラレータごとに、役割から実際のモデル名を引く表。
+        構成ごとに、役割から実際のモデル名を引く表。
 
         `attrsOf`ではなく`submodule`にしてあるのは、
         `hostModels`の既定値も`blue-prompt.nix`もキーを決め打ちで引くためである。
@@ -120,15 +152,15 @@ in
         こちらを直接引くのは他のホストのOllamaを指す場合に限る。
         Open WebUIのようにtailnet越しに別のホストのOllamaを使う設定は、
         自分のハードウェアではなく接続先のハードウェアでモデルが決まるため、
-        アクセラレータを名指しする必要がある。
+        構成を名指しする必要がある。
       '';
     };
 
     hostModels = lib.mkOption {
       type = roleType;
       readOnly = true;
-      default = config.local.ollama.models.${if config.local.ollama.enableCuda then "cuda" else "cpu"};
-      defaultText = lib.literalExpression ''config.local.ollama.models.''${if config.local.ollama.enableCuda then "cuda" else "cpu"}'';
+      default = cfg.models.${cfg.profile};
+      defaultText = lib.literalExpression "config.local.ollama.models.\${config.local.ollama.profile}";
       description = ''
         このホストのハードウェアで実際に動かすモデル。
         役割からモデル名を引きたい設定は基本的にこれを使う。
@@ -230,4 +262,18 @@ in
       '';
     };
   };
+
+  config.assertions = [
+    {
+      assertion = cfg.vramMiB <= config.local.gpuVramMiB;
+      message = ''
+        local.ollama.vramMiB(${toString cfg.vramMiB})が、
+        積んでいるGPUのVRAMの量(${toString config.local.gpuVramMiB})を超えています。
+      '';
+    }
+    {
+      assertion = cfg.enableCuda -> config.hardware.nvidia.enabled;
+      message = "OllamaにGPUを使わせるには、NVIDIAのドライバを有効にする必要があります。";
+    }
+  ];
 }

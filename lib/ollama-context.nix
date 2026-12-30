@@ -1,14 +1,20 @@
 /**
   Ollamaのモデルごとのcontextの長さと、その配分。
 
-  型: { length = { cuda = AttrSet; cpu = AttrSet; }; budget = Int -> { context, output, history }; }
+  型: {
+    requiredVramMiB = { vram32GiB = Int; cpu = Int; };
+    length = { vram32GiB = AttrSet; cpu = AttrSet; };
+    budget = Int -> { context, output, history };
+  }
 
   home-managerのOpenCodeの設定(`home/core/opencode-ollama.nix`)もこれらを必要とするため、
   実体をここへ置く。
   home-managerからNixOSの`config`を引けない理由は、
   `lib/ollama-model-names.nix`の先頭に書いてある。
 */
+{ lib }:
 let
+  gpuSpecs = import ./gpu-specs.nix { inherit lib; };
   modelNames = import ./ollama-model-names.nix;
 
   # 翻訳の役割のモデルの長さ。
@@ -18,12 +24,20 @@ let
   # CPUで推論するホストの8Bも同じ理由で同じ長さにする。
   translateLength = 32768;
 
-  # アクセラレータごとに、モデル名からcontextの長さを引く表。
-  # `lib/ollama-model-names.nix`のそのアクセラレータの全てのモデルを、過不足なく持つ。
+  # 構成ごとの、Ollamaに使わせるVRAMの量の下限。
+  # 計算で見積もった量ではなく、`length`の長さを実測したGPUの全体の量を書く。
+  # それより少ないGPUで同じ長さが載ることは確かめていない。
+  requiredVramMiB = {
+    vram32GiB = gpuSpecs."GB202 [GeForce RTX 5090]".vramMiB;
+    cpu = 0;
+  };
+
+  # 構成ごとに、モデル名からcontextの長さを引く表。
+  # `lib/ollama-model-names.nix`のその構成の全てのモデルを、過不足なく持つ。
   # `nixos/ollama/model.nix`がモデルの`num_ctx`へ焼き込み、
   # OpenCodeの設定がハーネスへ伝える。
   length = {
-    # CUDAのホストでは、
+    # GPUで推論する構成では、
     # モデルごとに全層がGPUに載り、
     # VRAMの空きが`docs/vram-policy.md`の0.5GiB前後残る最大の長さを4096刻みで選ぶ。
     # KVキャッシュの大きさはモデルの構造で大きく違うので、
@@ -47,7 +61,7 @@ let
     # 移すと全層がGPUに載っていても生成は遅くなる。
     # この見積もりの余裕がほとんど無い長さは、
     # デスクトップのVRAMの使用量がわずかに増えただけで遅くなるので避ける。
-    cuda = {
+    vram32GiB = {
       # 画素数の上限は1179648で、
       # 投影器の計算用の領域は読み込みの時の150.63MiBから、
       # 上限の画像で約290MiBへ確保し直される。
@@ -121,11 +135,11 @@ let
       history = contextLength - output;
     };
 
-  # アクセラレータの全ての役割に現れるモデル名。
+  # 構成の全ての役割に現れるモデル名。
   roleModels =
-    accelerator:
+    profile:
     let
-      roles = modelNames.${accelerator};
+      roles = modelNames.${profile};
     in
     roles.general ++ roles.translate;
   sortedUnique =
@@ -145,15 +159,19 @@ in
 # 片方だけ書き換えると、
 # 長さの無いモデルが`num_ctx`無しで登録されたり、
 # 誰も使わない長さが残ったりするので、
-# どちらのアクセラレータでも過不足が無いことを確かめる。
+# どの構成でも過不足が無いことを確かめる。
 assert builtins.all (
-  accelerator:
-  sortedUnique (roleModels accelerator) == builtins.attrNames length.${accelerator}
-  || throw "${accelerator}の長さの表と`lib/ollama-model-names.nix`のモデルが一致しません"
+  profile:
+  sortedUnique (roleModels profile) == builtins.attrNames length.${profile}
+  || throw "${profile}の長さの表と`lib/ollama-model-names.nix`のモデルが一致しません"
 ) (builtins.attrNames length);
+# VRAMの量の無い構成は選ばれないまま残るので、過不足が無いことを確かめる。
+assert
+  builtins.attrNames requiredVramMiB == builtins.attrNames length
+  || throw "`requiredVramMiB`と`length`の構成が一致しません";
 # `budget`の配分が、足してcontextに収まることを確かめる。
 assert builtins.all (
-  accelerator:
+  profile:
   builtins.all (
     contextLength:
     let
@@ -161,18 +179,18 @@ assert builtins.all (
     in
     b.context == contextLength && b.output + b.history == b.context
     || throw "長さ${toString contextLength}の配分の合計がcontextと一致しません"
-  ) (builtins.attrValues length.${accelerator})
+  ) (builtins.attrValues length.${profile})
 ) (builtins.attrNames length);
 # 長さを変えた時に`budget`の比率の根拠が崩れても評価は黙って通ってしまうので、
 # 対話に使うモデルの応答の上限がClaude Codeの既定の32000を下回らないことを確かめる。
 assert builtins.all (
-  accelerator:
+  profile:
   builtins.all (
     model:
-    (budget length.${accelerator}.${model}).output >= 32000
-    || throw "${accelerator}の${model}の応答の上限がClaude Codeの既定の32000を下回っています"
-  ) modelNames.${accelerator}.general
+    (budget length.${profile}.${model}).output >= 32000
+    || throw "${profile}の${model}の応答の上限がClaude Codeの既定の32000を下回っています"
+  ) modelNames.${profile}.general
 ) (builtins.attrNames length);
 {
-  inherit length budget;
+  inherit requiredVramMiB length budget;
 }

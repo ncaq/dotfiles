@@ -27,17 +27,17 @@
 let
   inherit (localLib) ollamaContext;
 
-  # 接続するOllamaのホストと、そのホストのアクセラレータ。
+  # 接続するOllamaのホストと、そのホストの構成。
   # bulletを名指しするのはGPU推論を使いたいためで、
   # 他のホストのOllamaはコーディングに使える速度が出ない。
   #
   # 2つを組にして置くのは、
-  # contextの長さもモデルの一覧もアクセラレータから引くためです。
+  # contextの長さもモデルの一覧も構成から引くためです。
   # ホスト名の隣で決めておかないと、
   # 接続先を変えた時に片方だけが古いまま残り、
-  # CPUのホストへCUDAの前提を宣言したproviderが静かに生まれます。
+  # CPUのホストへGPUの前提を宣言したproviderが静かに生まれます。
   ollamaHostName = "bullet";
-  ollamaAccelerator = "cuda";
+  ollamaProfile = "vram32GiB";
 
   baseUrl = localLib.ollamaTailscaleUrl {
     hostName = ollamaHostName;
@@ -62,6 +62,6 @@ in
           inherit (budget) context output;
         };
       }
-    ) ollamaContext.length.${ollamaAccelerator};
+    ) ollamaContext.length.${ollamaProfile};
   };
 }

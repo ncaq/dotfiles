@@ -46,6 +46,7 @@ let
     cpuTargets = import ./cpu-targets.nix { inherit lib; };
     duplicates = import ./duplicates.nix { inherit lib; };
     fetchHuggingFace = pkgs: import ./fetch-hugging-face.nix { inherit pkgs; };
+    gpuSpecs = import ./gpu-specs.nix { inherit lib; };
     hardening = import ./systemd-hardening.nix;
     importDirModules = import ./import-dir-modules.nix { inherit lib; };
     ipv6AddressType = import ./ipv6-address-type.nix { inherit lib; };
@@ -58,7 +59,7 @@ let
     nixosTestScript = import ./nixos-test-script.nix { inherit lib; };
     nixpkgsConfig = import ./nixpkgs-config.nix { inherit lib; };
     nspawnIfname = import ./nspawn-ifname.nix { inherit lib; };
-    ollamaContext = import ./ollama-context.nix;
+    ollamaContext = import ./ollama-context.nix { inherit lib; };
     ollamaModelNames = import ./ollama-model-names.nix;
     ollamaTailscaleService = import ./ollama-tailscale-service.nix;
     ollamaTailscaleUrl = import ./ollama-tailscale-url.nix { inherit lib; };

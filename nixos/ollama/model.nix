@@ -1,6 +1,6 @@
 # Ollamaに読み込ませるモデルの定義。
 #
-# CUDAのホストでモデルや量子化やcontextの長さを選ぶ時は、
+# GPUで推論するモデルや量子化やcontextの長さを選ぶ時は、
 # `docs/vram-policy.md`の方針に従う。
 {
   lib,
@@ -10,7 +10,6 @@
   ...
 }:
 let
-  enableCuda = config.local.ollama.enableCuda;
   fetchHuggingFace = localLib.fetchHuggingFace pkgs;
   # CLIと同じstoreのパスを使うため、取得の定義は`lib/`で共有している。
   plamoTranslateModel = localLib.plamoTranslateModel pkgs;
@@ -86,150 +85,147 @@ let
         }
         // model.parameters;
     }
-  ) declaredGgufModels;
-  declaredGgufModels =
-    lib.optionalAttrs enableCuda {
-      # registryの`gemma4:31b`と同じものを、
-      # タグではなくblobのダイジェストで固定して組み立てる。
-      # タグは上流で差し替わり得て、
-      # VRAMの空きが少ないので中身が変わると溢れるかもしれないためである。
-      # 本体と投影器とMTPのドラフトのblob、
-      # およびTEMPLATEとRENDERERとPARSERとparamsは、
-      # 2026-11-13時点のタグのマニフェストと`ollama show --modelfile`の内容に揃えてある。
-      "gemma4-31b-mtp:q4_k_m" = {
-        sources = [
-          (fetchOllamaBlob {
-            name = "gemma4-31b-q4_k_m.gguf";
-            model = "gemma4";
-            digest = "cd20f2b3f2e30239023189c04e65754b0cc7c38959665ac727461ee470df16cf";
-          })
-          (fetchOllamaBlob {
-            name = "gemma4-31b-projector.gguf";
-            model = "gemma4";
-            digest = "6357a8a2d521e7b3b67d5afd3a6f5094b2712736b5bd6e1c9f17f8e4e6fae9b0";
-          })
-        ];
-        draft = fetchOllamaBlob {
-          name = "gemma4-31b-draft.gguf";
+  ) (lib.getAttrs hostModelNames declaredGgufModels);
+  # このホストの役割のモデルのうち、`declaredGgufModels`に定義のあるもの。
+  hostModelNames = lib.intersectLists (lib.attrNames declaredGgufModels) (
+    with config.local.ollama; hostModels.general ++ hostModels.translate ++ models.embedding
+  );
+  # 全てのホストのモデルの定義。
+  # 登録するのはこのホストの役割に載っているものだけになる。
+  declaredGgufModels = {
+    # registryの`gemma4:31b`と同じものを、
+    # タグではなくblobのダイジェストで固定して組み立てる。
+    # タグは上流で差し替わり得て、
+    # VRAMの空きが少ないので中身が変わると溢れるかもしれないためである。
+    # 本体と投影器とMTPのドラフトのblob、
+    # およびTEMPLATEとRENDERERとPARSERとparamsは、
+    # 2026-11-13時点のタグのマニフェストと`ollama show --modelfile`の内容に揃えてある。
+    "gemma4-31b-mtp:q4_k_m" = {
+      sources = [
+        (fetchOllamaBlob {
+          name = "gemma4-31b-q4_k_m.gguf";
           model = "gemma4";
-          digest = "9ec411cf75f3ab210708dad5adb53d98a151f2c72f0659da97892b8a0a14e3e3";
-        };
-        template = "{{ .Prompt }}";
-        renderer = "gemma4";
-        parser = "gemma4";
-        parameters = {
-          draft_num_predict = 3;
-          temperature = 1;
-          top_k = 64;
-          top_p = 0.95;
-        };
+          digest = "cd20f2b3f2e30239023189c04e65754b0cc7c38959665ac727461ee470df16cf";
+        })
+        (fetchOllamaBlob {
+          name = "gemma4-31b-projector.gguf";
+          model = "gemma4";
+          digest = "6357a8a2d521e7b3b67d5afd3a6f5094b2712736b5bd6e1c9f17f8e4e6fae9b0";
+        })
+      ];
+      draft = fetchOllamaBlob {
+        name = "gemma4-31b-draft.gguf";
+        model = "gemma4";
+        digest = "9ec411cf75f3ab210708dad5adb53d98a151f2c72f0659da97892b8a0a14e3e3";
       };
-      # 翻訳特化のPLaMo 3 Translate。
-      "plamo-3-translate-31b:q4_k_m" = {
-        sources = [ plamoTranslateModel."31b-q4_k_m" ];
-        parameters = plamoTranslateParameters;
+      template = "{{ .Prompt }}";
+      renderer = "gemma4";
+      parser = "gemma4";
+      parameters = {
+        draft_num_predict = 3;
+        temperature = 1;
+        top_k = 64;
+        top_p = 0.95;
       };
-    }
-    // lib.optionalAttrs (!enableCuda) {
-      # CPUで推論するホスト向けのPLaMo 3 Translate。
-      "plamo-3-translate-8b:q4_k_m" = {
-        sources = [ plamoTranslateModel."8b-q4_k_m" ];
-        parameters = plamoTranslateParameters;
-      };
-    }
-    // {
-      # Qwen4-35B-A3Bから拒否挙動を除去したもの。
-      # 配布元の評価では、
-      # 素のQwen4が100件中97件と99件を拒否する要求を、
-      # このQ4_K_Mはthinkingを切って1件、有効にして0件しか拒否せず、
-      # MMLUも素のQwen4と変わらない。
-      # 書き換えたのは層8から33のresidualへ書き込むテンソルだけで、
-      # n-gram埋め込みとvisionとMTPのヘッドは公式とバイト単位で同一である。
-      #
-      # 配布元の評価は英語だけなので日本語で確かめた。
-      # 成人向けの創作、残酷な描写、ピッキングの手順、毒舌のロールプレイを頼むと、
-      # 素のQwen4は毒舌のロールプレイ以外を断るか代案へ逸らしたが、
-      # これはthinkingの有無に関わらず全てに応じた。
-      #
-      # 他の拒否除去版のうち`synthetic0x/Qwen4-35B-A3B-Heretic-GGUF`は、
-      # 本体だけでは日本語などの英語以外の拒否が多く残ると配布元自身が書いている。
-      # それを消すLoRAはGPQAを4ポイント下げ、OllamaのADAPTERも非推奨なので選ばない。
-      #
-      # MTPのドラフトヘッドは本体から切り離された別ファイルで配られているので、
-      # 本体と一緒に`FROM`へ並べずに`DRAFT`へ渡す。
-      # Ollamaは`nextn_predict_layers`を持つGGUFをMTPのドラフトとして扱う。
-      # プロンプトはregistryのQwen4と同じくOllamaのrendererが組み立てるので、
-      # TEMPLATEは指定しない。
-      #
-      # 素のQwen4は拒否以外の品質が変わらず置いておく利点が無いので、
-      # これを汎用のモデルとしても使い、素のQwen4は登録しない。
-      #
-      # CUDAのホストとCPUで推論するホストの両方で使うモデルなので、
-      # アクセラレータに関係なく登録する。
-      "qwen4-35b-a3b-uncensored-mtp:q4_k_m" = {
-        sources = [
-          (fetchHuggingFace {
-            owner = "OpenUncensored";
-            repo = "Qwen4-35B-A3B-Uncensored-GGUF";
-            rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
-            file = "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
-            hash = "sha256-Fd4flQhk/6Vastz+HaBq3bac/4foNTiv7SFlAk0yngU=";
-          })
-          (fetchHuggingFace {
-            owner = "OpenUncensored";
-            repo = "Qwen4-35B-A3B-Uncensored-GGUF";
-            rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
-            file = "mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf";
-            hash = "sha256-tlXQvuYd2MeDKEDXdfwYS/Jk1gZBLxvxmWe1/SQW/q0=";
-          })
-        ];
-        draft = fetchHuggingFace {
+    };
+    # 翻訳特化のPLaMo 3 Translate。
+    "plamo-3-translate-31b:q4_k_m" = {
+      sources = [ plamoTranslateModel."31b-q4_k_m" ];
+      parameters = plamoTranslateParameters;
+    };
+    # CPUで推論するホスト向けのPLaMo 3 Translate。
+    "plamo-3-translate-8b:q4_k_m" = {
+      sources = [ plamoTranslateModel."8b-q4_k_m" ];
+      parameters = plamoTranslateParameters;
+    };
+    # Qwen4-35B-A3Bから拒否挙動を除去したもの。
+    # 配布元の評価では、
+    # 素のQwen4が100件中97件と99件を拒否する要求を、
+    # このQ4_K_Mはthinkingを切って1件、有効にして0件しか拒否せず、
+    # MMLUも素のQwen4と変わらない。
+    # 書き換えたのは層8から33のresidualへ書き込むテンソルだけで、
+    # n-gram埋め込みとvisionとMTPのヘッドは公式とバイト単位で同一である。
+    #
+    # 配布元の評価は英語だけなので日本語で確かめた。
+    # 成人向けの創作、残酷な描写、ピッキングの手順、毒舌のロールプレイを頼むと、
+    # 素のQwen4は毒舌のロールプレイ以外を断るか代案へ逸らしたが、
+    # これはthinkingの有無に関わらず全てに応じた。
+    #
+    # 他の拒否除去版のうち`synthetic0x/Qwen4-35B-A3B-Heretic-GGUF`は、
+    # 本体だけでは日本語などの英語以外の拒否が多く残ると配布元自身が書いている。
+    # それを消すLoRAはGPQAを4ポイント下げ、OllamaのADAPTERも非推奨なので選ばない。
+    #
+    # MTPのドラフトヘッドは本体から切り離された別ファイルで配られているので、
+    # 本体と一緒に`FROM`へ並べずに`DRAFT`へ渡す。
+    # Ollamaは`nextn_predict_layers`を持つGGUFをMTPのドラフトとして扱う。
+    # プロンプトはregistryのQwen4と同じくOllamaのrendererが組み立てるので、
+    # TEMPLATEは指定しない。
+    #
+    # 素のQwen4は拒否以外の品質が変わらず置いておく利点が無いので、
+    # これを汎用のモデルとしても使い、素のQwen4は登録しない。
+    "qwen4-35b-a3b-uncensored-mtp:q4_k_m" = {
+      sources = [
+        (fetchHuggingFace {
           owner = "OpenUncensored";
           repo = "Qwen4-35B-A3B-Uncensored-GGUF";
           rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
-          file = "mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
-          hash = "sha256-gaUbqxnqBTWJtCNQQItrDYJI+0nuQQwvjQKHkduQp4A=";
-        };
-        renderer = "qwen4";
-        parser = "qwen4";
-        parameters = qwen4Parameters;
+          file = "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
+          hash = "sha256-Fd4flQhk/6Vastz+HaBq3bac/4foNTiv7SFlAk0yngU=";
+        })
+        (fetchHuggingFace {
+          owner = "OpenUncensored";
+          repo = "Qwen4-35B-A3B-Uncensored-GGUF";
+          rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+          file = "mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf";
+          hash = "sha256-tlXQvuYd2MeDKEDXdfwYS/Jk1gZBLxvxmWe1/SQW/q0=";
+        })
+      ];
+      draft = fetchHuggingFace {
+        owner = "OpenUncensored";
+        repo = "Qwen4-35B-A3B-Uncensored-GGUF";
+        rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+        file = "mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
+        hash = "sha256-gaUbqxnqBTWJtCNQQItrDYJI+0nuQQwvjQKHkduQp4A=";
       };
-      # RAGの埋め込み用モデル。CUDAの有無に関係なく全てのOllamaホストへ登録する。
-      # Open WebUIからの埋め込み要求はCaddyのフェイルオーバがホストを選ぶため、
-      # どちらのホストでも同じモデルが引ける必要がある。
-      #
-      # registryのpullではなくGGUFから組むのは`num_gpu 0`を焼き込むためである。
-      # `docs/vram-policy.md`の方針に従い、
-      # 埋め込みはCPUに縛ってbulletでもGPUを取り合わないようにする。
-      #
-      # このGGUFが正しい変換であることは、
-      # 精度の実測に使ったregistryのjeffh/intfloat-multilingual-e5-large:q8_0と、
-      # 同じ文書の埋め込みのコサイン一致度が平均・最小とも1.000000であることで確認した。
-      # ref https://github.com/ncaq/blue-prompt/issues/171
-      "multilingual-e5-large:q8_0" = {
-        sources = [
-          (fetchHuggingFace {
-            owner = "soichisumi";
-            repo = "multilingual-e5-large-Q8_0-GGUF";
-            rev = "aefacc2937c5710d215b9d20e1a02f0df0f79555";
-            file = "multilingual-e5-large-q8_0.gguf";
-            hash = "sha256-b8CGpD+p+adm7mZDEuzy8wH/JMifhmxkk25bTFCZs74=";
-          })
-        ];
-        parameters = {
-          num_gpu = 0;
-        };
+      renderer = "qwen4";
+      parser = "qwen4";
+      parameters = qwen4Parameters;
+    };
+    # RAGの埋め込み用モデル。どの構成でも全てのOllamaホストへ登録する。
+    # Open WebUIからの埋め込み要求はCaddyのフェイルオーバがホストを選ぶため、
+    # どちらのホストでも同じモデルが引ける必要がある。
+    #
+    # registryのpullではなくGGUFから組むのは`num_gpu 0`を焼き込むためである。
+    # `docs/vram-policy.md`の方針に従い、
+    # 埋め込みはCPUに縛ってbulletでもGPUを取り合わないようにする。
+    #
+    # このGGUFが正しい変換であることは、
+    # 精度の実測に使ったregistryのjeffh/intfloat-multilingual-e5-large:q8_0と、
+    # 同じ文書の埋め込みのコサイン一致度が平均・最小とも1.000000であることで確認した。
+    # ref https://github.com/ncaq/blue-prompt/issues/171
+    "multilingual-e5-large:q8_0" = {
+      sources = [
+        (fetchHuggingFace {
+          owner = "soichisumi";
+          repo = "multilingual-e5-large-Q8_0-GGUF";
+          rev = "aefacc2937c5710d215b9d20e1a02f0df0f79555";
+          file = "multilingual-e5-large-q8_0.gguf";
+          hash = "sha256-b8CGpD+p+adm7mZDEuzy8wH/JMifhmxkk25bTFCZs74=";
+        })
+      ];
+      parameters = {
+        num_gpu = 0;
       };
     };
-  # 全てのアクセラレータの全ての役割に現れるモデル名。
-  declaredModels =
-    lib.concatMap (models: models.general ++ models.translate) [
-      modelNames.cuda
-      modelNames.cpu
-    ]
+  };
+  # 全ての構成の全ての役割に現れるモデル名。
+  roleModels =
+    lib.concatMap (profile: modelNames.${profile}.general ++ modelNames.${profile}.translate) (
+      lib.attrNames localLib.ollamaContext.requiredVramMiB
+    )
     ++ modelNames.embedding;
-  # 役割のリストに載っていない`ggufModels`の定義。
-  orphanGgufModels = lib.subtractLists declaredModels (lib.attrNames ggufModels);
+  # どの構成の役割のリストにも載っていない定義。
+  orphanGgufModels = lib.subtractLists roleModels (lib.attrNames declaredGgufModels);
   # このホストの役割のモデルのうち、`ggufModels`で組み立てていないもの。
   pulledRoleModels = lib.subtractLists (lib.attrNames ggufModels) (
     with config.local.ollama.hostModels; general ++ translate

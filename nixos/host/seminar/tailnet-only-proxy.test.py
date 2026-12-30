@@ -40,15 +40,16 @@ def attach(
         peer.wait_until_succeeds(f"ping -c 1 -W 1 {address_in(network)}")
 
 
-def is_blocked(address: str, port: int) -> bool:
-    """ファイアウォールに止められるかを返します。
+def is_rejected(address: str, port: int) -> bool:
+    """ファイアウォールに、時間切れを待たずにすぐ拒否されるかを返します。
 
-    どのポートも必ず待ち受けているので、拒否された時もファイアウォールが拒否しています。
+    どのポートも必ず待ち受けているので、拒否するのはファイアウォールだけです。
     """
     try:
-        return not can_connect(address, port)
+        can_connect(address, port)
     except ConnectionRefusedError:
         return True
+    return False
 
 
 def test(
@@ -60,9 +61,11 @@ def test(
     tailscale_interface: str,
     tailnet_networks: list[str],
     lan_ports: list[int],
+    rejected_ports: list[int],
     tailnet_only_ports: list[int],
 ) -> None:
     """`lan_allowed_networks`は、自宅LANのうち`lan_ports`への接続を許可している送信元のネットワークです。
+    `rejected_ports`は、`lan_ports`のうち、許可していない送信元からの接続をすぐに拒否するものです。
     `tailnet_only_ports`は、LANからは繋がらず、tailnetから繋がるTCPのポートです。
     """
     # 1つずつ待たずに済むように、先に全て起動し始めます。
@@ -79,18 +82,23 @@ def test(
         for network, port in itertools.product(lan_allowed_networks, lan_ports):
             assert can_connect(address_in(network), port), (network, port)
 
+        # 黙って落とすと、グローバルIPv6を先に試すクライアントが時間切れまで待たされます。
+        for port in rejected_ports:
+            assert is_rejected(address_in(LAN_GLOBAL_NETWORK), port), port
+
         # 時間切れを待つので同時に繋ぎます。作ったスレッドも同じ名前空間に入ります。
+        dropped_ports = [port for port in lan_ports if port not in rejected_ports]
         blocked = [
-            *itertools.product([LAN_GLOBAL_NETWORK], lan_ports),
+            *itertools.product([LAN_GLOBAL_NETWORK], dropped_ports),
             *itertools.product(lan_networks, tailnet_only_ports),
         ]
         with ThreadPoolExecutor(max_workers=len(blocked)) as pool:
             attempts = {
-                (network, port): pool.submit(is_blocked, address_in(network), port)
+                (network, port): pool.submit(can_connect, address_in(network), port)
                 for network, port in blocked
             }
-        for attempt, blocked_result in attempts.items():
-            assert blocked_result.result(), attempt
+        for attempt, connected in attempts.items():
+            assert not connected.result(), attempt
 
     with network_of(tailnet):
         for port, network in itertools.product(tailnet_only_ports, tailnet_networks):

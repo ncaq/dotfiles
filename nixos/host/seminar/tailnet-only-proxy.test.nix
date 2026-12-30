@@ -106,6 +106,7 @@ testers.runNixOSTest {
         config.local.tailscale.ipv6Range
       ];
       lan_ports = lanPorts;
+      rejected_ports = [ config.local.fasterWhisper.port ];
       tailnet_only_ports = tailnetOnlyPorts;
     };
   };

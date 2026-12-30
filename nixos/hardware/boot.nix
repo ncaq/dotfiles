@@ -43,8 +43,11 @@
             # 後から挿したGPUで画面が出なくなることがあります。
             #
             # 登録されるのは`/var/lib/sbctl/keys`が無くて鍵を新しく作った時だけです。
-            # 登録済みのホストに後から足す時は、以下のコマンドを使います。
-            # sudo sbctl enroll-keys --partial db --microsoft --ignore-immutable
+            # 登録済みのホストの`db`を後から今の設定に合わせる時は、以下のコマンドを使います。
+            # sudo sbctl enroll-keys --partial db --microsoft --firmware-builtin --ignore-immutable
+            # `db`へ足すのではなく全体を置き換えるので、
+            # `--microsoft --firmware-builtin`の所はそのホストの`extraArgs`と同じにします。
+            # `--append`は登録済みの証明書を二重に入れるので使いません。
             # 次の起動からPCR7が変わるので、
             # PCR7に縛ったTPM2の登録がある時は、先に別の方法で復号できるようにしておきます。
           };

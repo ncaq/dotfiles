@@ -72,7 +72,7 @@ def test(
     with network_of(peer):
         server, source = (address, port), allowed_sources[0]
         text = transcribe(server, source, rate, width, audio)
-        # モデルにそのまま渡すと、無音にも何かの言葉を当てはめます。
+        # モデルによっては、無音にも何かの言葉を当てはめます。
         silence = transcribe(server, source, rate, width, bytes(3 * rate * width))
     assert text
     assert silence == "", silence

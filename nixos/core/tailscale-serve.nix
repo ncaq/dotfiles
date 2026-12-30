@@ -59,6 +59,23 @@ in
               example = "Ollama";
             };
 
+            protocol = lib.mkOption {
+              type = lib.types.enum [
+                "http"
+                "tcp"
+              ];
+              default = "http";
+              description = ''
+                転送先が話すプロトコル。
+                `http`ではServiceの443番でTLSを終端して、80番からはHTTPSへリダイレクトする。
+                `tcp`ではHTTPではないプロトコルのために、Serviceの`port`番を転送先へそのまま流す。
+                TLSは付かないが、tailnetの中の通信はWireGuardで暗号化される。
+
+                `tcp`の時は、infra.ncaq.netの`tailscale/service.tf`と`tailscale/access-policy.tf`でも、
+                そのポートを開ける必要がある。
+              '';
+            };
+
             address = lib.mkOption {
               type = localLib.ipv6AddressType;
               default = "::1";
@@ -113,6 +130,10 @@ in
         # 転送先がsocket activationのproxyなら、そのsocketユニットを依存に足して、
         # tailnet経由の初回アクセスでもオンデマンド起動が機能するようにする。
         socketUnits = lib.optional (serveCfg.socket != null) serveCfg.socket;
+        serve =
+          listen: target:
+          serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} ${listen} ${target}";
+        target = "[${serveCfg.address}]:${toString serveCfg.port}";
       in
       lib.nameValuePair "tailscale-serve-${name}" {
         description = "Tailscale Serve for ${serveCfg.label}";
@@ -140,25 +161,29 @@ in
           # Tailscale Serviceは設定をtailscaledへ永続化してコマンド自体は終了する。
           Type = "oneshot";
           RemainAfterExit = true;
-          ExecStart = [
-            # 転送先はIPv6で書く。
-            # 既定の`::1`は、`tailscale serve`が`127.0.0.1`や`localhost`と同じくローカルの転送先として扱う。
-            # `address`にコンテナのアドレスを渡した時は、リモートの転送先になる。
-            #
-            # `tailscale serve`はリモートの転送先を、
-            # tailscaledのソケットがSO_MARKで経路を選べない環境ではエラーにして登録しない。
-            # macOSのネットワーク拡張と、
-            # `TS_FORCE_LINUX_BIND_TO_DEVICE`やuserspace networkingのLinuxがそれに当たる。
-            # このリポジトリのホストはどれもカーネルのTUNで動かしていてSO_MARKが使える。
-            # seminarではLocalAPIの`check-so-mark-in-use`が`UseSOMark: true`を返すことを確認済み。
-            # tailscaledの接続の送信元はコンテナのvethのホスト側のアドレスになるので、
-            # コンテナの中のfirewallはそのアドレスからの接続だけを開ければよい。
-            (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --https=443 http://[${serveCfg.address}]:${toString serveCfg.port}")
-            # 80番のHTTPリスナも張り、HTTPSへリダイレクトを返すだけのCaddyへ転送する。
-            # 80番はTailscale Serviceの定義側でも開ける必要があり、
-            # infra.ncaq.netの`tailscale/service.tf`と`tailscale/access-policy.tf`に`tcp:80`が要る。
-            (serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} --http=80 http://[::1]:${toString cfg.redirectPort}")
-          ];
+          # 転送先はIPv6で書く。
+          # 既定の`::1`は、`tailscale serve`が`127.0.0.1`や`localhost`と同じくローカルの転送先として扱う。
+          # `address`にコンテナのアドレスを渡した時は、リモートの転送先になる。
+          #
+          # `tailscale serve`はリモートの転送先を、
+          # tailscaledのソケットがSO_MARKで経路を選べない環境ではエラーにして登録しない。
+          # macOSのネットワーク拡張と、
+          # `TS_FORCE_LINUX_BIND_TO_DEVICE`やuserspace networkingのLinuxがそれに当たる。
+          # このリポジトリのホストはどれもカーネルのTUNで動かしていてSO_MARKが使える。
+          # seminarではLocalAPIの`check-so-mark-in-use`が`UseSOMark: true`を返すことを確認済み。
+          # tailscaledの接続の送信元はコンテナのvethのホスト側のアドレスになるので、
+          # コンテナの中のfirewallはそのアドレスからの接続だけを開ければよい。
+          ExecStart =
+            if serveCfg.protocol == "tcp" then
+              [ (serve "--tcp=${toString serveCfg.port}" "tcp://${target}") ]
+            else
+              [
+                (serve "--https=443" "http://${target}")
+                # 80番のHTTPリスナも張り、HTTPSへリダイレクトを返すだけのCaddyへ転送する。
+                # 80番はTailscale Serviceの定義側でも開ける必要があり、
+                # infra.ncaq.netの`tailscale/service.tf`と`tailscale/access-policy.tf`に`tcp:80`が要る。
+                (serve "--http=80" "http://[::1]:${toString cfg.redirectPort}")
+              ];
           # endpoint設定は残して、次回起動時にそのまま再advertiseできるようにする。
           ExecStop = serialize "${tailscale}/bin/tailscale serve drain ${serveCfg.service}";
           # ロックファイルを置くためだけに書き込みを許可する。

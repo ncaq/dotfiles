@@ -50,6 +50,13 @@ testers.runNixOSTest {
             address = directAddress;
             port = 9000;
           };
+          raw = {
+            service = "svc:raw";
+            label = "Raw";
+            protocol = "tcp";
+            address = directAddress;
+            port = 10000;
+          };
         };
         environment.systemPackages = [ pkgs.curl ];
       };
@@ -60,23 +67,31 @@ testers.runNixOSTest {
   testScript =
     { containers, ... }:
     let
-      # HTTPSのリスナを登録するコマンド。
-      # HTTPのリスナはどのServiceでもリダイレクタへ転送するので見ません。
-      httpsCommandOf =
-        name:
-        lib.findFirst (lib.hasInfix "--https=443") ""
-          containers.machine.systemd.services."tailscale-serve-${name}".serviceConfig.ExecStart;
+      commandsOf =
+        name: containers.machine.systemd.services."tailscale-serve-${name}".serviceConfig.ExecStart;
+      redirect = "--http=80 http://[::1]:${toString containers.machine.local.tailscaleServe.redirectPort}";
+      # 登録するリスナの全て。
+      # HTTPではないServiceに、HTTPSやリダイレクタのリスナが付かないことも見ます。
       expectations = {
-        example = "--https=443 http://[::1]:8000";
-        direct = "--https=443 http://[${directAddress}]:9000";
+        example = [
+          "--https=443 http://[::1]:8000"
+          redirect
+        ];
+        direct = [
+          "--https=443 http://[${directAddress}]:9000"
+          redirect
+        ];
+        raw = [ "--tcp=10000 tcp://[${directAddress}]:10000" ];
       };
-      mismatches = lib.filterAttrs (
-        name: expected: !lib.hasSuffix expected (httpsCommandOf name)
-      ) expectations;
+      matchesAll =
+        expected: commands:
+        lib.length expected == lib.length commands
+        && lib.all lib.id (lib.zipListsWith lib.hasSuffix expected commands);
+      mismatches = lib.filterAttrs (name: expected: !matchesAll expected (commandsOf name)) expectations;
     in
     assert lib.assertMsg (mismatches == { })
       "Serviceの転送先が違います: ${
-        lib.concatMapAttrsStringSep ", " (name: _: "${name}: ${httpsCommandOf name}") mismatches
+        lib.concatMapAttrsStringSep ", " (name: _: "${name}: ${toString (commandsOf name)}") mismatches
       }";
     localLib.nixosTestScript.fromFile ./tailscale-serve.test.py {
       symbols = [ "machine" ];

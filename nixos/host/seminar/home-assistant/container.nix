@@ -29,8 +29,9 @@ in
         config = {
           default_config = { };
           # nixpkgsのモジュールはコンテナのタイムゾーンを既定で書く。
-          # `homeassistant`の項目を1つでもYAMLに書くと、
-          # 自宅の位置や名前や単位も含めた基本の設定が全て画面から変えられなくなる。
+          # 位置や名前や単位やタイムゾーンやURLのような基本の設定は、
+          # `homeassistant`に1つでも書くと、全てが画面から変えられなくなる。
+          # `media_dirs`のような他の項目は、書いても影響しない。
           # 自宅の位置は公開のリポジトリに書けないので、画面に任せる。
           # 書けるものは`core-config.nix`と`network.nix`が`.storage`のファイルへ書き込む。
           homeassistant.time_zone = null;

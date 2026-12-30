@@ -188,6 +188,10 @@ in
     networking.firewall.extraInputRules = ''
       iifname "${lan.interface}" ip saddr ${lan.ipv4Subnet} tcp dport ${toString port} accept comment "Wyoming from LAN"
       iifname "${lan.interface}" ip6 saddr fe80::/10 tcp dport ${toString port} accept comment "Wyoming from LAN link-local IPv6"
+      # mDNSはホストのグローバルなIPv6アドレスも返して、クライアントはそちらを先に試す。
+      # インターネットからも届くアドレスなので開けないが、
+      # 黙って落とすと時間切れまで待たされるので、すぐに拒否してIPv4へ切り替えさせる。
+      iifname "${lan.interface}" ip6 saddr != fe80::/10 tcp dport ${toString port} reject with tcp reset comment "Wyoming over global IPv6"
     '';
 
     # 自宅LANのWyomingのクライアントが、アドレスを書かずに見付けられるようにする。

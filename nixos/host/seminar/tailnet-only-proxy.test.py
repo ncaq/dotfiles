@@ -40,6 +40,17 @@ def attach(
         peer.wait_until_succeeds(f"ping -c 1 -W 1 {address_in(network)}")
 
 
+def is_blocked(address: str, port: int) -> bool:
+    """ファイアウォールに止められるかを返します。
+
+    どのポートも必ず待ち受けているので、拒否された時もファイアウォールが拒否しています。
+    """
+    try:
+        return not can_connect(address, port)
+    except ConnectionRefusedError:
+        return True
+
+
 def test(
     machine: NspawnMachine,
     lan: NspawnMachine,
@@ -75,11 +86,11 @@ def test(
         ]
         with ThreadPoolExecutor(max_workers=len(blocked)) as pool:
             attempts = {
-                (network, port): pool.submit(can_connect, address_in(network), port)
+                (network, port): pool.submit(is_blocked, address_in(network), port)
                 for network, port in blocked
             }
-        for attempt, connected in attempts.items():
-            assert not connected.result(), attempt
+        for attempt, blocked_result in attempts.items():
+            assert blocked_result.result(), attempt
 
     with network_of(tailnet):
         for port, network in itertools.product(tailnet_only_ports, tailnet_networks):

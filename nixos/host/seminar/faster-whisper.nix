@@ -147,6 +147,10 @@ in
                 # https://github.com/SYSTRAN/faster-whisper/issues/1372
                 "--compute-type"
                 (if enableCuda then "float16" else "int8")
+                # 声の無い区間を落としてから認識する。
+                # Whisperは無音や雑音にも「ご視聴ありがとうございました」のような決まり文句を返す。
+                # 音声アシスタントが物音で起きた時に、それを話しかけられた言葉として扱ってしまう。
+                "--vad-filter"
               ];
             };
           };

@@ -1,13 +1,11 @@
 import datetime
 import json
 import socket
-from typing import Any, BinaryIO
+import wave
+from typing import Any
 
 from nspawn_network import can_connect, network_of
 from test_driver.machine import NspawnMachine
-
-# 16kHz、16bit、モノラルのPCMです。
-AUDIO_FORMAT = {"rate": 16000, "width": 2, "channels": 1}
 
 
 def send_event(
@@ -18,11 +16,26 @@ def send_event(
     connection.sendall(json.dumps(header).encode() + b"\n" + payload)
 
 
-def read_event(stream: BinaryIO) -> tuple[str, dict[str, Any]]:
-    """Wyomingのイベントを1つ読みます。データは、JSONの行の後の`data_length`バイトにあります。"""
-    header: dict[str, Any] = json.loads(stream.readline())
-    data: dict[str, Any] = json.loads(stream.read(header["data_length"]))
-    return header["type"], data
+def transcribe(
+    address: tuple[str, int], source: str, rate: int, width: int, audio: bytes
+) -> str:
+    """モノラルのPCMを`source`のアドレスから送って、認識した文章を返します。"""
+    audio_format = {"rate": rate, "width": width, "channels": 1}
+    with (
+        socket.create_connection(
+            address, timeout=120, source_address=(source, 0)
+        ) as connection,
+        connection.makefile("rb") as stream,
+    ):
+        send_event(connection, "transcribe", {"language": "ja"})
+        send_event(connection, "audio-start", audio_format)
+        send_event(connection, "audio-chunk", audio_format, audio)
+        send_event(connection, "audio-stop", {})
+        # 応答のデータは、JSONの行の後の`data_length`バイトにあります。
+        header: dict[str, Any] = json.loads(stream.readline())
+        data: dict[str, Any] = json.loads(stream.read(header["data_length"]))
+    assert header["type"] == "transcript", header
+    return data["text"].strip()
 
 
 def test(
@@ -33,9 +46,11 @@ def test(
     allowed_sources: list[str],
     stranger: str,
     check_command: str,
+    speech_file: str,
 ) -> None:
     """`allowed_sources`は、繋いでよいホストとコンテナのアドレスです。
     `check_command`は、実機のMackerelのチェックのコマンドです。
+    `speech_file`は、日本語を読み上げたモノラルのWAVです。
     """
     whisper.start()
     peer.start()
@@ -51,23 +66,16 @@ def test(
 
     peer.succeed(check_command)
 
-    with (
-        network_of(peer),
-        socket.create_connection(
-            (address, port), timeout=300, source_address=(allowed_sources[0], 0)
-        ) as connection,
-        connection.makefile("rb") as stream,
-    ):
-        send_event(connection, "transcribe", {"language": "ja"})
-        send_event(connection, "audio-start", AUDIO_FORMAT)
-        # 1秒の無音です。
-        send_event(connection, "audio-chunk", AUDIO_FORMAT, bytes(16000 * 2))
-        send_event(connection, "audio-stop", {})
-        kind, data = read_event(stream)
-    assert kind == "transcript", kind
-    # Whisperは無音にも決まり文句を返すので、空にはなりません。
-    text = data["text"].strip()
-    assert text, data
+    with wave.open(speech_file, "rb") as speech:
+        rate, width = speech.getframerate(), speech.getsampwidth()
+        audio = speech.readframes(speech.getnframes())
+    with network_of(peer):
+        server, source = (address, port), allowed_sources[0]
+        text = transcribe(server, source, rate, width, audio)
+        # Whisperは、声の無い区間を落とさないと、無音にも決まり文句を返します。
+        silence = transcribe(server, source, rate, width, bytes(3 * rate * width))
+    assert text
+    assert silence == "", silence
 
     # 同じサーバの他のログは残っていることを対照にします。
     journal = whisper.succeed(

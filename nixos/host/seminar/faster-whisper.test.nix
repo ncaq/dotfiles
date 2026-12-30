@@ -1,4 +1,5 @@
 # faster-whisperのコンテナの中身が、インターネットに繋がらなくても音声を文字に起こせて、
+# 無音からは何も聞き取らず、
 # 宣言した相手からだけ繋がり、認識した文章をjournalに残さないことを確認します(`faster-whisper.nix`)。
 #
 # テストのサンドボックスにはGPUが無いので、CPUで推論します。
@@ -17,6 +18,11 @@ let
   clientAddresses = map (name: config.machineAddresses.${name}.guest6) clients;
   # どのマシンにも割り当てていない、同じ範囲のアドレスです。
   strangerAddress = "fdf2:a855:5a3f:100::ff";
+
+  # 声だと分かれば足りるので、発音の良し悪しは問いません。
+  speech = pkgs.runCommand "faster-whisper-test-speech.wav" { } ''
+    ${lib.getExe pkgs.espeak-ng} -v ja -w $out 'おはようございます。きょうは、いいてんきですね。'
+  '';
 
   # 実機ではvethやホストの転送で届く相手を、1つのリンクにまとめて繋ぎます。
   mkNetwork = name: addresses: {
@@ -49,7 +55,8 @@ testers.runNixOSTest {
       services.wyoming.faster-whisper.servers.main = {
         device = lib.mkForce "cpu";
         # CPUは`float16`に対応しません。
-        extraArgs = lib.mkForce [
+        # 同じオプションは後のものが使われるので、実機の他の引数を残したまま型だけを変えます。
+        extraArgs = lib.mkAfter [
           "--compute-type"
           "int8"
         ];
@@ -75,6 +82,7 @@ testers.runNixOSTest {
       allowed_sources = [ address.host6 ] ++ clientAddresses;
       stranger = strangerAddress;
       check_command = config.services.mackerel-agent.settings.plugin.checks.faster-whisper.command;
+      speech_file = speech;
     };
   };
 }

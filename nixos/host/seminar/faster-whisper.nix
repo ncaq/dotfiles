@@ -15,7 +15,6 @@
 */
 {
   pkgs,
-  pkgs-unstable,
   lib,
   config,
   localLib,
@@ -27,8 +26,7 @@ let
   inherit (cfg) hostName port;
   inherit (config.local) lan;
 
-  # モデルを読むには、stableにあるものより新しいsherpa-onnxが要る。
-  package = pkgs-unstable.wyoming-faster-whisper.overridePythonAttrs (old: {
+  package = pkgs.wyoming-faster-whisper.overridePythonAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       # 以下の2つを変える。
       #

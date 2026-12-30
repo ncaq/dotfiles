@@ -137,8 +137,9 @@ in
               language = "ja";
               device = if enableCuda then "cuda" else "cpu";
               extraArgs = [
-                # GPUで`int8`を含む型を使うと、起動はするが認識のたびに失敗する。
-                # CUDA 13.5のcuBLASが`CUBLAS_STATUS_NOT_SUPPORTED`を返す。
+                # CTranslate2の文書ではGTX 1650でも`int8`を含む型を使えるが、
+                # 実際には起動はしても、認識のたびに`CUBLAS_STATUS_NOT_SUPPORTED`で失敗する。
+                # 同じ版のCUDA 13.5とモデルでも、RTX 5090では動く。原因は分かっていない。
                 # `float32`は4GiBのVRAMに載らない。
                 #
                 # GTX 16シリーズでは`float16`の出力が壊れるという報告があるが、

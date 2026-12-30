@@ -1,16 +1,5 @@
 {
   boot = {
-    loader = {
-      limine = {
-        secureBoot = {
-          autoEnrollKeys = {
-            # seminarはデュアルブートしていないので、
-            # Microsoftの鍵を登録する必要はありません。
-            extraArgs = [ "--firmware-builtin" ];
-          };
-        };
-      };
-    };
     initrd = {
       # LUKSの復号はTPM2に任せて、ヘッドレスのまま再起動できるようにしている。
       # 登録はPCR7(Secure Bootの状態)だけに縛っていて、

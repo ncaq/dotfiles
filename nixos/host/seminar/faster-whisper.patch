@@ -1,0 +1,51 @@
+--- a/wyoming_faster_whisper/dispatch_handler.py	2026-12-30 21:28:38.607766875 +0900
++++ b/wyoming_faster_whisper/dispatch_handler.py	2026-12-30 21:28:46.907877563 +0900
+@@ -209,26 +209,32 @@
+             # --vad-clip decides which libraries actually do. Streaming
+             # transcribers never reach this path.
+             wav_path = self._wav_path
+-            if self._loader.should_vad_clip(self._language) and await asyncio.to_thread(
+-                clip_wav_to_speech,
+-                self._wav_path,
+-                self._clipped_wav_path,
+-                self._loader.vad_clip_threshold,
+-                self._loader.vad_clip_pad_ms,
+-            ):
++            has_speech = True
++            if self._loader.should_vad_clip(self._language):
++                has_speech = await asyncio.to_thread(
++                    clip_wav_to_speech,
++                    self._wav_path,
++                    self._clipped_wav_path,
++                    self._loader.vad_clip_threshold,
++                    self._loader.vad_clip_pad_ms,
++                )
+                 wav_path = self._clipped_wav_path
+ 
+-            # Do transcription in a separate thread
+-            text = await asyncio.to_thread(
+-                self._transcriber.transcribe,
+-                wav_path,
+-                self._language,
+-                beam_size=self._loader.beam_size,
+-                initial_prompt=await self._initial_prompt(),
+-            )
++            # Models make up words when there is no speech to transcribe.
++            text = ""
++            if has_speech:
++                # Do transcription in a separate thread
++                text = await asyncio.to_thread(
++                    self._transcriber.transcribe,
++                    wav_path,
++                    self._language,
++                    beam_size=self._loader.beam_size,
++                    initial_prompt=await self._initial_prompt(),
++                )
+ 
+         end_time = time.monotonic()
+-        _LOGGER.info(text)
++        # Transcripts are private, so keep them out of the default log.
++        _LOGGER.debug(text)
+ 
+         await self.write_event(Transcript(text=text).event())
+         _LOGGER.debug("Completed request in %s second(s)", end_time - start_time)

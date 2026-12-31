@@ -5,6 +5,7 @@ from contextlib import AbstractContextManager
 from test_driver.machine import BaseMachine
 
 LIST_EXTENSIONS = "SELECT extname FROM pg_extension"
+EXPLAIN_QUERY = "EXPLAIN ANALYZE SELECT sum(i) FROM generate_series(1, 1000) AS i"
 
 
 def as_user(user: str) -> str:
@@ -57,3 +58,12 @@ def test(
             ).split()
             missing = set(names) - set(installed)
             assert not missing, (database, missing, installed)
+
+    # 設定の値だけでは、ライブラリが無い時やサービスのサンドボックスが止める時に気付けないので、
+    # 閾値を下げて実際にコンパイルさせます。
+    with subtest("JITコンパイラが動く"):
+        plan = machine.succeed(
+            f"{as_user('postgres')} psql -d postgres -tA"
+            f" -c 'SET jit_above_cost = 0' -c '{EXPLAIN_QUERY}'"
+        )
+        assert "JIT:" in plan, plan

@@ -9,9 +9,7 @@ let
   # PostgreSQLのバージョンによってdataDirなどが変更される。
   # `stateVersion`依存でデフォルトバージョンは定まりますが、
   # 明示的に指定して意図しないアップグレードを防ぎます。
-  # JITコンパイラは単純なクエリには使われずデメリットが薄いため、
-  # 有効にしておくメリットの方が大きいと判断して雑に有効化しておきます。
-  postgresql = pkgs.postgresql_18_jit;
+  postgresql = pkgs.postgresql_18;
   # コンテナのモジュールでは`config`がコンテナ自身のものになるため、
   # ホスト側のオプションはここで束縛しておく。
   inherit (config) serviceUser;
@@ -131,6 +129,11 @@ in
           services.postgresql = {
             enable = true;
             package = postgresql;
+            # JITコンパイラは単純なクエリには使われずデメリットが薄いため、
+            # 有効にしておくメリットの方が大きいと判断して雑に有効化しておきます。
+            # `package`に`postgresql_18_jit`を渡すだけでは、
+            # モジュールがJIT無しのパッケージへ差し替えるので有効になりません。
+            enableJIT = true;
             # sameuser: データベース名とユーザ名が一致する場合のみ接続を許可する。
             # 各クライアントが他のクライアントのデータベースに接続することを防ぐ。
             authentication = lib.mkForce ''

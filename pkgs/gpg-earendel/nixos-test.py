@@ -4,13 +4,13 @@ import json
 import os
 import re
 import shlex
-import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
 
 from nspawn_filesystem import path_in
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 # 画面やファイルが現れるのを待つ長さ。
@@ -130,14 +130,11 @@ class Terminal:
 
     def wait_for(self, pattern: str) -> str:
         # 画面に正規表現の`pattern`に合うものが出るのを待って、その時の画面を返します。
-        # 出なければ、何が出ていたかが分かるように、画面を添えて失敗にします。
-        for _ in range(60):
-            screen = self.screen()
-            if re.search(pattern, screen):
-                return screen
-            time.sleep(1)
-        message = f"画面に{pattern!r}が出ませんでした:\n{self.screen()}"
-        raise AssertionError(message)
+        return wait_for(
+            self.screen,
+            lambda screen: re.search(pattern, screen) is not None,
+            WAIT,
+        )
 
     def wait_for_success(self) -> None:
         # コマンドの後ろに付けた`echo EXIT=$?`の出力を待ちます。
@@ -281,11 +278,12 @@ def export_with_qt(scratch: Scratch, encryption: str) -> None:
             ),
             scratch.as_user(f"{on_display} xdotool key Return"),
         )
-        deadline = time.monotonic() + WAIT.total_seconds()
         # ファイルができてから終了コードが書かれるまでには間があるので、中身まで待ちます。
-        while not (status.exists() and status.read_text()):
-            assert time.monotonic() < deadline, "exportが終わりません"
-            time.sleep(1)
+        wait_for(
+            lambda: status.read_text() if status.exists() else "",
+            lambda text: text != "",
+            WAIT,
+        )
     finally:
         # 失敗した時に、何が起きたかが分かるようにします。
         for log in ["qt.log", "xvfb.log"]:

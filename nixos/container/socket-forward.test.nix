@@ -11,6 +11,7 @@ let
 in
 testers.runNixOSTest {
   name = "container-socket-forward";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   node.specialArgs.hardening = localLib.hardening;
 

@@ -1,9 +1,10 @@
 import copy
+import datetime
 import json
-import time
 from typing import Any
 
 from nspawn_filesystem import path_in
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 ENTITY_ID = "stt.faster_whisper"
@@ -16,11 +17,12 @@ def test(hass: NspawnMachine, storage_dir: str, host_name: str) -> None:
         Home Assistantは、状態のファイルへ少し遅れて書き込みます。
         """
         path = path_in(hass, f"{storage_dir}/{key}")
-        deadline = time.monotonic() + 120
-        while not (path.exists() and text in path.read_text()):
-            assert time.monotonic() < deadline, f"{key}に{text}が書かれません"
-            time.sleep(1)
-        return json.loads(path.read_text())
+        content = wait_for(
+            lambda: path.read_text() if path.exists() else "",
+            lambda content: text in content,
+            datetime.timedelta(seconds=120),
+        )
+        return json.loads(content)
 
     hass.start()
 

@@ -1,8 +1,10 @@
+import datetime
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from nspawn_filesystem import path_in
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 
@@ -25,13 +27,11 @@ def test(
     def wait_until_stopped(unit: str) -> None:
         # 起動し直す合間は`activating`なので、止まったままになるのは終わった時だけです。
         # 失敗で止まった時も待ち終えて、後の検査で分かりやすく落とします。
-        deadline = time.monotonic() + 60
-        while (state := machine.get_unit_property(unit, "ActiveState")) not in [
-            "inactive",
-            "failed",
-        ]:
-            assert time.monotonic() < deadline, (unit, state)
-            time.sleep(1)
+        wait_for(
+            lambda: machine.get_unit_property(unit, "ActiveState"),
+            lambda state: state in ["inactive", "failed"],
+            datetime.timedelta(seconds=60),
+        )
         # 再試行が止まっていなければ、この後も起動し直して回数が増えます。
         time.sleep(3)
 

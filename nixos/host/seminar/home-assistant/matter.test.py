@@ -1,9 +1,10 @@
+import datetime
 import json
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from nspawn_network import can_connect, network_of, send_udp
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 # systemdがユニットを起動し終えた記録の`MESSAGE_ID`です。
@@ -12,10 +13,11 @@ UNIT_STARTED = "39f53479d3a045ac8e11786248231fbf"
 
 def wait_for_output(machine: NspawnMachine, command: str, expected: str) -> None:
     """`command`の出力に`expected`が現れるまで待ちます。"""
-    deadline = time.monotonic() + 60
-    while expected not in (output := machine.succeed(command)):
-        assert time.monotonic() < deadline, (command, output)
-        time.sleep(1)
+    wait_for(
+        lambda: machine.succeed(command),
+        lambda output: expected in output,
+        datetime.timedelta(seconds=60),
+    )
 
 
 def check_isolation(

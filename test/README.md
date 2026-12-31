@@ -151,6 +151,9 @@ HTTPやTCPやUDPの通信も、`curl`や`nc`を呼ばずに標準ライブラリ
 なるべく`grep`や`jq`へ繋がずに、受け取ってからPythonで読みます。
 systemdのユニットのプロパティは、test driverの`get_unit_property`で読みます。
 
+Pythonで読んだ値が変わるのを待つ時は、ループを書かずに、
+`support/polling.py`の`wait_for`を使います。
+
 例外は、テストスクリプトのPythonでは動かせないものだけです。
 
 - Home AssistantのPythonの環境のように、別のPythonの環境が要るもの。

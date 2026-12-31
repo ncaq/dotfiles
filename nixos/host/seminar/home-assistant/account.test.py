@@ -1,6 +1,5 @@
 import datetime
 import json
-import time
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
@@ -9,6 +8,7 @@ from urllib.request import Request, urlopen
 
 from nspawn_filesystem import path_in
 from nspawn_network import network_of
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 
@@ -123,11 +123,12 @@ def test(
     assert login("declared", password)
     # 状態のファイルへは少し遅れて書き込まれます。
     auth_storage = path_in(hass, f"{storage_dir}/auth")
-    deadline = time.monotonic() + 30
-    while not (auth_storage.exists() and "declared" in auth_storage.read_text()):
-        assert time.monotonic() < deadline, "アカウントが状態のファイルに書かれません"
-        time.sleep(1)
-    users = json.loads(auth_storage.read_text())["data"]["users"]
+    auth = wait_for(
+        lambda: auth_storage.read_text() if auth_storage.exists() else "",
+        lambda text: "declared" in text,
+        datetime.timedelta(seconds=30),
+    )
+    users = json.loads(auth)["data"]["users"]
     people = [(u["name"], u["is_owner"]) for u in users if not u["system_generated"]]
     assert people == [("declared", True)], people
 

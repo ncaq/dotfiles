@@ -1,9 +1,10 @@
-import time
+import datetime
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from urllib.request import urlopen
 
 from nspawn_network import network_of
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 CONTAINER = "container@demo.service"
@@ -32,10 +33,11 @@ def test(
         assert state(CONTAINER) == "active", state(CONTAINER)
 
     def wait_until_inactive(unit: str) -> None:
-        deadline = time.monotonic() + 10
-        while (current := state(unit)) != "inactive":
-            assert time.monotonic() < deadline, (unit, current)
-            time.sleep(0.5)
+        wait_for(
+            lambda: state(unit),
+            lambda current: current == "inactive",
+            datetime.timedelta(seconds=10),
+        )
 
     machine.wait_for_unit("sockets.target")
 

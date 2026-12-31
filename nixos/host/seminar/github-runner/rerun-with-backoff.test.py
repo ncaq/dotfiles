@@ -1,9 +1,10 @@
+import datetime
 import itertools
-import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
 from nspawn_filesystem import path_in
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 
@@ -21,10 +22,11 @@ def test(
 
     machine.wait_for_unit("multi-user.target")
     machine.succeed("systemctl start --no-block flaky.service")
-    deadline = time.monotonic() + 120
-    while len(starts := read_starts()) < 5:
-        assert time.monotonic() < deadline, starts
-        time.sleep(1)
+    starts = wait_for(
+        read_starts,
+        lambda starts: len(starts) >= 5,
+        datetime.timedelta(seconds=120),
+    )
     intervals = [later - earlier for earlier, later in itertools.pairwise(starts)]
 
     with subtest("失敗が続くと間隔が伸びる"):

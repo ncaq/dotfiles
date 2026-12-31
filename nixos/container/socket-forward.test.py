@@ -1,22 +1,31 @@
-import time
+import datetime
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
+from polling import wait_for
 from test_driver.machine import BaseMachine
 
 CONTAINER = "container@demo.service"
 PROXY = "demo-http-proxy.service"
 SOCKET = "demo-http-proxy.socket"
+WAIT = datetime.timedelta(minutes=15)
+# コンテナと一緒に止まるユニットを待つ長さです。
+STOP_WITH = datetime.timedelta(seconds=10)
 
 
 def wait_for_property(
-    machine: BaseMachine, unit: str, name: str, expected: str, timeout: int = 900
+    machine: BaseMachine,
+    unit: str,
+    name: str,
+    expected: str,
+    timeout: datetime.timedelta = WAIT,
 ) -> None:
-    """`unit`のプロパティが`expected`になるまで待ちます。`timeout`は秒数です。"""
-    deadline = time.monotonic() + timeout
-    while (current := machine.get_unit_property(unit, name)) != expected:
-        assert time.monotonic() < deadline, (unit, name, current)
-        time.sleep(0.5)
+    """`unit`のプロパティが`expected`になるまで待ちます。"""
+    wait_for(
+        lambda: machine.get_unit_property(unit, name),
+        lambda value: value == expected,
+        timeout,
+    )
 
 
 def test(
@@ -78,7 +87,7 @@ def test(
         assert state(PROXY) == "active", state(PROXY)
         machine.succeed(f"systemctl kill --signal=TERM {CONTAINER}")
         for unit in [PROXY, SOCKET]:
-            wait_for_property(machine, unit, "ActiveState", "inactive", timeout=10)
+            wait_for_property(machine, unit, "ActiveState", "inactive", STOP_WITH)
         assert_stays_stopped()
         machine.succeed(f"systemctl start {CONTAINER}")
         assert_forwards_to("old")

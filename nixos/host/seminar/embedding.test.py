@@ -1,12 +1,13 @@
+import datetime
 import errno
 import http.client
 import json
 import math
 import socket
-import time
 from typing import Any
 
 from nspawn_network import can_connect, network_of
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 # モデルが1度に計算できる長さ。
@@ -100,10 +101,11 @@ def test(
     assert cosine(first, short) < 0.9999
 
     # 再起動を繰り返していることを、起動に失敗したことの確認にします。
-    deadline = time.monotonic() + 300
-    while int(gpuless.get_unit_property("llama-cpp.service", "NRestarts")) < 1:
-        assert time.monotonic() < deadline, "GPUが無いのに起動に失敗しません"
-        time.sleep(1)
+    wait_for(
+        lambda: int(gpuless.get_unit_property("llama-cpp.service", "NRestarts")),
+        lambda restarts: restarts >= 1,
+        datetime.timedelta(minutes=5),
+    )
     journal = gpuless.succeed("journalctl --sync; journalctl --unit=llama-cpp")
     assert "invalid device: CUDA0" in journal, journal
     # 待ち受けているサーバでは同じアドレスに繋がることを対照にします。

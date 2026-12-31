@@ -134,6 +134,10 @@ in
     containers = {
       embedding = {
         local.nvidia = true;
+        # サーバの準備が終わるまで起動も終わらないので、
+        # ホストの負荷が高い時に既定の1分で止められないように余裕を持たせる。
+        # 止められると、変換し終えたGPU向けのコードも消えて、次も最初からになる。
+        timeoutStartSec = "5min";
         config = {
           services.llama-cpp = {
             enable = true;
@@ -177,6 +181,9 @@ in
               # コンテナも中の起動が終わるまで起動中のままなので、
               # 下で後に並べているコンテナは、埋め込みを使える状態で起動する。
               ExecStartPost = lib.getExe waitReady;
+              # コンテナの`timeoutStartSec`より短くする。
+              # 時間切れになるのをこのサービスだけに留めて、コンテナの起動は終わらせる。
+              TimeoutStartSec = "4min";
               # nixpkgsのモジュールは300秒空けるので、一時的な失敗でも長く止まってしまう。
               RestartSec = lib.mkForce "5s";
             };

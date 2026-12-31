@@ -54,10 +54,16 @@ lib.mapAttrs
       # テストVMの構成がこの結果に依存しても評価は循環しない。
       secretDependents = import ./secret-dependents.nix { inherit lib config; };
       tailscaleDependents = import ./tailscale-dependents.nix { inherit lib config; };
-      disabledUnits = lib.unique (secretDependents.disabled ++ tailscaleDependents.disabled);
+      gpuDependents = import ./gpu-dependents.nix { inherit lib config; };
+      dependents = [
+        secretDependents
+        tailscaleDependents
+        gpuDependents
+      ];
+      disabledUnits = lib.unique (lib.concatMap (d: d.disabled) dependents);
       # マシンの名前からユニットへの対応のうち、テストVMでも起動するものだけにする。
       startedUnits = lib.filterAttrs (
-        _: unit: !lib.elem unit (secretDependents.unstartable ++ tailscaleDependents.unstartable)
+        _: unit: !lib.elem unit (lib.concatMap (d: d.unstartable) dependents)
       );
       args = {
         inherit lib pkgs config;

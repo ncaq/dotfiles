@@ -43,8 +43,6 @@ fastBuildArguments invocation =
     -- それでも合計が予算を超えたら、一番大きいワーカを止めて、その属性を単独で評価し直す。
     -- 単独でも予算に収まらない属性は評価エラーになるので、
     -- 予算には一番重いホストの構成を単独で評価できる大きさが要る。
-    -- 実測では、予算が約4GiBだと`boot-test-seminar`などが評価エラーになり、
-    -- 約8GiBだと通るが、評価し直しが起きて時間が倍になった。
     "--eval-workers"
   , convert (show invocation.plan.workers)
   , "--eval-max-memory-size"

@@ -27,8 +27,8 @@ in
 {
   users.users.${username}.extraGroups = [ "open-webui" ];
 
-  # Open WebUIの出口はインターネットだけ。
-  # web検索(`web-search.nix`)のAPIと検索結果のページの取得、
+  # Open WebUIの出口は、インターネットと、下で宣言する埋め込みのサーバだけ。
+  # インターネットは、web検索(`web-search.nix`)のAPIと検索結果のページの取得、
   # 書き起こしのモデル(`WHISPER_MODEL`)のHugging Faceからの取得に要る。
   # OllamaへはホストのCaddy(`nixos/host/seminar/ollama-failover.nix`)へ繋ぐので、
   # 転送ではなくinputで届く。
@@ -37,8 +37,10 @@ in
   # チャットから渡されたURLをそのまま開く機能があるので、
   # 自宅LANやtailnetや他のコンテナへ転送を許すと、
   # UIを触れる人がそれらへHTTPリクエストを送れるSSRFになる。
+  # 埋め込みのサーバは、渡された文章を計算して返すだけなので、届いても困らない。
   local.machineEgress.open-webui.internet = true;
   local.ollamaFailover.clients = [ "open-webui" ];
+  local.embedding.clients = [ "open-webui" ];
 
   # ベクトル検索に使うpgvector拡張をデータベースへ有効化させる。
   postgresExtension.open-webui = [ "vector" ];

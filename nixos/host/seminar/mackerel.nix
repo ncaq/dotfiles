@@ -204,6 +204,11 @@ in
           "--timeout"
           "3"
         ];
+        # モデルを読み込み終えるまでは503を返します。
+        # GPUに載らなければサーバは起動に失敗するので、正常ならGPUで動いています。
+        embedding = httpCheck {
+          url = "http://[${config.machineAddresses.embedding.guest6}]:${toString config.local.embedding.port}/health";
+        };
         # サーバはコンテナ内で動いていて、`healthcheck`専用の中継のソケットへ繋ぎます(`postgresql.nix`)。
         # ソケットは`healthcheck`ユーザにだけ繋げるようになっていて、
         # エージェントはそのユーザで動いているので、そのままpeer認証で繋がります。

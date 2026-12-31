@@ -1,7 +1,7 @@
 /**
   Ollamaに使わせるVRAMの量で分けた構成ごとに、役割から実際のモデル名を引く表。
 
-  型: { vram32GiB = { general, translate }; cpu = { general, translate }; embedding; }
+  型: { vram32GiB = { general, translate }; cpu = { general, translate }; }
 
   それぞれの構成に要るVRAMの量は`lib/ollama-context.nix`の`requiredVramMiB`にある。
 
@@ -60,17 +60,4 @@ in
     # 配布元の評価では8Bと31Bの翻訳精度の差は小さい。
     translate = [ "plamo-3-translate-8b:q4_k_m" ];
   };
-  # RAGの埋め込みに使うモデル。
-  # 構成別にしない理由は`nixos/ollama/option.nix`のオプションの説明にある。
-  #
-  # モデルの選定はblue-promptのKnowledge 10011チャンクと20問での実測に基づく。
-  # multilingual-e5-largeはtop3命中率0.70/MRR 0.605で、
-  # 測った中のMRR首位はbge-m3の0.640だった。
-  # 差は20問では統計的に語れないため、
-  # 実測済みで現行と埋め込みが変わらないe5-largeを維持して、
-  # モデルの乗り換えはblue-prompt#196の決着に任せる。
-  # 量子化をq8_0にするのは、
-  # f16との精度差が無い一方で、
-  # 帯域で頭打ちになる6コアのseminarではq8_0の方が速いため。
-  embedding = [ "multilingual-e5-large:q8_0" ];
 }

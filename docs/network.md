@@ -323,6 +323,7 @@ flowchart LR
     caddy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/caddy.svg", label: "Caddy :443<br/>vethのホスト側アドレスだけ", pos: "b", h: 32, constraint: "on" }
     ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama", pos: "b", h: 32, constraint: "on" }
     whisper["faster-whisper"]
+    embedding["embedding<br/>llama.cpp"]
     subgraph DATA["データ"]
       direction LR
       pg@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/postgresql.svg", label: "postgresql<br/>Unixソケットだけ", pos: "b", h: 32, constraint: "on" }
@@ -345,6 +346,7 @@ flowchart LR
   ynspise --> caddy
   caddy --> garage & NIKS3
   hass -- "Wyoming" --> whisper
+  owui -- "OpenAI互換のAPI" --> embedding
   %% 線のIDの書き方は最初の図に書いている。
   owui owui_ollamaB@-- "bulletを優先" --> ollamaB
   owui owui_ollamaS@-. "フォールバック" .-> ollamaS
@@ -377,6 +379,8 @@ flowchart LR
   前段のCaddyでbulletのollamaを優先して、
   繋がらなければseminarのollamaへ回します(`nixos/host/seminar/ollama-failover.nix`)。
   どちらもTailscale Service経由で繋ぎます
+- open-webuiのRAGの埋め込みは、
+  ollamaではなくseminarのGPUで動く専用のサーバで行います(`nixos/host/seminar/embedding.nix`)
 - 他のサービスと繋がらないmcp-nixosとsambaは描いていません
 - home-assistantが繋ぐ家電やクラウドのサービスは描いていません。
   自宅LANの機器へは、ホストを経由せずにmacvlanで直に繋ぎます(`nixos/host/seminar/home-assistant/matter.nix`)。

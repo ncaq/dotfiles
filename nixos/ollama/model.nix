@@ -74,7 +74,6 @@ let
   };
   # contextの長さは役割のモデルごとに決めてあり、
   # `num_ctx`としてModelfileへ焼き込む。
-  # 役割の無い埋め込みのモデルは長さを持たないので付けない。
   ggufModels = lib.mapAttrs (
     name: model:
     model
@@ -88,7 +87,7 @@ let
   ) (lib.getAttrs hostModelNames declaredGgufModels);
   # このホストの役割のモデルのうち、`declaredGgufModels`に定義のあるもの。
   hostModelNames = lib.intersectLists (lib.attrNames declaredGgufModels) (
-    with config.local.ollama; hostModels.general ++ hostModels.translate ++ models.embedding
+    with config.local.ollama.hostModels; general ++ translate
   );
   # 全てのホストのモデルの定義。
   # 登録するのはこのホストの役割に載っているものだけになる。
@@ -191,39 +190,11 @@ let
       parser = "qwen4";
       parameters = qwen4Parameters;
     };
-    # RAGの埋め込み用モデル。どの構成でも全てのOllamaホストへ登録する。
-    # Open WebUIからの埋め込み要求はCaddyのフェイルオーバがホストを選ぶため、
-    # どちらのホストでも同じモデルが引ける必要がある。
-    #
-    # registryのpullではなくGGUFから組むのは`num_gpu 0`を焼き込むためである。
-    # `docs/vram-policy.md`の方針に従い、
-    # 埋め込みはCPUに縛ってbulletでもGPUを取り合わないようにする。
-    #
-    # このGGUFが正しい変換であることは、
-    # 精度の実測に使ったregistryのjeffh/intfloat-multilingual-e5-large:q8_0と、
-    # 同じ文書の埋め込みのコサイン一致度が平均・最小とも1.000000であることで確認した。
-    # ref https://github.com/ncaq/blue-prompt/issues/171
-    "multilingual-e5-large:q8_0" = {
-      sources = [
-        (fetchHuggingFace {
-          owner = "soichisumi";
-          repo = "multilingual-e5-large-Q8_0-GGUF";
-          rev = "aefacc2937c5710d215b9d20e1a02f0df0f79555";
-          file = "multilingual-e5-large-q8_0.gguf";
-          hash = "sha256-b8CGpD+p+adm7mZDEuzy8wH/JMifhmxkk25bTFCZs74=";
-        })
-      ];
-      parameters = {
-        num_gpu = 0;
-      };
-    };
   };
   # 全ての構成の全ての役割に現れるモデル名。
-  roleModels =
-    lib.concatMap (profile: modelNames.${profile}.general ++ modelNames.${profile}.translate) (
-      lib.attrNames localLib.ollamaContext.requiredVramMiB
-    )
-    ++ modelNames.embedding;
+  roleModels = lib.concatMap (
+    profile: modelNames.${profile}.general ++ modelNames.${profile}.translate
+  ) (lib.attrNames localLib.ollamaContext.requiredVramMiB);
   # どの構成の役割のリストにも載っていない定義。
   orphanGgufModels = lib.subtractLists roleModels (lib.attrNames declaredGgufModels);
   # このホストの役割のモデルのうち、`ggufModels`で組み立てていないもの。

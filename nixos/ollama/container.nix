@@ -1,6 +1,5 @@
 # Ollamaを動かすNixOS Containerの定義。
 {
-  lib,
   pkgs-unstable,
   config,
   username,
@@ -17,15 +16,6 @@ let
   # CUDA版はアーキテクチャを絞らずnixpkgsのものそのままにして、
   # CUDAチームのキャッシュ(`nixos/core/nix-daemon.nix`)から取る。
   package = if enableCuda then pkgs-unstable.ollama-cuda else pkgs-unstable.ollama-cpu;
-  # 推論に必要な最小限だけを渡す。
-  # NVIDIAのcharデバイスはioctl経由の攻撃面が広く、
-  # このコンテナは認証のないHTTP APIをtailnetへ公開しているため、
-  # モード設定用の`nvidia-modeset`とデバッグ用の`nvidia-uvm-tools`は渡さない。
-  nvidiaDevices = [
-    "/dev/nvidia-uvm"
-    "/dev/nvidia0"
-    "/dev/nvidiactl"
-  ];
 in
 {
   # コンテナのvethのアドレス。
@@ -54,25 +44,8 @@ in
         healthPath = "/api/tags";
       };
       persist = [ dataDir ];
+      nvidia = enableCuda;
     };
-    allowedDevices = lib.optionals enableCuda (
-      map (node: {
-        inherit node;
-        modifier = "rw";
-      }) nvidiaDevices
-    );
-    bindMounts = lib.mkIf enableCuda (
-      lib.genAttrs nvidiaDevices (device: {
-        hostPath = device;
-        isReadOnly = false;
-      })
-      // {
-        "/run/opengl-driver" = {
-          hostPath = "/run/opengl-driver";
-          isReadOnly = true;
-        };
-      }
-    );
     config =
       { lib, ... }:
       {
@@ -129,11 +102,6 @@ in
               # nspawnの中では`/sys/fs/cgroup/memory.max`が`max`に見えるので、
               # Ollamaはcgroupの上限を知らず自分では入れ替えない。
               # GPUのホストはVRAMの見積もりで入れ替えるので要らない。
-              #
-              # 埋め込みのモデルも数に入るので、
-              # Open WebUIの埋め込みと対話を両方受ける時は入れ替えが起きる。
-              # 重みはページキャッシュに残るので読み直しは速く、
-              # CPUのホストは速度を求めていないので許容する。
               OLLAMA_MAX_LOADED_MODELS = "1";
             };
           };

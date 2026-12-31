@@ -22,6 +22,7 @@ let
 in
 testers.runNixOSTest {
   name = "gpg-earendel";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   containers.machine =
     { pkgs, ... }:
@@ -38,7 +39,6 @@ testers.runNixOSTest {
         pkgs.gpg-earendel
         # 主鍵を作るのと、書き出した秘密鍵を読むのに使います。
         pkgs.gnupg
-        pkgs.jq
         pkgs.tmux
         pkgs.xdotool
         # `Xvfb`を持ちます。

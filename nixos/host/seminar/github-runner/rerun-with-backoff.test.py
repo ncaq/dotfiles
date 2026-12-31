@@ -1,24 +1,30 @@
-import datetime
 import itertools
+import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
-from test_driver.machine import BaseMachine
+from nspawn_filesystem import path_in
+from test_driver.machine import NspawnMachine
 
 
 def test(
-    machine: BaseMachine,
+    machine: NspawnMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
 ) -> None:
+    starts_file = path_in(machine, "/var/lib/flaky/starts")
+
+    def read_starts() -> list[float]:
+        """起動した時刻です。まだ1度も起動していなければ空になります。"""
+        if not starts_file.exists():
+            return []
+        return [float(line) for line in starts_file.read_text().splitlines()]
+
     machine.wait_for_unit("multi-user.target")
     machine.succeed("systemctl start --no-block flaky.service")
-    machine.wait_until_succeeds(
-        "test $(wc -l < /var/lib/flaky/starts) -ge 5",
-        timeout=datetime.timedelta(seconds=120),
-    )
-    starts = [
-        float(line) for line in machine.succeed("cat /var/lib/flaky/starts").split()
-    ]
+    deadline = time.monotonic() + 120
+    while len(starts := read_starts()) < 5:
+        assert time.monotonic() < deadline, starts
+        time.sleep(1)
     intervals = [later - earlier for earlier, later in itertools.pairwise(starts)]
 
     with subtest("失敗が続くと間隔が伸びる"):
@@ -34,7 +40,7 @@ def test(
 
     with subtest("動き続けている間は起動し直されない"):
         machine.succeed("systemctl is-active flaky.service")
-        assert machine.succeed("wc -l < /var/lib/flaky/starts").strip() == "5"
+        assert read_starts() == starts
 
     # シャットダウンで止められた時にも`OnSuccess=`は呼ばれます。
     # そこで起動し直すと、ランナのコンテナが止まるのを待つホストの設定の適用が進まなくなります。

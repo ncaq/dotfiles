@@ -1,11 +1,12 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
-from test_driver.machine import BaseMachine
+from nspawn_filesystem import path_in
+from test_driver.machine import NspawnMachine
 
 
 def test(
-    machine: BaseMachine,
+    machine: NspawnMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
     user: str,
     uid: int,
@@ -45,18 +46,17 @@ def test(
         guarded = f"{base}/guarded/{user_trash}"
         machine.succeed(
             f"{as_user} mkdir -p {guarded}/info {guarded}/files",
-            f"mkdir {guarded}/files/old",
-            f"touch {guarded}/files/old/kept",
             f"printf '[Trash Info]\\nPath=old\\nDeletionDate={expired}\\n'"
             f" | {as_user} tee {guarded}/info/old.trashinfo",
         )
+        kept = path_in(machine, f"{guarded}/files/old/kept")
+        kept.parent.mkdir()
+        kept.touch()
 
         # 絞り込みが強すぎてuidを変えられなければ、ユニットが失敗します。
         machine.succeed("systemctl start trash-empty-stray.service")
 
-        machine.succeed(
-            f"test ! -e {base}/expired/{user_trash}",
-            f"test ! -e {base}/root-owned/.Trash-0",
-            # ユニットを通しても権限が落ちていれば、rootにしか消せない中身は残ります。
-            f"test -e {guarded}/files/old/kept",
-        )
+        for emptied in [f"{base}/expired/{user_trash}", f"{base}/root-owned/.Trash-0"]:
+            assert not path_in(machine, emptied).exists(), emptied
+        # ユニットを通しても権限が落ちていれば、rootにしか消せない中身は残ります。
+        assert kept.exists()

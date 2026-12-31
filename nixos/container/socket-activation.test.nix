@@ -10,6 +10,7 @@ let
 in
 testers.runNixOSTest {
   name = "container-socket-activation";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   node.specialArgs.hardening = localLib.hardening;
 
@@ -54,7 +55,6 @@ testers.runNixOSTest {
         };
         demo-proxy.startLimitIntervalSec = 0;
       };
-      environment.systemPackages = [ pkgs.curl ];
     };
 
   testScript = localLib.nixosTestScript.fromFile ./socket-activation.test.py {
@@ -62,6 +62,6 @@ testers.runNixOSTest {
       "machine"
       "subtest"
     ];
-    args.port = toString port;
+    args = { inherit port; };
   };
 }

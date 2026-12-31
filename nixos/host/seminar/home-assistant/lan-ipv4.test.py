@@ -1,5 +1,6 @@
-import datetime
+import re
 import socket
+import time
 
 from nspawn_network import can_connect, network_of, send_udp
 from test_driver.machine import NspawnMachine
@@ -50,16 +51,18 @@ def test(
     # マルチキャストはグループに参加していないと届かないので、
     # SSDPの広告が届くのは、Home AssistantがLANのインタフェースを使っている時だけです。
     hass.wait_for_unit("home-assistant.service")
-    hass.wait_until_succeeds(
-        f"ip maddress show dev {guest_lan_interface} | grep --fixed-strings {ssdp_address}",
-        timeout=datetime.timedelta(seconds=120),
-    )
+    list_groups = f"ip maddress show dev {guest_lan_interface}"
+    deadline = time.monotonic() + 120
+    while ssdp_address not in (groups := hass.succeed(list_groups)):
+        assert time.monotonic() < deadline, groups
+        time.sleep(1)
     with network_of(lan):
         assert send_udp(lan_address, 5353) == "sent"
         with multicast_socket(peer_address) as sock:
             sock.sendto(b"probe", (ssdp_address, 1900))
     for counter in ["mdns", "ssdp-advertisement"]:
-        hass.succeed(f"nft list counter inet accepted {counter} | grep 'packets [1-9]'")
+        listed = hass.succeed(f"nft list counter inet accepted {counter}")
+        assert re.search(r"packets [1-9]", listed), listed
 
     # SSDPの探索への返事は、探索を送ったポートだけが、送ってから10秒の間だけ受け入れます。
     with network_of(hass):

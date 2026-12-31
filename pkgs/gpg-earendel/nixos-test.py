@@ -1,13 +1,17 @@
 import datetime
 import itertools
+import json
+import os
 import re
 import shlex
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from typing import Any
 
-from test_driver.machine import BaseMachine
+from nspawn_filesystem import path_in
+from test_driver.machine import NspawnMachine
 
 # 画面やファイルが現れるのを待つ長さ。
 # 既定の15分は、pinentryが出なかった時に待つには長すぎます。
@@ -23,7 +27,7 @@ class Scratch:
     `display`は、Qtのpinentryを出すXvfbの画面です。
     """
 
-    machine: BaseMachine
+    machine: NspawnMachine
     user: str
     passphrase: str
     display: str
@@ -63,14 +67,12 @@ class Scratch:
 
     def fingerprints(self, listing: str) -> list[str]:
         # gpgのコロン区切りの一覧を出すコマンドから、フィンガープリントを順に取ります。
-        return self.machine.succeed(
-            self.as_user(f"{listing} | grep '^fpr' | cut -d: -f10")
-        ).split()
+        records = self.machine.succeed(self.as_user(listing)).splitlines()
+        return [record.split(":")[9] for record in records if record.startswith("fpr:")]
 
     def held_by(self, holder: str) -> list[str]:
-        return self.machine.succeed(
-            f"jq -r --arg holder {holder} '.holders[$holder].keys[]' {self.holders}"
-        ).split()
+        holders = json.loads(path_in(self.machine, self.holders).read_text())
+        return holders["holders"][holder]["keys"]
 
     def secret_subkeys(self, path: str) -> list[str]:
         records = self.machine.succeed(
@@ -86,13 +88,14 @@ class Scratch:
 
     def agent_is_stopped(self) -> None:
         # 鍵束のagentは、コマンドが終わる時に止まります。
-        self.machine.fail(
+        output = self.machine.succeed(
             self.as_user(
                 f"gpg-connect-agent --homedir {self.gnupg_home} --no-autostart"
-                # agentが居なくても成功で終わるので、応答の行があるかで見ます。
-                " 'getinfo pid' /bye | grep '^D '"
+                " 'getinfo pid' /bye"
             )
         )
+        # agentが居なくても成功で終わるので、応答の行があるかで見ます。
+        assert not re.search(r"^D ", output, re.MULTILINE), output
 
 
 @dataclass(frozen=True)
@@ -173,12 +176,11 @@ def prepare(scratch: Scratch) -> str:
     [_, encryption] = scratch.fingerprints(
         f"gpg --homedir {home} --batch --with-colons --show-keys {scratch.public_key}"
     )
-    machine.succeed(
-        scratch.as_user(
-            f"jq -n --arg key {encryption} '{{holders: {{old: {{keys: [$key]}}}}}}'"
-            f" > {scratch.holders}"
-        )
-    )
+    holders = path_in(machine, scratch.holders)
+    holders.write_text(json.dumps({"holders": {"old": {"keys": [encryption]}}}))
+    # コマンドは一般ユーザとして書き換えるので、そのユーザのファイルにします。
+    key_dir = holders.parent.stat()
+    os.chown(holders, key_dir.st_uid, key_dir.st_gid)
     # 全体の`no-autostart`が効いていて、gpgはagentを自分では起動しません。
     machine.fail(scratch.offline_gpg(f"--quick-add-key {primary} ed25519 sign 1y"))
     return encryption
@@ -203,18 +205,23 @@ def issue_with_curses(scratch: Scratch, encryption: str) -> None:
     terminal.type_line(scratch.passphrase)
     terminal.wait_for_success()
 
-    issued = machine.succeed(
-        "jq -r '.certificates[0].subkeys[]"
-        " | [.fingerprint, .algorithm.name, (.length | tostring),"
-        ' (.capabilities | to_entries | map(select(.value) | .key) | join(","))]'
-        f' | join(" ")\' {scratch.home}/key/test-public-key.json'
-    ).splitlines()
-    assert [line.split()[1:] for line in issued] == [
-        ["ECDH", "255", "encrypt"],
-        ["RSA", "4096", "sign"],
-        ["RSA", "4096", "authenticate"],
+    public_key_json = path_in(machine, f"{scratch.home}/key/test-public-key.json")
+    certificate = json.loads(public_key_json.read_text())["certificates"][0]
+    subkeys: list[dict[str, Any]] = certificate["subkeys"]
+    issued = [
+        (
+            subkey["algorithm"]["name"],
+            subkey["length"],
+            [name for name, enabled in subkey["capabilities"].items() if enabled],
+        )
+        for subkey in subkeys
+    ]
+    assert issued == [
+        ("ECDH", 255, ["encrypt"]),
+        ("RSA", 4096, ["sign"]),
+        ("RSA", 4096, ["authenticate"]),
     ], f"発行された副鍵が期待と違います: {issued}"
-    fingerprints = [line.split()[0] for line in issued]
+    fingerprints = [subkey["fingerprint"] for subkey in subkeys]
     assert fingerprints[0] == encryption
     assert scratch.held_by("curses") == fingerprints
     assert scratch.held_by("old") == [encryption]
@@ -258,6 +265,7 @@ def export_with_qt(scratch: Scratch, encryption: str) -> None:
             f" echo $? > {home}/qt.status) > /dev/null 2>&1 &"
         )
     )
+    status = path_in(machine, f"{home}/qt.status")
     try:
         window = machine.wait_until_succeeds(
             scratch.as_user(
@@ -273,19 +281,22 @@ def export_with_qt(scratch: Scratch, encryption: str) -> None:
             ),
             scratch.as_user(f"{on_display} xdotool key Return"),
         )
-        machine.wait_until_succeeds(f"test -e {home}/qt.status", timeout=WAIT)
+        deadline = time.monotonic() + WAIT.total_seconds()
+        # ファイルができてから終了コードが書かれるまでには間があるので、中身まで待ちます。
+        while not (status.exists() and status.read_text()):
+            assert time.monotonic() < deadline, "exportが終わりません"
+            time.sleep(1)
     finally:
         # 失敗した時に、何が起きたかが分かるようにします。
-        print(machine.succeed(f"cat {home}/qt.log {home}/xvfb.log"))
-    assert machine.succeed(f"cat {home}/qt.status").strip() == "0", (
-        "exportが失敗しました"
-    )
+        for log in ["qt.log", "xvfb.log"]:
+            print(path_in(machine, f"{home}/{log}").read_text())
+    assert status.read_text().strip() == "0", "exportが失敗しました"
     assert scratch.secret_subkeys(secret) == [encryption]
     scratch.agent_is_stopped()
 
 
 def test(
-    machine: BaseMachine,
+    machine: NspawnMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
     user: str,
     passphrase: str,

@@ -8,6 +8,7 @@
 { testers, localLib }:
 testers.runNixOSTest {
   name = "rerun-with-backoff";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   node.specialArgs.hardening = localLib.hardening;
 

@@ -1,6 +1,9 @@
+import errno
 import http.client
 import json
 import math
+import socket
+import time
 from typing import Any
 
 from nspawn_network import can_connect, network_of
@@ -97,12 +100,14 @@ def test(
     assert cosine(first, short) < 0.9999
 
     # 再起動を繰り返していることを、起動に失敗したことの確認にします。
-    gpuless.wait_until_succeeds(
-        "test $(systemctl show llama-cpp --property=NRestarts --value) -ge 1"
-    )
+    deadline = time.monotonic() + 300
+    while int(gpuless.get_unit_property("llama-cpp.service", "NRestarts")) < 1:
+        assert time.monotonic() < deadline, "GPUが無いのに起動に失敗しません"
+        time.sleep(1)
     journal = gpuless.succeed("journalctl --sync; journalctl --unit=llama-cpp")
     assert "invalid device: CUDA0" in journal, journal
-    # 待ち受けているサーバで同じコマンドが成功することを対照にします。
-    listening = f"ss --listening --tcp --numeric | grep --quiet ':{port} '"
-    server.succeed(listening)
-    gpuless.fail(listening)
+    # 待ち受けているサーバでは同じアドレスに繋がることを対照にします。
+    with network_of(server):
+        assert can_connect("::1", port)
+    with network_of(gpuless), socket.socket(socket.AF_INET6) as sock:
+        assert sock.connect_ex(("::1", port)) == errno.ECONNREFUSED

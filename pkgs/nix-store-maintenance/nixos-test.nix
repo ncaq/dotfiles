@@ -43,6 +43,7 @@ let
 in
 testers.runNixOSTest {
   name = "nix-store-maintenance";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   containers.machine =
     { pkgs, config, ... }:

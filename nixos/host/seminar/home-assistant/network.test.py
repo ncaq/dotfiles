@@ -1,11 +1,11 @@
 import datetime
 import json
-import shlex
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from nspawn_filesystem import path_in
 from nspawn_network import network_of
 from test_driver.machine import NspawnMachine
 
@@ -66,7 +66,7 @@ def test(
             check_urls(origin, host_name, client_address)
 
     def read_storage(key: str) -> dict[str, Any]:
-        return json.loads(hass.succeed(f"cat {storage_dir}/{key}"))
+        return json.loads(path_in(hass, f"{storage_dir}/{key}").read_text())
 
     def restart_with_core_config(content: str) -> None:
         """`core.config`を書き換えてから、Home Assistantを起動し直します。
@@ -77,7 +77,9 @@ def test(
         hass.succeed(
             "systemctl kill --signal=KILL home-assistant.service",
             "systemctl stop home-assistant.service",
-            f"printf '%s' {shlex.quote(content)} >{storage_dir}/core.config",
+        )
+        path_in(hass, f"{storage_dir}/core.config").write_text(content)
+        hass.succeed(
             "systemctl reset-failed home-assistant.service",
             "systemctl start home-assistant.service",
         )

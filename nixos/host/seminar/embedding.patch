@@ -1,0 +1,23 @@
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index a6059ab..12b6492 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -6857,6 +6857,18 @@ std::unique_ptr<server_res_generator> server_routes::handle_embeddings_impl(cons
+         }
+     }
+ 
++    // Pooled embeddings cannot be split across batches, so a single long input would fail the whole request.
++    // Truncate it instead, keeping the final special token (e.g. EOS).
++    const size_t n_tokens_max = std::min<size_t>(meta->slot_n_ctx, params.n_ubatch);
++    for (auto & tokens : tokenized_prompts) {
++        if (tokens.size() > n_tokens_max && !tokens.has_mtmd) {
++            SRV_WRN("truncating input from %zu to %zu tokens\n", tokens.size(), n_tokens_max);
++            const llama_token last = tokens[tokens.size() - 1];
++            tokens.keep_first(n_tokens_max - 1);
++            tokens.push_back(last);
++        }
++    }
++
+     int embd_normalize = params.embd_normalize;
+     if (body.count("embd_normalize") != 0) {
+         embd_normalize = body.at("embd_normalize").get<int>();

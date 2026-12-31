@@ -10,7 +10,7 @@
 # それは`blue-prompt.nix`のようにコンテナへ追従する同期の側の仕事になる。
 # 環境変数で書けるものをここで押さえておけば、
 # 状態を持つ同期に頼る範囲をその分だけ狭められる。
-{ lib, config, ... }:
+{ config, ... }:
 {
   local.openWebui.environment = {
     # nixpkgsのモジュールは`http://localhost:8080`を渡すので、
@@ -114,42 +114,36 @@
     # 止めたい挙動だけを狙えるこちらを使う。
     ENABLE_VERSION_UPDATE_CHECK = "False";
 
-    # 埋め込みはコンテナ内のsentence-transformersではなくOllamaで行う。
+    # 埋め込みはコンテナ内のsentence-transformersではなく、
+    # このホストのGPUで動く専用のサーバ(`nixos/host/seminar/embedding.nix`)で行う。
+    # サーバはOpenAI互換のAPIで受け付ける。
     #
-    # 接続先の`RAG_OLLAMA_BASE_URL`は未指定なら`OLLAMA_BASE_URL`を使うので、
-    # チャットと同じCaddyのフェイルオーバ(bullet優先、seminarへ退避)をそのまま通る。
-    # モデルはGGUFに`num_gpu 0`を焼き込んで登録しているため、
-    # bulletで受けてもGPUには載らず、デスクトップ用途とVRAMを取り合わない。
-    #
-    # 同じモデルならエンジンを変えても検索精度は変わらないことと、
-    # GGUFのCPU推論がtorchのfp32よりbulletで約2.5倍、seminarでも約1.8倍速いことは、
+    # 同じモデルならエンジンを変えても検索精度は変わらないことは、
     # blue-promptのKnowledge 10011チャンクと20問の実測で確認した。
     # ref https://github.com/ncaq/blue-prompt/issues/171
-    RAG_EMBEDDING_ENGINE = "ollama";
+    RAG_EMBEDDING_ENGINE = "openai";
+    RAG_OPENAI_API_BASE_URL = config.local.embedding.url;
 
     # 既定の`sentence-transformers/all-MiniLM-L6-v2`は英語専用の小型モデルで、
     # `blue-prompt.nix`が登録する日本語のKnowledgeをほとんど引けない。
-    #
-    # 名前の実体と選んだ理由は`lib/ollama-model-names.nix`にあり、
-    # GGUFの登録は`nixos/ollama/model.nix`が行う。
-    RAG_EMBEDDING_MODEL = lib.head config.local.ollama.models.embedding;
+    RAG_EMBEDDING_MODEL = config.local.embedding.modelName;
 
     # e5系はクエリと文書を別のprefixで区別する前提で学習されている。
     # 付けないと質問と文書が同じ空間の同じ扱いになり、
     # 短い質問から長い文書を引く非対称な検索の精度が落ちる。
     #
-    # Ollamaエンジンではprefixは本文の先頭へ文字列として連結される。
+    # prefixは本文の先頭へ文字列として連結される。
     # `RAG_EMBEDDING_PREFIX_FIELD_NAME`は設定してはいけない。
     # 設定するとprefixがリクエストJSONの別フィールドへ移るが、
-    # Ollamaの`/api/embed`に受け皿が無く未知フィールドとして黙って捨てられるため、
+    # llama.cppのサーバに受け皿が無く未知フィールドとして黙って捨てられるため、
     # prefixがどこにも付かないままエラーにもならない。
     RAG_EMBEDDING_QUERY_PREFIX = "query: ";
     RAG_EMBEDDING_CONTENT_PREFIX = "passage: ";
 
     # 既定値は1で、chunkを1件ずつ埋め込む。
     # Knowledgeの取り込みはchunkの数だけ呼び出しを繰り返すため、
-    # Ollamaエンジンでは1回の`/api/embed`へまとめて渡す件数がこれになる。
-    # バッチにできない分がそのまま往復と起動の待ち時間になる。
+    # 1回の要求へまとめて渡す件数がこれになる。
+    # バッチにできない分がそのまま往復の待ち時間になる。
     RAG_EMBEDDING_BATCH_SIZE = "32";
 
     # ノートやカレンダーなどの組み込みツールを既定で渡さない。

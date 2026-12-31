@@ -1,5 +1,5 @@
 {
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
 
   i18n.defaultLocale = "ja_JP.UTF-8";
   time.timeZone = "Asia/Tokyo";

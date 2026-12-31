@@ -62,8 +62,8 @@ def test(
 
     server.wait_for_unit("llama-cpp.service")
     peer.wait_until_succeeds(f"ping -c 1 -W 1 {address}")
-    # チェックは、モデルを読み込み終えるまで失敗します。
-    peer.wait_until_succeeds(check_command)
+    # ユニットの起動が終わった時点で要求に答えられるので、再試行せずに1回で成功します。
+    peer.succeed(check_command)
 
     with network_of(peer):
         for source in allowed_sources:

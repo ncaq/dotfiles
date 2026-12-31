@@ -42,6 +42,9 @@ assert lib.assertMsg (lib.hasInfix gpuFlag command) "GPUを名指しする引数
 assert lib.assertMsg (
   lib.hasInfix "--fit off" command && lib.hasInfix "--gpu-layers all" command
 ) "VRAMが足りない時に起動を失敗させる引数がありません: ${command}";
+assert lib.assertMsg (lib.all (
+  name: lib.elem "container@embedding.service" config.systemd.services."container@${name}".after
+) clients) "埋め込みを使うコンテナが、埋め込みを使えるようになる前に起動します";
 testers.runNixOSTest {
   name = "seminar-embedding";
   extraPythonPackages = localLib.nixosTestScript.supportPackages;

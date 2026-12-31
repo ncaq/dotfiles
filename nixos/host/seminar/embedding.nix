@@ -72,6 +72,22 @@ let
   };
   # モデルが学習された最大の長さ。
   maxTokens = 512;
+
+  # `/health`は、モデルを読み込み終えるまで503を返す。
+  waitReady = pkgs.writeShellApplication {
+    name = "embedding-wait-ready";
+    runtimeInputs = with pkgs; [
+      coreutils
+      curl
+    ];
+    text = ''
+      until curl --silent --fail --max-time 5 --output /dev/null 'http://[::1]:${toString port}/health'; do
+        # GPUに載らずにサーバが終了した時は、時間切れを待たずに失敗させる。
+        kill -0 "$MAINPID"
+        sleep 0.2
+      done
+    '';
+  };
 in
 {
   options.local.embedding = {
@@ -156,8 +172,14 @@ in
             # GPU向けのコードは最初の起動でドライバが変換して、15秒ほどかかる。
             # コンテナが起動している間は、サーバの再起動では変換し直さないようにする。
             environment.CUDA_CACHE_PATH = "/var/cache/llama-cpp";
-            # nixpkgsのモジュールは300秒空けるので、一時的な失敗でも長く止まってしまう。
-            serviceConfig.RestartSec = lib.mkForce "5s";
+            serviceConfig = {
+              # 要求に答えられるようになるまで、起動を終えたことにしない。
+              # コンテナも中の起動が終わるまで起動中のままなので、
+              # 下で後に並べているコンテナは、埋め込みを使える状態で起動する。
+              ExecStartPost = lib.getExe waitReady;
+              # nixpkgsのモジュールは300秒空けるので、一時的な失敗でも長く止まってしまう。
+              RestartSec = lib.mkForce "5s";
+            };
           };
 
           # ホストからの接続は監視のもの。
@@ -170,6 +192,18 @@ in
     // lib.genAttrs cfg.clients (_: {
       config.networking.hosts.${addr.guest6} = [ hostName ];
     });
+
+    # 使う側は、埋め込みを使えるようになってから起動する。
+    # 埋め込みが起動に失敗しても他の機能は使えるように、`requires`にはしない。
+    systemd.services = lib.listToAttrs (
+      map (
+        name:
+        lib.nameValuePair "container@${name}" {
+          wants = [ "container@embedding.service" ];
+          after = [ "container@embedding.service" ];
+        }
+      ) cfg.clients
+    );
 
     local = {
       machineEgress = {

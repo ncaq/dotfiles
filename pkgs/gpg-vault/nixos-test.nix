@@ -20,6 +20,7 @@ let
 in
 testers.runNixOSTest {
   name = "gpg-vault";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   node.specialArgs.hardening = localLib.hardening;
 

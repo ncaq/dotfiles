@@ -1,31 +1,33 @@
-from test_driver.machine import BaseMachine
+from http.client import HTTPConnection
+
+from nspawn_network import is_refused, network_of
+from test_driver.machine import NspawnMachine
 
 
-def test(machine: BaseMachine, redirect_port: int, tailnet: str) -> None:
+def response_of(port: int, host: str, method: str) -> tuple[int, str | None]:
+    """リダイレクタへ1つ投げて、ステータスとリダイレクト先を返します。"""
+    connection = HTTPConnection("::1", port, timeout=10)
+    try:
+        connection.request(method, "/foo?a=1", headers={"Host": host})
+        response = connection.getresponse()
+        return response.status, response.getheader("Location")
+    finally:
+        connection.close()
+
+
+def test(machine: NspawnMachine, redirect_port: int, tailnet: str) -> None:
     machine.wait_for_unit("caddy.service")
     machine.wait_for_open_port(redirect_port, "::1")
 
     def assert_response(
-        host: str, expected: str, method: str = "GET", path: str = "/foo?a=1"
+        host: str, expected: tuple[int, str | None], method: str = "GET"
     ) -> None:
-        """リダイレクタへ1つ投げて`<ステータス> <リダイレクト先>`が期待通りか見ます。
-
-        `grep`へ繋ぐとパイプの終了コードが`grep`のものになり、
-        curl自身の失敗が握り潰されて原因が読めなくなるので、
-        判定はPython側で行います。
-        400を期待するケースがあるので`--fail`は付けません。
-        """
-        actual = machine.succeed(
-            "curl --silent --show-error --output /dev/null"
-            f" --request {method} --header 'Host: {host}'"
-            " --write-out '%{http_code} %{redirect_url}'"
-            f" 'http://[::1]:{redirect_port}{path}'"
-        )
+        with network_of(machine):
+            actual = response_of(redirect_port, host, method)
         assert actual == expected, f"Host: {host} ({method}) -> {actual}"
 
-    redirected = f"308 https://example.{tailnet}/foo?a=1"
-    # 弾かれた時はリダイレクト先が空なので末尾に区切りの空白だけが残ります。
-    rejected = "400 "
+    redirected = (308, f"https://example.{tailnet}/foo?a=1")
+    rejected = (400, None)
 
     assert_response(f"example.{tailnet}", redirected)
 
@@ -41,4 +43,5 @@ def test(machine: BaseMachine, redirect_port: int, tailnet: str) -> None:
     assert_response("evil.example.com", rejected)
 
     # IPv4のloopbackでは待ち受けていないことを見ます。
-    machine.fail(f"curl --silent --max-time 3 http://127.0.0.1:{redirect_port}/")
+    with network_of(machine):
+        assert is_refused("127.0.0.1", redirect_port)

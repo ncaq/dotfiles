@@ -1,11 +1,31 @@
+import datetime
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
+from polling import wait_for
 from test_driver.machine import BaseMachine
 
 CONTAINER = "container@demo.service"
 PROXY = "demo-http-proxy.service"
 SOCKET = "demo-http-proxy.socket"
+WAIT = datetime.timedelta(minutes=15)
+# コンテナと一緒に止まるユニットを待つ長さです。
+STOP_WITH = datetime.timedelta(seconds=10)
+
+
+def wait_for_property(
+    machine: BaseMachine,
+    unit: str,
+    name: str,
+    expected: str,
+    timeout: datetime.timedelta = WAIT,
+) -> None:
+    """`unit`のプロパティが`expected`になるまで待ちます。"""
+    wait_for(
+        lambda: machine.get_unit_property(unit, name),
+        lambda value: value == expected,
+        timeout,
+    )
 
 
 def test(
@@ -17,12 +37,11 @@ def test(
     """`url`は、ホスト側のsocketへ繋ぐURLです。
     `release_file`は、停止の途中で待っているユニットを先へ進めるファイルです。
     """
+    # VMのネットワークにはtest driverから入れないので、VMの中の`curl`で繋ぎます。
     connect = f"curl --fail --silent --max-time 3 '{url}'"
 
     def state(unit: str) -> str:
-        return machine.succeed(
-            f"systemctl show --property=ActiveState --value {unit}"
-        ).strip()
+        return machine.get_unit_property(unit, "ActiveState")
 
     def assert_forwards_to(version: str) -> None:
         """ソケットが待ち受けていて、`version`の定義のコンテナへ中継することを確認します。"""
@@ -31,9 +50,7 @@ def test(
 
     def assert_stays_stopped() -> None:
         """接続が届いても、コンテナが起動しないことを確認します。"""
-        machine.wait_until_succeeds(
-            f"systemctl show {CONTAINER} | grep -qx ActiveState=inactive"
-        )
+        wait_for_property(machine, CONTAINER, "ActiveState", "inactive")
         machine.fail(connect)
         assert state(CONTAINER) == "inactive", state(CONTAINER)
 
@@ -70,18 +87,14 @@ def test(
         assert state(PROXY) == "active", state(PROXY)
         machine.succeed(f"systemctl kill --signal=TERM {CONTAINER}")
         for unit in [PROXY, SOCKET]:
-            machine.wait_until_succeeds(
-                f"systemctl show {unit} | grep -qx ActiveState=inactive", timeout=10
-            )
+            wait_for_property(machine, unit, "ActiveState", "inactive", STOP_WITH)
         assert_stays_stopped()
         machine.succeed(f"systemctl start {CONTAINER}")
         assert_forwards_to("old")
 
     with subtest("異常終了したコンテナが自動で再起動すると、待ち受けに戻る"):
         machine.succeed(f"systemctl kill --signal=KILL {CONTAINER}")
-        machine.wait_until_succeeds(
-            f"systemctl show {CONTAINER} | grep -qx NRestarts=1"
-        )
+        wait_for_property(machine, CONTAINER, "NRestarts", "1")
         machine.wait_for_unit(CONTAINER)
         assert_forwards_to("old")
 
@@ -90,9 +103,7 @@ def test(
             "systemd-run --unit=switch --service-type=oneshot --remain-after-exit --no-block"
             " /run/current-system/specialisation/new/bin/switch-to-configuration test"
         )
-        machine.wait_until_succeeds(
-            "systemctl show slow-stop.service | grep -qx ActiveState=deactivating"
-        )
+        wait_for_property(machine, "slow-stop.service", "ActiveState", "deactivating")
         assert_stays_stopped()
         machine.succeed(f"touch {release_file}")
         machine.wait_for_unit("switch.service")

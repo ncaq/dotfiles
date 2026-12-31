@@ -1,12 +1,23 @@
 import datetime
 import json
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from nspawn_network import can_connect, network_of, send_udp
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 # systemdがユニットを起動し終えた記録の`MESSAGE_ID`です。
 UNIT_STARTED = "39f53479d3a045ac8e11786248231fbf"
+
+
+def wait_for_output(machine: NspawnMachine, command: str, expected: str) -> None:
+    """`command`の出力に`expected`が現れるまで待ちます。"""
+    wait_for(
+        lambda: machine.succeed(command),
+        lambda output: expected in output,
+        datetime.timedelta(seconds=60),
+    )
 
 
 def check_isolation(
@@ -76,9 +87,11 @@ def test(
     hass.wait_for_open_port(matter_port, "::1")
     # 購読の通知を落とさないための値が、コンテナの中で実際に効いていることを見ます。
     # コンテナの中のsysctlは、書き込めない項目があってもエラーにならずに飛ばされます。
-    for name in ["nf_conntrack_udp_timeout", "nf_conntrack_udp_timeout_stream"]:
-        timeout = hass.succeed(f"cat /proc/sys/net/netfilter/{name}")
-        assert int(timeout) == 3700, f"{name}: {timeout}"
+    # `/proc/sys/net`には、読んだプロセスのネットワーク名前空間の値が見えます。
+    with network_of(hass):
+        for name in ["nf_conntrack_udp_timeout", "nf_conntrack_udp_timeout_stream"]:
+            timeout = Path("/proc/sys/net/netfilter", name).read_text()
+            assert int(timeout) == 3700, f"{name}: {timeout}"
 
     check_isolation(hass, matter_state_dir, secret_dirs)
     check_startup_order(hass, guest_lan_interface)
@@ -103,10 +116,7 @@ def test(
     lan.wait_until_succeeds(f"ping -c 1 -W 2 {lan_address}")
     # マルチキャストは、matterjs-serverがグループに参加するまで届きません。
     # ポートの待ち受けと参加のどちらが先かは、上流の作り次第です。
-    hass.wait_until_succeeds(
-        f"ip maddress show dev {guest_lan_interface} | grep --fixed-strings ff02::fb",
-        timeout=datetime.timedelta(seconds=60),
-    )
+    wait_for_output(hass, f"ip maddress show dev {guest_lan_interface}", "ff02::fb")
 
     with network_of(lan):
         # 時間切れを待つので同時に繋ぎます。作ったスレッドも同じ名前空間に入ります。
@@ -156,9 +166,8 @@ def test(
     lan.succeed("systemctl start radvd.service")
     # Threadのボーダールータが配るような経路は受け取ります。
     # 広告の最後に書いてあるので、これが入れば奪おうとする経路も処理し終わっています。
-    hass.wait_until_succeeds(
-        f"ip -6 route show {thread_prefix} | grep 'dev {guest_lan_interface}'",
-        timeout=datetime.timedelta(seconds=60),
+    wait_for_output(
+        hass, f"ip -6 route show {thread_prefix}", f"dev {guest_lan_interface}"
     )
     for destination in [host_address, "2001:db8:ffff::1"]:
         route = hass.succeed(f"ip -6 route get {destination}")

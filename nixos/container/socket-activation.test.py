@@ -1,47 +1,51 @@
+import datetime
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from urllib.request import urlopen
 
-from test_driver.machine import BaseMachine
+from nspawn_network import network_of
+from polling import wait_for
+from test_driver.machine import NspawnMachine
 
 CONTAINER = "container@demo.service"
 PROXY = "demo-proxy.service"
 
 
 def test(
-    machine: BaseMachine,
+    machine: NspawnMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
-    port: str,
+    port: int,
 ) -> None:
     """`port`は、ホスト側のsocketが待ち受けるポートです。"""
     streams = [f"[::1]:{port}", f"127.0.0.1:{port}"]
 
     def state(unit: str) -> str:
-        return machine.succeed(
-            f"systemctl show --property=ActiveState --value {unit}"
-        ).strip()
+        return machine.get_unit_property(unit, "ActiveState")
 
     def assert_relays(stream: str) -> None:
         """接続を1回だけ試して、起動の引き金になった接続がそのまま中継されることを確認します。"""
-        relayed = machine.succeed(
-            f"curl --fail --silent --show-error --max-time 60 'http://{stream}/'"
-        )
+        with (
+            network_of(machine),
+            urlopen(f"http://{stream}/", timeout=60) as response,
+        ):
+            relayed = response.read().decode()
         assert relayed.strip() == "ok", relayed
         assert state(CONTAINER) == "active", state(CONTAINER)
 
     def wait_until_inactive(unit: str) -> None:
-        # test driverは`pipefail`で動かすので、`grep -q`へ繋ぐと、
-        # 先に終わった`grep`のせいで`systemctl`がSIGPIPEで失敗することがあります。
-        machine.wait_until_succeeds(
-            f'[ "$(systemctl show --property=ActiveState --value {unit})" = inactive ]',
-            timeout=10,
+        wait_for(
+            lambda: state(unit),
+            lambda current: current == "inactive",
+            datetime.timedelta(seconds=10),
         )
 
     machine.wait_for_unit("sockets.target")
 
     # 接続すると起動の引き金になるので、`ss`で見ます。
     with subtest("両方のloopbackで待ち受けるだけでは、コンテナは起動しない"):
+        listening = machine.succeed("ss -Hltn").split()
         for stream in streams:
-            machine.wait_until_succeeds(f"ss -Hltn | grep -qF ' {stream} '")
+            assert stream in listening, (stream, listening)
         assert state(CONTAINER) == "inactive", state(CONTAINER)
 
     for stream in streams:

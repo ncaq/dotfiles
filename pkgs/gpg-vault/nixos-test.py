@@ -4,20 +4,15 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 
-from test_driver.machine import BaseMachine
+from nspawn_filesystem import path_in
+from test_driver.machine import NspawnMachine
 
-# `gpg-connect-agent`は繋げなくても0で終わるので、agentの応答があるかで見ます。
-ASK_AGENT = (
-    'gpg-connect-agent --no-autostart "getinfo version" /bye | grep --quiet "^D "'
-)
-# 繋いだソケットが制限付きなら、agentは`getinfo restricted`にOKを返します。
-ASK_RESTRICTED = (
-    'gpg-connect-agent --no-autostart "getinfo restricted" /bye | grep --line-regexp OK'
-)
+ASK_AGENT = 'gpg-connect-agent --no-autostart "getinfo version" /bye'
+ASK_RESTRICTED = 'gpg-connect-agent --no-autostart "getinfo restricted" /bye'
 SIGN = "echo test | gpg --batch --sign --armor | gpg --batch --verify"
 DECRYPT = (
     "echo test | gpg --batch --trust-model always --encrypt --recipient test@example.com"
-    " | gpg --batch --decrypt | grep --line-regexp test"
+    " | gpg --batch --decrypt"
 )
 EXPORT_PRIVATE_KEY = "gpg --batch --export-secret-keys --armor test@example.com"
 # dirmngrへ鍵の取得を頼みます。
@@ -50,7 +45,7 @@ class Env:
     各フィールドの意味は`test`のdocstringに書いています。
     """
 
-    machine: BaseMachine
+    machine: NspawnMachine
     socket_dir: str
     public_socket_names: list[str]
     client_socket_links: dict[str, str]
@@ -84,10 +79,7 @@ class Env:
     @property
     def ask_full_socket(self) -> str:
         """ソケットを名指しして繋ぎます。"""
-        return (
-            f'gpg-connect-agent --no-autostart -S {self.full_socket} "getinfo version" /bye'
-            ' | grep --quiet "^D "'
-        )
+        return f'gpg-connect-agent --no-autostart -S {self.full_socket} "getinfo version" /bye'
 
     def as_vault(self, command: str) -> str:
         # gpg-vaultユーザは、自分のGNUPGHOMEから全てのコマンドを受け付けるソケットへ繋ぎます。
@@ -142,10 +134,21 @@ class Env:
         assert "Forbidden" in output, f"{command}: {output}"
         return output
 
+    def is_connected(self, command: str) -> bool:
+        """`getinfo version`を頼む`command`が、agentに繋がるかを返します。"""
+        # `gpg-connect-agent`は繋げなくても0で終わるので、agentの応答があるかで見ます。
+        _, output = self.machine.execute(command)
+        return any(line.startswith("D ") for line in output.splitlines())
+
+    def is_restricted(self, command: str) -> bool:
+        """`getinfo restricted`を頼む`command`の繋いだソケットが、制限付きかを返します。"""
+        # 制限付きの時だけ、agentはOKを返します。
+        _, output = self.machine.execute(command)
+        return "OK" in output.splitlines()
+
     def secret_key_count(self) -> int:
-        return int(
-            self.machine.succeed(f"ls {self.vault_home}/private-keys-v1.d | wc -l")
-        )
+        key_dir = path_in(self.machine, f"{self.vault_home}/private-keys-v1.d")
+        return len(list(key_dir.iterdir()))
 
     def fingerprint(self, user_id: str) -> str:
         # 鍵の一覧では、主鍵のフィンガープリントが16進数だけの行として出ます。
@@ -179,7 +182,7 @@ def check_member_links(env: Env) -> None:
     )
     for name, vault_name in env.client_socket_links.items():
         link = f"{env.runtime_dir}/gnupg/{name}"
-        target = env.machine.succeed(f"readlink {link}").strip()
+        target = str(path_in(env.machine, link).readlink())
         assert target == f"{env.socket_dir}/{vault_name}", f"{name}: {target}"
 
 
@@ -204,11 +207,12 @@ def check_member_signs_and_decrypts(env: Env) -> None:
     # テストはこのユーザの`~/.gnupg`に`gpg.conf`を置かないので、
     # リンクの先が`socket_dir`からずれたり、全体の設定がこのユーザに効かなくなったりすると、
     # 署名が通らなくなるか、警告が出ます。
-    env.machine.succeed(env.as_member(ASK_RESTRICTED))
+    assert env.is_restricted(env.as_member(ASK_RESTRICTED))
     output = env.machine.succeed(env.as_member(f"( {SIGN} ) 2>&1"))
     # 秘密鍵の一覧を取る近道が拒否された警告は、全体の`gpg.conf`の`quiet`で出なくなります。
     assert "Forbidden" not in output, output
-    env.machine.succeed(env.as_member(DECRYPT))
+    decrypted = env.machine.succeed(env.as_member(DECRYPT))
+    assert decrypted == "test\n", decrypted
 
 
 def receive_key_output(env: Env) -> str:
@@ -247,7 +251,9 @@ def check_member_cannot_move_keys(env: Env) -> None:
     env.fail_forbidden(generate_key("other@example.com"))
     # 同じ操作がgpg-vaultユーザからは通るので、拒否の理由はソケットの制限です。
     env.machine.succeed(env.as_vault(EXPORT_PRIVATE_KEY) + " > /tmp/test-secret.asc")
-    env.machine.succeed("grep --quiet 'PRIVATE KEY' /tmp/test-secret.asc")
+    # テストのマシンの中のファイルなので、他のプログラムに先回りされることはありません。
+    exported = path_in(env.machine, "/tmp/test-secret.asc").read_text()  # noqa: S108
+    assert "PRIVATE KEY" in exported, exported
     env.fail_forbidden("gpg --batch --import /tmp/test-secret.asc")
 
 
@@ -273,15 +279,15 @@ def check_member_cannot_change_keys(env: Env) -> None:
 
 def check_full_socket_closed(env: Env) -> None:
     # 全てのコマンドを受け付けるソケットへは、名指ししても繋げません。
-    env.machine.fail(env.as_member(env.ask_full_socket))
-    env.machine.succeed(env.as_vault(env.ask_full_socket))
-    # 全てのコマンドを受け付けるソケットでは`getinfo restricted`が通らないので、
-    # `ASK_RESTRICTED`の成功は、制限付きのソケットに繋いだ時にだけ成り立ちます。
-    env.machine.fail(env.as_vault(ASK_RESTRICTED))
+    assert not env.is_connected(env.as_member(env.ask_full_socket))
+    assert env.is_connected(env.as_vault(env.ask_full_socket))
+    # 全てのコマンドを受け付けるソケットは制限付きと答えないので、
+    # `is_restricted`は、制限付きのソケットに繋いだ時にだけ成り立ちます。
+    assert not env.is_restricted(env.as_vault(ASK_RESTRICTED))
 
 
 def check_secret_keys_only_in_vault(env: Env) -> None:
-    env.machine.succeed(f'test -n "$(ls {env.vault_home}/private-keys-v1.d)"')
+    assert env.secret_key_count() > 0
     env.machine.fail(env.as_member(f"ls {env.vault_home}"))
     env.machine.fail(env.as_member(f"ls {env.vault_parent}"))
     # 上の`ls`の失敗は、一番外のディレクトリが閉じているだけで成り立ちます。
@@ -297,9 +303,9 @@ def check_secret_keys_only_in_vault(env: Env) -> None:
 
 def check_outsider_cannot_connect(env: Env) -> None:
     env.point_to_vault(env.outsider)
-    env.machine.fail(as_user(env.outsider, ASK_AGENT))
+    assert not env.is_connected(as_user(env.outsider, ASK_AGENT))
     # 繋げる側では同じコマンドが通るので、失敗の理由は権限です。
-    env.machine.succeed(env.as_member(ASK_AGENT))
+    assert env.is_connected(env.as_member(ASK_AGENT))
 
 
 def check_ssh_socket(env: Env) -> None:
@@ -317,8 +323,8 @@ def check_restart(env: Env) -> None:
     # リダイレクトのファイルが残ることと、`ExecStartPost`のchmodが毎回効くことを見ます。
     env.machine.succeed("systemctl restart gpg-vault-agent.service")
     env.check_socket_permissions()
-    env.machine.succeed(env.as_member(ASK_AGENT))
-    env.machine.succeed(env.as_member(ASK_RESTRICTED))
+    assert env.is_connected(env.as_member(ASK_AGENT))
+    assert env.is_restricted(env.as_member(ASK_RESTRICTED))
     env.machine.succeed(env.as_member(SIGN))
     env.assert_ssh_add_status(env.member, 1)
 
@@ -379,7 +385,7 @@ TOPICS: list[tuple[str, Callable[[Env], None]]] = [
 
 
 def test(
-    machine: BaseMachine,
+    machine: NspawnMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
     socket_dir: str,
     public_socket_names: list[str],
@@ -430,7 +436,7 @@ def test(
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("gpg-vault-agent.service")
     # lingerのユーザの`/run/user/<uid>`ができるのを待ちます。
-    machine.wait_until_succeeds(f"test -d {env.runtime_dir}")
+    machine.wait_for_file(env.runtime_dir)
     for name, check in TOPICS:
         with subtest(name):
             check(env)

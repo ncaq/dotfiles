@@ -21,6 +21,7 @@ let
 in
 testers.runNixOSTest {
   name = "tailscale-serve";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   node.specialArgs = {
     inherit (localLib) hardening;
@@ -28,7 +29,7 @@ testers.runNixOSTest {
   };
 
   containers.machine =
-    { pkgs, lib, ... }:
+    { lib, ... }:
     {
       imports = [ ./tailscale-serve.nix ];
       # `nixos/core/tailscale.nix`が定義するオプションのうち、リダイレクタが読むものだけを用意します。
@@ -37,28 +38,25 @@ testers.runNixOSTest {
         type = lib.types.str;
         default = tailnet;
       };
-      config = {
-        local.tailscaleServe.services = {
-          example = {
-            service = "svc:example";
-            label = "Example";
-            port = 8000;
-          };
-          direct = {
-            service = "svc:direct";
-            label = "Direct";
-            address = directAddress;
-            port = 9000;
-          };
-          raw = {
-            service = "svc:raw";
-            label = "Raw";
-            protocol = "tcp";
-            address = directAddress;
-            port = 10000;
-          };
+      config.local.tailscaleServe.services = {
+        example = {
+          service = "svc:example";
+          label = "Example";
+          port = 8000;
         };
-        environment.systemPackages = [ pkgs.curl ];
+        direct = {
+          service = "svc:direct";
+          label = "Direct";
+          address = directAddress;
+          port = 9000;
+        };
+        raw = {
+          service = "svc:raw";
+          label = "Raw";
+          protocol = "tcp";
+          address = directAddress;
+          port = 10000;
+        };
       };
     };
 

@@ -2,16 +2,14 @@
 { testers, localLib }:
 testers.runNixOSTest {
   name = "caddy";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   node.specialArgs.hardening = localLib.hardening;
 
-  containers.machine =
-    { pkgs, ... }:
-    {
-      imports = [ ./caddy.nix ];
-      services.caddy.enable = true;
-      environment.systemPackages = [ pkgs.curl ];
-    };
+  containers.machine = {
+    imports = [ ./caddy.nix ];
+    services.caddy.enable = true;
+  };
 
   testScript = localLib.nixosTestScript.fromFile ./caddy.test.py {
     symbols = [

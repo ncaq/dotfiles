@@ -1,9 +1,9 @@
 import datetime
-import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from nspawn_network import network_of
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 
@@ -16,12 +16,13 @@ def status_of(url: str) -> int:
         return error.code
 
 
-def wait_status(url: str, timeout: datetime.timedelta) -> int:
-    """404以外になるまで待って、最後の結果を返します。"""
-    deadline = time.monotonic() + timeout.total_seconds()
-    while (status := status_of(url)) == 404 and time.monotonic() < deadline:
-        time.sleep(0.5)
-    return status
+def wait_status(url: str) -> int:
+    """404以外になるまで待って、その結果を返します。"""
+    return wait_for(
+        lambda: status_of(url),
+        lambda status: status != 404,
+        datetime.timedelta(seconds=30),
+    )
 
 
 def test(
@@ -38,8 +39,5 @@ def test(
     # 設定の検証に失敗したリカバリモードでは、入口ができずに404のままになります。
     with network_of(host):
         for key in media_keys:
-            status = wait_status(
-                f"http://[{address}]:{port}/media/{key}/test.mp4",
-                datetime.timedelta(seconds=30),
-            )
+            status = wait_status(f"http://[{address}]:{port}/media/{key}/test.mp4")
             assert status == 401, (key, status)

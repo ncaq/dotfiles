@@ -1,12 +1,14 @@
 import datetime
 import json
-import shlex
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from nspawn_filesystem import path_in
 from nspawn_network import network_of
+from polling import wait_for
 from test_driver.machine import NspawnMachine
 
 
@@ -120,25 +122,23 @@ def test(
     assert not login("declared", "wrong")
     assert login("declared", password)
     # 状態のファイルへは少し遅れて書き込まれます。
-    auth_storage = f"{storage_dir}/auth"
-    hass.wait_until_succeeds(
-        f"grep --quiet declared {auth_storage}", timeout=datetime.timedelta(seconds=30)
+    auth_storage = path_in(hass, f"{storage_dir}/auth")
+    auth = wait_for(
+        lambda: auth_storage.read_text() if auth_storage.exists() else "",
+        lambda text: "declared" in text,
+        datetime.timedelta(seconds=30),
     )
-    users = json.loads(hass.succeed(f"cat {auth_storage}"))["data"]["users"]
+    users = json.loads(auth)["data"]["users"]
     people = [(u["name"], u["is_owner"]) for u in users if not u["system_generated"]]
     assert people == [("declared", True)], people
 
     # 画面で足したアカウントは、起動し直しても残ります。
-    provider_storage = f"{storage_dir}/auth_provider.homeassistant"
+    provider_storage = path_in(hass, f"{storage_dir}/auth_provider.homeassistant")
     hass.succeed("systemctl stop home-assistant.service")
-    provider = json.loads(hass.succeed(f"cat {provider_storage}"))
-    provider["data"]["users"].append(
-        json.loads(hass.succeed(f"cat {accounts['other']}"))
-    )
-    hass.succeed(
-        f"printf '%s' {shlex.quote(json.dumps(provider))} >{provider_storage}",
-        "systemctl start home-assistant.service",
-    )
+    provider = json.loads(provider_storage.read_text())
+    provider["data"]["users"].append(json.loads(Path(accounts["other"]).read_text()))
+    provider_storage.write_text(json.dumps(provider))
+    hass.succeed("systemctl start home-assistant.service")
     wait_ready()
     assert login("declared", password)
     assert login("other", password)

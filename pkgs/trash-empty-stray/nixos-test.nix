@@ -14,6 +14,7 @@ let
 in
 testers.runNixOSTest {
   name = "trash-empty-stray";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   node.specialArgs.hardening = localLib.hardening;
 

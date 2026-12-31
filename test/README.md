@@ -142,13 +142,26 @@ HTTPやTCPやUDPの通信も、`curl`や`nc`を呼ばずに標準ライブラリ
 コンテナの中から繋いだものになります。
 待ち受けるのを待つだけなら、test driverの`wait_for_open_port`を使います。
 
+ファイルの読み書きも、`cat`や`printf`を呼ばずに`pathlib`で書きます。
+コンテナのテストでは、`support/nspawn_filesystem.py`の`path_in`が、
+コンテナの中のファイルをtest driverから開けるパスにします。
+他のユーザの権限で読み書きすることに意味がある時は、マシンの中のコマンドを使います。
+
+マシンの中でしか動かせないコマンドの出力も、
+なるべく`grep`や`jq`へ繋がずに、受け取ってからPythonで読みます。
+systemdのユニットのプロパティは、test driverの`get_unit_property`で読みます。
+
+Pythonで読んだ値が変わるのを待つ時は、ループを書かずに、
+`support/polling.py`の`wait_for`を使います。
+
 例外は、テストスクリプトのPythonでは動かせないものだけです。
 
 - Home AssistantのPythonの環境のように、別のPythonの環境が要るもの。
   マシンが要らなければ、`nixos/host/seminar/home-assistant/test/probe.nix`のようにビルドの中で動かします。
   他の`.py`を`import`する時は、
   `lib.fileset.toSource`で`import`する先と同じディレクトリに置きます
-- ブートテストのVMの中で動かす必要があるもの
+- ブートテストや`nodes`のテストのように、VMの中で動かす必要があるもの。
+  VMのネットワークとファイルには、test driverから直に触れません
 
 ## 実装のファイルに書くテスト
 

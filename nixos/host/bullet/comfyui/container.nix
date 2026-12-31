@@ -10,12 +10,6 @@ let
   # ホスト側では`comfyui-proxy.socket`が同じ番号でlistenし、
   # コンテナ内のComfyUIへ転送する。
   port = 8188;
-  # `local.nvidia`が渡すものに加えて渡すデバイスノード。
-  # ComfyUIに要るかどうかは確かめていない。
-  extraNvidiaDevices = [
-    "/dev/nvidia-modeset"
-    "/dev/nvidia-uvm-tools"
-  ];
   dataDir = "/var/lib/comfyui";
 in
 {
@@ -46,14 +40,6 @@ in
       persist = [ dataDir ];
       nvidia = true;
     };
-    allowedDevices = map (node: {
-      inherit node;
-      modifier = "rw";
-    }) extraNvidiaDevices;
-    bindMounts = lib.genAttrs extraNvidiaDevices (device: {
-      hostPath = device;
-      isReadOnly = false;
-    });
     config = {
       services = {
         comfyui = {

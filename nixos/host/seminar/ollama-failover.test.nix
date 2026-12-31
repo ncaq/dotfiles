@@ -1,7 +1,7 @@
-# フェイルオーバ付きのOllamaへ繋ぐ全てのコンテナから、
-# 名前を引いてホストのCaddyへ届くことを、実機の構成で確かめる。
+# `svc:ollama`を使う全てのコンテナから、
+# 名前を引いてServiceへ届くことと、Serviceの先でCaddyが待ち受けていることを、実機の構成で確かめる。
 #
-# 名前とCaddyの待ち受けとfirewallの許可は、`ollama-failover.nix`がコンテナの一覧から組み立てる。
+# 名前と転送の許可は、`ollama-failover.nix`がコンテナの一覧から組み立てる。
 # どれかが欠けても評価とブートは通り、そのコンテナからOllamaだけが使えなくなる。
 {
   lib,
@@ -13,30 +13,41 @@ let
   inherit (config.local.ollamaFailover) clients url;
   inherit (localLib.nftablesRules) parse matches;
 
-  # `http://<名前>:<ポート>`の形。
-  endpoint = lib.splitString ":" (lib.removePrefix "http://" url);
-  hostName = lib.head endpoint;
-  port = lib.last endpoint;
+  hostName = lib.removePrefix "https://" url;
+  serve = config.local.tailscaleServe.services.ollama-failover;
 
-  rules = parse config.networking.nftables.tables.nixos-fw.content;
+  rules = parse config.networking.nftables.tables.machine-egress.content;
+  addressesOf =
+    client:
+    lib.attrNames (
+      lib.filterAttrs (_: lib.elem hostName) config.containers.${client}.config.networking.hosts
+    );
   isReachable =
     client:
     let
-      address = config.machineAddresses.${client}.host6;
+      addresses = addressesOf client;
     in
-    lib.elem hostName (config.containers.${client}.config.networking.hosts.${address} or [ ])
-    && lib.elem "[${address}]" config.services.caddy.virtualHosts.":${port}".listenAddresses
-    && lib.any (matches [
-      config.local.machineEgress.${client}.interface
-      "daddr"
-      address
-      port
-      "accept"
-    ]) rules;
+    addresses != [ ]
+    && lib.all (
+      address:
+      lib.any (matches [
+        config.local.machineEgress.${client}.interface
+        "daddr"
+        address
+        "443"
+        "accept"
+      ]) rules
+    ) addresses;
   unreachable = lib.filter (client: !isReachable client) clients;
 in
-assert lib.assertMsg (clients != [ ]) "フェイルオーバ付きのOllamaへ繋ぐコンテナがありません";
+assert lib.assertMsg (clients != [ ]) "svc:ollamaへ繋ぐコンテナがありません";
+assert lib.assertMsg (
+  hostName == "${lib.removePrefix "svc:" serve.service}.${config.local.tailscale.tailnet}"
+) "URLの名前と広告しているServiceの名前が違います: ${hostName}, ${serve.service}";
+assert lib.assertMsg (lib.elem "[${serve.address}]"
+  config.services.caddy.virtualHosts.":${toString serve.port}".listenAddresses
+) "Serviceの転送先でCaddyが待ち受けていません";
 assert lib.assertMsg (
   unreachable == [ ]
-) "名前とCaddyの待ち受けとfirewallの許可が揃っていないコンテナがあります: ${lib.concatStringsSep ", " unreachable}";
+) "名前と転送の許可が揃っていないコンテナがあります: ${lib.concatStringsSep ", " unreachable}";
 true

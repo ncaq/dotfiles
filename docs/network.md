@@ -211,6 +211,7 @@ flowchart TB
       subgraph TSOSVC["Tailscale Services"]
         direction LR
         owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
+        ollamaF@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama<br/>bulletを優先", pos: "b", h: 32, constraint: "on" }
         ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-seminar", pos: "b", h: 32, constraint: "on" }
       end
       subgraph TSOPORT["ホストのポート"]
@@ -265,7 +266,7 @@ flowchart TB
 
   %% ロゴに白い背景を敷く理由は最初の図に書いている。
   classDef logo fill:#ffffff,stroke:#cccccc
-  class cf,tss,tsdirect,lan,forgejo,mcp,n3pub,n3priv,stal,garage,owui,hass,ollamaS,semssh,samba,forgejossh,ynspisessh,ollamaB,comfy,bulssh logo
+  class cf,tss,tsdirect,lan,forgejo,mcp,n3pub,n3priv,stal,garage,owui,hass,ollamaF,ollamaS,semssh,samba,forgejossh,ynspisessh,ollamaB,comfy,bulssh logo
 ```
 
 - Cloudflare Tunnelの名前と転送先は`nixos/host/seminar/cloudflare-tunnel.nix`に、
@@ -376,9 +377,10 @@ flowchart LR
   このCaddyを通してgarageへ繋ぎます。
   forgejoはgarageへ直接繋ぎます
 - open-webuiとhome-assistantは、
-  前段のCaddyでbulletのollamaを優先して、
+  Tailscale Serviceの`svc:ollama`へ繋ぎます。
+  裏のseminarのCaddyが、bulletのollamaを優先して、
   繋がらなければseminarのollamaへ回します(`nixos/host/seminar/ollama-failover.nix`)。
-  どちらもTailscale Service経由で繋ぎます
+  tailnetの端末からも同じ名前で使えます
 - open-webuiのRAGの埋め込みは、
   ollamaではなくseminarのGPUで動く専用のサーバで行います(`nixos/host/seminar/embedding.nix`)
 - 他のサービスと繋がらないmcp-nixosとsambaは描いていません

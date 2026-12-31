@@ -14,7 +14,7 @@ import DotfilesCheck.FlakeInput (pushFlakeInputs)
 import DotfilesCheck.Memory (readMemoryLimit)
 import DotfilesCheck.NixConfig (restrictNixConfig)
 import DotfilesCheck.Output (Output (..), outputFlag, outputName, selectOutputs)
-import DotfilesCheck.Plan (planEvaluation)
+import DotfilesCheck.Plan (Work (..), planEvaluation)
 import DotfilesCheck.System (currentSystem)
 import GHC.Conc (getNumProcessors)
 import Himari
@@ -63,7 +63,8 @@ checkWithPublicToken options = do
 check :: (MonadLogger m, MonadThrow m, MonadUnliftIO m) => Options -> m ()
 check options = do
   (plan, niks3) <- handle (report @MemoryFailure) do
-    plan <- planEvaluation <$> readMemoryLimit <*> (fromIntegral <$> liftIO getNumProcessors)
+    let work = if evaluatesOnly options.extraArguments then EvaluateOnly else EvaluateAndBuild
+    plan <- planEvaluation work <$> readMemoryLimit <*> (fromIntegral <$> liftIO getNumProcessors)
     niks3 <- niks3Server <$> lookupEnv "NIKS3_SERVER_URL" <*> lookupEnv "NIKS3_AUTH_TOKEN_FILE"
     pure (plan, niks3)
   -- inputはどの出力にも共通なので、出力を処理する前に1回だけ登録する。

@@ -93,7 +93,8 @@
       }
     ];
 
-    # 上流はOllamaだけなのでOpenAIのAPIは使わない。
+    # 対話の上流はOllamaだけなので、OpenAIのAPIは使わない。
+    # 埋め込みもOpenAI互換のAPIで送るが、接続先は下の`RAG_*`で別に決まっていて、この設定には依らない。
     #
     # 単に使わないだけなら放っておいても良さそうに見えるが、
     # `OPENAI_API_BASE_URLS`の既定値が`https://api.openai.com/v1`で、

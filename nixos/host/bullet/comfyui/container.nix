@@ -10,13 +10,11 @@ let
   # ホスト側では`comfyui-proxy.socket`が同じ番号でlistenし、
   # コンテナ内のComfyUIへ転送する。
   port = 8188;
-  # CUDAに必要なNVIDIAデバイスノード。
-  nvidiaDevices = [
+  # `local.nvidia`が渡すものに加えて渡すデバイスノード。
+  # ComfyUIに要るかどうかは確かめていない。
+  extraNvidiaDevices = [
     "/dev/nvidia-modeset"
-    "/dev/nvidia-uvm"
     "/dev/nvidia-uvm-tools"
-    "/dev/nvidia0"
-    "/dev/nvidiactl"
   ];
   dataDir = "/var/lib/comfyui";
 in
@@ -46,27 +44,16 @@ in
       };
       # モデルやカスタムノードなどのデータはホスト側に永続化する。
       persist = [ dataDir ];
+      nvidia = true;
     };
-    # CUDAを使うためにNVIDIAデバイスをコンテナへ渡す。
     allowedDevices = map (node: {
       inherit node;
       modifier = "rw";
-    }) nvidiaDevices;
-    # NVIDIAデバイスノードは0666、ドライバライブラリはworld-readableなので、
-    # UIDがマップされないpickでもotherパーミッションでアクセスできる。
-    bindMounts =
-      lib.genAttrs nvidiaDevices (device: {
-        hostPath = device;
-        isReadOnly = false;
-      })
-      // {
-        # ドライバのユーザランドライブラリはホストのものを使う。
-        # コンテナ内で用意するとホストのカーネルモジュールとバージョンがずれるため。
-        "/run/opengl-driver" = {
-          hostPath = "/run/opengl-driver";
-          isReadOnly = true;
-        };
-      };
+    }) extraNvidiaDevices;
+    bindMounts = lib.genAttrs extraNvidiaDevices (device: {
+      hostPath = device;
+      isReadOnly = false;
+    });
     config = {
       services = {
         comfyui = {

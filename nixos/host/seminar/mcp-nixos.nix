@@ -57,7 +57,8 @@ in
   microvm.vms.mcp-nixos = {
     inherit pkgs;
     config = {
-      system.stateVersion = "26.05";
+      # VMは再起動をまたいで残す状態を持たないので、ホストの値に合わせます。
+      system.stateVersion = config.system.stateVersion;
       microvm = {
         hypervisor = "cloud-hypervisor";
         vsock.cid = config.microvmCid.mcp-nixos;

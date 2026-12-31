@@ -200,9 +200,18 @@ in
       config.networking.hosts.${addr.guest6} = [ hostName ];
     });
 
+    systemd.services = {
+      # 大きな要求が溜まっても、他のサービスを巻き込まないように上限を設ける。
+      # 普段の使用量は1GBに届かないので、十分に大きい大雑把な値。
+      # `MemoryHigh`を付けない理由は`faster-whisper.nix`と同じ。
+      "container@embedding".serviceConfig = {
+        MemoryMax = "8G";
+        MemorySwapMax = "8G";
+      };
+    }
     # 使う側は、埋め込みを使えるようになってから起動する。
     # 埋め込みが起動に失敗しても他の機能は使えるように、`requires`にはしない。
-    systemd.services = lib.listToAttrs (
+    // lib.listToAttrs (
       map (
         name:
         lib.nameValuePair "container@${name}" {

@@ -87,8 +87,8 @@ in
             Type = "oneshot";
             ExecStart = [
               # 255は`nvidiactl`の番号。
-              "${lib.getExe pkgs.nvidia-modprobe} -c 255 -c 0"
-              "${lib.getExe pkgs.nvidia-modprobe} -u -c 0"
+              "${lib.getExe' pkgs.nvidia-modprobe "nvidia-modprobe"} -c 255 -c 0"
+              "${lib.getExe' pkgs.nvidia-modprobe "nvidia-modprobe"} -u -c 0"
             ];
             CapabilityBoundingSet = [
               "CAP_CHOWN"

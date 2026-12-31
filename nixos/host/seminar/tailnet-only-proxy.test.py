@@ -2,7 +2,7 @@ import ipaddress
 import itertools
 from concurrent.futures import ThreadPoolExecutor
 
-from nspawn_network import can_connect, network_of
+from nspawn_network import can_connect, is_refused, network_of
 from test_driver.machine import NspawnMachine
 
 # 相手のマシンの、`machine`へ繋がるインタフェースです。
@@ -40,18 +40,6 @@ def attach(
         peer.wait_until_succeeds(f"ping -c 1 -W 1 {address_in(network)}")
 
 
-def is_rejected(address: str, port: int) -> bool:
-    """ファイアウォールに、時間切れを待たずにすぐ拒否されるかを返します。
-
-    どのポートも必ず待ち受けているので、拒否するのはファイアウォールだけです。
-    """
-    try:
-        can_connect(address, port)
-    except ConnectionRefusedError:
-        return True
-    return False
-
-
 def test(
     machine: NspawnMachine,
     lan: NspawnMachine,
@@ -83,8 +71,9 @@ def test(
             assert can_connect(address_in(network), port), (network, port)
 
         # 黙って落とすと、グローバルIPv6を先に試すクライアントが時間切れまで待たされます。
+        # どのポートも必ず待ち受けているので、拒否するのはファイアウォールだけです。
         for port in rejected_ports:
-            assert is_rejected(address_in(LAN_GLOBAL_NETWORK), port), port
+            assert is_refused(address_in(LAN_GLOBAL_NETWORK), port), port
 
         # 時間切れを待つので同時に繋ぎます。作ったスレッドも同じ名前空間に入ります。
         dropped_ports = [port for port in lan_ports if port not in rejected_ports]

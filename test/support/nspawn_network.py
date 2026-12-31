@@ -61,6 +61,19 @@ def can_connect(address: str, port: int, source: str | None = None) -> bool:
     return True
 
 
+def is_refused(address: str, port: int) -> bool:
+    """TCPの接続を、時間切れを待たずにすぐ拒否されるかを返す。
+
+    拒否するのは、待ち受けが無い時のカーネルか、黙って落とさずに拒否するファイアウォールである。
+    繋がった時も時間切れになった時も、拒否されなかったとする。
+    """
+    try:
+        can_connect(address, port)
+    except ConnectionRefusedError:
+        return True
+    return False
+
+
 def send_udp(address: str, port: int, source: tuple[str, int] | None = None) -> str:
     """UDPを1つ送って、送れたら`sent`を、失敗したらerrnoの名前を返す。
 

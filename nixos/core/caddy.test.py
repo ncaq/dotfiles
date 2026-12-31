@@ -1,20 +1,10 @@
-import socket
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from urllib.request import urlopen
 
 from nspawn_filesystem import path_in
-from nspawn_network import network_of
+from nspawn_network import is_refused, network_of
 from test_driver.machine import NspawnMachine
-
-
-def is_refused(address: str, port: int) -> bool:
-    """待ち受けが無くて、接続をすぐに拒否されるかを返します。"""
-    try:
-        socket.create_connection((address, port), timeout=3).close()
-    except ConnectionRefusedError:
-        return True
-    return False
 
 
 def test(

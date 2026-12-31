@@ -1,8 +1,6 @@
-import errno
-import socket
 from http.client import HTTPConnection
 
-from nspawn_network import network_of
+from nspawn_network import is_refused, network_of
 from test_driver.machine import NspawnMachine
 
 
@@ -45,5 +43,5 @@ def test(machine: NspawnMachine, redirect_port: int, tailnet: str) -> None:
     assert_response("evil.example.com", rejected)
 
     # IPv4のloopbackでは待ち受けていないことを見ます。
-    with network_of(machine), socket.socket(socket.AF_INET) as sock:
-        assert sock.connect_ex(("127.0.0.1", redirect_port)) == errno.ECONNREFUSED
+    with network_of(machine):
+        assert is_refused("127.0.0.1", redirect_port)

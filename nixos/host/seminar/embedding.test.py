@@ -1,12 +1,10 @@
 import datetime
-import errno
 import http.client
 import json
 import math
-import socket
 from typing import Any
 
-from nspawn_network import can_connect, network_of
+from nspawn_network import can_connect, is_refused, network_of
 from polling import wait_for
 from test_driver.machine import NspawnMachine
 
@@ -111,5 +109,5 @@ def test(
     # 待ち受けているサーバでは同じアドレスに繋がることを対照にします。
     with network_of(server):
         assert can_connect("::1", port)
-    with network_of(gpuless), socket.socket(socket.AF_INET6) as sock:
-        assert sock.connect_ex(("::1", port)) == errno.ECONNREFUSED
+    with network_of(gpuless):
+        assert is_refused("::1", port)

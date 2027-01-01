@@ -230,7 +230,7 @@ mkWorkflow {
         ];
         widgets = [ "bbox/face_yolov9c.pt" ];
       })
-      # `widgets_values`はComfyUI-Impact-Pack 9.3.1の定義に合わせている。
+      # `widgets_values`はComfyUI-Impact-Pack 9.6.1の定義に合わせている。
       (mkNode {
         id = 14;
         type = "FaceDetailer";

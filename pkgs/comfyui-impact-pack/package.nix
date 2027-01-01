@@ -13,8 +13,8 @@ let
     # 版を上げた時は、
     # `nixos/host/bullet/comfyui/workflow/`でFaceDetailerのwidgets_valuesを書いている所が、
     # 新しい版の定義と合っているかを確かめる。
-    tag = "9.3.1";
-    hash = "sha256-RcfjoTEk6rJ0a9Hm/HC6sPP2mfPlfLh1zPOUwyo9qxQ=";
+    tag = "9.6.1";
+    hash = "sha256-sonQO3SdsSzTI4Pm92iK/qVEC7Oa9MdBR29NfBcIonw=";
   };
   pythonDependencies = localLib.pythonRequirements {
     requirements = builtins.readFile "${src}/requirements.txt";

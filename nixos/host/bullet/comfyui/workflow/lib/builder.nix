@@ -176,7 +176,7 @@ let
               link = null;
             }
             # lorasウィジェットに対応する入力スロット。
-            # LoRA Manager v1.3.0のノード定義では必須入力で、
+            # LoRA Manager v1.3.4のノード定義では必須入力で、
             # フロントエンドもtextと同じくスロットを持たせて保存する。
             {
               name = "loras";

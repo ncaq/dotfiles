@@ -167,14 +167,14 @@ let
         (fetchHuggingFace {
           owner = "OpenUncensored";
           repo = "Qwen4-35B-A3B-Uncensored-GGUF";
-          rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+          rev = "540dfc83f0f72bc18ad3a24eaaf6965abf9a13a1";
           file = "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
           hash = "sha256-Fd4flQhk/6Vastz+HaBq3bac/4foNTiv7SFlAk0yngU=";
         })
         (fetchHuggingFace {
           owner = "OpenUncensored";
           repo = "Qwen4-35B-A3B-Uncensored-GGUF";
-          rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+          rev = "540dfc83f0f72bc18ad3a24eaaf6965abf9a13a1";
           file = "mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf";
           hash = "sha256-tlXQvuYd2MeDKEDXdfwYS/Jk1gZBLxvxmWe1/SQW/q0=";
         })
@@ -182,7 +182,7 @@ let
       draft = fetchHuggingFace {
         owner = "OpenUncensored";
         repo = "Qwen4-35B-A3B-Uncensored-GGUF";
-        rev = "81a0b3d826fcfb27cdc3a04ee91df94218a451d7";
+        rev = "540dfc83f0f72bc18ad3a24eaaf6965abf9a13a1";
         file = "mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf";
         hash = "sha256-gaUbqxnqBTWJtCNQQItrDYJI+0nuQQwvjQKHkduQp4A=";
       };

@@ -9,8 +9,8 @@ let
   src = fetchFromGitHub {
     owner = "willmiao";
     repo = "ComfyUI-Lora-Manager";
-    tag = "v1.3.0";
-    hash = "sha256-Lk10gZbYlD2XXzoccmBCcIBgzXAqFLArhmIZqHGInpc=";
+    tag = "v1.3.4";
+    hash = "sha256-AUmTs6sJdeL/SYRN6e7vR8wvZgNTsjneh9Q/PGsBrJs=";
   };
   pythonDependencies = localLib.pythonRequirements {
     requirements = builtins.readFile "${src}/requirements.txt";

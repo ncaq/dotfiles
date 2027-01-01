@@ -49,7 +49,7 @@ frontendWidgets =
     -- `text`は`AUTOCOMPLETE_TEXT_LORAS`という拡張だけが知る型で、
     -- 先頭がテキスト補完のメタデータ、末尾が適用中のLoRAの一覧の`loras`。
     -- ノード定義が持つのは`text`と`loras`で、先頭のメタデータは持たない。
-    -- comfy-cli 1.29.0は先頭のメタデータを`text`に入れ、
+    -- comfy-cli 1.33.0は先頭のメタデータを`text`に入れ、
     -- 真ん中の値を繋がっていない`clip`や`lora_stack`へずらして入れる。
     ("Lora Loader (LoraManager)", [(1, "text"), (2, "loras")])
   ]

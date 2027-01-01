@@ -437,7 +437,7 @@ in
         ];
         outputs = [ (mkOutput "IMAGE" "IMAGE" [ 20 ]) ];
       })
-      # `widgets_values`はComfyUI-Impact-Pack 9.3.1の定義に合わせている。
+      # `widgets_values`はComfyUI-Impact-Pack 9.6.1の定義に合わせている。
       (mkNode {
         id = 17;
         type = "FaceDetailer";

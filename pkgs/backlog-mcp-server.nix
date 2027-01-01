@@ -16,20 +16,20 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "backlog-mcp-server";
-  version = "0.24.0";
+  version = "0.26.1";
 
   src = fetchFromGitHub {
     owner = "nulab";
     repo = "backlog-mcp-server";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-TbwnCR7wcwspmWKIjf47olSPcBzCdcyClQgCVYEO9sU=";
+    hash = "sha256-hQIf+VjEmXVXf/Jhk3uqtL9aD7ApwL4/KE3Hhh8/AeU=";
   };
 
   pnpmDeps = fetchPnpmDeps {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-u+TXRzsA6K5t64mtzUl9ddcK5VVuTypjh6TsbuKYdaM=";
+    hash = "sha256-iTGYcaK2+1ve8rhdkSKhlhh60SYrH4yhmXI0+8G4s1A=";
   };
 
   nativeBuildInputs = [

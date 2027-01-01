@@ -14,14 +14,14 @@ python3Packages.buildPythonApplication rec {
   # LoRA Managerのノードの変換は版によって壊れ方が変わり、
   # `comfy-workflow`の`ComfyWorkflow.Prompt`の手直しが合わなくなることがあるためである。
   # この壊れ方は上流には報告していない。
-  version = "1.29.0";
+  version = "1.33.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Comfy-Org";
     repo = "comfy-cli";
     tag = "v${version}";
-    hash = "sha256-C0zTZpXEy8cgeDlzVpc1Vu3vRNrJI9qopatdmJmfwF4=";
+    hash = "sha256-6qCu4dbCKMP/Geieyyam0iRb24Tv+O1jiFRpaQUbUOM=";
   };
 
   # 上流は`pyproject.toml`のバージョンを`0.0.0`のまま置いて、
@@ -37,8 +37,12 @@ python3Packages.buildPythonApplication rec {
   pythonRelaxDeps = [
     "blake3"
     "mixpanel"
-    "semver"
   ];
+
+  # nixpkgsに無い。
+  # クラウドで生成する`comfy generate`の中でだけimportされて、
+  # 無ければその時にエラーの文章を出すだけなので、他のコマンドには影響しない。
+  pythonRemoveDeps = [ "comfy-sdk" ];
 
   dependencies = with python3Packages; [
     blake3

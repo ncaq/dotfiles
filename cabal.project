@@ -1,4 +1,4 @@
-with-compiler: ghc-9.12.4.20261102
+with-compiler: ghc-9.12.5
 packages: pkgs/*/*.cabal
 
 package *

@@ -10,9 +10,12 @@ let
   port = 11434;
   dataDir = config.local.ollama.dataDir;
   enableCuda = config.local.ollama.enableCuda;
-  # Qwen4-35B-A3Bを動かすには0.40.21以上が要る。
-  # registryの`qwen4`のconfigが`requires`に0.40.21を宣言している。
-  # stableはまだ0.40.17なので、stableより先に新しい版が届くunstableのOllamaを使う。
+  # Ollamaは常にunstableから取る。
+  # 新しいモデルは動かすのに新しい版のOllamaを要求することが多く、
+  # stableに届くのを待つとモデルの公開に追従できない。
+  # 今使っているモデルがstableの版で動くようになっても、stableには戻さない。
+  # サービスもホストのCLI(`client.nix`)もGGUFの登録(`gguf-model-loader.nix`)も、
+  # ここで選んだパッケージを`services.ollama.package`から参照する。
   # CUDA版はアーキテクチャを絞らずnixpkgsのものそのままにして、
   # CUDAチームのキャッシュ(`nixos/core/nix-daemon.nix`)から取る。
   package = if enableCuda then pkgs-unstable.ollama-cuda else pkgs-unstable.ollama-cpu;

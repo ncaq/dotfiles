@@ -31,7 +31,8 @@ in
   config = {
     local.homeAssistant.assistPipeline = {
       inherit id;
-      name = "Claude";
+      # 音声認識も会話エージェントも読み上げも入れ替わるので、どの部品の名前も付けない。
+      name = "maid-gear";
       language = "ja";
       # 家電の操作のような決まった言い方は、会話エージェントに渡さずにHome Assistantが自分で処理する。
       # 返事が速くて、APIの料金もかからない。

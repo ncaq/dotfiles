@@ -140,6 +140,19 @@ in
         hass = {
           imports = localLib.containerDefinitions seminar "hass" ++ [ hassModule ];
           systemd.tmpfiles.rules = mediaRules;
+          # 実機ではPostgreSQLのコンテナが、中継のソケットを`/run/postgresql`へ渡す。
+          # ここでは同じ版のPostgreSQLを中で動かして、同じ場所のソケットへpeer認証で繋がせる。
+          services.postgresql = {
+            enable = true;
+            inherit (config.containers.postgresql.config.services.postgresql) package;
+            ensureDatabases = [ "hass" ];
+            ensureUsers = [
+              {
+                name = "hass";
+                ensureDBOwnership = true;
+              }
+            ];
+          };
           virtualisation.interfaces = {
             eth0.vlan = vlans.veth;
             ${guestLanInterface}.vlan = vlans.lan;

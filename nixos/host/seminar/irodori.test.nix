@@ -1,5 +1,5 @@
 # Irodori-TTSのコンテナの中身が、インターネットに繋がらなくても文章を音声にできて、
-# ホストからだけ繋がることを確認します(`irodori.nix`)。
+# 宣言した相手からだけ繋がることを確認します(`irodori.nix`)。
 {
   lib,
   localLib,
@@ -8,8 +8,14 @@
 }:
 let
   inherit (seminar) config pkgs;
-  inherit (config.local.irodori) port;
+  inherit (config.local.irodori)
+    clients
+    defaultVoice
+    modelName
+    port
+    ;
   address = config.machineAddresses.irodori;
+  clientAddresses = map (name: config.machineAddresses.${name}.guest6) clients;
   # どのマシンにも割り当てていない、同じ範囲のアドレスです。
   strangerAddress = "fdf2:a855:5a3f:100::ff";
 
@@ -29,6 +35,7 @@ let
     };
   };
 in
+assert lib.assertMsg (clients != [ ]) "Irodori-TTSを使うコンテナがありません";
 testers.runNixOSTest {
   name = "seminar-irodori";
   extraPythonPackages = localLib.nixosTestScript.supportPackages;
@@ -46,10 +53,7 @@ testers.runNixOSTest {
     peer = {
       virtualisation.interfaces.peer.vlan = 1;
       services.resolved.enable = false;
-      systemd.network = mkNetwork "peer" [
-        address.host6
-        strangerAddress
-      ];
+      systemd.network = mkNetwork "peer" ([ address.host6 ] ++ clientAddresses ++ [ strangerAddress ]);
     };
   };
 
@@ -61,7 +65,9 @@ testers.runNixOSTest {
     args = {
       address = address.guest6;
       inherit port;
-      host = address.host6;
+      model = modelName;
+      voice = defaultVoice;
+      allowed_sources = [ address.host6 ] ++ clientAddresses;
       stranger = strangerAddress;
       check_command = config.services.mackerel-agent.settings.plugin.checks.irodori.command;
     };

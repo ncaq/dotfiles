@@ -213,6 +213,7 @@ flowchart TB
         owui@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/open-webui.svg", label: "open-webui", pos: "b", h: 32, constraint: "on" }
         ollamaF@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama<br/>bulletを優先", pos: "b", h: 32, constraint: "on" }
         ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama-seminar", pos: "b", h: 32, constraint: "on" }
+        irodori["irodori<br/>音声合成"]
       end
       subgraph TSOPORT["ホストのポート"]
         direction LR
@@ -324,6 +325,7 @@ flowchart LR
     caddy@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/caddy.svg", label: "Caddy :443<br/>vethのホスト側アドレスだけ", pos: "b", h: 32, constraint: "on" }
     ollamaS@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama", pos: "b", h: 32, constraint: "on" }
     whisper["faster-whisper"]
+    irodori["irodori<br/>音声合成"]
     embedding["embedding<br/>llama.cpp"]
     subgraph DATA["データ"]
       direction LR
@@ -347,6 +349,7 @@ flowchart LR
   ynspise --> caddy
   caddy --> garage & NIKS3
   hass -- "Wyoming" --> whisper
+  hass -- "OpenAI互換のAPI" --> irodori
   owui -- "OpenAI互換のAPI" --> embedding
   %% 線のIDの書き方は最初の図に書いている。
   owui owui_ollamaB@-- "bulletを優先" --> ollamaB

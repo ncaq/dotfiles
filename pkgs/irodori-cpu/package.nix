@@ -19,6 +19,14 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-2hkOhCxGv+EznMXiW1F3vV5ti6KDPpajzZa+J9OY/kY=";
   };
 
+  # 音声の形式を指定しない要求には、MP3ではなくOpusで返す。
+  # 声ならOpusの既定の64kbpsで十分な音質があり、MP3の半分の大きさで済む。
+  # 上流には既定の形式を選ぶ設定が無い。
+  postPatch = ''
+    substituteInPlace tools/server.cpp \
+      --replace-fail '"response_format", "mp3"' '"response_format", "opus"'
+  '';
+
   nativeBuildInputs = [ cmake ];
 
   # 既定のターゲットは、モデルが無いと動かせない検査とベンチマークまで全てビルドする。

@@ -24,8 +24,8 @@ def test(
     `check_command`は、実機のMackerelのチェックのコマンドです。
     """
 
-    def speak(text: str) -> wave.Wave_read:
-        """OpenAIのクライアントと同じ形の要求を送ります。"""
+    def speak(text: str, options: dict[str, str]) -> bytes:
+        """OpenAIのクライアントと同じ形の要求を送って、音声のファイルの中身を返します。"""
         connection = http.client.HTTPConnection(
             address, port, timeout=120, source_address=(allowed_sources[0], 0)
         )
@@ -38,10 +38,10 @@ def test(
                         "model": model,
                         "input": text,
                         "voice": voice,
-                        "response_format": "wav",
                         # 結果が毎回変わらないように、乱数の種を決めます。
                         "seed": 1,
                     }
+                    | options
                 ),
                 {"Content-Type": "application/json"},
             )
@@ -50,7 +50,10 @@ def test(
             assert response.status == 200, body
         finally:
             connection.close()
-        return wave.open(io.BytesIO(body), "rb")
+        return body
+
+    def speak_wave(text: str) -> wave.Wave_read:
+        return wave.open(io.BytesIO(speak(text, {"response_format": "wav"})), "rb")
 
     irodori.start()
     peer.start()
@@ -67,9 +70,13 @@ def test(
     peer.succeed(check_command)
 
     with network_of(peer):
-        short = speak("はい。")
+        unspecified = speak("はい。", {})
+        short = speak_wave("はい。")
         # 複数の文は、声を登録していないと断られます。
-        long = speak("おかえりなさい。リビングの照明をつけて、暖房を入れました。")
+        long = speak_wave("おかえりなさい。リビングの照明をつけて、暖房を入れました。")
+    # 形式を指定しないと、Oggに入ったOpusで返ります。
+    assert unspecified.startswith(b"OggS"), unspecified[:64]
+    assert b"OpusHead" in unspecified[:64], unspecified[:64]
     assert short.getframerate() == 48000
     # 文章の長さに応じた音声が、無音ではない中身で返ります。
     assert short.getnframes() < long.getnframes()

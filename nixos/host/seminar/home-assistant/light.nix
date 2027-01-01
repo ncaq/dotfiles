@@ -49,10 +49,7 @@ let
     };
 in
 {
-  local.homeAssistant = {
-    hiddenEntities = lib.mapAttrsToList (_: light: light.source) lights;
-    exposedEntities = map (id: "light.${id}") (lib.attrNames lights);
-  };
+  local.homeAssistant.hiddenEntities = lib.mapAttrsToList (_: light: light.source) lights;
 
   containers.hass.config.services.home-assistant.config.template = [
     { light = lib.mapAttrsToList mkLight lights; }

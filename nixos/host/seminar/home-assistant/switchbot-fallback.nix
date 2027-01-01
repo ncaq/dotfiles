@@ -39,18 +39,9 @@ let
     // removeAttrs entity [
       "bluetooth"
       "cloud"
-      "exposed"
     ];
 
   mkEntities = domain: lib.mapAttrsToList (mkEntity domain);
-
-  # 音声アシスタントに見せるエンティティのID。
-  # `exposed`を`false`にしたもの以外は見せる。
-  exposedIdsOf =
-    domain: entities:
-    map (id: "${domain}.${id}") (
-      lib.attrNames (lib.filterAttrs (_: entity: entity.exposed or true) entities)
-    );
 
   measurement = device_class: unit_of_measurement: {
     inherit device_class unit_of_measurement;
@@ -63,8 +54,6 @@ let
   lightLevel = {
     icon = "mdi:brightness-5";
     state_class = "measurement";
-    # 声で聞いても意味が伝わらない。
-    exposed = false;
   };
 
   sensors = {
@@ -134,8 +123,6 @@ let
       device_class = "light";
       bluetooth = "binary_sensor.ncaq_door_bluetooth_light";
       cloud = "binary_sensor.ncaq_door_cloud_light";
-      # 照明がついているかを聞いた時に、ライトのエンティティと紛れる。
-      exposed = false;
     };
     living_motion = {
       name = "リビング 動き";
@@ -223,10 +210,7 @@ let
   ]) (lib.concatMap lib.attrValues (lib.attrValues entities));
 in
 {
-  local.homeAssistant = {
-    hiddenEntities = sourceIds;
-    exposedEntities = lib.concatLists (lib.mapAttrsToList exposedIdsOf entities);
-  };
+  local.homeAssistant.hiddenEntities = sourceIds;
 
   containers.hass.config.services.home-assistant.config.template = [
     (lib.mapAttrs mkEntities entities)

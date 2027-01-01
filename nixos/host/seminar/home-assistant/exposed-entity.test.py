@@ -8,16 +8,20 @@ from test_driver.machine import NspawnMachine
 
 
 def test(
-    hass: NspawnMachine, storage_dir: str, exposed: list[str], declared: list[str]
+    hass: NspawnMachine,
+    storage_dir: str,
+    declared: list[str],
+    hidden: str,
+    unexposed: str,
 ) -> None:
-    """`exposed`は見せるエンティティの、`declared`はテストの中でできるエンティティのIDです。"""
+    """`declared`は、テストの中でできるエンティティのIDです。
+
+    `hidden`は隠すと宣言したものの、`unexposed`は見せないと宣言したものの、IDです。
+    どちらも画面から追加する統合のエンティティなので、テストの中にはできません。
+    """
     registry_file = path_in(hass, f"{storage_dir}/core.entity_registry")
     settings_file = path_in(hass, f"{storage_dir}/homeassistant.exposed_entities")
-    shown = set(exposed) & set(declared)
-    concealed = set(declared) - set(exposed)
-    # 見せるものと見せないものの両方が無いと、戻ることを確かめられません。
-    assert shown, declared
-    assert concealed, declared
+    hidden_by_user, disabled, shown, *_ = sorted(declared)
 
     def entities() -> list[dict[str, Any]]:
         if not registry_file.exists():
@@ -40,29 +44,52 @@ def test(
         datetime.timedelta(seconds=120),
     )
 
-    # 画面で、見せるものと見せないものを入れ替えた後の状態にします。
+    # 画面で、見せるものと見せないものを規則と逆にした後の状態にします。
     hass.succeed("systemctl stop home-assistant.service")
     registry = json.loads(registry_file.read_text())
+    concealed = {hidden_by_user, disabled, hidden, unexposed}
+    [template] = [e for e in registry["data"]["entities"] if e["entity_id"] == shown]
+    # 画面から追加した統合のエンティティの代わりです。
+    registry["data"]["entities"] += [
+        template | {"entity_id": entity_id, "id": entity_id, "unique_id": entity_id}
+        for entity_id in (hidden, unexposed)
+    ]
     for entity in registry["data"]["entities"]:
-        entity["options"]["conversation"] = {
-            "should_expose": entity["entity_id"] not in shown
+        entity_id = entity["entity_id"]
+        entity["options"] = entity["options"] | {
+            "conversation": {"should_expose": entity_id in concealed}
         }
+        if entity_id == hidden_by_user:
+            entity["hidden_by"] = "user"
+        if entity_id == disabled:
+            entity["disabled_by"] = "user"
     registry_file.write_text(json.dumps(registry))
-    assert exposed_in_registry() >= concealed
+    assert exposed_in_registry() == concealed
     settings = json.loads(settings_file.read_text())
+
+    def legacy(should_expose: bool) -> dict[str, Any]:
+        return {"assistants": {"conversation": {"should_expose": should_expose}}}
+
     settings["data"] = {
-        "assistants": {"conversation": {"expose_new": True}},
+        "assistants": {"conversation": {"expose_new": False}},
         # 固有のIDを持たないエンティティです。
-        "exposed_entities": {
-            "sun.sun": {"assistants": {"conversation": {"should_expose": True}}}
-        },
+        "exposed_entities": {"sun.sun": legacy(False), unexposed: legacy(True)},
     }
     settings_file.write_text(json.dumps(settings))
     hass.succeed("systemctl start home-assistant.service")
 
-    assert exposed_in_registry() == shown
+    found = exposed_in_registry()
+    assert shown in found, found
+    # 統合が最初から無効にしているエンティティもあります。
+    expected = {
+        entity["entity_id"]
+        for entity in entities()
+        if entity["hidden_by"] is None and entity["disabled_by"] is None
+    } - concealed
+    assert found == expected, found ^ expected
     data = json.loads(settings_file.read_text())["data"]
-    assert data["assistants"] == {"conversation": {"expose_new": False}}, data
+    assert data["assistants"] == {"conversation": {"expose_new": True}}, data
     assert data["exposed_entities"] == {
-        "sun.sun": {"assistants": {"conversation": {"should_expose": False}}}
+        "sun.sun": legacy(True),
+        unexposed: legacy(False),
     }, data

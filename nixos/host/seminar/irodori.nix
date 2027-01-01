@@ -36,13 +36,8 @@ let
   };
 
   # 声の名前から、声のファイルへの対応。
-  #
-  # どれも実在の人の録音ではなく、蒸留していないモデルに言葉で説明して作らせた声。
-  # その声で読ませた音声から、`irodori-cpu voice`でファイルを作っている。
-  # 同じ説明と乱数の種でも、計算するCPUが違うと同じ声になるとは限らないので、ファイルの方を残す。
   voices = {
-    # 説明は「落ち着いた若い女性の声。柔らかく聞き取りやすい。」で、乱数の種は1。
-    calm-woman-1 = ./irodori-voice/calm-woman-1.gguf;
+    calm-woman-01a2d0fb-449a-74c0-9fcc-8ba81b3a28f1 = ./irodori-voice/calm-woman-01a2d0fb-449a-74c0-9fcc-8ba81b3a28f1.gguf;
   };
 in
 {
@@ -79,7 +74,7 @@ in
     defaultVoice = lib.mkOption {
       type = lib.types.enum (lib.attrNames voices);
       readOnly = true;
-      default = "calm-woman-1";
+      default = "calm-woman-01a2d0fb-449a-74c0-9fcc-8ba81b3a28f1";
       description = "特に選ぶ理由が無い時に使う声の名前。";
     };
 

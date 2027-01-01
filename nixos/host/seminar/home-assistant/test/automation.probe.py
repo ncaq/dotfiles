@@ -35,11 +35,11 @@ LIVING_PRESENCE = "binary_sensor.living_presence"
 LIVING_LEVEL = "sensor.living_presence_light_level"
 LIVING_LIGHT = "switch.living_light"
 HUB_MOTIONS = [
-    "binary_sensor.living_hub3_8a47_motion",
+    "binary_sensor.living_hub3_bluetooth_motion",
     "binary_sensor.living_hub3_cloud_motion",
 ]
 HUB_LEVELS = [
-    "sensor.living_hub3_8a47_light_level",
+    "sensor.living_hub3_bluetooth_light_level",
     "sensor.living_hub3_cloud_light_level",
 ]
 ALL_LIGHTS_BUTTON = "event.hub3_all_lights_button"

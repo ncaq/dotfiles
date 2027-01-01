@@ -20,11 +20,11 @@ let
   # クラウドは通知が届かなくなると古い値のまま止まる。
   # 片方でも暗ければ点けて構わないのは、点いている時に全灯を送り直しても何も変わらないため。
   hubMotions = [
-    "binary_sensor.living_hub3_8a47_motion"
+    "binary_sensor.living_hub3_bluetooth_motion"
     "binary_sensor.living_hub3_cloud_motion"
   ];
   hubLightLevels = [
-    "sensor.living_hub3_8a47_light_level"
+    "sensor.living_hub3_bluetooth_light_level"
     "sensor.living_hub3_cloud_light_level"
   ];
 

@@ -33,8 +33,8 @@ in
       "climate.hankyu_room_air_conditioner" # hankyuの部屋のエアコン
       "climate.ncaq_room_air_conditioner" # ncaqの部屋のエアコン
       "media_player.flock" # リビングのEcho Dot
-      "sensor.hubmini_matter_c8d3_humidity" # hankyuの部屋の湿度
-      "sensor.hubmini_matter_c8d3_temperature" # hankyuの部屋の温度
+      "sensor.hankyu_room_humidity" # hankyuの部屋の湿度
+      "sensor.hankyu_room_temperature" # hankyuの部屋の温度
       "sensor.lacquer_android_galaxy_tab_s12_ultra_basal_body_temperature" # タブレットが記録した基礎体温
       "sensor.lacquer_android_galaxy_tab_s12_ultra_body_temperature" # タブレットが記録した体温
       "sensor.paint_android_galaxy_z_fold7_basal_body_temperature" # スマートフォンが記録した基礎体温
@@ -46,8 +46,8 @@ in
       "switch.living_roborock_qrevo_c_dock_mop_drying" # ロボット掃除機のドックの、モップの乾燥
       "switch.living_roborock_qrevo_c_dock_mop_washing" # ロボット掃除機のドックの、モップの洗浄
       "switch.living_tv" # リビングのテレビ
-      "switch.ncaq_circulator_horizontal_oscillation" # ncaqの部屋のサーキュレーターの左右の首振り
-      "switch.ncaq_circulator_vertical_oscillation" # ncaqの部屋のサーキュレーターの上下の首振り
+      "switch.ncaq_circulator_bluetooth_horizontal_oscillation" # ncaqの部屋のサーキュレーターの左右の首振り
+      "switch.ncaq_circulator_bluetooth_vertical_oscillation" # ncaqの部屋のサーキュレーターの上下の首振り
       "vacuum.living_roborock_qrevo_c" # ロボット掃除機
       # keep-sorted end
     ];

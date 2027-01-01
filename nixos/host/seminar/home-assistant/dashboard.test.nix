@@ -50,8 +50,8 @@ let
     "sensor.flock_next_alarm"
     "sensor.flock_next_reminder"
     "sensor.flock_next_timer"
-    "sensor.hubmini_matter_c8d3_humidity"
-    "sensor.hubmini_matter_c8d3_temperature"
+    "sensor.hankyu_room_humidity"
+    "sensor.hankyu_room_temperature"
     "switch.living_recorder"
     "switch.living_tv"
   ];

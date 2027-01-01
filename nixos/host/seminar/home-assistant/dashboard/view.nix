@@ -3,7 +3,7 @@
 
   カードには名前を必ず書く。
   書かないと画面で付けた機器の名前が出るが、
-  それには部屋の持ち主の名前が入っていて、表示が他のカードと揃わない。
+  それには部屋や繋ぎ方まで入っていて、表示が他のカードと揃わない。
 */
 { homeAssistantCard, ... }:
 let
@@ -41,10 +41,10 @@ let
     (whenAvailable (tile "次のアラーム" "sensor.flock_next_alarm"))
     (whenAvailable (tile "次のタイマー" "sensor.flock_next_timer"))
     (whenAvailable (tile "次のリマインダー" "sensor.flock_next_reminder"))
-    (alexaRoutine "mdi:weather-sunset-up" "おはよう" "Alexaの「おはよう」を実行しますか?" "button.ncaq_ncaq_net_ohayou")
-    (alexaRoutine "mdi:exit-run" "出かけます" "照明、テレビ、エアコン、音楽をオフにしますか?"
-      "button.ncaq_ncaq_net_chu_kakemasu_zhao_ming_terehi_eakon_yin_le_woohu"
+    (alexaRoutine "mdi:weather-sunset-up" "おはよう" "Alexaの「おはよう」を実行しますか?"
+      "button.ncaq_ncaq_net_good_morning"
     )
+    (alexaRoutine "mdi:exit-run" "出かけます" "照明、テレビ、エアコン、音楽をオフにしますか?" "button.ncaq_ncaq_net_leaving")
     (withFeatures [ "vacuum-commands" ] (tile "ロボット掃除機" "vacuum.living_roborock_qrevo_c"))
   ];
 
@@ -64,8 +64,8 @@ let
 
   hankyuRoom = section [
     (heading "mdi:bed" "hankyuの部屋")
-    (tile "温度" "sensor.hubmini_matter_c8d3_temperature")
-    (tile "湿度" "sensor.hubmini_matter_c8d3_humidity")
+    (tile "温度" "sensor.hankyu_room_temperature")
+    (tile "湿度" "sensor.hankyu_room_humidity")
     (infraredTile "ライト" "light.hankyu_room")
     (airConditioner "climate.hankyu_room_air_conditioner")
   ];
@@ -74,7 +74,7 @@ let
     (heading "mdi:chart-line" "天気と推移")
     {
       type = "weather-forecast";
-      entity = "weather.zi_zhai";
+      entity = "weather.home";
       name = "天気";
       forecast_type = "daily";
     }
@@ -95,7 +95,7 @@ let
       }
       {
         name = "hankyuの部屋";
-        entity = "sensor.hubmini_matter_c8d3_temperature";
+        entity = "sensor.hankyu_room_temperature";
       }
     ])
   ];

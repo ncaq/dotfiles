@@ -64,8 +64,8 @@ let
   qwenImage21 = fetchFromGitHub {
     owner = "QwenLM";
     repo = "Qwen-Image-2.1";
-    rev = "ab96caa944157ca28a4f36b695c3047549f48f98";
-    hash = "sha256-Dp5iKHHn27pgv59klJUe2SKyZZ4enPlae4OaAX4X3PY=";
+    rev = "9bc59e9051f41c3baa1249aa7fbe4aa1af7e99dc";
+    hash = "sha256-JxgRyM92YyKqT6qBF7teULsAvOwAo3SCTiAYgYGiLKQ=";
   };
 in
 stdenvNoCC.mkDerivation {

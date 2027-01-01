@@ -156,7 +156,7 @@ let
       "minimax_h3_fl2va_pruned_int8_convrot.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "MiniMax-H3";
-        rev = "4b53a35191437de05370da548e59aeabe2a5a09a";
+        rev = "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e";
         file = "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors";
         hash = "sha256-6IkgLEHa+2exDWe5fw2FQVCANqYJCvI0JaXCYV0DxHo=";
       };
@@ -258,7 +258,7 @@ let
       "qwen3vl_32b_minimax_h3_int8_convrot.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "MiniMax-H3";
-        rev = "4b53a35191437de05370da548e59aeabe2a5a09a";
+        rev = "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e";
         file = "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors";
         hash = "sha256-vCztD76mR1f6ms3cz8Cz9IGdHc8dpsEk1pDTaL4oOSM=";
       };
@@ -289,7 +289,7 @@ let
       "minimax_h3_video_vae_fp16.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "MiniMax-H3";
-        rev = "4b53a35191437de05370da548e59aeabe2a5a09a";
+        rev = "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e";
         file = "vae/minimax_h3_video_vae_fp16.safetensors";
         hash = "sha256-fB8TFJLn7drKrJBpphuBvdOd5cyWVh5nfF6rHNzl5SI=";
       };
@@ -297,7 +297,7 @@ let
       "minimax_h3_audio_vae_fp32.safetensors" = fetchHuggingFace {
         owner = "Comfy-Org";
         repo = "MiniMax-H3";
-        rev = "4b53a35191437de05370da548e59aeabe2a5a09a";
+        rev = "7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e";
         file = "vae/minimax_h3_audio_vae_fp32.safetensors";
         hash = "sha256-jlBdld0VYdR6vUPUI4/UDZuxrp4UftCky6d412rk20g=";
       };

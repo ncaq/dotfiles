@@ -17,7 +17,8 @@ in
 
   # privateNetworkのコンテナへは、Serveから直接転送せずにホストのCaddyで中継する。
   # 中継のCaddyは、中のOpen WebUIがlistenするまでの接続を再試行して吸収する。
-  # Caddyはリダイレクタのためにこのホストで動いているので、
+  # Caddyはリダイレクタのためにこのホストで動いていて、
+  # `nixos/host/seminar/ollama-failover.nix`でもコンテナとの間に立っているので、
   # 中継を1つ挟んでも増える部品は無い。
   #
   # `nixos/core/tailscale-serve.nix`のリダイレクタと同じく、ホスト名なしのアドレスにしてHTTPだけで待ち受ける。

@@ -1,5 +1,5 @@
 /**
-  bulletのOllamaを優先して、繋がらなければseminarのOllamaへ回す、Tailscale Serviceの`svc:ollama`。
+  bulletのOllamaを優先して、繋がらなければseminarのOllamaへ回す。
 
   bulletのGPU推論はseminarのCPU推論より圧倒的に速いため、
   bulletの電源が入っていればそちらを使いたい。
@@ -9,16 +9,25 @@
     同名モデルへのリクエストは`random.choice`で振り分けられる
   - Home AssistantのOllamaの統合は、1つの設定に1つのURLしか持てない
 
-  そこでseminarのCaddyで優先順位付きのフェイルオーバを行い、
-  tailnetの端末もseminarのコンテナも、同じ名前でそこへ繋ぐ。
+  そこでseminarのCaddyで優先順位付きのフェイルオーバを行う。
+  tailnetの端末はTailscale Serviceの`svc:ollama`から、
+  seminarのコンテナはvethのホスト側アドレスから、同じCaddyへ繋ぐ。
 
-  # bulletとseminarの両方から広告しない理由
+  # コンテナを`svc:ollama`へ繋がない理由
+
+  コンテナはtailnetに参加していないので、MagicDNSを引けず、tailnetへの転送も許していない。
+  繋ぐには、名前解決と転送の許可の両方に`svc:ollama`のアドレスを書くことになる。
+  そのアドレスはTailscaleが決めるので、Serviceを作り直して変わると、
+  評価もビルドも通ったままコンテナからだけ繋がらなくなる。
+
+  # bulletとseminarの両方から`svc:ollama`を広告しない理由
 
   Tailscale Serviceは複数のホストから広告できて、
   既定ではtailnetへ先に参加したホストが選ばれるので、bulletが優先される。
   しかしServiceを広告しているホストから出た接続は、
   tailscaledが必ず自分で受けるので、他のホストへは行かない。
-  seminarも広告すると、seminarのコンテナからの接続は常にseminarのOllamaへ届く。
+  seminarからは常にseminarのOllamaへ届くことになり、
+  コンテナのためのCaddyは結局要る。
 
   # 救えない場合
 
@@ -44,13 +53,9 @@ let
   port = 11435;
   cfg = config.local.ollamaFailover;
   tailnet = config.local.tailscale.tailnet;
-  service = "svc:ollama";
-  hostName = "${lib.removePrefix "svc:" service}.${tailnet}";
-  # `svc:ollama`に割り当てられたIPv6のTailVIP。
-  # コンテナはMagicDNSを引けないので、`/etc/hosts`と転送の許可にアドレスが要る。
-  # 割り当てはTailscaleが決めて、infra.ncaq.netでServiceを作り直さない限り変わらない。
-  # 今の値は`tailscale dns query ollama.<tailnet> AAAA`で引ける。
-  serviceAddress = "fd7a:115c:a1e0::142a:2bef";
+  # コンテナの中の`/etc/hosts`でだけ引ける名前。
+  hostName = "ollama";
+  hostAddressOf = name: config.machineAddresses.${name}.host6;
   # 使いたい順のホスト名。
   # GPUのbulletを先に書き、落ちていればCPUのseminarへ回す。
   hosts = [
@@ -75,47 +80,38 @@ in
       default = [ ];
       example = [ "open-webui" ];
       description = ''
-        `svc:ollama`へ繋ぐコンテナの名前。
+        フェイルオーバ付きのOllamaへ繋ぐコンテナの名前。
         ここに書いたコンテナの中からだけ、`url`へ繋がる。
       '';
     };
     url = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
-      default = "https://${hostName}";
+      default = "http://${hostName}:${toString port}";
       description = ''
-        bulletとseminarのOllamaへ優先順位付きで振り分けるURL。
-        tailnetの端末からも`clients`のコンテナの中からも同じものを使う。
+        `clients`のコンテナの中からOllamaへ繋ぐ時のURL。
+        ホストのCaddyが待ち受けて、bulletとseminarのOllamaへ優先順位付きで振り分ける。
+        tailnetの端末からは、代わりに`svc:ollama`へ繋ぐ。
       '';
     };
   };
 
   config = {
-    containers = lib.genAttrs cfg.clients (_: {
-      config.networking.hosts.${serviceAddress} = [ hostName ];
+    # アドレスはコンテナごとに違うので、中からはどのコンテナでも同じ名前で引けるようにする。
+    containers = lib.genAttrs cfg.clients (name: {
+      config.networking.hosts.${hostAddressOf name} = [ hostName ];
     });
 
-    local = {
-      # tailscaledは、Serviceの応答の宛先がホスト自身のtailnetのアドレスの時だけホストへ返す。
-      # コンテナからの転送はNATモジュールが出口を問わずmasqueradeするので、この条件を満たす。
-      machineEgress = lib.genAttrs cfg.clients (_: {
-        destinations = [
-          {
-            address = serviceAddress;
-            tcpPorts = [ 443 ];
-          }
-        ];
-      });
-
-      tailscaleServe.services.ollama-failover = {
-        inherit service port;
-        label = "Ollama failover";
-      };
+    local.tailscaleServe.services.ollama-failover = {
+      service = "svc:ollama";
+      label = "Ollama failover";
+      inherit port;
     };
 
     # `nixos/core/tailscale-serve.nix`のリダイレクタと同じく、ホスト名なしのアドレスにしてHTTPだけで待ち受ける。
     services.caddy.virtualHosts.":${toString port}" = {
-      listenAddresses = [ "[::1]" ];
+      # loopbackは`svc:ollama`の転送先。
+      listenAddresses = [ "[::1]" ] ++ map (name: "[${hostAddressOf name}]") cfg.clients;
       extraConfig = ''
         reverse_proxy ${lib.concatStringsSep " " upstreams} {
           # 並び順で最初に使えるupstreamを選ぶ。
@@ -146,5 +142,16 @@ in
         }
       '';
     };
+
+    # 宣言したコンテナのvethからCaddyへの接続だけを許可する。
+    # ここで開くのはOllama本体ではなくフェイルオーバを行うCaddyだが、
+    # その先は認証のないOllamaなので`ve-*`のワイルドカードでは開けない。
+    # `ve-*`で開くと、他のコンテナで動く外部由来のコードからも到達できてしまう。
+    # 宛先も条件にする理由は`nixos/isolate/machine-egress.nix`の冒頭に書いている。
+    networking.firewall.extraInputRules = lib.concatMapStrings (name: ''
+      iifname "${
+        config.local.machineEgress.${name}.interface
+      }" ip6 daddr ${hostAddressOf name} tcp dport ${toString port} accept comment "Ollama failover from ${name}"
+    '') cfg.clients;
   };
 }

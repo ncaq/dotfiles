@@ -2,7 +2,7 @@
 #
 # 常時起動のseminarだけで動かして、チャット履歴を1箇所へ集約する。
 # UI自体は負荷の軽い処理なのでseminarのCPUで足りる。
-# 推論は`svc:ollama`(`nixos/host/seminar/ollama-failover.nix`)がbulletのOllamaへ優先的に振り分ける。
+# 推論は`nixos/host/seminar/ollama-failover.nix`がbulletのOllamaへ優先的に振り分ける。
 {
   pkgs,
   config,
@@ -27,15 +27,17 @@ in
 {
   users.users.${username}.extraGroups = [ "open-webui" ];
 
-  # Open WebUIの出口は、インターネットと、下で宣言する`svc:ollama`と埋め込みのサーバだけ。
+  # Open WebUIの出口は、インターネットと、下で宣言する埋め込みのサーバだけ。
   # インターネットは、web検索(`web-search.nix`)のAPIと検索結果のページの取得、
   # 書き起こしのモデル(`WHISPER_MODEL`)のHugging Faceからの取得に要る。
+  # OllamaへはホストのCaddy(`nixos/host/seminar/ollama-failover.nix`)へ繋ぐので、
+  # 転送ではなくinputで届く。
   # PostgreSQLはUnixソケット。
   #
   # チャットから渡されたURLをそのまま開く機能があるので、
   # 自宅LANやtailnetや他のコンテナへ転送を許すと、
   # UIを触れる人がそれらへHTTPリクエストを送れるSSRFになる。
-  # `svc:ollama`と埋め込みのサーバは、元からOpen WebUIが使わせるものなので、届いても困らない。
+  # 埋め込みのサーバは、渡された文章を計算して返すだけなので、届いても困らない。
   local.machineEgress.open-webui.internet = true;
   local.ollamaFailover.clients = [ "open-webui" ];
   local.embedding.clients = [ "open-webui" ];
@@ -127,6 +129,7 @@ in
                 # SQLAlchemy既定と同じ10を明示してバーストを吸収させる。
                 PGVECTOR_POOL_SIZE = "5";
                 PGVECTOR_POOL_MAX_OVERFLOW = "10";
+                # ホスト側のCaddyがbullet優先でOllamaへ振り分ける。
                 OLLAMA_BASE_URL = ollamaUrl;
               };
           };

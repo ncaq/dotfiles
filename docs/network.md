@@ -377,10 +377,10 @@ flowchart LR
   このCaddyを通してgarageへ繋ぎます。
   forgejoはgarageへ直接繋ぎます
 - open-webuiとhome-assistantは、
-  Tailscale Serviceの`svc:ollama`へ繋ぎます。
-  裏のseminarのCaddyが、bulletのollamaを優先して、
+  前段のCaddyでbulletのollamaを優先して、
   繋がらなければseminarのollamaへ回します(`nixos/host/seminar/ollama-failover.nix`)。
-  tailnetの端末からも同じ名前で使えます
+  どちらもTailscale Service経由で繋ぎます。
+  tailnetの端末からは、同じCaddyをTailscale Serviceの`svc:ollama`で使えます
 - open-webuiのRAGの埋め込みは、
   ollamaではなくseminarのGPUで動く専用のサーバで行います(`nixos/host/seminar/embedding.nix`)
 - 他のサービスと繋がらないmcp-nixosとsambaは描いていません

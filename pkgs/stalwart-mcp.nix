@@ -1,24 +1,29 @@
 {
   lib,
-  rustPlatform,
+  rustPackages_1_100,
   fetchFromGitHub,
   pkg-config,
   aws-lc,
   cacert,
   coreutils,
 }:
+let
+  # 上流はRust 1.100以降を要求します。
+  # nixpkgsの既定の`rustPlatform`は1.99なので、1.100を明示します。
+  inherit (rustPackages_1_100) rustPlatform;
+in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "stalwart-mcp";
-  version = "1.3.0-2";
+  version = "1.4.0-2";
 
   src = fetchFromGitHub {
     owner = "webpatser";
     repo = "stalwart-mcp";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-1iWrvRWovdWKbwL4ThVkI5te1IzKtT3IXxfQO7xdNNE=";
+    hash = "sha256-ebj8Ax920GK76H62nSz8K63951CGXrfVdRYMzNinaqo=";
   };
 
-  cargoHash = "sha256-K9hrThTfwuNx4fXirckeciZYlJ6/0wyS1HvceLnhPPo=";
+  cargoHash = "sha256-Wo/FeTq/YFgCQ7tYWBOnJbldTxrUc7kZjQ7TsOwIVC8=";
 
   # `jsonwebtoken`の`aws_lc_rs`の機能が依存に`aws-lc-sys`を入れます。
   # nixpkgsのcargoのセットアップフックは`AWS_LC_SYS_USE_SYSTEM`を立てて、

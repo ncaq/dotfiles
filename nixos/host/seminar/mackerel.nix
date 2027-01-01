@@ -209,6 +209,10 @@ in
         embedding = httpCheck {
           url = "http://[${config.machineAddresses.embedding.guest6}]:${toString config.local.embedding.port}/health";
         };
+        # サーバはモデルを読み込み終えてから待ち受けるので、応答すればモデルも載っています。
+        irodori = httpCheck {
+          url = "http://[${config.machineAddresses.irodori.guest6}]:${toString config.local.irodori.port}/health";
+        };
         # サーバはコンテナ内で動いていて、`healthcheck`専用の中継のソケットへ繋ぎます(`postgresql.nix`)。
         # ソケットは`healthcheck`ユーザにだけ繋げるようになっていて、
         # エージェントはそのユーザで動いているので、そのままpeer認証で繋がります。

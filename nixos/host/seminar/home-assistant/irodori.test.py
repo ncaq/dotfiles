@@ -59,8 +59,6 @@ def test(
     registry = wait_storage("core.entity_registry", ENTITY_ID)
     [entity] = [e for e in registry["data"]["entities"] if e["entity_id"] == ENTITY_ID]
     declared_id = entity["config_entry_id"]
-    # 音声アシスタントは、最初の起動の途中で作られます。
-    wait_storage("assist_pipeline.pipelines", "preferred_item")
 
     # サーバが断ると、Home Assistantは音声を返しません。
     # 複数の文は、登録していない声だと断られます。

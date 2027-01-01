@@ -10,7 +10,7 @@
 */
 { config, pkgs-unstable, ... }:
 let
-  inherit (config.local.homeAssistant) updateExistingStorage updateStorage;
+  inherit (config.local.homeAssistant) updateStorage;
   inherit (config.local.irodori) defaultVoice modelName url;
   # Home Assistantが統合の項目とその中のプロファイルを区別するID。
   # エンティティもこのIDに紐付くので、変えると別のエンティティとして作り直される。
@@ -62,16 +62,19 @@ let
     created_at = "1970-01-01T00:00:00+00:00";
     modified_at = "1970-01-01T00:00:00+00:00";
   };
-  textToSpeech = {
-    # プロファイルの名前から、統合が付けるID。
-    tts_engine = "tts.openai_tts_irodori";
-    tts_language = "ja";
-    # `null`だと、プロファイルに書いた声を使う。
-    tts_voice = null;
-  };
 in
 {
-  local.irodori.clients = [ "hass" ];
+  local = {
+    irodori.clients = [ "hass" ];
+
+    homeAssistant.assistPipeline = {
+      # プロファイルの名前から、統合が付けるID。
+      tts_engine = "tts.openai_tts_irodori";
+      tts_language = "ja";
+      # `null`だと、プロファイルに書いた声を使う。
+      tts_voice = null;
+    };
+  };
 
   containers.hass.config =
     { lib, pkgs, ... }:
@@ -82,9 +85,6 @@ in
           + [${builtins.toJSON entry}]
         )
       '';
-      setTextToSpeech = pkgs.writeText "home-assistant-set-text-to-speech.jq" ''
-        .data.items[]? += ${builtins.toJSON textToSpeech}
-      '';
     in
     {
       services.home-assistant.customComponents = [
@@ -93,7 +93,6 @@ in
       ];
       systemd.services.home-assistant.preStart = ''
         ${lib.getExe updateStorage} core.config_entries --from-file ${setEntry}
-        ${lib.getExe updateExistingStorage} assist_pipeline.pipelines --from-file ${setTextToSpeech}
       '';
     };
 }

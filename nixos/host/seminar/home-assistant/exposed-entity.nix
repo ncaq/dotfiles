@@ -41,14 +41,14 @@ in
       "sensor.paint_android_galaxy_z_fold7_body_temperature" # スマートフォンが記録した体温
       "switch.flock_do_not_disturb" # Echo Dotのおやすみモード
       "switch.hankyu_room_circulator" # hankyuの部屋のサーキュレーター
+      "switch.living_recorder" # リビングのレコーダー
+      "switch.living_roborock_qrevo_c_dock_dust_emptying" # ロボット掃除機のドックの、ほこりの排出
+      "switch.living_roborock_qrevo_c_dock_mop_drying" # ロボット掃除機のドックの、モップの乾燥
+      "switch.living_roborock_qrevo_c_dock_mop_washing" # ロボット掃除機のドックの、モップの洗浄
+      "switch.living_tv" # リビングのテレビ
       "switch.ncaq_circulator_horizontal_oscillation" # ncaqの部屋のサーキュレーターの左右の首振り
       "switch.ncaq_circulator_vertical_oscillation" # ncaqの部屋のサーキュレーターの上下の首振り
-      "switch.rihinkurumu_regza_65x8900l" # リビングのテレビ
-      "switch.rihinkurumu_roborock_qrevo_c_dock_dust_emptying" # ロボット掃除機のドックの、ほこりの排出
-      "switch.rihinkurumu_roborock_qrevo_c_dock_mop_drying" # ロボット掃除機のドックの、モップの乾燥
-      "switch.rihinkurumu_roborock_qrevo_c_dock_mop_washing" # ロボット掃除機のドックの、モップの洗浄
-      "switch.rihinkurumu_teisukuhureya_bdr_bdz_zw1800" # リビングのレコーダー
-      "vacuum.rihinkurumu_roborock_qrevo_c" # ロボット掃除機
+      "vacuum.living_roborock_qrevo_c" # ロボット掃除機
       # keep-sorted end
     ];
 

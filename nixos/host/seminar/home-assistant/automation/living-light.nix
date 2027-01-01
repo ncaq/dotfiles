@@ -1,5 +1,5 @@
 /**
-  ダイニングの照明を人の居る間だけ点ける自動化と、それをハブ3のボタンで止める切り替え。
+  リビングの照明を人の居る間だけ点ける自動化と、それをハブ3のボタンで止める切り替え。
 
   ボタンは、SwitchBotのアプリのハブ3のMatterの設定で作った仮想ボタンで、
   ハブ3の画面でダイヤルを回して選んで押す。
@@ -11,8 +11,8 @@
 let
   inherit (homeAssistantAutomation) act pressRemoteButton stateIs;
 
-  presence = "binary_sensor.dining_presence";
-  light = "switch.rihinkurumu_taininkunoraito";
+  presence = "binary_sensor.living_presence";
+  light = "switch.living_light";
   paused = "input_boolean.auto_lighting_paused";
 
   # ハブ3は`switchbot-fallback.nix`のまとめたエンティティを使わずに、両方の値を見る。
@@ -20,12 +20,12 @@ let
   # クラウドは通知が届かなくなると古い値のまま止まる。
   # 片方でも暗ければ点けて構わないのは、点いている時に全灯を送り直しても何も変わらないため。
   hubMotions = [
-    "binary_sensor.rihinkurumu_hub3_8a47_motion"
-    "binary_sensor.rihinkurumu_hahu3_motion"
+    "binary_sensor.living_hub3_8a47_motion"
+    "binary_sensor.living_hub3_cloud_motion"
   ];
   hubLightLevels = [
-    "sensor.rihinkurumu_hub3_8a47_light_level"
-    "sensor.rihinkurumu_hahu3_light_level"
+    "sensor.living_hub3_8a47_light_level"
+    "sensor.living_hub3_cloud_light_level"
   ];
 
   # 明るさは整数の段階なので、その段階以下という条件を、次の段階未満として書く。
@@ -69,8 +69,8 @@ in
     # 手で変えた照明は、途切れなくても人の出入りや動きで同じように変わる。
     automation = [
       {
-        id = "dining_light_on_presence";
-        alias = "ダイニング電気自動オン";
+        id = "living_light_on_presence";
+        alias = "リビング電気自動オン";
         triggers = [
           {
             trigger = "state";
@@ -84,13 +84,13 @@ in
             condition = "or";
             conditions = map (atMost 3) hubLightLevels;
           }
-          (atMost 13 "sensor.dining_light_level")
+          (atMost 13 "sensor.living_presence_light_level")
         ];
         actions = [ turnOnFull ];
       }
       {
-        id = "dining_light_dim_absence";
-        alias = "ダイニング電気自動常夜灯";
+        id = "living_light_dim_absence";
+        alias = "リビング電気自動常夜灯";
         triggers = [
           {
             trigger = "state";

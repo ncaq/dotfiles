@@ -10,8 +10,8 @@
   操作も両方へ送ってしまうため。
 
   元のエンティティのIDは画面で決まる。
-  Home Assistantが機器と部屋の名前から付けたIDには部屋の持ち主の名前が入るので、
-  `ncaq_`で始まるものは画面で変えておく。
+  Home Assistantが機器と部屋の名前から付けたIDは、日本語をローマ字にしたもので読めず、
+  部屋の持ち主の名前も入るので、画面で`living_`や`ncaq_`で始まるものに変えておく。
 */
 { lib, ... }:
 let
@@ -89,23 +89,23 @@ let
     };
     living_temperature = temperature // {
       name = "リビング 温度";
-      bluetooth = "sensor.rihinkurumu_hub3_8a47_temperature";
-      cloud = "sensor.rihinkurumu_hahu3_temperature";
+      bluetooth = "sensor.living_hub3_8a47_temperature";
+      cloud = "sensor.living_hub3_cloud_temperature";
     };
     living_humidity = humidity // {
       name = "リビング 湿度";
-      bluetooth = "sensor.rihinkurumu_hub3_8a47_humidity";
-      cloud = "sensor.rihinkurumu_hahu3_humidity";
+      bluetooth = "sensor.living_hub3_8a47_humidity";
+      cloud = "sensor.living_hub3_cloud_humidity";
     };
-    living_light_level = lightLevel // {
-      name = "リビング 明るさ";
-      bluetooth = "sensor.rihinkurumu_hub3_8a47_light_level";
-      cloud = "sensor.rihinkurumu_hahu3_light_level";
+    living_hub3_light_level = lightLevel // {
+      name = "リビング ハブ3の明るさ";
+      bluetooth = "sensor.living_hub3_8a47_light_level";
+      cloud = "sensor.living_hub3_cloud_light_level";
     };
-    dining_light_level = lightLevel // {
-      name = "ダイニング 明るさ";
+    living_presence_light_level = lightLevel // {
+      name = "リビング 人感センサーの明るさ";
       bluetooth = "sensor.presence_sensor_105a_light_level";
-      cloud = "sensor.rihinkurumu_taininkunoren_gan_sensapro_light_level";
+      cloud = "sensor.living_presence_cloud_light_level";
     };
   };
 
@@ -139,14 +139,14 @@ let
     living_motion = {
       name = "リビング 動き";
       device_class = "motion";
-      bluetooth = "binary_sensor.rihinkurumu_hub3_8a47_motion";
-      cloud = "binary_sensor.rihinkurumu_hahu3_motion";
+      bluetooth = "binary_sensor.living_hub3_8a47_motion";
+      cloud = "binary_sensor.living_hub3_cloud_motion";
     };
-    dining_presence = {
-      name = "ダイニング 在室";
+    living_presence = {
+      name = "リビング 在室";
       device_class = "occupancy";
       bluetooth = "binary_sensor.presence_sensor_105a_occupancy";
-      cloud = "binary_sensor.rihinkurumu_taininkunoren_gan_sensapro_motion";
+      cloud = "binary_sensor.living_presence_cloud";
     };
   };
 
@@ -163,7 +163,7 @@ let
 
   ventilation = {
     bluetooth = "switch.bot_5740";
-    cloud = "switch.rihinkurumu_hotuto_huan_qi_shan";
+    cloud = "switch.ventilation_fan_cloud";
   };
   switches.ventilation_fan = ventilation // {
     name = "換気扇";

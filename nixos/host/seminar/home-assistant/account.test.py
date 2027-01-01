@@ -1,28 +1,14 @@
 import datetime
 import json
 from pathlib import Path
-from typing import Any
 from urllib.error import HTTPError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
+from home_assistant_api import login as request_token
+from home_assistant_api import post_json
 from nspawn_filesystem import path_in
 from nspawn_network import network_of
 from polling import wait_for
 from test_driver.machine import NspawnMachine
-
-
-def post(url: str, content_type: str, body: str) -> dict[str, Any]:
-    # 宛先はテストが渡すコンテナのアドレスだけです。
-    request = Request(  # noqa: S310
-        url, data=body.encode(), headers={"Content-Type": content_type}
-    )
-    with urlopen(request, timeout=10) as response:  # noqa: S310
-        return json.load(response)
-
-
-def post_json(url: str, body: dict[str, Any]) -> dict[str, Any]:
-    return post(url, "application/json", json.dumps(body))
 
 
 def can_create_admin(origin: str, client_id: str) -> bool:
@@ -44,38 +30,6 @@ def can_create_admin(origin: str, client_id: str) -> bool:
             raise
         return False
     return True
-
-
-def can_login(origin: str, client_id: str, username: str, password: str) -> bool:
-    """ログインの画面と同じ手順で、トークンを受け取れるかを返します。"""
-    flow = post_json(
-        f"{origin}/auth/login_flow",
-        {
-            "client_id": client_id,
-            "redirect_uri": client_id,
-            "handler": ["homeassistant", None],
-        },
-    )
-    result = post_json(
-        f"{origin}/auth/login_flow/{flow['flow_id']}",
-        {"client_id": client_id, "username": username, "password": password},
-    )
-    if result["type"] != "create_entry":
-        # 他の理由で失敗したものを、断られたことにしません。
-        assert result["errors"] == {"base": "invalid_auth"}, result
-        return False
-    token = post(
-        f"{origin}/auth/token",
-        "application/x-www-form-urlencoded",
-        urlencode(
-            {
-                "grant_type": "authorization_code",
-                "client_id": client_id,
-                "code": result["result"],
-            }
-        ),
-    )
-    return "access_token" in token
 
 
 def test(
@@ -100,7 +54,7 @@ def test(
 
     def login(username: str, password: str) -> bool:
         with network_of(host):
-            return can_login(origin, client_id, username, password)
+            return request_token(origin, client_id, username, password) is not None
 
     def declare(username: str) -> None:
         """アカウントを宣言して、Home Assistantを起動し直します。"""

@@ -23,6 +23,7 @@ let
   address = config.machineAddresses.hass;
   inherit (config.local.homeAssistant) guestLanInterface;
   hass = config.containers.hass.config;
+  password = "correct horse battery staple";
   # `host`と`lan`のマシンの、`hass`へ繋がるインタフェース。
   peerInterface = "peer";
 
@@ -63,6 +64,39 @@ in
     hass
     peerInterface
     ;
+
+  /**
+    テスト用のアカウントのパスワード。
+  */
+  inherit password;
+
+  /**
+    ユーザ名から、ホストが秘密情報から作るのと同じ形の、`password`でログインするアカウントのファイルを作る。
+  */
+  account =
+    username:
+    pkgs.runCommand "home-assistant-test-account-${username}.json"
+      {
+        nativeBuildInputs = with pkgs; [
+          jq
+          mkpasswd
+        ];
+      }
+      ''
+        hash=$(printf '%s' ${lib.escapeShellArg password} | mkpasswd --stdin --method=bcrypt --rounds=5)
+        jq --null-input --arg username ${username} --arg hash "$hash" \
+          '{username: $username, password: ($hash | @base64)}' >$out
+      '';
+
+  /**
+    宣言するアカウントのファイルを、ホストが置く場所。
+  */
+  accountFile = "/run/home-assistant-account/account.json";
+
+  /**
+    ログインの画面が名乗るURL。
+  */
+  clientId = "https://${config.local.homeAssistant.hostName}/";
 
   /**
     Home Assistantが自分の状態を持つファイルの置き場所。

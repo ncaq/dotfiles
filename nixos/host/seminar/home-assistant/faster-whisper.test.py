@@ -30,8 +30,6 @@ def test(hass: NspawnMachine, storage_dir: str, host_name: str) -> None:
     registry = wait_storage("core.entity_registry", ENTITY_ID)
     [entity] = [e for e in registry["data"]["entities"] if e["entity_id"] == ENTITY_ID]
     declared_id = entity["config_entry_id"]
-    # 音声アシスタントは、最初の起動の途中で作られます。
-    wait_storage("assist_pipeline.pipelines", "preferred_item")
 
     # 画面で宣言した項目を変えて、他の接続先を足した後の状態にします。
     hass.succeed("systemctl stop home-assistant.service")

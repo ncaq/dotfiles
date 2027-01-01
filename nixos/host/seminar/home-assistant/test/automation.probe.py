@@ -31,16 +31,16 @@ PRESENCE = "binary_sensor.ncaq_room_presence"
 DOOR = "binary_sensor.ncaq_room_door"
 LIGHT = "switch.ncaq_room_light"
 
-DINING_PRESENCE = "binary_sensor.dining_presence"
-DINING_LEVEL = "sensor.dining_light_level"
-DINING_LIGHT = "switch.rihinkurumu_taininkunoraito"
+LIVING_PRESENCE = "binary_sensor.living_presence"
+LIVING_LEVEL = "sensor.living_presence_light_level"
+LIVING_LIGHT = "switch.living_light"
 HUB_MOTIONS = [
-    "binary_sensor.rihinkurumu_hub3_8a47_motion",
-    "binary_sensor.rihinkurumu_hahu3_motion",
+    "binary_sensor.living_hub3_bluetooth_motion",
+    "binary_sensor.living_hub3_cloud_motion",
 ]
 HUB_LEVELS = [
-    "sensor.rihinkurumu_hub3_8a47_light_level",
-    "sensor.rihinkurumu_hahu3_light_level",
+    "sensor.living_hub3_bluetooth_light_level",
+    "sensor.living_hub3_cloud_light_level",
 ]
 ALL_LIGHTS_BUTTON = "event.hub3_all_lights_button"
 AUTO_LIGHTING_BUTTON = "event.hub3_auto_lighting_button"
@@ -54,8 +54,8 @@ VENTILATION_OFF: Call = ("switch.turn_off", "switch.ventilation_fan")
 CIRCULATOR_ON: Call = ("fan.turn_on", "fan.ncaq_room_circulator")
 CIRCULATOR_OFF: Call = ("fan.turn_off", "fan.ncaq_room_circulator")
 GOOD_MORNING: Call = ("パソコンくっきり", LIGHT)
-DINING_FULL: Call = ("switch.turn_on", DINING_LIGHT)
-DINING_DIM: Call = ("常夜灯", DINING_LIGHT)
+LIVING_FULL: Call = ("switch.turn_on", LIVING_LIGHT)
+LIVING_DIM: Call = ("常夜灯", LIVING_LIGHT)
 
 
 class Checker:
@@ -93,7 +93,7 @@ class Checker:
             sys.exit(f"ボタンの名前ではない命令です: {command_type}")
         # APIはアプリに表示される名前でも拒否することがあるので、
         # 実際の照明で受け付けられた名前だけを通す。
-        if (command, device_id) not in [GOOD_MORNING, DINING_DIM]:
+        if (command, device_id) not in [GOOD_MORNING, LIVING_DIM]:
             sys.exit(f"実際の照明で確かめていないボタンです: {device_id} {command}")
         self.calls.append((command, device_id))
 
@@ -122,7 +122,7 @@ class Checker:
         見分けやすいように、機器のIDはエンティティのIDと同じにする。
         """
         switches: list[tuple[Remote, SwitchBotCoordinator]] = []
-        for light in [LIGHT, DINING_LIGHT]:
+        for light in [LIGHT, LIVING_LIGHT]:
             remote = Remote(
                 deviceId=light, deviceName=light, remoteType="Light", hubDeviceId=""
             )
@@ -257,11 +257,11 @@ async def check_good_morning(checker: Checker) -> None:
     await checker.trigger("good_morning_ncaq", GOOD_MORNING)
 
 
-async def check_dining_presence(checker: Checker) -> None:
-    sensors = [*HUB_MOTIONS, DINING_PRESENCE]
+async def check_living_presence(checker: Checker) -> None:
+    sensors = [*HUB_MOTIONS, LIVING_PRESENCE]
     # 明るければ点けない。
     await checker.write_all(HUB_LEVELS, "8")
-    await checker.write(DINING_LEVEL, "12")
+    await checker.write(LIVING_LEVEL, "12")
     for sensor in sensors:
         await checker.detect(sensor)
     # ハブ3の片方だけが暗さを伝えていても点ける。
@@ -269,52 +269,52 @@ async def check_dining_presence(checker: Checker) -> None:
         await checker.write(bright, "8")
         await checker.write(dark, "3")
         for sensor in sensors:
-            await checker.detect(sensor, DINING_FULL)
+            await checker.detect(sensor, LIVING_FULL)
     # 途切れて戻った時も、人が居て暗ければ点ける。
     for sensor in sensors:
         await checker.write(sensor, UNAVAILABLE)
-        await checker.write(sensor, "on", DINING_FULL)
+        await checker.write(sensor, "on", LIVING_FULL)
     # 境目の1つ上では点けない。
     for levels, bright_level, dark_level in [
         (HUB_LEVELS, "4", "3"),
-        ([DINING_LEVEL], "14", "13"),
+        ([LIVING_LEVEL], "14", "13"),
     ]:
         await checker.write_all(levels, bright_level)
         await checker.detect(HUB_MOTIONS[0])
         await checker.write_all(levels, dark_level)
 
 
-async def check_dining_absence(checker: Checker) -> None:
-    await checker.write(DINING_PRESENCE, "off")
+async def check_living_absence(checker: Checker) -> None:
+    await checker.write(LIVING_PRESENCE, "off")
     await checker.advance(290)
-    await checker.advance(301, DINING_DIM)
+    await checker.advance(301, LIVING_DIM)
     # 待っている途中で途切れても、戻ってから数え直して暗くする。
-    await checker.write(DINING_PRESENCE, "on", DINING_FULL)
-    await checker.write(DINING_PRESENCE, "off")
-    await checker.write(DINING_PRESENCE, UNAVAILABLE)
+    await checker.write(LIVING_PRESENCE, "on", LIVING_FULL)
+    await checker.write(LIVING_PRESENCE, "off")
+    await checker.write(LIVING_PRESENCE, UNAVAILABLE)
     await checker.advance(301)
-    await checker.write(DINING_PRESENCE, "off")
-    await checker.advance(301, DINING_DIM)
+    await checker.write(LIVING_PRESENCE, "off")
+    await checker.advance(301, LIVING_DIM)
     # 途中で戻ってきたら暗くしない。
-    await checker.write(DINING_PRESENCE, "on", DINING_FULL)
-    await checker.detect(DINING_PRESENCE, DINING_FULL)
+    await checker.write(LIVING_PRESENCE, "on", LIVING_FULL)
+    await checker.detect(LIVING_PRESENCE, LIVING_FULL)
     await checker.advance(301)
 
 
-async def check_dining_buttons(checker: Checker) -> None:
+async def check_living_buttons(checker: Checker) -> None:
     pressed_at = "2026-12-28T12:00:00.000+00:00"
-    # 全点灯のボタンでダイニングの照明だけを点けて、自動管理を止める。
+    # 全点灯のボタンでリビングの照明だけを点けて、自動管理を止める。
     checker.expect_state(PAUSED, "off")
-    await checker.write(ALL_LIGHTS_BUTTON, pressed_at, DINING_FULL)
+    await checker.write(ALL_LIGHTS_BUTTON, pressed_at, LIVING_FULL)
     checker.expect_state(PAUSED, "on")
-    await checker.write(DINING_PRESENCE, "off")
+    await checker.write(LIVING_PRESENCE, "off")
     await checker.advance(301)
-    await checker.write(DINING_PRESENCE, "on")
+    await checker.write(LIVING_PRESENCE, "on")
 
     # 自動管理のボタンで元に戻す。
     await checker.write(AUTO_LIGHTING_BUTTON, pressed_at)
     checker.expect_state(PAUSED, "off")
-    await checker.detect(DINING_PRESENCE, DINING_FULL)
+    await checker.detect(LIVING_PRESENCE, LIVING_FULL)
 
     # ハブ3が途切れて戻っただけの時は、押されたことにしない。
     await checker.write(ALL_LIGHTS_BUTTON, UNAVAILABLE)
@@ -367,14 +367,14 @@ async def check_press_errors(checker: Checker) -> None:
     entry._async_set_state(
         checker.hass, config_entries.ConfigEntryState.SETUP_RETRY, None
     )
-    await expect_press_error(checker, DINING_LIGHT, exceptions.HomeAssistantError)
+    await expect_press_error(checker, LIVING_LIGHT, exceptions.HomeAssistantError)
 
     entry._async_set_state(checker.hass, config_entries.ConfigEntryState.LOADED, None)
     entry.runtime_data = SimpleNamespace(api=RejectingApi())
     # 送れなかった時は、点いたことにしない。
-    await checker.turn_off_remote(DINING_LIGHT)
-    await expect_press_error(checker, DINING_LIGHT, exceptions.HomeAssistantError)
-    await checker.expect_remote_state(DINING_LIGHT, "off")
+    await checker.turn_off_remote(LIVING_LIGHT)
+    await expect_press_error(checker, LIVING_LIGHT, exceptions.HomeAssistantError)
+    await checker.expect_remote_state(LIVING_LIGHT, "off")
 
 
 async def main(
@@ -387,7 +387,7 @@ async def main(
         *(source for sources in switchbot_sources.values() for source in sources),
         # 画面で名前を付けたもの。
         LIGHT,
-        DINING_LIGHT,
+        LIVING_LIGHT,
         ALL_LIGHTS_BUTTON,
         AUTO_LIGHTING_BUTTON,
     }
@@ -403,9 +403,9 @@ async def main(
             check_ventilation,
             check_circulator,
             check_good_morning,
-            check_dining_presence,
-            check_dining_absence,
-            check_dining_buttons,
+            check_living_presence,
+            check_living_absence,
+            check_living_buttons,
             check_press_state,
             check_press_errors,
         ]

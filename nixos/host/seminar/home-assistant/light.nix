@@ -12,9 +12,9 @@
 { lib, ... }:
 let
   lights = {
-    dining = {
-      name = "ダイニング ライト";
-      source = "switch.rihinkurumu_taininkunoraito";
+    living = {
+      name = "リビング ライト";
+      source = "switch.living_light";
     };
     ncaq_room = {
       name = "ncaqの部屋 ライト";

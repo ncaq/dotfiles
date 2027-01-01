@@ -10,8 +10,9 @@
   操作も両方へ送ってしまうため。
 
   元のエンティティのIDは画面で決まる。
-  Home Assistantが機器と部屋の名前から付けたIDには部屋の持ち主の名前が入るので、
-  `ncaq_`で始まるものは画面で変えておく。
+  Home Assistantが機器と部屋の名前から付けたIDは、機器の型番や日本語をローマ字にしたもので読めず、
+  部屋の持ち主の名前も入るので、画面で変えておく。
+  場所か機器の名前、繋ぎ方の`bluetooth`か`cloud`、値の名前の順に並べる。
 */
 { lib, ... }:
 let
@@ -58,43 +59,43 @@ let
   sensors = {
     ncaq_room_co2 = carbonDioxide // {
       name = "ncaqの部屋 CO2";
-      bluetooth = "sensor.meter_pro_co2_82d2_carbon_dioxide";
+      bluetooth = "sensor.ncaq_meter_bluetooth_carbon_dioxide";
       cloud = "sensor.ncaq_meter_cloud_carbon_dioxide";
     };
     ncaq_room_temperature = temperature // {
       name = "ncaqの部屋 温度";
-      bluetooth = "sensor.meter_pro_co2_82d2_temperature";
+      bluetooth = "sensor.ncaq_meter_bluetooth_temperature";
       cloud = "sensor.ncaq_meter_cloud_temperature";
     };
     ncaq_room_humidity = humidity // {
       name = "ncaqの部屋 湿度";
-      bluetooth = "sensor.meter_pro_co2_82d2_humidity";
+      bluetooth = "sensor.ncaq_meter_bluetooth_humidity";
       cloud = "sensor.ncaq_meter_cloud_humidity";
     };
     ncaq_room_light_level = lightLevel // {
       name = "ncaqの部屋 明るさ";
-      bluetooth = "sensor.presence_sensor_7332_light_level";
+      bluetooth = "sensor.ncaq_presence_bluetooth_light_level";
       cloud = "sensor.ncaq_presence_cloud_light_level";
     };
     living_temperature = temperature // {
       name = "リビング 温度";
-      bluetooth = "sensor.rihinkurumu_hub3_8a47_temperature";
-      cloud = "sensor.rihinkurumu_hahu3_temperature";
+      bluetooth = "sensor.living_hub3_bluetooth_temperature";
+      cloud = "sensor.living_hub3_cloud_temperature";
     };
     living_humidity = humidity // {
       name = "リビング 湿度";
-      bluetooth = "sensor.rihinkurumu_hub3_8a47_humidity";
-      cloud = "sensor.rihinkurumu_hahu3_humidity";
+      bluetooth = "sensor.living_hub3_bluetooth_humidity";
+      cloud = "sensor.living_hub3_cloud_humidity";
     };
-    living_light_level = lightLevel // {
-      name = "リビング 明るさ";
-      bluetooth = "sensor.rihinkurumu_hub3_8a47_light_level";
-      cloud = "sensor.rihinkurumu_hahu3_light_level";
+    living_hub3_light_level = lightLevel // {
+      name = "リビング ハブ3の明るさ";
+      bluetooth = "sensor.living_hub3_bluetooth_light_level";
+      cloud = "sensor.living_hub3_cloud_light_level";
     };
-    dining_light_level = lightLevel // {
-      name = "ダイニング 明るさ";
-      bluetooth = "sensor.presence_sensor_105a_light_level";
-      cloud = "sensor.rihinkurumu_taininkunoren_gan_sensapro_light_level";
+    living_presence_light_level = lightLevel // {
+      name = "リビング 人感センサーの明るさ";
+      bluetooth = "sensor.living_presence_bluetooth_light_level";
+      cloud = "sensor.living_presence_cloud_light_level";
     };
   };
 
@@ -102,38 +103,38 @@ let
     ncaq_room_presence = {
       name = "ncaqの部屋 在室";
       device_class = "occupancy";
-      bluetooth = "binary_sensor.presence_sensor_7332_occupancy";
+      bluetooth = "binary_sensor.ncaq_presence_bluetooth";
       cloud = "binary_sensor.ncaq_presence_cloud";
     };
     ncaq_room_door = {
       name = "ncaqの部屋 ドア";
       device_class = "door";
-      bluetooth = "binary_sensor.contact_sensor_e926";
+      bluetooth = "binary_sensor.ncaq_door_bluetooth_opening";
       cloud = "binary_sensor.ncaq_door_cloud_opening";
     };
     ncaq_room_door_motion = {
       name = "ncaqの部屋 ドアの前の動き";
       device_class = "motion";
-      bluetooth = "binary_sensor.contact_sensor_e926_motion";
+      bluetooth = "binary_sensor.ncaq_door_bluetooth_motion";
       cloud = "binary_sensor.ncaq_door_cloud_motion";
     };
     ncaq_room_door_light = {
       name = "ncaqの部屋 ドアの前の明かり";
       device_class = "light";
-      bluetooth = "binary_sensor.contact_sensor_e926_light";
+      bluetooth = "binary_sensor.ncaq_door_bluetooth_light";
       cloud = "binary_sensor.ncaq_door_cloud_light";
     };
     living_motion = {
       name = "リビング 動き";
       device_class = "motion";
-      bluetooth = "binary_sensor.rihinkurumu_hub3_8a47_motion";
-      cloud = "binary_sensor.rihinkurumu_hahu3_motion";
+      bluetooth = "binary_sensor.living_hub3_bluetooth_motion";
+      cloud = "binary_sensor.living_hub3_cloud_motion";
     };
-    dining_presence = {
-      name = "ダイニング 在室";
+    living_presence = {
+      name = "リビング 在室";
       device_class = "occupancy";
-      bluetooth = "binary_sensor.presence_sensor_105a_occupancy";
-      cloud = "binary_sensor.rihinkurumu_taininkunoren_gan_sensapro_motion";
+      bluetooth = "binary_sensor.living_presence_bluetooth";
+      cloud = "binary_sensor.living_presence_cloud";
     };
   };
 
@@ -149,8 +150,8 @@ let
   ];
 
   ventilation = {
-    bluetooth = "switch.bot_5740";
-    cloud = "switch.rihinkurumu_hotuto_huan_qi_shan";
+    bluetooth = "switch.ventilation_fan_bluetooth";
+    cloud = "switch.ventilation_fan_cloud";
   };
   switches.ventilation_fan = ventilation // {
     name = "換気扇";
@@ -195,30 +196,23 @@ let
     ];
   };
 
-  sourceIds =
-    lib.concatMap
-      (entity: [
-        entity.bluetooth
-        entity.cloud
-      ])
-      (
-        lib.concatMap lib.attrValues [
-          sensors
-          binarySensors
-          switches
-          fans
-        ]
-      );
+  # エンティティの種類の名前から、その種類のエンティティへの対応。
+  entities = {
+    sensor = sensors;
+    binary_sensor = binarySensors;
+    switch = switches;
+    fan = fans;
+  };
+
+  sourceIds = lib.concatMap (entity: [
+    entity.bluetooth
+    entity.cloud
+  ]) (lib.concatMap lib.attrValues (lib.attrValues entities));
 in
 {
   local.homeAssistant.hiddenEntities = sourceIds;
 
   containers.hass.config.services.home-assistant.config.template = [
-    {
-      sensor = mkEntities "sensor" sensors;
-      binary_sensor = mkEntities "binary_sensor" binarySensors;
-      switch = mkEntities "switch" switches;
-      fan = mkEntities "fan" fans;
-    }
+    (lib.mapAttrs mkEntities entities)
   ];
 }

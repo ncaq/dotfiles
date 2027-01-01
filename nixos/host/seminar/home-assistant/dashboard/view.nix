@@ -3,7 +3,7 @@
 
   カードには名前を必ず書く。
   書かないと画面で付けた機器の名前が出るが、
-  それには部屋の持ち主の名前が入っていて、表示が他のカードと揃わない。
+  それには部屋や繋ぎ方まで入っていて、表示が他のカードと揃わない。
 */
 { homeAssistantCard, ... }:
 let
@@ -25,15 +25,15 @@ let
     (heading "mdi:sofa" "リビング")
     (tile "温度" "sensor.living_temperature")
     (tile "湿度" "sensor.living_humidity")
-    (infraredTile "ライト" "light.dining")
-    (remoteButton "mdi:weather-night" "常夜灯" "switch.rihinkurumu_taininkunoraito")
-    (tile "在室" "binary_sensor.dining_presence")
+    (infraredTile "ライト" "light.living")
+    (remoteButton "mdi:weather-night" "常夜灯" "switch.living_light")
+    (tile "在室" "binary_sensor.living_presence")
     (tile "照明の自動管理を止める" "input_boolean.auto_lighting_paused")
     (tile "換気扇" "switch.ventilation_fan")
     # 1段に2枚並び、常夜灯のボタンだけは2段分の高さがある。
     # ここまでで4段がちょうど埋まるので、テレビとレコーダーは同じ段に並ぶ。
-    (infraredTile "テレビ" "switch.rihinkurumu_regza_65x8900l")
-    (infraredTile "レコーダー" "switch.rihinkurumu_teisukuhureya_bdr_bdz_zw1800")
+    (infraredTile "テレビ" "switch.living_tv")
+    (infraredTile "レコーダー" "switch.living_recorder")
     (withFeatures [
       "media-player-playback"
       "media-player-volume-slider"
@@ -41,11 +41,11 @@ let
     (whenAvailable (tile "次のアラーム" "sensor.flock_next_alarm"))
     (whenAvailable (tile "次のタイマー" "sensor.flock_next_timer"))
     (whenAvailable (tile "次のリマインダー" "sensor.flock_next_reminder"))
-    (alexaRoutine "mdi:weather-sunset-up" "おはよう" "Alexaの「おはよう」を実行しますか?" "button.ncaq_ncaq_net_ohayou")
-    (alexaRoutine "mdi:exit-run" "出かけます" "照明、テレビ、エアコン、音楽をオフにしますか?"
-      "button.ncaq_ncaq_net_chu_kakemasu_zhao_ming_terehi_eakon_yin_le_woohu"
+    (alexaRoutine "mdi:weather-sunset-up" "おはよう" "Alexaの「おはよう」を実行しますか?"
+      "button.ncaq_ncaq_net_good_morning"
     )
-    (withFeatures [ "vacuum-commands" ] (tile "ロボット掃除機" "vacuum.rihinkurumu_roborock_qrevo_c"))
+    (alexaRoutine "mdi:exit-run" "出かけます" "照明、テレビ、エアコン、音楽をオフにしますか?" "button.ncaq_ncaq_net_leaving")
+    (withFeatures [ "vacuum-commands" ] (tile "ロボット掃除機" "vacuum.living_roborock_qrevo_c"))
   ];
 
   ncaqRoom = section [
@@ -64,8 +64,8 @@ let
 
   hankyuRoom = section [
     (heading "mdi:bed" "hankyuの部屋")
-    (tile "温度" "sensor.hubmini_matter_c8d3_temperature")
-    (tile "湿度" "sensor.hubmini_matter_c8d3_humidity")
+    (tile "温度" "sensor.hankyu_room_temperature")
+    (tile "湿度" "sensor.hankyu_room_humidity")
     (infraredTile "ライト" "light.hankyu_room")
     (airConditioner "climate.hankyu_room_air_conditioner")
   ];
@@ -74,7 +74,7 @@ let
     (heading "mdi:chart-line" "天気と推移")
     {
       type = "weather-forecast";
-      entity = "weather.zi_zhai";
+      entity = "weather.home";
       name = "天気";
       forecast_type = "daily";
     }
@@ -95,7 +95,7 @@ let
       }
       {
         name = "hankyuの部屋";
-        entity = "sensor.hubmini_matter_c8d3_temperature";
+        entity = "sensor.hankyu_room_temperature";
       }
     ])
   ];

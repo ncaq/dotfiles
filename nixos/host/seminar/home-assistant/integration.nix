@@ -11,7 +11,7 @@
 _: {
   # コメントには、その統合で何が出来るのかを書く。
   #
-  # `google_translate`と`met`と`radio_browser`は、追加済みなので起動するたびに、
+  # `met`と`radio_browser`は、追加済みなので起動するたびに、
   # `ipp`と`homekit_controller`と`ibeacon`は、対応する機器の広告を受けるたびに、
   # Home Assistantが読み込む。
   # 使わなくても依存が無いとエラーになるので消さない。
@@ -26,7 +26,7 @@ _: {
     "dlna_dms" # DLNAのメディアサーバにある動画や音楽を選べるようにする
     "google" # Googleカレンダーの予定を見て、自動化のきっかけにする
     "google_tasks" # Google ToDoリストを表示して編集する
-    "google_translate" # 文字を読み上げる
+    "google_translate" # Irodori-TTSの予備として文字を読み上げる
     "holiday" # 祝日のカレンダーを見る
     "homekit_controller" # HomeKit対応の機器を操作する
     "hp_printer" # HPのプリンタのインクの残量や状態を見る

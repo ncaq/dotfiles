@@ -20,12 +20,4 @@ lib.mkIf config.services.avahi.enable {
     # avahi-daemonを主のmDNS実装とする運用が業界標準。
     resolved.settings.Resolve.MulticastDNS = "no";
   };
-
-  # nscdのsystemd再起動制限を緩和。
-  # 起動時にavahiがネットワーク変更のたびにnscdを再起動させるため。
-  systemd.services.nscd = {
-    startLimitBurst = 10;
-    startLimitIntervalSec = 30;
-    serviceConfig.RestartSec = "5s";
-  };
 }

@@ -30,7 +30,7 @@ buildGoModule {
 
   # Goの依存はRenovateの対象から外していて、手で更新します(`renovate.json`)。
   # `tailscale.com`の版は、nixpkgsの`tailscale`の版に揃えます。
-  vendorHash = "sha256-DT77QCjv/gdTKtjkP6CpgY/utAlSnB9uBJs3SubmsvM=";
+  vendorHash = "sha256-hdHZQMOqJgQEDxY1JIh0eikNRboarcz5/98njkhjKl8=";
 
   meta = {
     description = "Mackerel check plugin that reports whether this node is connected to the tailnet";

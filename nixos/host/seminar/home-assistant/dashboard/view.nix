@@ -59,6 +59,9 @@ let
     (tile "在室" "binary_sensor.ncaq_room_presence")
     (performOnTap "script.wake_bullet" { } (tile "bulletを起動" "script.wake_bullet"))
     (airConditioner "climate.ncaq_room_air_conditioner")
+    # 暖房の設定温度は自動化が動かすので、暖かさはこの目標で変える。
+    (tile "起きている時の目標" "input_number.ncaq_room_awake_temperature")
+    (tile "寝ている時の目標" "input_number.ncaq_room_asleep_temperature")
     (withFeatures [ "fan-speed" "fan-oscillate" ] (tile "サーキュレーター" "fan.ncaq_room_circulator"))
   ];
 

@@ -14,7 +14,14 @@ probe.check {
   component = "automation";
   extraPackages = ps: [ ps.switchbot-api ];
   arguments = {
-    config = { inherit (hass.config) automation input_boolean switchbot_remote; };
+    config = {
+      inherit (hass.config)
+        automation
+        input_boolean
+        input_number
+        switchbot_remote
+        ;
+    };
     custom_components = map (
       component: "${component}/custom_components/${component.domain}"
     ) hass.customComponents;

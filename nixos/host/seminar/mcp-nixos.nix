@@ -23,7 +23,7 @@ let
   # mcp-nixosリポジトリのwebサイトで使われているfaviconです。
   # コミットをpinして取得の再現性を保証します。
   favicon = pkgs.fetchurl {
-    url = "https://raw.githubusercontent.com/utensils/mcp-nixos/30530114f777483d2443ebc8347c3330387e66ea/website/public/favicon/favicon.ico";
+    url = "https://raw.githubusercontent.com/utensils/mcp-nixos/6f45aa673925dcb4a2d77652efebd96b54e69e5a/website/public/favicon/favicon.ico";
     hash = "sha256-uapx8X64FusNDFjj1NN0nLm9cbXMP04TVvaJVpoWJuk=";
   };
   indexHtml = pkgs.writeText "mcp-nixos-index.html" ''

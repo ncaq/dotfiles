@@ -38,9 +38,18 @@ let
     // removeAttrs entity [
       "bluetooth"
       "cloud"
+      "exposed"
     ];
 
   mkEntities = domain: lib.mapAttrsToList (mkEntity domain);
+
+  # 音声アシスタントに見せるエンティティのID。
+  # `exposed`を`false`にしたもの以外は見せる。
+  exposedIdsOf =
+    domain: entities:
+    map (id: "${domain}.${id}") (
+      lib.attrNames (lib.filterAttrs (_: entity: entity.exposed or true) entities)
+    );
 
   measurement = device_class: unit_of_measurement: {
     inherit device_class unit_of_measurement;
@@ -53,6 +62,8 @@ let
   lightLevel = {
     icon = "mdi:brightness-5";
     state_class = "measurement";
+    # 声で聞いても意味が伝わらない。
+    exposed = false;
   };
 
   sensors = {
@@ -122,6 +133,8 @@ let
       device_class = "light";
       bluetooth = "binary_sensor.contact_sensor_e926_light";
       cloud = "binary_sensor.ncaq_door_cloud_light";
+      # 照明がついているかを聞いた時に、ライトのエンティティと紛れる。
+      exposed = false;
     };
     living_motion = {
       name = "リビング 動き";
@@ -195,30 +208,26 @@ let
     ];
   };
 
-  sourceIds =
-    lib.concatMap
-      (entity: [
-        entity.bluetooth
-        entity.cloud
-      ])
-      (
-        lib.concatMap lib.attrValues [
-          sensors
-          binarySensors
-          switches
-          fans
-        ]
-      );
+  # エンティティの種類の名前から、その種類のエンティティへの対応。
+  entities = {
+    sensor = sensors;
+    binary_sensor = binarySensors;
+    switch = switches;
+    fan = fans;
+  };
+
+  sourceIds = lib.concatMap (entity: [
+    entity.bluetooth
+    entity.cloud
+  ]) (lib.concatMap lib.attrValues (lib.attrValues entities));
 in
 {
-  local.homeAssistant.hiddenEntities = sourceIds;
+  local.homeAssistant = {
+    hiddenEntities = sourceIds;
+    exposedEntities = lib.concatLists (lib.mapAttrsToList exposedIdsOf entities);
+  };
 
   containers.hass.config.services.home-assistant.config.template = [
-    {
-      sensor = mkEntities "sensor" sensors;
-      binary_sensor = mkEntities "binary_sensor" binarySensors;
-      switch = mkEntities "switch" switches;
-      fan = mkEntities "fan" fans;
-    }
+    (lib.mapAttrs mkEntities entities)
   ];
 }

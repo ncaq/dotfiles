@@ -15,7 +15,16 @@
   seminar,
 }:
 let
-  inherit (seminar.config) containers postgresClient postgresExtension;
+  inherit (seminar.config)
+    containers
+    postgresClient
+    postgresExtension
+    serviceUser
+    ;
+  # 接続するユーザから、そのIDへの対応です。
+  owners = lib.genAttrs ([ "postgres" ] ++ postgresClient) (user: {
+    inherit (serviceUser.${user}) uid gid;
+  });
   # クライアントから、そのソケットのあるディレクトリへの対応です。
   socketDirs = lib.genAttrs postgresClient (
     client:
@@ -28,6 +37,7 @@ assert lib.assertMsg (lib.length postgresClient >= 2) "他のクライアント�
 assert lib.assertMsg (postgresExtension != { }) "確かめる拡張がありません";
 testers.runNixOSTest {
   name = "seminar-postgresql";
+  extraPythonPackages = localLib.nixosTestScript.supportPackages;
 
   # コンテナの定義が`nixpkgs.pkgs`でホストの`pkgs`を渡しているので、書き込めるようにします。
   node.pkgsReadOnly = false;
@@ -40,7 +50,9 @@ testers.runNixOSTest {
       "subtest"
     ];
     args = {
+      inherit owners;
       socket_dirs = socketDirs;
+      server_socket_dir = "/run/postgresql";
       extensions = postgresExtension;
     };
   };

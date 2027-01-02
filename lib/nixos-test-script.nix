@@ -126,6 +126,8 @@ let
       pname = "nixos-test-support";
       version = "0";
       pyproject = false;
+      # `nspawn_postgresql`が使う。
+      dependencies = [ pythonPackages.psycopg ];
       src = lib.fileset.toSource {
         root = ../test/support;
         fileset = lib.fileset.fileFilter (file: file.hasExt "py") ../test/support;

@@ -172,9 +172,8 @@ in
             ensureUsers = map (name: {
               inherit name;
               ensureDBOwnership = true;
-              ensureClauses = lib.optionalAttrs (clientLimits ? ${name}) {
-                connection_limit = clientLimits.${name}.connection;
-              };
+              # 宣言を消した時に前の上限が残らないように、無制限を表す`-1`も明示する。
+              ensureClauses.connection_limit = clientLimits.${name}.connection or (-1);
             }) clientNames;
             extensions = ps: map (ext: ps.${extensionPackageNames.${ext}}) extensionNames;
           };
@@ -212,21 +211,22 @@ in
                   ) clientExtensions
                 )
                 # 宣言から消した設定が残らないように、全て消してから入れ直す。
+                # クライアントごと宣言から消した時のために、宣言の無いクライアントの設定も消す。
                 # `-c`に並べた文は1つのトランザクションになるので、消えたままの瞬間は無い。
-                + lib.concatStrings (
-                  lib.mapAttrsToList (
-                    role: limit:
-                    let
-                      statements = [
-                        ''ALTER ROLE "${role}" RESET ALL''
-                      ]
-                      ++ lib.mapAttrsToList (key: value: "ALTER ROLE \"${role}\" SET ${key} = '${value}'") limit.setting;
-                    in
-                    ''
-                      psql -tAc ${lib.escapeShellArg (lib.concatStringsSep "; " statements)}
-                    ''
-                  ) clientLimits
-                )
+                + lib.concatMapStrings (
+                  role:
+                  let
+                    statements = [
+                      ''ALTER ROLE "${role}" RESET ALL''
+                    ]
+                    ++ lib.mapAttrsToList (key: value: "ALTER ROLE \"${role}\" SET ${key} = '${value}'") (
+                      clientLimits.${role}.setting or { }
+                    );
+                  in
+                  ''
+                    psql -tAc ${lib.escapeShellArg (lib.concatStringsSep "; " statements)}
+                  ''
+                ) clientNames
               );
             }
             // lib.listToAttrs (

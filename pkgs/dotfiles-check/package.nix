@@ -7,6 +7,7 @@
   localHaskellPackages,
   makeWrapper,
   nix-cache-push-ncaq,
+  nix-eval-jobs,
   nix-fast-build,
   niks3,
 }:
@@ -44,6 +45,27 @@ let
         --replace-fail '"false", "--json", *opts.store_args' '"false", "--json", "--json-format", "1", *opts.store_args'
     '';
   });
+  # 評価のワーカにGCをさせる。
+  # 上流は起動時に環境変数`GC_DONT_GC`を必ず設定して、GCの代わりにワーカの作り直しでメモリを返している。
+  # 小さな属性が大量にある時には向いているが、
+  # このリポジトリはホストの構成が属性1つで数GiBを確保するので、
+  # 属性の評価の途中で出たゴミを返せないと、生きているデータの1.5倍ほどのメモリを使う。
+  # seminarの構成の評価は、GCをさせないと約8.2GiBで、させると約5.4GiBだった。
+  # 引き換えに、属性1つの評価は1割ほど遅くなり、seminarの構成は17.2秒が18.8秒になった。
+  # 全体が速くなるのは、予算に収まらないワーカが止められてやり直していた、メモリに余裕が無い環境だけである。
+  # メモリが余っている環境では、GCの分だけ全体も少し遅くなる。
+  # bdwgcは値に関わらず`GC_DONT_GC`があるだけでGCを止めるので、環境変数では上書きできない。
+  # 上流の行が変わると`--replace-fail`でビルドが失敗するので、その時に見直せば良い。
+  nix-eval-jobs-gc = nix-eval-jobs.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace src/nix-eval-jobs.cc \
+        --replace-fail 'setenv("GC_DONT_GC", "1", 1);' ""
+    '';
+  });
+  # 上の2つのパッチを両方当てた、ラッパが呼ぶ`nix-fast-build`。
+  # パッチごとに束縛を分けているのは、
+  # 上流が片方を取り込んでその束縛を消す時に、もう片方まで一緒に外さないため。
+  nix-fast-build-patched = nix-fast-build-json-format.override { nix-eval-jobs = nix-eval-jobs-gc; };
 in
 lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {
@@ -60,7 +82,7 @@ lib.pipe package [
           lib.makeBinPath [
             niks3
             nix-cache-push-ncaq
-            nix-fast-build-json-format
+            nix-fast-build-patched
           ]
         }
     '';

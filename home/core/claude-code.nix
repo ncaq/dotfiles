@@ -34,14 +34,24 @@
       language = "japanese";
       verbose = true;
       # `model`は指定せず上流の既定に任せます。
-      # 普段はOpusを使い、重要なものにFableの高エフォートを使う運用で、
+      # 普段はOpusを使い、重要なものにFableを使う運用で、
       # 今の既定値のOpusと合っているためです。
       # 最適な値は頻繁に変わるので、合わなくなったらその時に最適なものを選びます。
 
+      # 既定のモデルが使えない場合のフォールバックモデルを指定します。
       fallbackModel = [
         "fable"
         "sonnet"
       ];
+      # トップレベルの`effortLevel`はユーザ設定では新しいモデルに無視されるので、
+      # モデルごとに指定します。
+      modelSettings = {
+        # 速度より質を重視します。
+        # エイリアスで書くと、その時点で`opus`が指すモデルに適用されます。
+        # Fableは利用リミットが厳しく、
+        # 使うたびにeffortを考えて選ぶので指定しません。
+        opus.effortLevel = "xhigh";
+      };
       # 自動compactをどのモデルでもコンテキストウィンドウの上限まで遅らせます。
       # 1Mのモデルの既定の`auto`は約400Kでcompactするので、
       # 少し前の前提をすぐ忘れてしまうためです。
@@ -109,10 +119,13 @@
       # `~/.claude/plugins/installed_plugins.json`に`scope: "project"`として記録されます。
       # そうなるとここで有効にしていても、他のプロジェクトでは読み込まれません。
       # マーケットプレイスを更新しても記録は直らず、
-      # `settings.json`が読み取り専用なので`claude plugin install --scope user`も書き込みで失敗します。
+      # `settings.json`が読み取り専用なので、
+      # `claude plugin install --scope user`も書き込みで失敗します。
       # `claude plugin list`のScopeで気付いたら、
-      # `installed_plugins.json`の該当するエントリの`scope`を`"user"`にして`projectPath`を消してください。
-      # konokaのように`llm-skill.nix`で直接読み込むプラグインは、この記録を使わないので関係ありません。
+      # `installed_plugins.json`の該当するエントリの`scope`を`"user"`にして、
+      # `projectPath`を消してください。
+      # konokaのように`llm-skill.nix`で直接読み込むプラグインは、
+      # この記録を使わないので関係ありません。
       enabledPlugins = {
         ## lsp plugin
         "clangd-lsp@claude-plugins-official" = true;
@@ -270,7 +283,8 @@
           # ユーザのsystemdに繋がらない環境ではそのまま起動します。
           # systemdがPID 1ではないTermuxだけでなく、
           # PID 1はsystemdでもユーザのsystemdが動いていないMuseのVMのような環境もあります。
-          # `/run/systemd/system`だけを見るとMuseでは`systemd-run --user`が失敗して起動できないので、
+          # `/run/systemd/system`だけを見ると、
+          # Museでは`systemd-run --user`が失敗して起動できないので、
           # ユーザのsystemdが待ち受けるソケットがあるかで決めます。
           if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/systemd/private" ]; then
             # `--scope`はサービスと違いsystemd-run自身の子プロセスとして実行されるため、
@@ -285,14 +299,17 @@
             # TasksMaxはfork bombのような暴走を小さく止めるためのものです。
             # TasksMaxの`%`はメモリと違い、システム全体のタスク数の上限に対する割合です。
             # 何も付けなくてもユーザのsystemdの`DefaultTasksMax`で15%が掛かりますが、
-            # それだと数セッションが同時に暴走した時にシステム全体の上限へ届くので、5%に絞っています。
-            # システム全体の上限は物理メモリに比例するので、割合にしておけばどのホストでも同じ比率になります。
+            # それだと数セッションが同時に暴走した時にシステム全体の上限へ届くので、
+            # 5%に絞っています。
+            # システム全体の上限は物理メモリに比例するので、
+            # 割合にしておけばどのホストでも同じ比率になります。
             # スレッドも数えられるので、
             # コア数いっぱいの並列ビルドやテストでも届かないだろうと見積もった値です。
             # 実測した上限ではありません。
             #
             # ここへ足せるのはcgroupの制限だけです。
-            # scopeは`SystemCallFilter`や`RestrictAddressFamilies`のような実行時の設定を受け付けません。
+            # scopeは`SystemCallFilter`や`RestrictAddressFamilies`のような、
+            # 実行時の設定を受け付けません。
             # serviceにすれば付けられますが、
             # ユーザのsystemdがseccompを掛けるには`NoNewPrivileges`が必須で、
             # セッションの中から`sudo`を使えなくなるので見送っています。

@@ -94,6 +94,7 @@ in
               description = ''
                 `serviceUser.<name>`のIDで、コンテナと同じ名前のユーザとグループを、
                 ホストとコンテナの両方に作るか。
+                構成をホストの外に持つコンテナの中には作れないので、中の構成が同じIDで宣言する。
               '';
             };
             # ホスト側に`0750`でサービスユーザの所有として用意して、
@@ -250,8 +251,13 @@ in
         message = "containers.${name}.extraVeths: ホスト側のvethをsystemd-networkdで設定するために`postStart`を空にしているので、`extraVeths`は設定されません";
       }) withVeth
       ++ lib.mapAttrsToList (name: c: {
-        assertion = c.flake == null;
-        message = "containers.${name}.local.serviceUser: 構成をホストの外に持つコンテナの中にはユーザを作れません";
+        assertion =
+          c.flake == null
+          || (
+            c.local.guestConfig.users.users.${name}.uid or null == (idsOf name).uid
+            && c.local.guestConfig.users.groups.${name}.gid or null == (idsOf name).gid
+          );
+        message = "containers.${name}.local.serviceUser: 構成をホストの外に持つコンテナの中にはユーザを作れないので、中の構成で`${name}`のユーザとグループを`serviceUser.${name}`と同じIDで宣言してください";
       }) withServiceUser
       ++ lib.mapAttrsToList (name: c: {
         assertion = c.forwardPorts == [ ];

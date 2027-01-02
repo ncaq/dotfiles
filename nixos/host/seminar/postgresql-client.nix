@@ -9,7 +9,8 @@
   - 中継のソケットのある`/run/postgresql-client/<name>`を、
     コンテナの中の`/run/postgresql`へ読み取り専用で渡す。
     クライアントの接続先は`/run/postgresql`のままでよい
-  - DBが接続を受け付けてからコンテナを起動する
+  - DBが接続を受け付けてからコンテナを起動する。
+    構成の切り替えで再起動しないコンテナは除く
 
   中継を挟む理由は`postgresql.nix`に書いている。
 
@@ -17,6 +18,8 @@
   idmapでコンテナの中のこのユーザに見える。
   IDを揃える必要があるのでDynamicUserにはできず、
   `local.serviceUser`も有効にしてIDを固定したユーザを作る。
+  ソケットは同じ名前のグループにも開いているので、
+  コンテナの中の他のユーザも、そのグループに入れれば繋がる。
 */
 { lib, config, ... }:
 let
@@ -48,6 +51,10 @@ in
   config = {
     postgresClient = clients;
 
+    # 構成の切り替えで再起動しないコンテナには依存を付けない。
+    # `requires`の相手が再起動すると一緒に再起動されるので、
+    # PostgreSQLのコンテナが変わるたびに、止めないはずの中の作業が殺される。
+    # ソケットはディレクトリごと渡しているので、PostgreSQLが後から起動しても再起動しても繋がる。
     systemd.services = lib.listToAttrs (
       map (
         name:
@@ -55,7 +62,7 @@ in
           requires = [ "postgresql-ready.service" ];
           after = [ "postgresql-ready.service" ];
         }
-      ) clients
+      ) (lib.filter (name: config.containers.${name}.restartIfChanged) clients)
     );
   };
 }

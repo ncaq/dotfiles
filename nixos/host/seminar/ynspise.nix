@@ -110,6 +110,8 @@ in
     # タイムゾーンは中の構成が`time.timeZone`で持っています。
     extraFlags = [ "--timezone=off" ];
     local.guestConfig = guest;
+    # 中の側の設定は`nixos/host/ynspise/postgresql.nix`にあります。
+    local.postgres = true;
     local.idmapBindMounts =
       lib.mapAttrs (guestPath: _: {
         hostPath = hostPathOf guestPath;
@@ -123,6 +125,26 @@ in
         # idmapで渡すので、中のrootからはホストと同じくrootの所有に見えて、中のrootだけが読めます。
         "/.snapshots".hostPath = config.local.snapshotsToNoa.${name}.targetSnapshots;
       };
+  };
+
+  # 中のエージェントがうっかり暴走させても、
+  # 同じPostgreSQLを使う他のサービスを巻き込みにくくする簡易の柵です。
+  # 悪意を止めるものではなく、`statement_timeout`は中から`SET`で変えられます。
+  # データベースの大きさの上限はPostgreSQLに無いので付けていません。
+  postgresLimit.${name} = {
+    # 全体の上限は既定の100で、他のサービスが普段使うのは合わせて30から40ほどです。
+    # 使い切っても、他のサービスが繋がらなくなることはない数にします。
+    # `mackerel.nix`の接続数のチェックはPostgreSQL自身の背景プロセスも数えるので、
+    # 使い切ると警告は出ることがあります。
+    connection = 30;
+    setting = {
+      # 終わらないクエリがCPUとディスクを使い続けないようにします。
+      statement_timeout = "10min";
+      # 巨大な並べ替えや結合の一時ファイルでディスクを埋めにくくします。
+      # superuserでなければ変えられません。
+      # プロセスごとの上限で、並列クエリのワーカにも別に掛かるので、合計の量は抑えられません。
+      temp_file_limit = "10GB";
+    };
   };
 
   # 中のシステムが起動していなくても取れるように、ホストのsnapperで取ります。
@@ -260,6 +282,12 @@ in
     {
       assertion = guest.local.cpuTarget == config.local.cpuTarget;
       message = "${name}: 中の構成の`local.cpuTarget`が、動かすホストのCPUと食い違っています";
+    }
+    {
+      assertion =
+        lib.versions.major guest.local.postgresql.package.version
+        == lib.versions.major config.containers.postgresql.config.services.postgresql.package.version;
+      message = "${name}: 中の構成の`local.postgresql.package`のメジャーバージョンが、PostgreSQLのコンテナと食い違っています";
     }
     {
       assertion = lib.all (address: (guest.networking.hosts.${address} or [ ]) == caddyHosts.${address}) (

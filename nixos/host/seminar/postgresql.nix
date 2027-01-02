@@ -16,6 +16,7 @@ let
   postgresUser = serviceUser.postgres;
   clientNames = config.postgresClient;
   clientExtensions = config.postgresExtension;
+  clientLimits = config.postgresLimit;
   # `CREATE EXTENSION`に使う拡張名と`postgresql.pkgs`の属性名は一致しないため、
   # 対応表で変換する。
   extensionPackageNames = {
@@ -46,6 +47,28 @@ in
       type = lib.types.attrsOf (lib.types.listOf lib.types.str);
       default = { };
       description = "データベース名から、そのデータベースでCREATE EXTENSIONする拡張名リストへのマップ";
+    };
+    postgresLimit = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            connection = lib.mkOption {
+              type = lib.types.ints.positive;
+              description = "同時に繋げる数の上限。";
+            };
+            setting = lib.mkOption {
+              type = lib.types.attrsOf lib.types.str;
+              default = { };
+              description = "`ALTER ROLE ... SET`で、そのクライアントのセッションの既定値にする設定。";
+            };
+          };
+        }
+      );
+      default = { };
+      description = ''
+        クライアントユーザ名から、他のクライアントを巻き込まないための上限へのマップ。
+        書かないクライアントには上限を付けない。
+      '';
     };
   };
 
@@ -149,6 +172,8 @@ in
             ensureUsers = map (name: {
               inherit name;
               ensureDBOwnership = true;
+              # 宣言を消した時に前の上限が残らないように、無制限を表す`-1`も明示する。
+              ensureClauses.connection_limit = clientLimits.${name}.connection or (-1);
             }) clientNames;
             extensions = ps: map (ext: ps.${extensionPackageNames.${ext}}) extensionNames;
           };
@@ -156,7 +181,7 @@ in
             # クライアントごとの中継。
             # ソケットはsystemdが先に用意するので、
             # PostgreSQLの起動を待つ間に来た接続は失敗せずに待たされる。
-            # 所有者とモードで、クライアントの中でもそのユーザだけに繋がせる。
+            # 所有者とモードで、クライアントの中でもそのユーザとグループだけに繋がせる。
             sockets = lib.listToAttrs (
               map (
                 name:
@@ -173,10 +198,10 @@ in
               ) clientNames
             );
             services = {
-              # ensureDatabasesに拡張を有効化する仕組みはまだ無いため、
-              # ensure系と同じsetupサービスへ追記してsuperuserで作成する。
-              # trustedではない拡張はデータベースの所有者では作成できない。
+              # ensure系に仕組みがまだ無いものは、
+              # ensure系と同じsetupサービスへ追記してsuperuserで設定する。
               postgresql-setup.script = lib.mkAfter (
+                # trustedではない拡張はデータベースの所有者では作成できない。
                 lib.concatStrings (
                   lib.mapAttrsToList (
                     db:
@@ -185,6 +210,23 @@ in
                     '')
                   ) clientExtensions
                 )
+                # 宣言から消した設定が残らないように、全て消してから入れ直す。
+                # クライアントごと宣言から消した時のために、宣言の無いクライアントの設定も消す。
+                # `-c`に並べた文は1つのトランザクションになるので、消えたままの瞬間は無い。
+                + lib.concatMapStrings (
+                  role:
+                  let
+                    statements = [
+                      ''ALTER ROLE "${role}" RESET ALL''
+                    ]
+                    ++ lib.mapAttrsToList (key: value: "ALTER ROLE \"${role}\" SET ${key} = '${value}'") (
+                      clientLimits.${role}.setting or { }
+                    );
+                  in
+                  ''
+                    psql -tAc ${lib.escapeShellArg (lib.concatStringsSep "; " statements)}
+                  ''
+                ) clientNames
               );
             }
             // lib.listToAttrs (
@@ -279,6 +321,7 @@ in
         serviceUserNames = lib.attrNames config.serviceUser;
         unknownClient = lib.filter (name: !(lib.elem name serviceUserNames)) clientNames;
         unknownExtensionDb = lib.filter (db: !(lib.elem db clientNames)) (lib.attrNames clientExtensions);
+        unknownLimit = lib.filter (name: !(lib.elem name clientNames)) (lib.attrNames clientLimits);
         unknownExtension = lib.filter (ext: !(extensionPackageNames ? ${ext})) extensionNames;
       in
       [
@@ -293,6 +336,12 @@ in
           message =
             "postgresExtension contains databases not defined in postgresClient: "
             + lib.concatStringsSep ", " unknownExtensionDb;
+        }
+        {
+          assertion = unknownLimit == [ ];
+          message =
+            "postgresLimit contains names not defined in postgresClient: "
+            + lib.concatStringsSep ", " unknownLimit;
         }
         {
           assertion = unknownExtension == [ ];

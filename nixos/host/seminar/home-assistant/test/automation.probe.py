@@ -12,6 +12,7 @@
 """
 
 import sys
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from types import MappingProxyType, SimpleNamespace
@@ -203,11 +204,14 @@ class Checker:
         state: str,
         *expected: Call,
         attributes: dict[str, Any] | None = None,
+        minutes_ago: float = 0,
     ) -> None:
         if entity_id not in self.entities:
             sys.exit(f"{entity_id}は宣言されていません")
         async with self._expecting(f"{entity_id}を{state}にした時", expected):
-            self.hass.states.async_set(entity_id, state, attributes)
+            self.hass.states.async_set(
+                entity_id, state, attributes, timestamp=time.time() - minutes_ago * 60
+            )
 
     async def write_all(self, entity_ids: list[str], state: str) -> None:
         for entity_id in entity_ids:
@@ -367,26 +371,34 @@ async def check_heating_living(checker: Checker) -> None:
 
 
 async def check_heating_off(checker: Checker) -> None:
-    async def leave(*expected: Call, mode: str = "heat", presence: str = "off") -> None:
-        """スマートフォンが家を離れてから10分で、暖房が止まるか見る。"""
-        await checker.write(AIR_CONDITIONER, mode)
-        await checker.write(PRESENCE, presence)
-        await checker.write(PHONE, "home")
-        await checker.write(PHONE, "not_home")
-        await checker.advance(590)
-        await checker.advance(601, *expected)
+    async def locate(phone: str, minutes_ago: float, *expected: Call) -> None:
+        """スマートフォンの位置がその時間だけ前に変わっていた時に、暖房が止まるか見る。"""
+        # 同じ状態を書いても変わった時刻は動かないので、違う状態を挟む。
+        await checker.write(PHONE, "")
+        await checker.write(PHONE, phone, minutes_ago=minutes_ago)
+        await checker.trigger("ncaq_room_heating_off_away", *expected)
 
-    await leave(HEATING_OFF)
-    # 止まっている時や冷房の時や、位置が間違っていて部屋に居る時は触らない。
-    await leave(mode="off")
-    await leave(mode="cool")
-    await leave(presence="on")
-    # 途中で帰ってきたら止めない。
+    await checker.write(AIR_CONDITIONER, "heat")
     await checker.write(PRESENCE, "off")
-    await checker.write(PHONE, "home")
-    await checker.write(PHONE, "not_home")
-    await checker.write(PHONE, "home")
-    await checker.advance(601)
+    await locate("not_home", 9)
+    await locate("not_home", 11, HEATING_OFF)
+    # 家以外のゾーンに居る時は、状態がゾーンの名前になる。
+    await locate("職場", 11, HEATING_OFF)
+    # 家に居る時や、位置が分からない時は止めない。
+    for phone in ["home", UNAVAILABLE, "unknown"]:
+        await locate(phone, 11)
+
+    # 位置が間違っていて部屋に居る間は止めないが、後から居なくなったら止める。
+    await checker.write(PRESENCE, "on")
+    await locate("not_home", 11)
+    for presence in ["off", UNAVAILABLE]:
+        await checker.write(PRESENCE, presence)
+        await checker.trigger("ncaq_room_heating_off_away", HEATING_OFF)
+
+    # 止まっている時や冷房の時は触らない。
+    for mode in ["off", "cool"]:
+        await checker.write(AIR_CONDITIONER, mode)
+        await checker.trigger("ncaq_room_heating_off_away")
 
 
 async def check_living_presence(checker: Checker) -> None:

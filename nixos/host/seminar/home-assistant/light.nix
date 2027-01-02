@@ -41,6 +41,8 @@ let
       inherit name;
       unique_id = "infrared_light_${id}";
       default_entity_id = "light.${id}";
+      # どの部屋の照明も天井のシーリングライト。
+      icon = "mdi:ceiling-light";
       # `unknown`のような真偽値でない文字をそのまま渡すと、Home Assistantがエラーをログに書く。
       state = "{{ states('${source}') if states('${source}') in ['on', 'off'] else none }}";
       availability = "{{ states('${source}') != 'unavailable' }}";

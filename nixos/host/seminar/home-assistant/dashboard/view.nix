@@ -26,7 +26,7 @@ let
     (tile "温度" "sensor.living_temperature")
     (tile "湿度" "sensor.living_humidity")
     (infraredTile "ライト" "light.living")
-    (remoteButton "mdi:weather-night" "常夜灯" "switch.living_light")
+    (remoteButton "mdi:lightbulb-night" "常夜灯" "switch.living_light")
     (tile "在室" "binary_sensor.living_presence")
     (tile "照明の自動管理を止める" "input_boolean.auto_lighting_paused")
     (tile "換気扇" "switch.ventilation_fan")

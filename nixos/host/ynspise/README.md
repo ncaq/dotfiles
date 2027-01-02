@@ -82,6 +82,11 @@ psql
 繋がるデータベースはこれだけで、別のデータベースは作れません。
 用途を分けたい時はスキーマで分けます。
 
+seminarの他のサービスも同じPostgreSQLを使っているので、
+うっかり巻き込まないように、接続数とクエリの時間と一時ファイルに上限を付けています。
+値は`nixos/host/seminar/ynspise.nix`の`postgresLimit`にあります。
+長くかかると分かっているクエリは、`SET statement_timeout = 0`してから実行します。
+
 データはseminarのPostgreSQLにあるので、コンテナを再起動しても残ります。
 上の「残るもの」とは別の場所なので、`/.snapshots`からは探せません。
 

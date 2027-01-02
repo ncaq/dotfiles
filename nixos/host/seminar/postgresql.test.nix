@@ -1,5 +1,6 @@
 # 実機のPostgreSQLのコンテナの中で、クライアントが自分専用の中継のソケットから自分のユーザとして繋がることと、
-# `postgresExtension`で宣言した拡張が実際に作られることと、JITコンパイラが動くことを確認します。
+# `postgresExtension`で宣言した拡張が実際に作られることと、
+# `postgresLimit`で宣言した上限が効くことと、JITコンパイラが動くことを確認します。
 # 中継の仕組みは`postgresql.nix`に書いています。
 #
 # 中継のユーザを取り違えると、評価は通ったまま、繋がらなくなるか、他のユーザとして繋がってしまいます。
@@ -19,6 +20,7 @@ let
     containers
     postgresClient
     postgresExtension
+    postgresLimit
     serviceUser
     ;
   # 接続するユーザから、そのIDへの対応です。
@@ -35,6 +37,7 @@ let
 in
 assert lib.assertMsg (lib.length postgresClient >= 2) "他のクライアントのソケットを試すのに、クライアントが2つ以上要ります";
 assert lib.assertMsg (postgresExtension != { }) "確かめる拡張がありません";
+assert lib.assertMsg (postgresLimit != { }) "確かめる上限がありません";
 testers.runNixOSTest {
   name = "seminar-postgresql";
   extraPythonPackages = localLib.nixosTestScript.supportPackages;
@@ -54,6 +57,7 @@ testers.runNixOSTest {
       socket_dirs = socketDirs;
       server_socket_dir = "/run/postgresql";
       extensions = postgresExtension;
+      limits = postgresLimit;
     };
   };
 }

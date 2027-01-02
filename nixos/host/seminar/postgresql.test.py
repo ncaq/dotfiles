@@ -1,11 +1,19 @@
 import itertools
 from collections.abc import Callable
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, ExitStack
+from typing import TypedDict
 
 import psycopg
 from nspawn_postgresql import Owner, connect_as
 from psycopg.rows import scalar_row
 from test_driver.machine import NspawnMachine
+
+
+class Limit(TypedDict):
+    """`postgresLimit`で宣言した、クライアントの上限。"""
+
+    connection: int
+    setting: dict[str, str]
 
 
 def connection_error(
@@ -26,11 +34,13 @@ def test(
     socket_dirs: dict[str, str],
     server_socket_dir: str,
     extensions: dict[str, list[str]],
+    limits: dict[str, Limit],
 ) -> None:
     """`owners`は、クライアントと`postgres`のユーザから、そのIDへの対応です。
     `socket_dirs`は、クライアントのユーザから、自分専用の中継のソケットの置き場所への対応です。
     `server_socket_dir`は、PostgreSQL自身のソケットの置き場所です。
     `extensions`は、データベースの名前から、そこへ作る拡張の名前のリストへの対応です。
+    `limits`は、クライアントのユーザから、そのクライアントの上限への対応です。
     """
     # ロールとデータベースと拡張を作り終えるまで待ちます。
     machine.wait_for_unit("postgresql-setup.service")
@@ -84,6 +94,46 @@ def test(
                 )
             missing = set(names) - set(installed)
             assert not missing, (database, missing, installed)
+
+    with subtest("上限まで繋いでも、他のクライアントは繋がる"):
+        for client, limit in limits.items():
+            with ExitStack() as stack:
+                connections = [
+                    stack.enter_context(
+                        connect_as(
+                            machine,
+                            owners[client],
+                            host=socket_dirs[client],
+                            user=client,
+                            dbname=client,
+                        )
+                    )
+                    for _ in range(limit["connection"])
+                ]
+                error = connection_error(
+                    machine,
+                    owners[client],
+                    host=socket_dirs[client],
+                    user=client,
+                    dbname=client,
+                )
+                assert f'too many connections for role "{client}"' in error, error
+                for other in socket_dirs.keys() - {client}:
+                    connect_as(
+                        machine,
+                        owners[other],
+                        host=socket_dirs[other],
+                        user=other,
+                        dbname=other,
+                    ).close()
+                setting = {
+                    name: connections[0]
+                    .cursor(row_factory=scalar_row)
+                    .execute("SELECT current_setting(%s)", [name])
+                    .fetchone()
+                    for name in limit["setting"]
+                }
+            assert setting == limit["setting"], (client, setting)
 
     # 設定の値だけでは、ライブラリが無い時やサービスのサンドボックスが止める時に気付けないので、
     # 閾値を下げて実際にコンパイルさせます。

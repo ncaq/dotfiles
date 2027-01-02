@@ -5,6 +5,7 @@ from typing import TypedDict
 
 import psycopg
 from nspawn_postgresql import Owner, connect_as
+from psycopg import sql
 from psycopg.rows import scalar_row
 from test_driver.machine import NspawnMachine
 
@@ -94,6 +95,41 @@ def test(
                 )
             missing = set(names) - set(installed)
             assert not missing, (database, missing, installed)
+
+    # 宣言を消して適用し直した状態を、宣言の無いクライアントへ直接付けた上限で再現します。
+    with subtest("宣言の無い上限は、適用し直すと消える"):
+        unlimited = socket_dirs.keys() - limits.keys()
+        assert unlimited, "上限を宣言していないクライアントがありません"
+        with connect_as(
+            machine,
+            owners["postgres"],
+            host=server_socket_dir,
+            user="postgres",
+            dbname="postgres",
+        ) as connection:
+            for client in unlimited:
+                role = sql.Identifier(client)
+                connection.execute(
+                    sql.SQL("ALTER ROLE {} CONNECTION LIMIT 1").format(role)
+                )
+                connection.execute(
+                    sql.SQL("ALTER ROLE {} SET statement_timeout = '1min'").format(role)
+                )
+        machine.succeed("systemctl restart postgresql-setup.service")
+        with connect_as(
+            machine,
+            owners["postgres"],
+            host=server_socket_dir,
+            user="postgres",
+            dbname="postgres",
+        ) as connection:
+            remaining = connection.execute(
+                "SELECT rolname, rolconnlimit, rolconfig FROM pg_roles"
+                " WHERE rolname = ANY(%s)"
+                " AND (rolconnlimit <> -1 OR rolconfig IS NOT NULL)",
+                [list(unlimited)],
+            ).fetchall()
+        assert not remaining, remaining
 
     with subtest("上限まで繋いでも、他のクライアントは繋がる"):
         for client, limit in limits.items():

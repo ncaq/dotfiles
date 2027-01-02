@@ -33,8 +33,10 @@ LIGHT = "switch.ncaq_room_light"
 LIGHT_LEVEL = "sensor.ncaq_room_light_level"
 TEMPERATURE = "sensor.ncaq_room_temperature"
 AIR_CONDITIONER = "climate.ncaq_room_air_conditioner"
+PHONE = "device_tracker.paint_android_galaxy_z_fold7"
 
 LIVING_PRESENCE = "binary_sensor.living_presence"
+LIVING_TEMPERATURE = "sensor.living_temperature"
 LIVING_LEVEL = "sensor.living_presence_light_level"
 LIVING_LIGHT = "switch.living_light"
 HUB_MOTIONS = [
@@ -56,6 +58,7 @@ VENTILATION_ON: Call = ("switch.turn_on", "switch.ventilation_fan")
 VENTILATION_OFF: Call = ("switch.turn_off", "switch.ventilation_fan")
 CIRCULATOR_ON: Call = ("fan.turn_on", "fan.ncaq_room_circulator")
 CIRCULATOR_OFF: Call = ("fan.turn_off", "fan.ncaq_room_circulator")
+HEATING_OFF: Call = ("climate.turn_off", AIR_CONDITIONER)
 GOOD_MORNING: Call = ("パソコンくっきり", LIGHT)
 LIVING_FULL: Call = ("switch.turn_on", LIVING_LIGHT)
 LIVING_DIM: Call = ("常夜灯", LIVING_LIGHT)
@@ -82,6 +85,7 @@ class Checker:
             "switch.turn_off",
             "fan.turn_on",
             "fan.turn_off",
+            "climate.turn_off",
         ]:
             self.hass.services.async_register(*service.split("."), self._record)
         self.hass.services.async_register(
@@ -237,6 +241,14 @@ class Checker:
                 blocking=True,
             )
 
+    async def adjust_heating(
+        self, room: str, setting: int, *expected: Call, mode: str = "heat"
+    ) -> None:
+        """部屋の温度とエアコンの設定温度がその値の時に、次の設定温度が送られるか見る。"""
+        await self.write(TEMPERATURE, room)
+        await self.write(AIR_CONDITIONER, mode, attributes={"temperature": setting})
+        await self.trigger("ncaq_room_heating", *expected)
+
     def expect_state(self, entity_id: str, expected: str, situation: str = "") -> None:
         state = self.hass.states.get(entity_id)
         if state is None or state.state != expected:
@@ -281,15 +293,10 @@ async def check_good_morning(checker: Checker) -> None:
 
 
 async def check_heating(checker: Checker) -> None:
-    async def adjust(
-        room: str, setting: int, *expected: Call, mode: str = "heat"
-    ) -> None:
-        """部屋の温度とエアコンの設定温度がその値の時に、次の設定温度が送られるか見る。"""
-        await checker.write(TEMPERATURE, room)
-        await checker.write(AIR_CONDITIONER, mode, attributes={"temperature": setting})
-        await checker.trigger("ncaq_room_heating", *expected)
-
+    adjust = checker.adjust_heating
+    await checker.write(PHONE, "home")
     await checker.write(PRESENCE, "on")
+    await checker.write(LIVING_PRESENCE, "off")
     await checker.write(LIGHT_LEVEL, "6")
     # 起きている時の目標の22度から、1度以上離れた時にだけ動かす。
     await adjust("22.9", 22)
@@ -328,6 +335,58 @@ async def check_heating(checker: Checker) -> None:
     await adjust(UNAVAILABLE, 22)
     await checker.write(PRESENCE, "off")
     await adjust("27.0", 22)
+
+
+async def check_heating_living(checker: Checker) -> None:
+    adjust = checker.adjust_heating
+    await checker.write(PHONE, "home")
+    await checker.write(PRESENCE, "off")
+    await checker.write_all(HUB_LEVELS, "8")
+    # リビングに居ても、ドアが閉まっていれば部屋の温度計を使う。
+    await checker.write(LIVING_PRESENCE, "on")
+    await checker.write(LIVING_TEMPERATURE, "19.5")
+    await checker.write(DOOR, "off", CIRCULATOR_OFF)
+    await adjust("24.0", 22, heat_to(20))
+    # ドアが開いていれば、リビングの温度計に合わせる。
+    await checker.write(DOOR, "on", CIRCULATOR_ON)
+    await adjust("22.0", 20, heat_to(22))
+    # 部屋の照明が消えていても、起きている時の目標に合わせる。
+    await checker.write(LIGHT_LEVEL, "5")
+    await adjust("22.0", 20, heat_to(22))
+    # 部屋にも人が居れば、部屋の温度計を使う。
+    await checker.write(PRESENCE, "on")
+    await adjust("22.0", 20, heat_to(18))
+    await checker.write(PRESENCE, "off")
+    # リビングの温度が分からない時も、部屋の温度計を使う。
+    await checker.write(LIVING_TEMPERATURE, UNAVAILABLE)
+    await adjust("24.0", 22, heat_to(20))
+
+    # ncaqが出かけていれば、他の人がリビングに居ても触らない。
+    await checker.write(PHONE, "not_home")
+    await adjust("24.0", 22)
+
+
+async def check_heating_off(checker: Checker) -> None:
+    async def leave(*expected: Call, mode: str = "heat", presence: str = "off") -> None:
+        """スマートフォンが家を離れてから10分で、暖房が止まるか見る。"""
+        await checker.write(AIR_CONDITIONER, mode)
+        await checker.write(PRESENCE, presence)
+        await checker.write(PHONE, "home")
+        await checker.write(PHONE, "not_home")
+        await checker.advance(590)
+        await checker.advance(601, *expected)
+
+    await leave(HEATING_OFF)
+    # 止まっている時や冷房の時や、位置が間違っていて部屋に居る時は触らない。
+    await leave(mode="off")
+    await leave(mode="cool")
+    await leave(presence="on")
+    # 途中で帰ってきたら止めない。
+    await checker.write(PRESENCE, "off")
+    await checker.write(PHONE, "home")
+    await checker.write(PHONE, "not_home")
+    await checker.write(PHONE, "home")
+    await checker.advance(601)
 
 
 async def check_living_presence(checker: Checker) -> None:
@@ -460,6 +519,7 @@ async def main(
         *(source for sources in switchbot_sources.values() for source in sources),
         # 画面で名前を付けたもの。
         AIR_CONDITIONER,
+        PHONE,
         LIGHT,
         LIVING_LIGHT,
         ALL_LIGHTS_BUTTON,
@@ -478,6 +538,8 @@ async def main(
             check_circulator,
             check_good_morning,
             check_heating,
+            check_heating_living,
+            check_heating_off,
             check_living_presence,
             check_living_absence,
             check_living_buttons,

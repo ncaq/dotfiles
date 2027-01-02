@@ -1,5 +1,8 @@
 /**
-  ncaqの部屋の温度計の値が目標に近付くように、暖房の設定温度を動かす自動化。
+  人の居る場所の温度計の値が目標に近付くように、ncaqの部屋の暖房の設定温度を動かす自動化と、
+  出かけた時にその暖房を止める自動化。
+
+  リビングにはエアコンが無く、ドアを開けてncaqの部屋の暖房で暖める。
 
   エアコンの設定温度は本体の近くの温度を基準にしているので、人の居る場所の温度とは数度ずれる。
   ずれの大きさはPCの発熱や外の気温で変わるので、決まった値を足し引きせずに、
@@ -10,16 +13,26 @@
 */
 { homeAssistantAutomation, ... }:
 let
-  inherit (homeAssistantAutomation) stateIs;
+  inherit (homeAssistantAutomation) act stateIs;
 
   airConditioner = "climate.ncaq_room_air_conditioner";
-  temperature = "sensor.ncaq_room_temperature";
+  roomPresence = "binary_sensor.ncaq_room_presence";
+  roomTemperature = "sensor.ncaq_room_temperature";
+  livingTemperature = "sensor.living_temperature";
   lightLevel = "sensor.ncaq_room_light_level";
+
+  # ncaqが家に居るかどうかを、持ち歩くスマートフォンの位置で見る。
+  # `person`を使わないのは、家に置いたタブレットの粗い位置でも外出になることがあるため。
+  phone = "device_tracker.paint_android_galaxy_z_fold7";
+
+  # 止まっている時や冷房の時には触らない。
+  isHeating = stateIs airConditioner "heat";
 
   # 寝る時刻は決まっていないので、寝ているかどうかは時刻ではなく部屋の暗さで決める。
   # 照明が点いている時の明るさは11で、
   # 消してもドアが開いていてリビングの明かりが入る時は2なので、その間を境目にする。
   # 明るさが分からない間は、起きているものとして扱う。
+  # 照明を消してリビングに居ることもあるので、部屋に居る時だけ寝ているものとする。
   asleepLightLevel = 5;
 
   # 設定温度を目標から離してよい幅。
@@ -53,7 +66,7 @@ in
     automation = [
       {
         id = "ncaq_room_heating";
-        alias = "ncaqの部屋の温度に合わせて、暖房の設定温度を調節";
+        alias = "ncaqの居る場所の温度に合わせて、暖房の設定温度を調節";
         # 設定温度を変えてから部屋の温度が変わるまでには時間がかかる。
         # 間隔を短くすると、効果が出る前に次の変更を重ねて行き過ぎる。
         triggers = [
@@ -63,24 +76,36 @@ in
           }
         ];
         conditions = [
-          # 設定温度を送ると、止まっているエアコンも動き出す。
-          # 止まっている時や冷房の時には触らない。
-          (stateIs airConditioner "heat")
-          # Alexaや手元のリモコンで止めたことはHome Assistantに伝わらず、暖房のままに見える。
-          # 人の居ない間は送らないことで、出かける時に止めたエアコンを動かさないようにする。
-          # 人の居る間にそうやって止めると、次に設定温度を変える時に動き出すので、
-          # 部屋に居る時は画面のようなHome Assistantを通る方法で止める。
-          (stateIs "binary_sensor.ncaq_room_presence" "on")
+          # 設定温度を送ると、本当は止まっているエアコンも動き出す。
+          # Alexaや手元のリモコンで止めたことはHome Assistantに伝わらず、暖房のままに見えるので、
+          # 家に居る間にそうやって止めると、次に設定温度を変える時に動き出す。
+          # 家に居る間は、エアコンのカードのようなHome Assistantを通る方法で止める。
+          # ダッシュボードの「出かけます」はAlexaに止めさせるので、これには当たらない。
+          isHeating
+          (stateIs phone "home")
+          # スマートフォンの位置は遅れて変わるので、出かけた直後に送らないように、人が居ることも見る。
+          {
+            condition = "or";
+            conditions = [
+              (stateIs roomPresence "on")
+              (stateIs "binary_sensor.living_presence" "on")
+            ];
+          }
           {
             condition = "template";
-            value_template = "{{ has_value('${temperature}') }}";
+            value_template = "{{ has_value('${roomTemperature}') }}";
           }
         ];
         actions = [
           # 前の変数を使うものがあるので、1つずつ分けて順番を保つ。
           # 1つの属性集合に並べると、名前の順に並び替わる。
+          { variables.in_room = "{{ is_state('${roomPresence}', 'on') }}"; }
           {
-            variables.asleep = "{{ has_value('${lightLevel}') and states('${lightLevel}') | float <= ${toString asleepLightLevel} }}";
+            variables.asleep = "{{ in_room and has_value('${lightLevel}') and states('${lightLevel}') | float <= ${toString asleepLightLevel} }}";
+          }
+          # ドアが閉まっているとリビングは暖まらず、部屋だけが暑くなるので、部屋の温度計を使う。
+          {
+            variables.thermometer = "{{ '${livingTemperature}' if not in_room and is_state('binary_sensor.ncaq_room_door', 'on') and has_value('${livingTemperature}') else '${roomTemperature}' }}";
           }
           {
             variables.target = "{{ states('input_number.ncaq_room_asleep_temperature' if asleep else 'input_number.ncaq_room_awake_temperature') | float }}";
@@ -88,12 +113,12 @@ in
           # 小数点以下は0の方へ切り捨てるので、目標との差が1度未満なら動かさない。
           # エアコンは設定を受け取るたびに音を鳴らすので、寝ている間に細かく送らないためでもある。
           {
-            variables.step = "{{ [[(target - states('${temperature}') | float) | int, -2] | max, 2] | min }}";
+            variables.step = "{{ [[(target - states(thermometer) | float) | int, -2] | max, 2] | min }}";
           }
           { variables.current = "{{ state_attr('${airConditioner}', 'temperature') }}"; }
           # 起きている時と寝ている時の目標が切り替わると、今の設定温度が目標から離れ過ぎていることがある。
           # そこから一度に戻すと、暑いのに設定温度を上げるような逆向きの変更になる。
-          # 今の設定温度までは許して、部屋の温度との差に応じて少しずつ戻す。
+          # 今の設定温度までは許して、温度計の値との差に応じて少しずつ戻す。
           {
             variables.lowest = "{{ [[current, target - ${toString settingRange}] | min, ${toString minSetting}] | max }}";
           }
@@ -109,6 +134,27 @@ in
             data.temperature = "{{ setting }}";
           }
         ];
+      }
+      {
+        # Alexaやリモコンで既に止めていても、Home Assistantからは暖房のままに見える。
+        # オフを送り直して状態を揃えないと、帰ってきた後の調節で動き出す。
+        id = "ncaq_room_heating_off_away";
+        alias = "ncaqが出かけた時、暖房を止める";
+        triggers = [
+          {
+            trigger = "state";
+            entity_id = phone;
+            to = "not_home";
+            # 位置の誤差や、ごみ出しのような短い外出では止めない。
+            for.minutes = 10;
+          }
+        ];
+        conditions = [
+          isHeating
+          # 位置が間違っていても、部屋に居る間は止めない。
+          (stateIs roomPresence "off")
+        ];
+        actions = [ (act "climate.turn_off" airConditioner) ];
       }
     ];
   };

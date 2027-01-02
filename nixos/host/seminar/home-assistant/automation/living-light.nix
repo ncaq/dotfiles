@@ -60,7 +60,8 @@ in
     # 最初の状態はオフなので、自動管理が動いている方をオフにする。
     input_boolean.auto_lighting_paused = {
       name = "照明の自動管理を止める";
-      icon = "mdi:lightbulb-off-outline";
+      # オンの時に色が付くので、照明が消えた形ではなく、止めている形にする。
+      icon = "mdi:motion-pause-outline";
     };
 
     # 点ける方も暗くする方も、センサーの変わる前の状態は指定しないので、途切れて戻った時にも動く。

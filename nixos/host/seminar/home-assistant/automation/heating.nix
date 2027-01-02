@@ -47,20 +47,20 @@ let
   # 目標は画面でも変えられる。
   # `initial`を書いているので、再起動するとここに書いた値へ戻る。
   # 書かないと、最初の値が`min`になる。
-  mkTarget = name: initial: {
-    inherit name initial;
+  mkTarget = icon: name: initial: {
+    inherit icon name initial;
     min = 18;
     max = 26;
     step = 0.5;
     unit_of_measurement = "°C";
-    icon = "mdi:home-thermometer-outline";
   };
 in
 {
   containers.hass.config.services.home-assistant.config = {
     input_number = {
-      ncaq_room_awake_temperature = mkTarget "ncaqの部屋 起きている時の目標温度" 22;
-      ncaq_room_asleep_temperature = mkTarget "ncaqの部屋 寝ている時の目標温度" 19;
+      # 並べた時にどちらの目標かを形で見分けられるように、昼と夜のアイコンにする。
+      ncaq_room_awake_temperature = mkTarget "mdi:weather-sunny" "ncaqの部屋 起きている時の目標温度" 22;
+      ncaq_room_asleep_temperature = mkTarget "mdi:weather-night" "ncaqの部屋 寝ている時の目標温度" 19;
     };
 
     automation = [

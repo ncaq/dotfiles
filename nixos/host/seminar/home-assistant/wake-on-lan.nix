@@ -11,7 +11,8 @@
     wake_on_lan = { };
     script.wake_bullet = {
       alias = "bulletを起動";
-      icon = "mdi:desktop-tower";
+      # ダッシュボードでは部屋の見出しがPCの形なので、機器ではなく起動する動作の形にする。
+      icon = "mdi:rocket-launch";
       sequence = [
         {
           action = "wake_on_lan.send_magic_packet";

@@ -36,9 +36,16 @@ let
       state = "{{ states(${activeOf { inherit bluetooth cloud; }}) }}";
       availability = "{{ has_value('${bluetooth}') or has_value('${cloud}') }}";
     }
+    # 種類ごとの既定のアイコンでは何の機器か分からないものに、オンとオフで形の変わるアイコンを付ける。
+    // lib.optionalAttrs (entity ? stateIcons) {
+      icon =
+        "{{ '${entity.stateIcons.on}' if is_state(${activeOf { inherit bluetooth cloud; }}, 'on')"
+        + " else '${entity.stateIcons.off}' }}";
+    }
     // removeAttrs entity [
       "bluetooth"
       "cloud"
+      "stateIcons"
     ];
 
   mkEntities = domain: lib.mapAttrsToList (mkEntity domain);
@@ -99,10 +106,17 @@ let
     };
   };
 
+  # 在室の既定のアイコンは家の形で、部屋に人が居るかどうかには見えない。
+  presenceIcons = {
+    on = "mdi:account";
+    off = "mdi:account-off-outline";
+  };
+
   binarySensors = {
     ncaq_room_presence = {
       name = "ncaqの部屋 在室";
       device_class = "occupancy";
+      stateIcons = presenceIcons;
       bluetooth = "binary_sensor.ncaq_presence_bluetooth";
       cloud = "binary_sensor.ncaq_presence_cloud";
     };
@@ -133,6 +147,7 @@ let
     living_presence = {
       name = "リビング 在室";
       device_class = "occupancy";
+      stateIcons = presenceIcons;
       bluetooth = "binary_sensor.living_presence_bluetooth";
       cloud = "binary_sensor.living_presence_cloud";
     };
@@ -155,6 +170,10 @@ let
   };
   switches.ventilation_fan = ventilation // {
     name = "換気扇";
+    stateIcons = {
+      on = "mdi:fan";
+      off = "mdi:fan-off";
+    };
     turn_on = callActive ventilation "switch.turn_on" { };
     turn_off = callActive ventilation "switch.turn_off" { };
   };

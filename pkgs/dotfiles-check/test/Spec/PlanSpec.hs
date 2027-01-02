@@ -19,5 +19,7 @@ tests = describe "planEvaluation" do
     planEvaluation EvaluateAndBuild (gib 30) 32 `shouldBe` Plan{workers = 4, maxMemoryMib = 3840}
   it "ワーカ数はCPUスレッド数を超えない" do
     planEvaluation EvaluateAndBuild (gib 64) 2 `shouldBe` Plan{workers = 2, maxMemoryMib = 16384}
-  it "メモリが少なくてもワーカを1つは動かして、予算を全て渡す" do
-    planEvaluation EvaluateAndBuild (gib 2) 32 `shouldBe` Plan{workers = 1, maxMemoryMib = 1024}
+  it "予算が小さくてもワーカを3つより減らさずに、予算を分ける" do
+    planEvaluation EvaluateAndBuild (gib 16) 32 `shouldBe` Plan{workers = 3, maxMemoryMib = 2730}
+  it "CPUスレッド数が1つならワーカを1つにして、予算を全て渡す" do
+    planEvaluation EvaluateAndBuild (gib 2) 1 `shouldBe` Plan{workers = 1, maxMemoryMib = 1024}

@@ -7,6 +7,7 @@
   localHaskellPackages,
   makeWrapper,
   nix-cache-push-ncaq,
+  nix-eval-jobs,
   nix-fast-build,
   niks3,
 }:
@@ -38,10 +39,27 @@ let
   # `--json-format`を知らない古いNixで動かなくなるので保留されている。
   # このリポジトリが使うNixはどこも新しいので、先に当てる。
   # 上流の呼び出しが変わると`--replace-fail`でビルドが失敗するので、その時に見直せば良い。
-  nix-fast-build-json-format = nix-fast-build.overrideAttrs (old: {
+  nix-fast-build-json-format =
+    (nix-fast-build.override { nix-eval-jobs = nix-eval-jobs-gc; }).overrideAttrs
+      (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace nix_fast_build/upload.py \
+            --replace-fail '"false", "--json", *opts.store_args' '"false", "--json", "--json-format", "1", *opts.store_args'
+        '';
+      });
+  # 評価のワーカにGCをさせる。
+  # 上流は起動時に環境変数`GC_DONT_GC`を必ず設定して、GCの代わりにワーカの作り直しでメモリを返している。
+  # 小さな属性が大量にある時には向いているが、
+  # このリポジトリはホストの構成が属性1つで数GiBを確保するので、
+  # 属性の評価の途中で出たゴミを返せないと、生きているデータの1.5倍ほどのメモリを使う。
+  # seminarの構成の評価は、GCをさせないと約8.2GiBで、させると約5.4GiBだった。
+  # 時間は、単独では変わらず、予算に収まらないワーカを止めてやり直すことが減る分だけ全体では短くなる。
+  # bdwgcは値に関わらず`GC_DONT_GC`があるだけでGCを止めるので、環境変数では上書きできない。
+  # 上流の行が変わると`--replace-fail`でビルドが失敗するので、その時に見直せば良い。
+  nix-eval-jobs-gc = nix-eval-jobs.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
-      substituteInPlace nix_fast_build/upload.py \
-        --replace-fail '"false", "--json", *opts.store_args' '"false", "--json", "--json-format", "1", *opts.store_args'
+      substituteInPlace src/nix-eval-jobs.cc \
+        --replace-fail 'setenv("GC_DONT_GC", "1", 1);' ""
     '';
   });
 in

@@ -33,12 +33,11 @@ data Plan = Plan
 -- `nix-eval-jobs`の予算は次の属性を割り振るかの目安で、使用量を止める上限ではない。
 --
 -- 評価だけを行う時は、ビルドのために空けておく分が要らないので、4分の3にする。
--- メモリが16GiBのGitHubホステッドのランナでは、
--- 半分の約8GiBだと、一番重いseminarの構成が単独でも収まらない。
 --
 -- `nix-fast-build`の既定のワーカ数はCPUスレッド数だが、
 -- このリポジトリはホストの構成の評価が1つで数GiBを使うので、メモリに合わせて抑える。
--- `nix-eval-jobs`のワーカは評価中にGCをしないため、確保した分がそのまま使用量になる。
+-- 一番重いseminarの構成は単独で約5.4GiBを使う。
+-- ワーカにGCをさせているので(`package.nix`)、確保した量ではなく生きているデータの量に近い。
 --
 -- 予算の3400MiBごとにワーカを1つにする。
 -- `nix-eval-jobs`は予算に空きがある間しか次の属性を割り振らないので、
@@ -48,7 +47,16 @@ data Plan = Plan
 -- ピークは、ワーカが4つの時の13.0GiBから、11の時の15.6GiBへ上がった。
 -- 3400MiBを決めた時の計測は https://github.com/ncaq/dotfiles/issues/1752 にある。
 --
--- ワーカ数はCPUスレッド数を超えないようにして、メモリが少なくても1つは動かす。
+-- 予算が小さくても、ワーカは3つより減らさない。
+-- ワーカは属性を評価し終えるたびに、前の属性の評価結果を抱えたまま次の属性を受け取り、
+-- 取り分を超えるまで作り直されない。
+-- ワーカを減らすと取り分が予算に近付くので、
+-- 太ったワーカが重いホストの構成を受け取って予算を超え、評価の途中で止められてやり直しになる。
+-- メモリが16GiBのマシンに当たる約8GiBの予算で`checks`を処理すると、
+-- ワーカが2つでは3回止められて89秒で、3つでは1回も止められずに55秒だった。
+-- 約6GiBの予算では、ワーカが1つでも3つでも100秒前後で変わらなかった。
+--
+-- ワーカ数はCPUスレッド数を超えないようにする。
 planEvaluation :: Work -> Natural -> Natural -> Plan
 planEvaluation work memoryLimitKib cpuThreads =
   Plan{workers, maxMemoryMib = budgetMib `div` workers}
@@ -57,4 +65,4 @@ planEvaluation work memoryLimitKib cpuThreads =
   budgetKib = case work of
     EvaluateAndBuild -> memoryLimitKib `div` 2
     EvaluateOnly -> memoryLimitKib * 3 `div` 4
-  workers = max 1 (min cpuThreads (budgetMib `div` 3400))
+  workers = max 1 (min cpuThreads (max 3 (budgetMib `div` 3400)))

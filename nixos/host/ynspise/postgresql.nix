@@ -8,14 +8,13 @@
 {
   pkgs,
   lib,
+  config,
   username,
   ...
 }:
 let
   name = "ynspise";
-  # `pg_dump`は自分より新しいメジャーバージョンのサーバを拒むので、
-  # サーバ(`nixos/host/seminar/postgresql.nix`)とメジャーバージョンを揃える。
-  postgresql = pkgs.postgresql_18;
+  postgresql = config.local.postgresql.package;
   # libpqは何も指定しないと、OSのユーザ名をロールとデータベースの名前に使う。
   # `psql`だけで繋がるように、ロールの既定をこのコンテナのものにする。
   # データベースの既定はロールと同じ名前になる。
@@ -36,28 +35,41 @@ let
   };
 in
 {
-  users = {
-    # ソケットの所有者。
-    # IDは`nixos/host/seminar/machine-mapping.nix`の`serviceUser`と同じ値で、
-    # 食い違っていないかは`nixos/container/template.nix`が確かめる。
-    users.${name} = {
-      uid = 503;
-      group = name;
-      isSystemUser = true;
-    };
-    groups.${name}.gid = 503;
-    # ソケットはグループにも開いているので、`sudo`を通さずに繋がる。
-    users.${username}.extraGroups = [ name ];
+  # `pg_dump`は自分より新しいメジャーバージョンのサーバを拒むので、
+  # サーバ(`nixos/host/seminar/postgresql.nix`)とメジャーバージョンを揃える。
+  # 食い違っていないかは`nixos/host/seminar/ynspise.nix`が確かめる。
+  options.local.postgresql.package = lib.mkOption {
+    type = lib.types.package;
+    readOnly = true;
+    default = pkgs.postgresql_18;
+    defaultText = lib.literalExpression "pkgs.postgresql_18";
+    description = "`psql`や`pg_dump`などのコマンドを入れるPostgreSQLのパッケージ。";
   };
 
-  environment = {
-    systemPackages = [
-      postgresql
-      (lib.hiPrio psql)
-    ];
-    # 一緒に入る`initdb`は、呼ばれたパスから見た`share/postgresql`のテンプレートを読む。
-    # 既定ではリンクされず、壊れたインストールだと言って失敗するので、
-    # nixpkgsのPostgreSQLのモジュールと同じくリンクさせる。
-    pathsToLink = [ "/share/postgresql" ];
+  config = {
+    users = {
+      # ソケットの所有者。
+      # IDは`nixos/host/seminar/machine-mapping.nix`の`serviceUser`と同じ値で、
+      # 食い違っていないかは`nixos/container/template.nix`が確かめる。
+      users.${name} = {
+        uid = 503;
+        group = name;
+        isSystemUser = true;
+      };
+      groups.${name}.gid = 503;
+      # ソケットはグループにも開いているので、`sudo`を通さずに繋がる。
+      users.${username}.extraGroups = [ name ];
+    };
+
+    environment = {
+      systemPackages = [
+        postgresql
+        (lib.hiPrio psql)
+      ];
+      # 一緒に入る`initdb`は、呼ばれたパスから見た`share/postgresql`のテンプレートを読む。
+      # 既定ではリンクされず、壊れたインストールだと言って失敗するので、
+      # nixpkgsのPostgreSQLのモジュールと同じくリンクさせる。
+      pathsToLink = [ "/share/postgresql" ];
+    };
   };
 }

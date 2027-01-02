@@ -281,6 +281,12 @@ in
       message = "${name}: 中の構成の`local.cpuTarget`が、動かすホストのCPUと食い違っています";
     }
     {
+      assertion =
+        lib.versions.major guest.local.postgresql.package.version
+        == lib.versions.major config.containers.postgresql.config.services.postgresql.package.version;
+      message = "${name}: 中の構成の`local.postgresql.package`のメジャーバージョンが、PostgreSQLのコンテナと食い違っています";
+    }
+    {
       assertion = lib.all (address: (guest.networking.hosts.${address} or [ ]) == caddyHosts.${address}) (
         lib.attrNames caddyHosts
       );

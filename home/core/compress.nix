@@ -5,6 +5,7 @@
     bzip2
     gzip
     lbzip2
+    mozlz4a # Firefoxが設定の保存に使う`.mozlz4`を展開します。
     patool
     pigz
     pixz

@@ -4,5 +4,6 @@
     ffmpeg
     libaom
     svt-av1
+    yt-dlp
   ];
 }

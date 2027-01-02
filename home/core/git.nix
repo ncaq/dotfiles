@@ -55,14 +55,6 @@ in
         };
         push.default = "current";
         rerere.enabled = true;
-        github.user = "ncaq";
-        # passのトークンは暗号鍵が無いと復号できないので、
-        # トークンを入れる`pass.nix`と同じ条件で紐付けます。
-        credential."https://forgejo.ncaq.net" = lib.mkIf config.local.keyHolder.capabilities.encrypt {
-          helper = "!${pkgs.pass-git-helper}/bin/pass-git-helper $@";
-          useHttpPath = false;
-          username = "ncaq";
-        };
         # Git LFSのロック機能は基本的に使わないので、
         # ユーザグローバルではpushのたびの検証と通知を無効化します。
         lfs = {
@@ -78,8 +70,8 @@ in
       ];
     };
     git-hooks.enable = true;
-
-    gh.enable = true;
   };
-  home.packages = with pkgs; [ zizmor ];
+  home.packages = with pkgs; [
+    patchutils # パッチ同士を比べる`interdiff`などを含みます。
+  ];
 }

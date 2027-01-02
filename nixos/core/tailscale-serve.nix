@@ -107,7 +107,7 @@ in
       default = { };
       description = ''
         tailnet内へ公開するTailscale Service。
-        属性名がそのまま`tailscale-serve-<name>`というユニット名になる。
+        ユニット名は、Service名から`svc:`を除いた`tailscale-serve-<Service名>`になる。
       '';
     };
 
@@ -125,7 +125,7 @@ in
 
   config = lib.mkIf (cfg.services != { }) {
     systemd.services = lib.mapAttrs' (
-      name: serveCfg:
+      _name: serveCfg:
       let
         # 転送先がsocket activationのproxyなら、そのsocketユニットを依存に足して、
         # tailnet経由の初回アクセスでもオンデマンド起動が機能するようにする。
@@ -135,7 +135,11 @@ in
           serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} ${listen} ${target}";
         target = "[${serveCfg.address}]:${toString serveCfg.port}";
       in
-      lib.nameValuePair "tailscale-serve-${name}" {
+      # 属性名ではなくService名から決めて、Service名を変えると別のユニットになるようにする。
+      # 下の`stopIfChanged`を切ると、変更のあったユニットは`ExecStop`も新しい定義で動く。
+      # 同じユニットのままだと新しい名前をdrainして、古いServiceが公開されたまま残る。
+      # 別のユニットになれば、古い方は構成から消えたものとして、古い定義のまま止められる。
+      lib.nameValuePair "tailscale-serve-${lib.removePrefix "svc:" serveCfg.service}" {
         description = "Tailscale Serve for ${serveCfg.label}";
         requires = [ "tailscaled.service" ];
         wants = [

@@ -110,6 +110,8 @@ in
     # タイムゾーンは中の構成が`time.timeZone`で持っています。
     extraFlags = [ "--timezone=off" ];
     local.guestConfig = guest;
+    # 中の側の設定は`nixos/host/ynspise/postgresql.nix`にあります。
+    local.postgres = true;
     local.idmapBindMounts =
       lib.mapAttrs (guestPath: _: {
         hostPath = hostPathOf guestPath;

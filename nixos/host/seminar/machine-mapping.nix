@@ -107,6 +107,11 @@
         uid = 286;
         gid = 286;
       };
+      ynspise = {
+        # 中のユーザは`nixos/host/ynspise/postgresql.nix`が同じIDで宣言しています。
+        uid = 503;
+        gid = 503;
+      };
     };
   };
 }

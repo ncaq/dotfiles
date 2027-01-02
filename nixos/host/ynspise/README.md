@@ -62,6 +62,29 @@ VMの中で消したファイルは、`/.snapshots/<番号>/snapshot/home/hatch/
 GitHub Actionsのランナのコンテナ(`nixos/host/seminar/github-runner/github-runner-x64.nix`)と同じ扱いです。
 中のユーザが頼んだビルドの出口は`nixos/host/seminar/github-runner/build-egress.nix`が絞ります。
 
+## PostgreSQL
+
+seminarのPostgreSQLに、ynspise専用のデータベースがあります。
+seminarの他のコンテナと同じく、`/run/postgresql`のソケットから、
+コンテナと同じ名前の`ynspise`のロールで`ynspise`のデータベースへ繋ぎます。
+`psql`は何も指定しなくても、パスワード無しで繋がります。
+
+```console
+psql
+```
+
+既定のロールを変えているのは、ynspiseに入れた`psql`だけです。
+`pg_dump`のような他のコマンドには`-U ynspise`を付けます。
+プログラムからは`postgresql://ynspise@/ynspise?host=/run/postgresql`で繋ぎます。
+逆に`psql -h`で別のサーバへ繋ぐ時は、そのサーバのロールを`-U`で指定します。
+
+ロールはこのデータベースの所有者なので、中のスキーマやテーブルは自由に作れます。
+繋がるデータベースはこれだけで、別のデータベースは作れません。
+用途を分けたい時はスキーマで分けます。
+
+データはseminarのPostgreSQLにあるので、コンテナを再起動しても残ります。
+上の「残るもの」とは別の場所なので、`/.snapshots`からは探せません。
+
 ## 初回の手作業
 
 tailnetへの参加だけは宣言できません。

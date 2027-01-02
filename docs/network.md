@@ -342,7 +342,7 @@ flowchart LR
     ollamaB@{ img: "https://raw.githubusercontent.com/ncaq/dotfiles/master/docs/logo/ollama.svg", label: "ollama", pos: "b", h: 32, constraint: "on" }
   end
 
-  forgejo & NIKS3 & owui & hass -- "peer認証" --> pg
+  forgejo & NIKS3 & owui & hass & ynspise -- "peer認証" --> pg
   forgejo -- "S3" --> garage
   NIKS3 -- "S3<br/>garage.ncaq.net" --> caddy
   runner -- "キャッシュの登録" --> caddy

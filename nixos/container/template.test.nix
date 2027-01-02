@@ -223,6 +223,22 @@ let
       }
     ];
   };
+  # 構成をホストの外に持つコンテナが、`guestUsers`を中の構成に持って、サービスユーザを使う。
+  withGuestUsers =
+    guestUsers:
+    evaluate {
+      serviceUser.guest = {
+        uid = 604;
+        gid = 605;
+      };
+      containers.guest = {
+        flake = "github:example/example#guest";
+        local = {
+          serviceUser = true;
+          guestConfig.users = guestUsers;
+        };
+      };
+    };
   failedAssertions = config: lib.filter (a: !a.assertion) config.assertions;
   inherit (evaluated) containers;
   containerUnits = evaluated.systemd.services;
@@ -381,6 +397,29 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   lib.length (failedAssertions withForwardPorts) == 1
 ) "コンテナが`forwardPorts`を持っても表明が落ちません";
+assert lib.assertMsg (
+  failedAssertions (withGuestUsers {
+    users.guest.uid = 604;
+    groups.guest.gid = 605;
+  }) == [ ]
+) "中の構成が同じIDでサービスユーザを宣言しているのに表明が落ちています";
+assert lib.assertMsg (lib.all
+  (guestUsers: lib.length (failedAssertions (withGuestUsers guestUsers)) == 1)
+  [
+    {
+      users = { };
+      groups = { };
+    }
+    {
+      users.guest.uid = 606;
+      groups.guest.gid = 605;
+    }
+    {
+      users.guest.uid = 604;
+      groups.guest.gid = 606;
+    }
+  ]
+) "中の構成のサービスユーザが無いかIDが違っても表明が落ちません";
 assert lib.assertMsg (
   !((evaluate { containers.plain = { }; }).systemd ? network)
 ) "ホスト側のvethを設定するコンテナが無いのにsystemd-networkdを有効にしています";

@@ -21,47 +21,61 @@
 */
 { lib, config, ... }:
 let
-  inherit (config.systemd) services;
-  nameOf = lib.removeSuffix ".service";
+  inherit (config.systemd) services sockets;
 
-  # `requiredBy`で逆から宣言した依存の、必要とする側のユニットから、必要とされるサービスへの対応。
+  # ユニットの名前から定義への対応。
+  # 切り替えの最初に止められるのは、サービスと、サービスに対応するソケットだけ。
+  units =
+    lib.mapAttrs' (name: lib.nameValuePair "${name}.service") services
+    // lib.mapAttrs' (name: lib.nameValuePair "${name}.socket") sockets;
+
+  # `requiredBy`で逆から宣言した依存の、必要とする側のユニットから、必要とされるユニットへの対応。
   requirementsFromReverse = lib.zipAttrs (
     lib.concatLists (
-      lib.mapAttrsToList (name: service: map (unit: { ${unit} = name; }) service.requiredBy) services
+      lib.mapAttrsToList (
+        unit: definition: map (dependent: { ${dependent} = unit; }) definition.requiredBy
+      ) units
     )
   );
-  # 止まると`name`のサービスも一緒に止まるサービス。
+  # 止まると`unit`も一緒に止まるユニット。
   requirementsOf =
-    name:
+    unit:
     let
-      service = services.${name};
-      units = service.requires ++ service.requisite ++ service.bindsTo ++ service.partOf;
+      definition = units.${unit};
     in
-    lib.filter (requirement: services ? ${requirement}) (
-      map nameOf (lib.filter (lib.hasSuffix ".service") units)
+    lib.filter (requirement: units ? ${requirement}) (
+      definition.requires ++ definition.requisite ++ definition.bindsTo ++ definition.partOf
     )
-    ++ requirementsFromReverse."${name}.service" or [ ];
-  # `name`のサービス自身と、そこから依存を辿って届く全てのサービス。
+    ++ requirementsFromReverse.${unit} or [ ];
+  # `unit`自身と、そこから依存を辿って届く全てのユニット。
   requirementClosure =
-    name:
+    unit:
     map (item: item.key) (
       builtins.genericClosure {
-        startSet = [ { key = name; } ];
+        startSet = [ { key = unit; } ];
         operator = item: map (key: { inherit key; }) (requirementsOf item.key);
       }
     );
 
   # 変更があると、切り替えの最初に止められるサービスか。
-  isStoppedFirst =
-    name:
+  isServiceStoppedFirst =
+    service:
     let
-      service = services.${name};
       # 終わると停止した状態に戻るサービスは、切り替えの時には既に止まっている。
       isTransient =
         service.serviceConfig.Type or null == "oneshot"
         && !(service.serviceConfig.RemainAfterExit or false);
     in
     service.restartIfChanged && !service.reloadIfChanged && service.stopIfChanged && !isTransient;
+  # ソケットは、同じ名前のサービスが最初に止められる時に、一緒に止められる。
+  # テンプレートのインスタンスのソケットは対象にならない。
+  # switch-to-configurationは、インスタンスの名前を除いた`foo.socket`しか探さない。
+  isStoppedFirst =
+    unit:
+    let
+      name = lib.removeSuffix ".socket" (lib.removeSuffix ".service" unit);
+    in
+    services ? ${name} && isServiceStoppedFirst services.${name};
 in
 {
   config = lib.mkIf (config.containers != { }) {
@@ -80,13 +94,12 @@ in
     assertions = lib.mapAttrsToList (
       name: _:
       let
-        unit = "container@${name}";
-        stoppedFirst = lib.filter isStoppedFirst (requirementClosure unit);
+        stoppedFirst = lib.filter isStoppedFirst (requirementClosure "container@${name}.service");
       in
       {
         # 切り替えで再起動しないコンテナには、短くする停止の時間が無いので見ない。
-        assertion = services.${unit}.restartIfChanged -> stoppedFirst == [ ];
-        message = "containers.${name}: 構成の切り替えの最初に止められて、コンテナも一緒に止めるサービスがあります: ${lib.concatStringsSep ", " stoppedFirst}。そのサービスの`stopIfChanged`を切ってください(`nixos/container/switch.nix`)";
+        assertion = services."container@${name}".restartIfChanged -> stoppedFirst == [ ];
+        message = "containers.${name}: 構成の切り替えの最初に止められて、コンテナも一緒に止めるユニットがあります: ${lib.concatStringsSep ", " stoppedFirst}。そのサービスか、ソケットに対応するサービスの`stopIfChanged`を切ってください(`nixos/container/switch.nix`)";
       }
     ) config.containers;
   };

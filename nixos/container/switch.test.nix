@@ -169,7 +169,7 @@ let
 
   # 止めるものとして、`unit`だけを挙げているか。
   names = unit: result: lib.length result == 1 && lib.hasInfix ": ${unit}。" (lib.head result);
-  namesSetup = names "setup";
+  namesSetup = names "setup.service";
   inherit ((evaluate { }).systemd) services;
 in
 assert lib.assertMsg (lib.all namesSetup (

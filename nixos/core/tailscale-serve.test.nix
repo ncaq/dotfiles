@@ -57,6 +57,12 @@ testers.runNixOSTest {
           address = directAddress;
           port = 10000;
         };
+        # 属性名とService名が違うもの。
+        attribute = {
+          service = "svc:published";
+          label = "Published";
+          port = 11000;
+        };
       };
     };
 
@@ -65,8 +71,8 @@ testers.runNixOSTest {
   testScript =
     { containers, ... }:
     let
-      commandsOf =
-        name: containers.machine.systemd.services."tailscale-serve-${name}".serviceConfig.ExecStart;
+      inherit (containers.machine.systemd) services;
+      commandsOf = name: services."tailscale-serve-${name}".serviceConfig.ExecStart;
       redirect = "--http=80 http://[::1]:${toString containers.machine.local.tailscaleServe.redirectPort}";
       # 登録するリスナの全て。
       # HTTPではないServiceに、HTTPSやリダイレクタのリスナが付かないことも見ます。
@@ -87,6 +93,11 @@ testers.runNixOSTest {
         && lib.all lib.id (lib.zipListsWith lib.hasSuffix expected commands);
       mismatches = lib.filterAttrs (name: expected: !matchesAll expected (commandsOf name)) expectations;
     in
+    # 属性名から決めると、Service名だけを変えた時に同じユニットのままになって、
+    # 古いServiceが公開されたまま残ります。
+    assert lib.assertMsg (
+      services ? tailscale-serve-published && !(services ? tailscale-serve-attribute)
+    ) "ユニット名がService名から決まっていません";
     assert lib.assertMsg (mismatches == { })
       "Serviceの転送先が違います: ${
         lib.concatMapAttrsStringSep ", " (name: _: "${name}: ${toString (commandsOf name)}") mismatches

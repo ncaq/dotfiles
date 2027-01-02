@@ -30,5 +30,6 @@ in
 
   home.packages = with pkgs; [
     python3
+    ruff
   ];
 }

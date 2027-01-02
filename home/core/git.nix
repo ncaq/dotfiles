@@ -81,5 +81,9 @@ in
 
     gh.enable = true;
   };
-  home.packages = with pkgs; [ zizmor ];
+  home.packages = with pkgs; [
+    actionlint
+    patchutils # パッチ同士を比べる`interdiff`などを含みます。
+    zizmor
+  ];
 }

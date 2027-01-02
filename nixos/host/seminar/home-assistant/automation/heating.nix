@@ -91,9 +91,14 @@ in
             variables.step = "{{ [[(target - states('${temperature}') | float) | int, -2] | max, 2] | min }}";
           }
           { variables.current = "{{ state_attr('${airConditioner}', 'temperature') }}"; }
+          # 起きている時と寝ている時の目標が切り替わると、今の設定温度が目標から離れ過ぎていることがある。
+          # そこから一度に戻すと、暑いのに設定温度を上げるような逆向きの変更になる。
+          # 今の設定温度までは許して、部屋の温度との差に応じて少しずつ戻す。
           {
-            variables.setting = "{{ [[current + step, target - ${toString settingRange}, ${toString minSetting}] | max, target + ${toString settingRange}] | min | int }}";
+            variables.lowest = "{{ [[current, target - ${toString settingRange}] | min, ${toString minSetting}] | max }}";
           }
+          { variables.highest = "{{ [current, target + ${toString settingRange}] | max }}"; }
+          { variables.setting = "{{ [[current + step, lowest] | max, highest] | min | int }}"; }
           {
             condition = "template";
             value_template = "{{ step != 0 and setting != current }}";

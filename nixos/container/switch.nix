@@ -29,6 +29,19 @@ let
     lib.mapAttrs' (name: lib.nameValuePair "${name}.service") services
     // lib.mapAttrs' (name: lib.nameValuePair "${name}.socket") sockets;
 
+  # 依存に書かれた`unit`が使う定義の名前。構成で定義していないユニットでは空になる。
+  # テンプレートのインスタンスのサービスは、専用の定義が無ければテンプレートの定義で動く。
+  definitionNamesOf =
+    unit:
+    let
+      instance = builtins.match "(.+@).+\\.service" unit;
+      template = "${lib.head instance}.service";
+    in
+    if units ? ${unit} then
+      [ unit ]
+    else
+      lib.optional (instance != null && units ? ${template}) template;
+
   # `requiredBy`で逆から宣言した依存の、必要とする側のユニットから、必要とされるユニットへの対応。
   requirementsFromReverse = lib.zipAttrs (
     lib.concatLists (
@@ -43,7 +56,7 @@ let
     let
       definition = units.${unit};
     in
-    lib.filter (requirement: units ? ${requirement}) (
+    lib.concatMap definitionNamesOf (
       definition.requires ++ definition.requisite ++ definition.bindsTo ++ definition.partOf
     )
     ++ requirementsFromReverse.${unit} or [ ];

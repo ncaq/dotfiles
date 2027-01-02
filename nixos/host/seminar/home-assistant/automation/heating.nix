@@ -91,10 +91,6 @@ in
               (stateIs "binary_sensor.living_presence" "on")
             ];
           }
-          {
-            condition = "template";
-            value_template = "{{ has_value('${roomTemperature}') }}";
-          }
         ];
         actions = [
           # 前の変数を使うものがあるので、1つずつ分けて順番を保つ。
@@ -106,6 +102,10 @@ in
           # ドアが閉まっているとリビングは暖まらず、部屋だけが暑くなるので、部屋の温度計を使う。
           {
             variables.thermometer = "{{ '${livingTemperature}' if not in_room and is_state('binary_sensor.ncaq_room_door', 'on') and has_value('${livingTemperature}') else '${roomTemperature}' }}";
+          }
+          {
+            condition = "template";
+            value_template = "{{ has_value(thermometer) }}";
           }
           {
             variables.target = "{{ states('input_number.ncaq_room_asleep_temperature' if asleep else 'input_number.ncaq_room_awake_temperature') | float }}";

@@ -39,14 +39,12 @@ let
   # `--json-format`を知らない古いNixで動かなくなるので保留されている。
   # このリポジトリが使うNixはどこも新しいので、先に当てる。
   # 上流の呼び出しが変わると`--replace-fail`でビルドが失敗するので、その時に見直せば良い。
-  nix-fast-build-json-format =
-    (nix-fast-build.override { nix-eval-jobs = nix-eval-jobs-gc; }).overrideAttrs
-      (old: {
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace nix_fast_build/upload.py \
-            --replace-fail '"false", "--json", *opts.store_args' '"false", "--json", "--json-format", "1", *opts.store_args'
-        '';
-      });
+  nix-fast-build-json-format = nix-fast-build.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace nix_fast_build/upload.py \
+        --replace-fail '"false", "--json", *opts.store_args' '"false", "--json", "--json-format", "1", *opts.store_args'
+    '';
+  });
   # 評価のワーカにGCをさせる。
   # 上流は起動時に環境変数`GC_DONT_GC`を必ず設定して、GCの代わりにワーカの作り直しでメモリを返している。
   # 小さな属性が大量にある時には向いているが、
@@ -62,6 +60,10 @@ let
         --replace-fail 'setenv("GC_DONT_GC", "1", 1);' ""
     '';
   });
+  # 上の2つのパッチを両方当てた、ラッパが呼ぶ`nix-fast-build`。
+  # パッチごとに束縛を分けているのは、
+  # 上流が片方を取り込んでその束縛を消す時に、もう片方まで一緒に外さないため。
+  nix-fast-build-patched = nix-fast-build-json-format.override { nix-eval-jobs = nix-eval-jobs-gc; };
 in
 lib.pipe package [
   (haskell.lib.compose.overrideCabal (old: {
@@ -78,7 +80,7 @@ lib.pipe package [
           lib.makeBinPath [
             niks3
             nix-cache-push-ncaq
-            nix-fast-build-json-format
+            nix-fast-build-patched
           ]
         }
     '';

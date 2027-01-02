@@ -38,14 +38,24 @@ let
       };
     in
     {
-      services.${name} = {
-        description = "Forward ${protocol} connections to the ${containerName} container";
-        # `requires`では、コンテナが自分で止まった時にこのserviceだけが残る。
-        # 残ったserviceは待ち受けのファイル記述子を持ったままなので、ポートが開いたままになり、
-        # コンテナを起動し直しても、systemdは動いているserviceのソケットの起動を拒む。
-        bindsTo = [ containerService ];
-        after = [ containerService ];
-        serviceConfig = socketProxyd { inherit address port; };
+      services = {
+        ${name} = {
+          description = "Forward ${protocol} connections to the ${containerName} container";
+          # `requires`では、コンテナが自分で止まった時にこのserviceだけが残る。
+          # 残ったserviceは待ち受けのファイル記述子を持ったままなので、ポートが開いたままになり、
+          # コンテナを起動し直しても、systemdは動いているserviceのソケットの起動を拒む。
+          bindsTo = [ containerService ];
+          after = [ containerService ];
+          # 既定では構成の切り替えの最初に、このserviceと一緒にソケットも止められて、
+          # コンテナが動いていても、切り替えの最後まで繋がらなくなる。
+          stopIfChanged = false;
+          serviceConfig = socketProxyd { inherit address port; };
+        };
+        # 上の`stopIfChanged`を切ると、ソケットの定義が変わっても、切り替えでは起動し直されない。
+        # コンテナごと再起動させて、下の`partOf`でソケットも新しい定義で起動し直させる。
+        ${lib.removeSuffix ".service" containerService}.restartTriggers = [
+          config.systemd.units."${name}.socket".unit
+        ];
       };
       sockets.${name} = {
         description = "Socket forwarded to ${protocol} of the ${containerName} container";
@@ -54,10 +64,7 @@ let
         listenStreams = [ (toString port) ];
         # コンテナを止める時はソケットも止める。
         # ソケットが待ち受けたままだと、コンテナを止めている間に届いた接続がproxyを起動して、
-        # proxyの`bindsTo`がコンテナの起動を引き込む。
-        # 手で止めたコンテナが勝手に起動するだけでなく、
-        # 構成の切り替えでは、新しいユニットを読み込む前にコンテナが古い定義で動き続けるか起動し直して、
-        # 新しい定義が反映されないまま切り替えが成功で終わる。
+        # proxyの`bindsTo`がコンテナの起動を引き込むので、手で止めたコンテナが勝手に起動する。
         #
         # `partOf`はジョブとしての停止と再起動だけを伝えるので、
         # コンテナの中の`poweroff`のようにコンテナが自分で止まった時のために`StopPropagatedFrom`も書く。

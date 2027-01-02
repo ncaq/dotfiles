@@ -40,6 +40,10 @@ let
   # Serviceの登録と解除を直列に実行する。
   lockFile = "/run/lock/tailscale-serve.lock";
   serialize = command: "${lib.getExe' pkgs.util-linux "flock"} ${lockFile} ${command}";
+  # 同じServiceを指している属性の組。無ければ空文字列。
+  duplicateServices = localLib.duplicates.formatDuplicates lib.id (
+    lib.mapAttrsToList (name: serveCfg: lib.nameValuePair name serveCfg.service) cfg.services
+  );
 in
 {
   options.local.tailscaleServe = {
@@ -107,7 +111,7 @@ in
       default = { };
       description = ''
         tailnet内へ公開するTailscale Service。
-        属性名がそのまま`tailscale-serve-<name>`というユニット名になる。
+        ユニット名は、Service名から`svc:`を除いた`tailscale-serve-<Service名>`になる。
       '';
     };
 
@@ -124,8 +128,16 @@ in
   };
 
   config = lib.mkIf (cfg.services != { }) {
+    # ユニット名をService名から決めるので、重複すると片方の公開が黙って消える。
+    assertions = [
+      {
+        assertion = duplicateServices == "";
+        message = "local.tailscaleServe.services: 同じServiceを指す属性があります: ${duplicateServices}";
+      }
+    ];
+
     systemd.services = lib.mapAttrs' (
-      name: serveCfg:
+      _name: serveCfg:
       let
         # 転送先がsocket activationのproxyなら、そのsocketユニットを依存に足して、
         # tailnet経由の初回アクセスでもオンデマンド起動が機能するようにする。
@@ -135,7 +147,11 @@ in
           serialize "${tailscale}/bin/tailscale serve --service=${serveCfg.service} ${listen} ${target}";
         target = "[${serveCfg.address}]:${toString serveCfg.port}";
       in
-      lib.nameValuePair "tailscale-serve-${name}" {
+      # 属性名ではなくService名から決めて、Service名を変えると別のユニットになるようにする。
+      # 下の`stopIfChanged`を切ると、変更のあったユニットは`ExecStop`も新しい定義で動く。
+      # 同じユニットのままだと新しい名前をdrainして、古いServiceが公開されたまま残る。
+      # 別のユニットになれば、古い方は構成から消えたものとして、古い定義のまま止められる。
+      lib.nameValuePair "tailscale-serve-${lib.removePrefix "svc:" serveCfg.service}" {
         description = "Tailscale Serve for ${serveCfg.label}";
         requires = [ "tailscaled.service" ];
         wants = [
@@ -150,6 +166,10 @@ in
         ]
         ++ socketUnits;
         wantedBy = [ "multi-user.target" ];
+        # tailnetからの入口なので、
+        # 設定の適用の間ずっと止めておかずに、適用の後に再起動させる。
+        # tailscaledはnixpkgsのモジュールが同じ設定にしている。
+        stopIfChanged = false;
         # tailscale CLIはtailscaledのLocalAPIにUNIXソケット経由で接続するだけで、
         # 実際のプロキシ転送はtailscaled側が行うため、
         # UNIXソケットのみ許可のハードニングまで絞れる。

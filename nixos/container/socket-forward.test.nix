@@ -2,10 +2,15 @@
 #
 # socketとコンテナの依存関係は、片方が欠けても評価とブートは通り、中継もできたまま退行します。
 # 実機のsocketがtailnetからだけ繋がることは、`nixos/host/seminar/tailnet-only-proxy.test.nix`が見ます。
+#
+# 構成の切り替えで、コンテナが他のユニットの停止に巻き込まれずに動き続けること(`switch.nix`)も、
+# 中継の先が古い定義か新しい定義かで確かめます。
 { testers, localLib }:
 let
   targetAddress = "fd00::2";
   port = 8000;
+  # 待ち受けだけを変えた構成のポートです。
+  movedPort = 8001;
   # 停止の途中で待たせているユニットを、テストから先へ進めるためのファイルです。
   releaseFile = "/run/release-slow-stop";
 in
@@ -23,9 +28,10 @@ testers.runNixOSTest {
       imports = [
         ./socket-forward.nix
         ./socket-proxyd.nix
+        ./switch.nix
       ];
       containers.demo = {
-        # 切ると`restartIfChanged`も切れて、構成の切り替えがコンテナを止めなくなります。
+        # 切ると`restartIfChanged`も切れて、構成の切り替えがコンテナを再起動しなくなります。
         autoStart = true;
         privateNetwork = true;
         hostAddress6 = "fd00::1";
@@ -42,6 +48,8 @@ testers.runNixOSTest {
             # 短い間に何度も起動し直すので、起動の回数の制限を外します。
             # 下のproxyもコンテナと一緒に起動し直すので、同じようにします。
             startLimitIntervalSec = lib.mkForce 0;
+            requires = [ "demo-setup.service" ];
+            after = [ "demo-setup.service" ];
             environment.VERSION = "old";
             serviceConfig = lib.mkForce {
               ExecStart = pkgs.writeShellScript "demo-container" ''
@@ -56,7 +64,17 @@ testers.runNixOSTest {
             };
           };
           demo-http-proxy.startLimitIntervalSec = 0;
-          # 他のコンテナの停止に時間がかかって、構成の切り替えが止める段階に留まるのを真似ます。
+          # コンテナが必要とするサービスも、コンテナと一緒に変わります。
+          demo-setup = {
+            environment.VERSION = "old";
+            stopIfChanged = false;
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = lib.getExe' pkgs.coreutils "true";
+            };
+          };
+          # 他のユニットの停止に時間がかかって、構成の切り替えが止める段階に留まるのを真似ます。
           slow-stop = {
             wantedBy = [ "multi-user.target" ];
             environment.VERSION = "old";
@@ -78,9 +96,22 @@ testers.runNixOSTest {
       };
       environment.systemPackages = [ pkgs.curl ];
       system.switch.enable = true;
-      specialisation.new.configuration.systemd.services = {
-        "container@demo".environment.VERSION = lib.mkForce "new";
-        slow-stop.environment.VERSION = lib.mkForce "new";
+      specialisation = {
+        new.configuration.systemd.services =
+          lib.genAttrs
+            [
+              "container@demo"
+              "demo-http-proxy"
+              "demo-setup"
+              "slow-stop"
+            ]
+            (_: {
+              environment.VERSION = lib.mkForce "new";
+            });
+        # 上の`mkForce`より優先させます。
+        moved.configuration.systemd.sockets.demo-http-proxy.listenStreams = lib.mkOverride 40 [
+          "[::1]:${toString movedPort}"
+        ];
       };
     };
 
@@ -91,6 +122,7 @@ testers.runNixOSTest {
     ];
     args = {
       url = "http://[::1]:${toString port}/";
+      moved_url = "http://[::1]:${toString movedPort}/";
       release_file = releaseFile;
     };
   };

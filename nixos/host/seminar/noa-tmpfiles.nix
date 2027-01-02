@@ -111,6 +111,10 @@ lib.mkIf (config.fileSystems ? ${noa}) {
       # ルールが変わった時にswitchで適用し直す。
       # `systemd-tmpfiles-resetup.service`と同じ方法。
       restartTriggers = [ config.environment.etc."tmpfiles.d".source ];
+      # 既定のままだと、適用し直すのがコンテナの再起動(`nixos/container/switch.nix`)より後になり、
+      # 新しく足したディレクトリをbind mountするコンテナが起動に失敗する。
+      # コンテナと同じ段階で再起動させれば、上の`before`が効いて先に適用される。
+      stopIfChanged = false;
       serviceConfig = hardening.unixSocket // {
         Type = "oneshot";
         RemainAfterExit = true;

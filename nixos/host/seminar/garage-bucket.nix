@@ -30,6 +30,8 @@ let
     requires = [ "container@garage.service" ];
     after = [ "container@garage.service" ];
     wantedBy = [ "multi-user.target" ];
+    # バケットを使うコンテナが必要とするので、理由は`nixos/container/switch.nix`に書いている。
+    stopIfChanged = false;
     serviceConfig = hardening.network // {
       Type = "oneshot";
       RemainAfterExit = true;

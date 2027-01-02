@@ -1,0 +1,40 @@
+diff --git a/src/api/common/generic_server.rs b/src/api/common/generic_server.rs
+index 92058f2..b160c94 100644
+--- a/src/api/common/generic_server.rs
++++ b/src/api/common/generic_server.rs
+@@ -387,12 +387,31 @@ where
+ 		let handler = handler.clone();
+ 		let serve = move |req: Request<IncomingBody>| handler(req, client_addr.clone());
+ 
++		let mut conn_must_exit = must_exit.clone();
+ 		let fut = tokio::task::spawn(async move {
+ 			let io = Box::pin(io);
+-			if let Err(e) = http1::Builder::new()
+-				.serve_connection(io, service_fn(serve))
+-				.await
+-			{
++			let conn = http1::Builder::new().serve_connection(io, service_fn(serve));
++			tokio::pin!(conn);
++
++			let wait_exit = async move {
++				while !*conn_must_exit.borrow_and_update() {
++					if conn_must_exit.changed().await.is_err() {
++						break;
++					}
++				}
++			};
++
++			let result = tokio::select! {
++				result = conn.as_mut() => result,
++				_ = wait_exit => {
++					// Finish the request being processed if there is one, then close the
++					// connection. Without this, idle keep-alive connections stay open and
++					// accept new requests until the exit deadline.
++					conn.as_mut().graceful_shutdown();
++					conn.await
++				}
++			};
++			if let Err(e) = result {
+ 				debug!("Error handling HTTP connection: {}", e);
+ 			}
+ 		});

@@ -49,6 +49,10 @@ let
         # 残ったserviceが接続を受け取り続けるので、ソケットがこのserviceを起動し直さず、コンテナも起動しない。
         bindsTo = [ containerService ];
         after = [ containerService ];
+        # `socket-forward.nix`と違って、`stopIfChanged`は既定のままにする。
+        # オンデマンドで使うものなので、構成の切り替えの間に入口が止まっていても困らない。
+        # 既定ならソケットも一緒に起動し直されて、ソケットの定義の変更もそのまま反映される。
+
         # コンテナのready通知より後にサービスがlistenを開始するため、疎通まで待つ。
         preStart = ''
           until ${lib.getExe pkgs.curl} --fail --silent --output /dev/null "http://[${address}]:${toString port}${healthPath}"; do

@@ -17,6 +17,23 @@ let
       exec nixos-container run garage -- garage "$@"
     '';
   };
+  package = pkgs.garage_2.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      # 止まる時に、要求を処理していないkeep-aliveの接続をすぐに閉じる。
+      #
+      # 上流は開いている接続が全て閉じられるのを、最大で10秒待ってから終わる。
+      # CaddyとcloudflaredがGarageへの接続を使い回すために開いたままにしているので、
+      # 構成の切り替えで再起動するたびに必ず10秒待つことになり、
+      # バケットを使うコンテナもその間は起動できない。
+      # 待っている間も開いた接続からは要求を受け付けるので、
+      # 先に終わったワーカを使うPUTが届くと異常終了して、未完了のアップロードが残る。
+      # https://git.deuxfleurs.fr/Deuxfleurs/garage/issues/1664
+      ./garage.patch
+    ];
+    # 上流のテストはパッチで変えた所を確かめないのに、ビルドの時間を大きく伸ばす。
+    # 変えた所は`garage.test.nix`で確かめる。
+    doCheck = false;
+  });
 in
 {
   containers.garage = {
@@ -34,7 +51,7 @@ in
       ];
       services.garage = {
         enable = true;
-        package = pkgs.garage_2;
+        inherit package;
         environmentFile = "/run/credentials/@system/garage-env";
         settings = {
           metadata_dir = "/var/lib/garage/meta";
@@ -80,11 +97,16 @@ in
     };
   };
 
-  # garageは外へ出ない。
-  # `replication_factor = 1`の単一ノードで同期する相手が無く、
-  # S3とAdmin APIのクライアントは全てこちらへ繋ぎに来る側なので、
-  # 転送を1つも許さない。
-  local.machineEgress.garage = { };
+  local = {
+    # garageは外へ出ない。
+    # `replication_factor = 1`の単一ノードで同期する相手が無く、
+    # S3とAdmin APIのクライアントは全てこちらへ繋ぎに来る側なので、
+    # 転送を1つも許さない。
+    machineEgress.garage = { };
+
+    # パッチを当てたビルドなので、どのキャッシュにも無い。
+    hotCacheJobs.garage = package;
+  };
 
   # `local.persist`のディレクトリの親。
   systemd.tmpfiles.rules = [

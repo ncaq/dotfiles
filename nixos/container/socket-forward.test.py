@@ -1,4 +1,5 @@
 import datetime
+import functools
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
@@ -28,30 +29,78 @@ def wait_for_property(
     )
 
 
+def connect_command(url: str) -> str:
+    """`url`へ繋ぐコマンドです。
+
+    VMのネットワークにはtest driverから入れないので、VMの中の`curl`で繋ぎます。
+    """
+    return f"curl --fail --silent --max-time 3 '{url}'"
+
+
+def assert_forwards(machine: BaseMachine, url: str, version: str) -> None:
+    """ソケットが待ち受けていて、`version`の定義のコンテナへ中継することを確認します。"""
+    state = machine.get_unit_property(SOCKET, "ActiveState")
+    assert state == "active", state
+    response = machine.wait_until_succeeds(connect_command(url), timeout=30)
+    assert response.strip() == version, response
+
+
+def check_switch(
+    machine: BaseMachine,
+    subtest: Callable[[str], AbstractContextManager[None]],
+    url: str,
+    moved_url: str,
+    release_file: str,
+) -> None:
+    """構成を切り替えた時の、コンテナとソケットの動きを確認します。"""
+    # 切り替えると`/run/current-system`が変わるので、起動した時の構成から辿ります。
+    booted = "/run/booted-system"
+    switch = "bin/switch-to-configuration test"
+
+    with subtest("待ち受けだけを変えた構成へ切り替えると、新しい待ち受けになる"):
+        machine.succeed(f"{booted}/specialisation/moved/{switch}")
+        assert_forwards(machine, moved_url, "old")
+        machine.fail(connect_command(url))
+        machine.succeed(f"{booted}/{switch}")
+        assert_forwards(machine, url, "old")
+
+    with subtest("構成の切り替えが他のユニットの停止を待つ間も、コンテナは動き続ける"):
+        running = machine.get_unit_property(CONTAINER, "InvocationID")
+        machine.succeed(
+            "systemd-run --unit=switch --service-type=oneshot --remain-after-exit --no-block"
+            f" {booted}/specialisation/new/{switch}"
+        )
+        wait_for_property(machine, "slow-stop.service", "ActiveState", "deactivating")
+        assert_forwards(machine, url, "old")
+        # 止まって起動し直したのではなく、動き続けていることを見ます。
+        assert machine.get_unit_property(CONTAINER, "InvocationID") == running
+
+    with subtest("構成の切り替えが終わると、新しい定義で動いている"):
+        machine.succeed(f"touch {release_file}")
+        machine.wait_for_unit("switch.service")
+        assert_forwards(machine, url, "new")
+
+
 def test(
     machine: BaseMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
     url: str,
+    moved_url: str,
     release_file: str,
 ) -> None:
     """`url`は、ホスト側のsocketへ繋ぐURLです。
+    `moved_url`は、待ち受けだけを変えた構成へ切り替えた後のURLです。
     `release_file`は、停止の途中で待っているユニットを先へ進めるファイルです。
     """
-    # VMのネットワークにはtest driverから入れないので、VMの中の`curl`で繋ぎます。
-    connect = f"curl --fail --silent --max-time 3 '{url}'"
+    assert_forwards_to = functools.partial(assert_forwards, machine, url)
 
     def state(unit: str) -> str:
         return machine.get_unit_property(unit, "ActiveState")
 
-    def assert_forwards_to(version: str) -> None:
-        """ソケットが待ち受けていて、`version`の定義のコンテナへ中継することを確認します。"""
-        assert state(SOCKET) == "active", state(SOCKET)
-        assert machine.wait_until_succeeds(connect, timeout=30).strip() == version
-
     def assert_stays_stopped() -> None:
         """接続が届いても、コンテナが起動しないことを確認します。"""
         wait_for_property(machine, CONTAINER, "ActiveState", "inactive")
-        machine.fail(connect)
+        machine.fail(connect_command(url))
         assert state(CONTAINER) == "inactive", state(CONTAINER)
 
     machine.wait_for_unit("multi-user.target")
@@ -98,13 +147,4 @@ def test(
         machine.wait_for_unit(CONTAINER)
         assert_forwards_to("old")
 
-    with subtest("構成の切り替えの途中に接続が届いても、新しい定義で起動する"):
-        machine.succeed(
-            "systemd-run --unit=switch --service-type=oneshot --remain-after-exit --no-block"
-            " /run/current-system/specialisation/new/bin/switch-to-configuration test"
-        )
-        wait_for_property(machine, "slow-stop.service", "ActiveState", "deactivating")
-        assert_stays_stopped()
-        machine.succeed(f"touch {release_file}")
-        machine.wait_for_unit("switch.service")
-        assert_forwards_to("new")
+    check_switch(machine, subtest, url, moved_url, release_file)

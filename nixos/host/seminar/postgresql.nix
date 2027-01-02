@@ -239,6 +239,8 @@ in
           requires = [ "container@postgresql.service" ];
           after = [ "container@postgresql.service" ];
           bindsTo = [ "container@postgresql.service" ];
+          # PostgreSQLを使うコンテナが必要とするので、理由は`nixos/container/switch.nix`に書いています。
+          stopIfChanged = false;
           # 中継のソケットが未生成の場合`pg_isready`は`--timeout`に関わらず即座に終了するため、
           # systemdのリスタートで1秒間隔でリトライさせます。
           #

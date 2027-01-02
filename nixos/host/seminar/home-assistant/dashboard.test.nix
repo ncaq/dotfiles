@@ -41,6 +41,7 @@ let
       lib.concatMap (block: lib.concatLists (lib.attrValues block)) hass.template
     )
     ++ map (id: "input_boolean.${id}") (lib.attrNames hass.input_boolean)
+    ++ map (id: "input_number.${id}") (lib.attrNames hass.input_number)
     ++ map (id: "script.${id}") (lib.attrNames hass.script)
     # 画面で決まるIDだが、宣言したエンティティの元として他でも使っている。
     ++ seminar.config.local.homeAssistant.hiddenEntities;

@@ -101,6 +101,7 @@ testers.runNixOSTest {
           lib.genAttrs
             [
               "container@demo"
+              "demo-http-proxy"
               "demo-setup"
               "slow-stop"
             ]

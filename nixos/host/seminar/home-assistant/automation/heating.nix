@@ -140,19 +140,28 @@ in
         # オフを送り直して状態を揃えないと、帰ってきた後の調節で動き出す。
         id = "ncaq_room_heating_off_away";
         alias = "ncaqが出かけた時、暖房を止める";
+        # 家を離れた時をきっかけにすると、
+        # 後から条件が揃った時や、待つ間にHome Assistantが再起動した時に止め損ねる。
         triggers = [
           {
-            trigger = "state";
-            entity_id = phone;
-            to = "not_home";
-            # 位置の誤差や、ごみ出しのような短い外出では止めない。
-            for.minutes = 10;
+            trigger = "time_pattern";
+            minutes = "/5";
           }
         ];
         conditions = [
           isHeating
+          # 位置の誤差や、ごみ出しのような短い外出では止めない。
+          # 家以外のゾーンに居る時は、状態が`not_home`ではなくゾーンの名前になる。
+          {
+            condition = "template";
+            value_template = "{{ has_value('${phone}') and not is_state('${phone}', 'home') and now() - states['${phone}'].last_changed >= timedelta(minutes=10) }}";
+          }
           # 位置が間違っていても、部屋に居る間は止めない。
-          (stateIs roomPresence "off")
+          # 在室が分からない時は、センサーの電池が切れている間ずっと止まらないのを避けるために、止める。
+          {
+            condition = "not";
+            conditions = [ (stateIs roomPresence "on") ];
+          }
         ];
         actions = [ (act "climate.turn_off" airConditioner) ];
       }

@@ -16,6 +16,14 @@ let
       type = lib.types.bool;
       inherit default;
     };
+  # サービスとソケットに共通の、依存を書くオプション。
+  dependencyOptions = {
+    requires = listOption;
+    requisite = listOption;
+    bindsTo = listOption;
+    partOf = listOption;
+    requiredBy = listOption;
+  };
   stub.options = {
     assertions = lib.mkOption {
       type = lib.types.listOf lib.types.unspecified;
@@ -25,43 +33,45 @@ let
       type = lib.types.attrsOf lib.types.unspecified;
       default = { };
     };
-    # nixpkgsのサービスのうち、`switch.nix`が読むものと書くものだけ。既定値も揃える。
-    systemd.services = lib.mkOption {
-      type = lib.types.attrsOf (
-        lib.types.submodule {
-          options = {
-            requires = listOption;
-            requisite = listOption;
-            bindsTo = listOption;
-            partOf = listOption;
-            requiredBy = listOption;
-            restartIfChanged = boolOption true;
-            reloadIfChanged = boolOption false;
-            stopIfChanged = boolOption true;
-            serviceConfig = lib.mkOption {
-              type = lib.types.attrsOf lib.types.unspecified;
-              default = { };
+    # nixpkgsのユニットのうち、`switch.nix`が読むものと書くものだけ。既定値も揃える。
+    systemd = {
+      services = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = dependencyOptions // {
+              restartIfChanged = boolOption true;
+              reloadIfChanged = boolOption false;
+              stopIfChanged = boolOption true;
+              serviceConfig = lib.mkOption {
+                type = lib.types.attrsOf lib.types.unspecified;
+                default = { };
+              };
             };
-          };
-        }
-      );
-      default = { };
+          }
+        );
+        default = { };
+      };
+      sockets = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.submodule { options = dependencyOptions; });
+        default = { };
+      };
     };
   };
   evaluate =
-    services:
+    systemd:
     (lib.evalModules {
       modules = [
         ./switch.nix
         stub
         {
           containers.demo = { };
-          systemd = { inherit services; };
+          inherit systemd;
         }
       ];
     }).config;
-  failures =
-    services: map (a: a.message) (lib.filter (a: !a.assertion) (evaluate services).assertions);
+  failuresOf =
+    systemd: map (a: a.message) (lib.filter (a: !a.assertion) (evaluate systemd).assertions);
+  failures = services: failuresOf { inherit services; };
 
   requiring = unit: { "container@demo".requires = [ unit ]; };
   # 依存の種類ごとに、既定のままのサービスを必要とさせる。
@@ -93,6 +103,21 @@ let
       };
     }
   );
+  # 切り替えは、サービスを最初に止める時に、同じ名前のソケットも止める。
+  socket = failuresOf {
+    services = requiring "setup.socket" // {
+      setup = { };
+    };
+    sockets.setup = { };
+  };
+  # ソケットの対応するサービスは止められなくても、ソケットが必要とする相手が止まる。
+  behindSocket = failuresOf {
+    services = requiring "ready.socket" // {
+      ready.stopIfChanged = false;
+      setup = { };
+    };
+    sockets.ready.requires = [ "setup.service" ];
+  };
 
   # どれも最初には止められないので、落ちない。
   allowed = {
@@ -109,9 +134,9 @@ let
       setup.serviceConfig.Type = "oneshot";
     };
     unrelated.setup = { };
-    # サービスではないものと、このリポジトリで定義していないもの。
+    # 構成で定義していないもの。
     otherUnits."container@demo".requires = [
-      "demo.socket"
+      "upstream.socket"
       "upstream.service"
     ];
     containerNotRestarted = {
@@ -122,11 +147,29 @@ let
       setup = { };
     };
   };
+  # 対応するサービスが最初に止められないソケットは、止められない。
+  allowedSockets = {
+    socketOfRestarted = {
+      services = requiring "setup.socket" // {
+        setup.stopIfChanged = false;
+      };
+      sockets.setup = { };
+    };
+    # テンプレートのインスタンスのソケットは、サービスと一緒には止められない。
+    instanceSocket = {
+      services = requiring "setup@demo.socket" // {
+        "setup@" = { };
+      };
+      sockets."setup@demo" = { };
+    };
+  };
   wronglyRejected = lib.filterAttrs (_: messages: messages != [ ]) (
-    lib.mapAttrs (_: failures) allowed
+    lib.mapAttrs (_: failures) allowed // lib.mapAttrs (_: failuresOf) allowedSockets
   );
 
-  namesSetup = result: lib.length result == 1 && lib.hasInfix ": setup。" (lib.head result);
+  # 止めるものとして、`unit`だけを挙げているか。
+  names = unit: result: lib.length result == 1 && lib.hasInfix ": ${unit}。" (lib.head result);
+  namesSetup = names "setup";
   inherit ((evaluate { }).systemd) services;
 in
 assert lib.assertMsg (lib.all namesSetup (
@@ -136,6 +179,9 @@ assert lib.assertMsg (namesSetup reverse) "`requiredBy`で宣言した依存を�
 assert lib.assertMsg (namesSetup indirect) "間にサービスを挟んだ依存を見ていません: ${builtins.toJSON indirect}";
 assert lib.assertMsg (namesSetup remaining)
   "終わった後も動いている扱いのoneshotを見ていません: ${builtins.toJSON remaining}";
+assert lib.assertMsg (names "setup.socket" socket)
+  "サービスと一緒に止められるソケットを見ていません: ${builtins.toJSON socket}";
+assert lib.assertMsg (namesSetup behindSocket) "ソケットを挟んだ依存を見ていません: ${builtins.toJSON behindSocket}";
 assert lib.assertMsg (
   wronglyRejected == { }
 ) "最初に止められないサービスで検査が落ちました: ${builtins.toJSON wronglyRejected}";

@@ -50,6 +50,14 @@ in
   # 設定の適用の間ずっと止めておかずに、適用の後に再起動させます。
   systemd.services.cloudflared-tunnel-seminar = {
     stopIfChanged = false;
+    # 止まる時は、先にエッジへの登録を消して新しいリクエストを受けなくなってから、
+    # 処理中のリクエストが終わるのを待ちます。
+    # 1つでも残っていると猶予の時間まで待ち、その間は公開しているサービスが全て止まります。
+    # 構成の切り替えでは転送先のコンテナも再起動するので、
+    # 繋がらない転送先を待つリクエストが残りやすく、既定の30秒では20秒以上止まることがあります。
+    # 猶予を過ぎたリクエストは切られますが、
+    # Home AssistantのWebSocketのように終わらない接続は、長く待ってもどのみち切れます。
+    environment.TUNNEL_GRACE_PERIOD = "5s";
     # nixpkgsのモジュールは`DynamicUser`で動かすだけなので、ハードニングを足します。
     # Cloudflareのエッジへ繋いでコンテナとmicroVMへ中継するだけで、ファイルは書きません。
     serviceConfig = hardening.network;

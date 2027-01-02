@@ -101,6 +101,10 @@ in
       # TCPのポートでHTTPを受けるインスタンスを1つ作ることしかできないので使わない。
       services."machine-log-receiver@" = {
         description = "Receive the journal of machine %i";
+        # 既定では構成の切り替えの最初に止められるが、ソケットは待ち受けたままなので、
+        # 動いているマシンのログが届いて、新しいユニットを読み込む前に古い定義で起動し直してしまう。
+        # 読み込んだ後に再起動させて、新しい定義で動かす。
+        stopIfChanged = false;
         serviceConfig = hardening.unixSocket // {
           # ソケットは`.socket`から受け取り、自分では待ち受けない。
           # 受け取ったソケットはHTTPではなくJournal Export Formatのストリームとして扱われる。

@@ -150,6 +150,10 @@ in
         ]
         ++ socketUnits;
         wantedBy = [ "multi-user.target" ];
+        # tailnetからの入口なので、
+        # 設定の適用の間ずっと止めておかずに、適用の後に再起動させる。
+        # tailscaledはnixpkgsのモジュールが同じ設定にしている。
+        stopIfChanged = false;
         # tailscale CLIはtailscaledのLocalAPIにUNIXソケット経由で接続するだけで、
         # 実際のプロキシ転送はtailscaled側が行うため、
         # UNIXソケットのみ許可のハードニングまで絞れる。

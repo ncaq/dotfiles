@@ -354,6 +354,8 @@ async def check_heating_living(checker: Checker) -> None:
     # ドアが開いていれば、リビングの温度計に合わせる。
     await checker.write(DOOR, "on", CIRCULATOR_ON)
     await adjust("22.0", 20, heat_to(22))
+    # 使わない方の部屋の温度計が途切れていても調節する。
+    await adjust(UNAVAILABLE, 20, heat_to(22))
     # 部屋の照明が消えていても、起きている時の目標に合わせる。
     await checker.write(LIGHT_LEVEL, "5")
     await adjust("22.0", 20, heat_to(22))

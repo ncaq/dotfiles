@@ -2,25 +2,34 @@ import itertools
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 
-from test_driver.machine import BaseMachine
+import psycopg
+from nspawn_postgresql import Owner, connect_as
+from psycopg.rows import scalar_row
+from test_driver.machine import NspawnMachine
 
-LIST_EXTENSIONS = "SELECT extname FROM pg_extension"
-EXPLAIN_QUERY = "EXPLAIN ANALYZE SELECT sum(i) FROM generate_series(1, 1000) AS i"
 
-
-def as_user(user: str) -> str:
-    # テストのマシンはNixのビルドの中で動いていて、`runuser`の使うPAMが動きません。
-    # 断られた理由を文字列で比べるので、メッセージを翻訳させません。
-    return f"env LC_ALL=C setpriv --reuid={user} --regid={user} --init-groups"
+def connection_error(
+    machine: NspawnMachine, owner: Owner, *, host: str, user: str, dbname: str
+) -> str:
+    """接続を断られた理由を返します。"""
+    try:
+        connect_as(machine, owner, host=host, user=user, dbname=dbname).close()
+    except psycopg.OperationalError as error:
+        return str(error)
+    raise AssertionError(f"{owner}が{host}から{user}として{dbname}へ繋がりました")
 
 
 def test(
-    machine: BaseMachine,
+    machine: NspawnMachine,
     subtest: Callable[[str], AbstractContextManager[None]],
+    owners: dict[str, Owner],
     socket_dirs: dict[str, str],
+    server_socket_dir: str,
     extensions: dict[str, list[str]],
 ) -> None:
-    """`socket_dirs`は、クライアントのユーザから、自分専用の中継のソケットの置き場所への対応です。
+    """`owners`は、クライアントと`postgres`のユーザから、そのIDへの対応です。
+    `socket_dirs`は、クライアントのユーザから、自分専用の中継のソケットの置き場所への対応です。
+    `server_socket_dir`は、PostgreSQL自身のソケットの置き場所です。
     `extensions`は、データベースの名前から、そこへ作る拡張の名前のリストへの対応です。
     """
     # ロールとデータベースと拡張を作り終えるまで待ちます。
@@ -28,42 +37,73 @@ def test(
 
     with subtest("自分のソケットから、自分のユーザとして自分のデータベースへ繋がる"):
         for client, socket_dir in socket_dirs.items():
-            user = machine.succeed(
-                f"{as_user(client)} psql -h {socket_dir} -d {client}"
-                " -tAc 'SELECT current_user'"
-            ).strip()
-            assert user == client, (client, user)
+            with connect_as(
+                machine, owners[client], host=socket_dir, user=client, dbname=client
+            ) as connection:
+                row = connection.execute(
+                    "SELECT current_user, current_database()"
+                ).fetchone()
+            assert row == (client, client), (client, row)
 
     # 繋がらないこと自体はソケットの不備でも起きるので、断られた理由まで見ます。
     with subtest("自分のソケットから、他のユーザを名乗れない"):
         for client, socket_dir in socket_dirs.items():
-            output = machine.fail(
-                f"{as_user(client)} psql -h {socket_dir} -U postgres -d postgres"
-                " -tAc 'SELECT 1' 2>&1"
+            error = connection_error(
+                machine,
+                owners[client],
+                host=socket_dir,
+                user="postgres",
+                dbname="postgres",
             )
-            assert 'Peer authentication failed for user "postgres"' in output, output
+            assert 'Peer authentication failed for user "postgres"' in error, error
 
     with subtest("他のクライアントのソケットには繋がれない"):
         for client, other in itertools.permutations(socket_dirs, 2):
-            output = machine.fail(
-                f"{as_user(client)} psql -h {socket_dirs[other]} -d {other}"
-                " -tAc 'SELECT 1' 2>&1"
+            error = connection_error(
+                machine,
+                owners[client],
+                host=socket_dirs[other],
+                user=other,
+                dbname=other,
             )
-            assert "Permission denied" in output, output
+            assert "Permission denied" in error, error
 
     with subtest("宣言した拡張が作られている"):
         for database, names in extensions.items():
-            installed = machine.succeed(
-                f"{as_user('postgres')} psql -d {database} -tAc '{LIST_EXTENSIONS}'"
-            ).split()
+            with connect_as(
+                machine,
+                owners["postgres"],
+                host=server_socket_dir,
+                user="postgres",
+                dbname=database,
+            ) as connection:
+                installed = (
+                    connection.cursor(row_factory=scalar_row)
+                    .execute("SELECT extname FROM pg_extension")
+                    .fetchall()
+                )
             missing = set(names) - set(installed)
             assert not missing, (database, missing, installed)
 
     # 設定の値だけでは、ライブラリが無い時やサービスのサンドボックスが止める時に気付けないので、
     # 閾値を下げて実際にコンパイルさせます。
     with subtest("JITコンパイラが動く"):
-        plan = machine.succeed(
-            f"{as_user('postgres')} psql -d postgres -tA"
-            f" -c 'SET jit_above_cost = 0' -c '{EXPLAIN_QUERY}'"
-        )
-        assert "JIT:" in plan, plan
+        with connect_as(
+            machine,
+            owners["postgres"],
+            host=server_socket_dir,
+            user="postgres",
+            dbname="postgres",
+        ) as connection:
+            connection.execute("SET jit_above_cost = 0")
+            plans = (
+                connection.cursor(row_factory=scalar_row)
+                .execute(
+                    "EXPLAIN (ANALYZE, FORMAT JSON)"
+                    " SELECT sum(i) FROM generate_series(1, 1000) AS i"
+                )
+                .fetchone()
+            )
+        # 1つの文の計画が、1要素のリストで返ります。`JIT`は実際にコンパイルした時だけ入ります。
+        assert plans is not None
+        assert "JIT" in plans[0], plans

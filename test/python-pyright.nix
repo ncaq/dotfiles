@@ -109,11 +109,17 @@ let
     # 引き換えに、編集するだけのホストも、direnvに入るとクロージャが数GiBあるこの環境を取得する。
     # bulletは、動かしているCUDAを使う方とtorchを共有できない分を余分に持つ。
     #
-    # テストは`pytest`を使うが、ComfyUIの環境が持っているとは限らない。
+    # テストは`pytest`や`psycopg`を使うが、ComfyUIの環境が持っているとは限らない。
     # `extraPackages`で足せば環境を分けずに済む。
     # 環境が1つなら`venvPath`と`venv`が1組で済み、
     # Pythonのバージョン文字列をコミットするファイルへ書かずに済む。
-    env = (comfyui.override { extraPackages = pythonPkgs: [ pythonPkgs.pytest ]; }).pythonEnv;
+    env =
+      (comfyui.override {
+        extraPackages = pythonPkgs: [
+          pythonPkgs.psycopg
+          pythonPkgs.pytest
+        ];
+      }).pythonEnv;
     # `comfy`や`nodes`や`folder_paths`はPyPIには無く、
     # ComfyUI本体のソースツリーの直下に置かれた素のモジュールなので、
     # `src`を`extraPaths`へ入れて解決させる。

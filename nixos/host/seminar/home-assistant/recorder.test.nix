@@ -9,10 +9,11 @@
 }:
 let
   container = import ./test/container.nix { inherit localLib testers seminar; };
+  inherit (seminar.config) serviceUser;
 in
 container.runTest {
   name = "recorder";
   script = ./recorder.test.py;
   symbols = [ "hass" ];
-  args = { };
+  args.owner = { inherit (serviceUser.hass) uid gid; };
 }

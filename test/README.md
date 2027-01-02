@@ -147,6 +147,11 @@ HTTPやTCPやUDPの通信も、`curl`や`nc`を呼ばずに標準ライブラリ
 コンテナの中のファイルをtest driverから開けるパスにします。
 他のユーザの権限で読み書きすることに意味がある時は、マシンの中のコマンドを使います。
 
+PostgreSQLへの問い合わせも、`psql`へSQLを文字列で渡さずに、
+本番のアプリも使うpsycopgで書きます。
+コンテナのテストでは、`support/nspawn_postgresql.py`の`connect_as`が、
+コンテナの中のソケットへ、指定したユーザのプロセスとして繋ぎます。
+
 マシンの中でしか動かせないコマンドの出力も、
 なるべく`grep`や`jq`へ繋がずに、受け取ってからPythonで読みます。
 systemdのユニットのプロパティは、test driverの`get_unit_property`で読みます。

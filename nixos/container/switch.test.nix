@@ -103,6 +103,16 @@ let
       };
     }
   );
+  # インスタンスに専用の定義が無ければ、テンプレートの定義で動く。
+  template = failures (requiring "setup@demo.service" // { "setup@" = { }; });
+  # 専用の定義があれば、テンプレートの定義は見ない。
+  instance = failures (
+    requiring "setup@demo.service"
+    // {
+      "setup@".stopIfChanged = false;
+      "setup@demo" = { };
+    }
+  );
   # 切り替えは、サービスを最初に止める時に、同じ名前のソケットも止める。
   socket = failuresOf {
     services = requiring "setup.socket" // {
@@ -132,6 +142,13 @@ let
     };
     transient = requiring "setup.service" // {
       setup.serviceConfig.Type = "oneshot";
+    };
+    restartedTemplate = requiring "setup@demo.service" // {
+      "setup@".stopIfChanged = false;
+    };
+    restartedInstance = requiring "setup@demo.service" // {
+      "setup@" = { };
+      "setup@demo".stopIfChanged = false;
     };
     unrelated.setup = { };
     # 構成で定義していないもの。
@@ -179,6 +196,10 @@ assert lib.assertMsg (namesSetup reverse) "`requiredBy`で宣言した依存を�
 assert lib.assertMsg (namesSetup indirect) "間にサービスを挟んだ依存を見ていません: ${builtins.toJSON indirect}";
 assert lib.assertMsg (namesSetup remaining)
   "終わった後も動いている扱いのoneshotを見ていません: ${builtins.toJSON remaining}";
+assert lib.assertMsg (names "setup@.service" template)
+  "テンプレートの定義で動くインスタンスを見ていません: ${builtins.toJSON template}";
+assert lib.assertMsg (names "setup@demo.service" instance)
+  "インスタンスに専用の定義があるのに、それを見ていません: ${builtins.toJSON instance}";
 assert lib.assertMsg (names "setup.socket" socket)
   "サービスと一緒に止められるソケットを見ていません: ${builtins.toJSON socket}";
 assert lib.assertMsg (namesSetup behindSocket) "ソケットを挟んだ依存を見ていません: ${builtins.toJSON behindSocket}";

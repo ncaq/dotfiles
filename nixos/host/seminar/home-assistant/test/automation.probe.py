@@ -304,11 +304,17 @@ async def check_heating(checker: Checker) -> None:
     await adjust("27.0", 18)
     await adjust("15.0", 25, heat_to(26))
     await adjust("15.0", 26)
+    # 寝ている間に下がった設定温度が目標から離れ過ぎていても、暑い時には上げない。
+    await adjust("23.0", 16)
+    await adjust("21.0", 16, heat_to(17))
 
     # 暗ければ、寝ている時の目標の19度に合わせる。
     await checker.write(LIGHT_LEVEL, "5")
     await adjust("22.0", 20, heat_to(18))
     await adjust("19.9", 20)
+    # 起きている間に上がった設定温度が目標から離れ過ぎていても、寒い時には下げない。
+    await adjust("18.0", 26)
+    await adjust("20.0", 26, heat_to(25))
     # エアコンが受け付けない温度は送らない。
     await adjust("22.0", 17, heat_to(16))
     await adjust("22.0", 16)

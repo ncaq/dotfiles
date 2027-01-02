@@ -119,10 +119,13 @@
       # `~/.claude/plugins/installed_plugins.json`に`scope: "project"`として記録されます。
       # そうなるとここで有効にしていても、他のプロジェクトでは読み込まれません。
       # マーケットプレイスを更新しても記録は直らず、
-      # `settings.json`が読み取り専用なので`claude plugin install --scope user`も書き込みで失敗します。
+      # `settings.json`が読み取り専用なので、
+      # `claude plugin install --scope user`も書き込みで失敗します。
       # `claude plugin list`のScopeで気付いたら、
-      # `installed_plugins.json`の該当するエントリの`scope`を`"user"`にして`projectPath`を消してください。
-      # konokaのように`llm-skill.nix`で直接読み込むプラグインは、この記録を使わないので関係ありません。
+      # `installed_plugins.json`の該当するエントリの`scope`を`"user"`にして、
+      # `projectPath`を消してください。
+      # konokaのように`llm-skill.nix`で直接読み込むプラグインは、
+      # この記録を使わないので関係ありません。
       enabledPlugins = {
         ## lsp plugin
         "clangd-lsp@claude-plugins-official" = true;
@@ -280,7 +283,8 @@
           # ユーザのsystemdに繋がらない環境ではそのまま起動します。
           # systemdがPID 1ではないTermuxだけでなく、
           # PID 1はsystemdでもユーザのsystemdが動いていないMuseのVMのような環境もあります。
-          # `/run/systemd/system`だけを見るとMuseでは`systemd-run --user`が失敗して起動できないので、
+          # `/run/systemd/system`だけを見ると、
+          # Museでは`systemd-run --user`が失敗して起動できないので、
           # ユーザのsystemdが待ち受けるソケットがあるかで決めます。
           if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/systemd/private" ]; then
             # `--scope`はサービスと違いsystemd-run自身の子プロセスとして実行されるため、
@@ -295,14 +299,17 @@
             # TasksMaxはfork bombのような暴走を小さく止めるためのものです。
             # TasksMaxの`%`はメモリと違い、システム全体のタスク数の上限に対する割合です。
             # 何も付けなくてもユーザのsystemdの`DefaultTasksMax`で15%が掛かりますが、
-            # それだと数セッションが同時に暴走した時にシステム全体の上限へ届くので、5%に絞っています。
-            # システム全体の上限は物理メモリに比例するので、割合にしておけばどのホストでも同じ比率になります。
+            # それだと数セッションが同時に暴走した時にシステム全体の上限へ届くので、
+            # 5%に絞っています。
+            # システム全体の上限は物理メモリに比例するので、
+            # 割合にしておけばどのホストでも同じ比率になります。
             # スレッドも数えられるので、
             # コア数いっぱいの並列ビルドやテストでも届かないだろうと見積もった値です。
             # 実測した上限ではありません。
             #
             # ここへ足せるのはcgroupの制限だけです。
-            # scopeは`SystemCallFilter`や`RestrictAddressFamilies`のような実行時の設定を受け付けません。
+            # scopeは`SystemCallFilter`や`RestrictAddressFamilies`のような、
+            # 実行時の設定を受け付けません。
             # serviceにすれば付けられますが、
             # ユーザのsystemdがseccompを掛けるには`NoNewPrivileges`が必須で、
             # セッションの中から`sudo`を使えなくなるので見送っています。

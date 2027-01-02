@@ -40,6 +40,10 @@ let
   # Serviceの登録と解除を直列に実行する。
   lockFile = "/run/lock/tailscale-serve.lock";
   serialize = command: "${lib.getExe' pkgs.util-linux "flock"} ${lockFile} ${command}";
+  # 同じServiceを指している属性の組。無ければ空文字列。
+  duplicateServices = localLib.duplicates.formatDuplicates lib.id (
+    lib.mapAttrsToList (name: serveCfg: lib.nameValuePair name serveCfg.service) cfg.services
+  );
 in
 {
   options.local.tailscaleServe = {
@@ -124,6 +128,14 @@ in
   };
 
   config = lib.mkIf (cfg.services != { }) {
+    # ユニット名をService名から決めるので、重複すると片方の公開が黙って消える。
+    assertions = [
+      {
+        assertion = duplicateServices == "";
+        message = "local.tailscaleServe.services: 同じServiceを指す属性があります: ${duplicateServices}";
+      }
+    ];
+
     systemd.services = lib.mapAttrs' (
       _name: serveCfg:
       let

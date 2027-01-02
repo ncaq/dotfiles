@@ -40,7 +40,7 @@ in
   # ユーザ名は`home/core/ssh.nix`が他のホストと一緒に決めています。
   # ホスト鍵は宣言的に置いたものだけを信用し、
   # 認証副鍵で入る時はgpg-agentのソケットを直接指します。
-  # どちらも理由は`home/core/ssh.nix`のForgejoの設定に書いています。
+  # どちらも理由は`home/core/forgejo.nix`に書いています。
   programs.ssh.settings."ynspise" = {
     HostName = hostName;
     ProxyCommand = "${pkgs.muse-tunnel-connect}/bin/muse-tunnel-connect %h %p";
